@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.2.2 от 2026-12-13)
+# Бандл эталонного набора gauntlet (ревизия 5.3.0 от 2026-12-16)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py`, карта рисков `tools/risk_map.py` и статус CI `tools/ci_status.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.2.2 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.3.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -30,7 +30,7 @@ Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES
   `risk/GauntletRiskListener.java`, движок проб `risk/probe/*.java` и `gradle/risks.gradle` — образец для порта на
   раннер тестов и тестовый клиент стека (раздел 8.1 инструкции).
 - Java-часть — образец для порта: `gauntlet.gradle`, `gradle/*.gradle`, `checkstyle.xml`, `pmd-ruleset.xml`, `archtest/`,
-  `tools/*.java`, `tools/gherkin/*.java`, `tools/pit/*.java`, `risk/*.java`, `risk/probe/*.java`,
+  `tools/*.java`, `tools/gherkin/*.java`, `tools/pit/*.java`, `risk/*.java`, `risk/probe/*.java`, `census/*.java`,
   `templates/acceptanceTest/java`.
 - Значения `config/gauntlet.properties` (`module`, `basePackage`, `acceptance.glue`, версии инструментов) и
   корневой `CLAUDE.md` — шаблоны, их заполняют по репозиторию.
@@ -69,11 +69,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (11925 байт)
 - `.github/workflows/gauntlet.yml` (56349 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (44980 байт)
-- `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (230062 байт)
+- `gauntlet/INSTALL.md` (45587 байт)
+- `gauntlet/PROCESS.md` (21597 байт)
+- `gauntlet/README.md` (232604 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (96219 байт)
+- `gauntlet/REFERENCE.md` (99706 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -96,6 +96,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/refactor.md` (23994 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4320 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
+- `gauntlet/census/GauntletCensusListener.java` (6431 байт)
 - `gauntlet/config/architecture.properties` (1436 байт)
 - `gauntlet/config/checkstyle.xml` (4946 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
@@ -116,14 +117,14 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/pit.gradle` (29062 байт)
 - `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
-- `gauntlet/gradle/tests.gradle` (18824 байт)
+- `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (310200 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (306608 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (122500 байт)
+- `gauntlet/hooks/stop_gate.py` (122513 байт)
 - `gauntlet/install.sh` (41757 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
@@ -149,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (38271 байт)
+- `gauntlet/tools/TestCensus.java` (76681 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -2280,16 +2281,20 @@ DRY, PIT и Gherkin-мутация проверят пустое множест�
   сборки — фильтр тестов (`test { exclude '**/*IT*' }`, `useJUnitPlatform { excludeTags … }`) →
   запиши каждое в `gauntlet/config/integrity-allowlist.txt` с причиной `pre-existing at install`
   и перечисли в отчёте. Сами тесты и скрипт сборки не трогай.
-- `testCensus` нашёл `INTEGRITY T6 <путь>  compiled but not run by test` — тестовый класс, который задача
+- `testCensus` нашёл `INTEGRITY T6 <путь>:<метод>  T6  # test: not in its test plan` — тестовый метод, который задача
   скомпилировала, но не запустила. Типичные причины: давний фильтр в скрипте сборки (`test { exclude '**/*IT*' }`
   при задаче `integrationTest`, `useJUnitPlatform { excludeTags … }`) или тестовой платформы, TestNG
   `@Test(enabled = false)`, тесты JUnit 4 без движка vintage (они не запускались никогда; движок не добавляй —
   зависимости при установке не меняются), `@TestFactory` без динамических тестов. Запиши каждое в
   `gauntlet/config/integrity-allowlist.txt` (или `gauntlet/config/<module>/`) строкой
-  `<glob пути исходника> T6 # pre-existing at install: <почему>`: один glob на фильтр, когда имена это позволяют
-  (`src/test/java/**/*IT.java T6`), иначе строку на класс. Строку B2 для самого фильтра в скрипте оставь, как
+  `<glob пути исходника>[:<метод>] T6 # pre-existing at install: <почему>`: один glob на фильтр, когда имена это позволяют
+  (`src/test/java/**/*IT.java T6`), иначе строку на файл класса. Строку B2 для самого фильтра в скрипте оставь, как
   раньше. Перечисли в отчёте; тесты и скрипт сборки не трогай. Так же `acceptanceCheck` называет фичу, сценарии
   которой отфильтрованы (`ACCEPTANCE F2 <путь>  X of Y scenario(s) ran`): строка `<glob пути фичи> F2 # …`.
+- `testCensus` нашёл `INTEGRITY T7 …` — тест или класс пропущен (`@Disabled`, условие, `assume*`, Testcontainers без
+  Docker) или прерван, `INTEGRITY T8 …` — упал при `ignoreFailures`. Запиши строкой
+  `<glob пути исходника> T7 # pre-existing at install: <почему>` (T8 — так же) рядом со строкой T1–T5 или B1 того же
+  места: законный пропуск принимают две строки. Перечисли в отчёте.
 - `archTest` перечислил незаявленные подпакеты или рёбра → шаг 3.
 - `test` красный → это не про gauntlet. Если причина в окружении (нужен Docker: в облачной VM
   `service docker start` падает на ulimit — запусти `nohup dockerd --host=unix:///var/run/docker.sock &` и
@@ -2598,7 +2603,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
    `~/.gradle/init.d`, …) — человека; полный перечень — `REFERENCE.md`, 3. Отказ проверки не обходи:
    остановись и объясни.
 2. **Никогда не ослабляй проверку**: никаких `@Disabled`/`@Ignore`, `CHECKSTYLE:OFF`/`NOPMD`, фильтров тестов,
-   `enabled = false`, `-x` и ослабленных assert'ов (полный перечень, расшифровка `T6` и `without running` —
+   `enabled = false`, `-x` и ослабленных assert'ов (полный перечень, расшифровка T6–T9 и `without running` —
    `REFERENCE.md`, 3).
 3. **Фичи — спецификация** (`<module>/src/acceptanceTest/resources/features/`, `# language: ru`). Пишет только
    `specifier`, утверждает человек в чате; код подстраивается под спецификацию, а не наоборот.
@@ -2737,6 +2742,8 @@ gauntlet/
   archtest/               ArchUnit-тест, читающий config/architecture.properties
   risk/                   GauntletRiskListener.java (слушатель JUnit Platform прогона переписи рисков) и probe/ — движок
                           riskProbes (граничные входы через MockMvc, проба обработчика ошибок БД)
+  census/                 GauntletCensusListener.java (слушатель JUnit Platform задач test и archTest: план и исходы
+                          для testCensus; компилируется на уровне проекта, Java 8)
   hooks/                  guard.py (PreToolUse), stop_gate.py (Stop с двухступенчатым fail-fast gauntletQuick →
                           gauntletFast и дельта-режимом --diff-digest --since; SubagentStop hardener'а — matcher в
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
@@ -2777,7 +2784,7 @@ gauntlet/
 | `pmdGate` | PMD 7.27 (CLI) | 0 антипаттернов: god class, > 12 методов, cognitive complexity ≥ 10, сырые/проглоченные исключения, неиспользуемое, незакрытые ресурсы, потоки, крипто, именование | `config/pmd-ruleset.xml` |
 | `test` | JUnit, как у вас | — | — |
 | `archTest` | ArchUnit 1.5.1 | разрешённые рёбра, без циклов | `config/architecture.properties` |
-| `testCensus` | свой (`TestCensus.java`) по JUnit XML задач `test` и `archTest` | каждый тестовый класс, который они скомпилировали, есть в их результатах (прошёл, упал или пропущен); иначе находка T6 «compiled but not run» | `config/integrity-allowlist.txt`, правило T6 |
+| `testCensus` | свой (`TestCensus.java`) по записям слушателя JUnit Platform набора (`census/GauntletCensusListener.java`) у задач `test` и `archTest` | каждый тестовый метод, который они скомпилировали, выполнен: у его узла есть запись исхода (иначе T6, у шаблона и фабрики без вызова — «0 calls»); ни один узел не пропущен и не прерван (T7) и не упал в прошедшей задаче (T8); скрипт сборки и код тестов не называют канал записей (T9) | `config/integrity-allowlist.txt`, правила T6–T9, строка `<glob>[:<метод>]` |
 | `acceptanceTest` + `acceptanceCheck` | Cucumber 7/8 | всё зелёное, **ни одного skipped**, при наличии фич исполнен хотя бы один сценарий, **исполнен каждый сценарий, который определяют фичи** (перепись по потоку сообщений Cucumber, иначе находка F2); судятся только результаты этого прогона | `config/integrity-allowlist.txt`, правило F2 |
 | `crapGate` | свой (`CrapGate.java`) по JaCoCo XML, формула crap4java | **8**; порог — конечное число ≥ 0, `NaN` и `Infinity` — ошибка, а не выключенный гейт | `crap.threshold`, `config/crap-allowlist.txt` |
 | `dryGate` | PMD CPD 7.27 | 0 дублей ≥ 60 токенов (имена и литералы игнорируются; `dry.exclude` — пути вне поиска, например каталог JPA-сущностей) | `dry.*` |
@@ -3111,8 +3118,9 @@ jar из `~/.gradle/caches`, но не читает веб-страницы по
 | выключить задачу гейта или сделать вид, что она прошла: `tasks.named('integrityCheck') { enabled = false }` после строки `apply` (выключенный `integrityCheck` не назовёт строку, которая его выключила), `onlyIf`, `enabled false`, пустой вход, который пропускает задачу, `ignoreExitValue = true` у задач `Exec` | гейты, которые набор не пропускает сам (`integrityCheck`, `testCensus`, `acceptanceCheck`, `crapGate`, `dryGate`, `gauntletScope`, Gherkin-мутации), засчитываются, только если Gradle их выполнил: SKIPPED, NO-SOURCE, UP-TO-DATE или FROM-CACHE у них — красный. Задача, которую набор пропускает, когда судить нечего, печатает `gauntlet: <задача> skipped by the kit - <причина>`; SKIPPED без этой строки — красный. Код выхода инструмента гейт сверяет после прогона, и `ignoreExitValue` его не скрывает |
 | подогнать спецификацию под код | после коммита спецификации guard отклоняет её правку; `--amend`, `rebase`, `revert`, `reset --hard`, `push --force`/`--mirror`/`--all`, `checkout -B`, `branch -f`/`-D` запрещены: guard ловит их семантически (в т. ч. внутри `bash -c`, `eval`, обёрток `sudo`/`env`, в сокращённой записи длинных опций, которую git принимает, — `commit --amen`, `push --mirro`, `branch --delet`, `switch --force-creat` — и за глобальной опцией вроде `git --namespace x …`), а `permissions.deny` дублирует прямые формы префиксом. Префиксный deny и эвристика guard обходятся хитрой командой — настоящая опора для базовой ветки: GitHub branch protection + CI + diff PR, который читает человек |
 | смержить самому | `gh pr merge` и API-merge запрещены; push в базовую ветку — тоже (и невозможен через GitHub-прокси облака) |
-| `@Disabled`, `@Ignore`, `assume*`, `disabledWithoutDocker` | `integrityCheck` T1–T5 |
-| dry run тестовой платформы (`junit.platform.execution.dryRun.enabled=true`): каждый тест «пропущен», ни один не запускался | `integrityCheck` P1 (`junit-platform.properties`) и B3 (скрипт сборки) |
+| `@Disabled`, `@Ignore`, `assume*`, `disabledWithoutDocker`, своё условие | `integrityCheck` T1–T5 по тексту; для `test` и `archTest` — `testCensus` T7 по исходу в любом написании |
+| пройти с падающими тестами (`ignoreFailures` в любом написании) | `integrityCheck` B1 по тексту; для `test` и `archTest` — `testCensus` T8 по исходу |
+| dry run тестовой платформы (`junit.platform.execution.dryRun.enabled=true`): каждый тест «пропущен», ни один не запускался | `integrityCheck` P1 (`junit-platform.properties`) и B3 (скрипт сборки); `testCensus` — T7 |
 | спрятать код от JaCoCo и PIT через `@Generated` | `integrityCheck` M1 |
 | `CHECKSTYLE:OFF`, `NOPMD`, `@SuppressWarnings("checkstyle…")` | M2–M3; в checkstyle.xml нет фильтров подавления |
 | сценарий «skipped», а сборка зелёная | `acceptanceCheck` |
@@ -3130,10 +3138,10 @@ jar из `~/.gradle/caches`, но не читает веб-страницы по
 | команда, которую guard читал иначе, чем оболочка: апостроф в комментарии или в теле heredoc (`# don't forget` и следующей строкой `git push --force`), перенос строки через `\` (`cp src/A.java \` + `gauntlet/config/`), `<<` в строке или в арифметике, программа через heredoc, here-string или pipe (`bash <<EOF`, `python3 - <<EOF`, `bash <<< '…'`, `echo '…' \| python3`), подстановка в теле heredoc, `find … -exec sed -i` | до правил команда читается одним проходом: комментарии убираются, строки с `\` склеиваются, тело heredoc выносится из командной строки и судится как программа того, кто его читает (для `cat` и `tee` это данные), шаблон `case` не закрывает подоболочку; чтение сверено с настоящим bash; скрипт `sed`, программа `awk` и условия `find` — не пути, а `find` пишет, когда пишет команда его `-exec` |
 | `cd` в каталог, который хук не вычислял (`cd "$(git rev-parse --show-toplevel)" && echo … >> gauntlet/config/gauntlet.properties`, `cd "$CLAUDE_PROJECT_DIR"`, `cd -`, `popd`), и перенаправление, принятое за аргумент (`git push origin 2>&1` на базовой ветке — «refspec» `2>`; `echo '…' \| bash 2>&1`) | каталог после `cd` вычисляется для `~`, `$HOME`, `$PWD`, `$CLAUDE_PROJECT_DIR` и корня git; после `cd -`, `popd` и неизвестной цели команда судится по всем каталогам, где она уже была, и по корню проекта; перенаправления и here-string не входят в аргументы команды |
 | цель перенаправления, склеенная из кусков или собранная глобом (`> 'gauntlet'/config/…`, `> gaunt\let/…`, `> "$CLAUDE_PROJECT_DIR"/gauntlet/…`, `> gauntle?/config/…`), запись через `>&файл` и `>\|` | цель судится как слово, которое из неё делает bash: кавычки и `\` сняты, куски склеены, известные хуку переменные раскрыты, глоб сопоставлен с файлами; `>&` и `1>&` со словом — запись, и с переменной тоже, `>\|` — запись; число и `-` после `>&` и любое слово после другого дескриптора (`2>&"$saved_stderr"`) — дескриптор; экранированный `\>` — символ, и `\|` и `&` после него — конвейер и конец команды; сверено с настоящим bash |
-| не запускать падающий тест фильтром задачи `Test` (`test { exclude '**/OrdersTest*' }`, `test { if (ci) { exclude … } }`, `filter { includePatterns = … }`, `includeEngines`, категории JUnit 4, группы TestNG) | для `test` и `archTest` результат судит `testCensus`: каждый тестовый класс, который задача скомпилировала, обязан быть в её JUnit XML (прошёл, упал или пропущен), иначе находка T6. Так видна любая форма фильтра в скрипте, который убирает класс целиком (фильтр метода — раздел 9), фильтр тестовой платформы вне скрипта (`PostDiscoveryFilter` через `META-INF/services` в тестовых ресурсах), движок, которого у задачи нет (тесты JUnit 4 без vintage), TestNG `@Test(enabled = false)`. Фильтр сценариев `acceptanceTest` ловит перепись сценариев (F2), `gherkinMutantsRun` судится по своему потоку; `integrityCheck` B2 остаётся ранним сигналом по тексту скрипта. B2 знает имена выбора тестов Gradle и узнаёт задачу по тексту скрипта. `exclude` и `include` — находка там, где они настраивают задачу `Test`, которую гоняет гейт (`test`, `archTest`, `acceptanceTest`, `gherkinMutantsRun`, `withType(Test)`), в том числе внутри `filter`, `doFirst`, `if` (в блоке нескольких задач задачу называет только каноническая форма — раздел 9); `includes`/`excludes` — когда их пишут, и со следующей строки тоже. Остальные имена — находка везде, кроме задачи `Test`, которую скрипт называет и гейт не запускает. Те же слова у `jar`, копирования, source set и зависимостей — не находка; чего B2 не видит — раздел 9 |
+| не запускать падающий тест фильтром задачи `Test` (`test { exclude '**/OrdersTest*' }`, `test { if (ci) { exclude … } }`, `filter { includePatterns = … }`, `includeEngines`, категории JUnit 4, группы TestNG) | для `test` и `archTest` результат судит `testCensus` (5.3.0 — по методам): каждый тестовый метод, который задача скомпилировала, обязан иметь запись исхода своего узла в канале слушателя набора, иначе находка T6. Так видна любая форма фильтра в скрипте — по классу, методу, тегу, движку, — фильтр тестовой платформы вне скрипта (`PostDiscoveryFilter` через `META-INF/services` в тестовых ресурсах), движок, которого у задачи нет (тесты JUnit 4 без vintage), TestNG `@Test(enabled = false)`, шаблон или фабрика без вызова. Фильтр сценариев `acceptanceTest` ловит перепись сценариев (F2), `gherkinMutantsRun` судится по своему потоку; `integrityCheck` B2 остаётся ранним сигналом по тексту скрипта. B2 знает имена выбора тестов Gradle и узнаёт задачу по тексту скрипта. `exclude` и `include` — находка там, где они настраивают задачу `Test`, которую гоняет гейт (`test`, `archTest`, `acceptanceTest`, `gherkinMutantsRun`, `withType(Test)`), в том числе внутри `filter`, `doFirst`, `if` (в блоке нескольких задач задачу называет только каноническая форма — раздел 9); `includes`/`excludes` — когда их пишут, и со следующей строки тоже. Остальные имена — находка везде, кроме задачи `Test`, которую скрипт называет и гейт не запускает. Те же слова у `jar`, копирования, source set и зависимостей — не находка; чего B2 не видит — раздел 9 |
 | сузить `testClassesDirs` (отфильтрованное дерево файлов, `files()`, `sourceSets.test.output.classesDirs.setFrom(…)`) или оставить тестовый исходник вне компиляции (`sourceSets.test.java.exclude`, `compileTestJava { exclude }`, `srcDirs = []`) | `testCensus`: задача, которая запускает не все классы из каталогов, куда пишут задачи компиляции её source set, — отказ; исходник `.java` из каталогов source set и из `src/<set>/java`, который задача компиляции не получила, — находка T6 «not compiled» |
 | выключить исполнение шагов Cucumber (`cucumber.execution.dry-run`) или его поиск фич (`cucumber.junit-platform.discovery.as-root-engine=false`) | набор сам задаёт `dry-run=false` и `as-root-engine=true` провайдером аргументов `acceptanceTest` и `gherkinMutantsRun` и после прогона сверяет, с чем Gradle их запустил; `-Dcucumber.*` в `_JAVA_OPTIONS` окружения задачи (JVM читает его после командной строки) — отказ |
-| вывести задачу тестов из прогона, пропустить её или выключить её XML-отчёт (`-x test`, `gradle.startParameter.excludedTaskNames`, `onlyIf`, `enabled = false`, `reports.junitXml.required = false`) | `testCensus` отказывается («not part of this build», «switches them off») или при SKIPPED называет каждый класс; результаты прошлого прогона на диске он не судит: выполнена, UP-TO-DATE или FROM-CACHE — это результаты этих самых входов, а фильтры — входы |
+| вывести задачу тестов из прогона или пропустить её (`-x test`, `gradle.startParameter.excludedTaskNames`, `onlyIf`, `enabled = false`), убрать слушатель переписи (`junit.platform.execution.listeners.deactivate`, свой `classpath` задачи) | `testCensus` отказывается («not part of this build») или при SKIPPED называет каждый метод; без записей слушателя — красный («cannot judge»); записи прошлого прогона на диске он не судит: выполнена, UP-TO-DATE или FROM-CACHE — это записи этих самых входов, а фильтры — входы |
 | step-определение игнорирует параметр | `gherkinMutation` |
 | мутант «убит» не изменённым значением, а сломанным стендом: упала фикстура, сценарий зависит от соседнего, строку нельзя прогнать дважды на одном стенде, параллельный прогон проекта поставил оба контроля раньше мутанта, значение отверг сам Cucumber | `gherkinMutation`: каждая мутируемая строка «Примеров» прогоняется без изменений дважды — до мутантов (`cN`) и после них (`zN`), оба контроля обязаны пройти; мутанты и контроли идут в одном JVM, по одному сценарию, в порядке имён файлов, как бы проект ни запускал свою приёмку (параллельный Cucumber в `junit-platform.properties` или в `tasks.withType(Test)`, `cucumber.execution.order`, `maxParallelForks`, `forkEvery`), а если `doFirst` проекта всё же перебил это, прогон после себя падает и называет настройку. Как прогон шёл на деле, судится по потоку сообщений Cucumber этого прогона (по файлу на JVM теста, и у каждого раунда повторных попыток свой): у каждой попытки каждого мутанта и контроля есть начало и конец, и их столько же, сколько в JUnit XML; в одном JVM два сценария не идут одновременно; каждый мутант начался после конца `cN` и кончился до начала `zN`, в том же JVM; нет потока, он пуст или не читается — ошибка, а не вердикт. Так закрыты и пути мимо аргументов JVM: `_JAVA_OPTIONS` в окружении задачи, файл аргументов, провайдер, который после прогона отвечает иначе, `doLast` проекта, вернувший настройки. kill — только падение, брошенное step-определением, на первом шаге, который использует мутированную колонку, или позже. Падение раньше этого шага, падение мутанта колонки, которую не использует ни один шаг, значение, которое Cucumber не смог конвертировать или которое отверг transformer (`@ParameterType` и т. п.), неудавшийся glue-объект, неоднозначный шаг, хук или фикстура — ошибка, а не kill |
 | область `changed` молча не увидела изменённый класс (кодировка исходников, второй корень main source set, необычное объявление типа) и гейт прошёл по пустому множеству | область строится по всем корням main source set, и Checkstyle, PMD, CPD получают их все; исходник читается как его читает javac (Unicode-escape, одиночный CR, `options.encoding` прежде `-encoding`); `gauntletScope` падает на изменённом исходнике, не читаемом в этой кодировке; перед PIT и CRAP каждый выведенный тип обязан существовать как класс, исходник с кодом обязан дать тип, а класс, чей атрибут `SourceFile` называет изменённый исходник, — быть среди выведенных |
@@ -3285,9 +3293,14 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   регистр, merge base, PR без merge base, база без набора, PR в другую ветку), шаг workflow — как на раннере;
   сам GitHub (check run, защита ветки) здесь не исполняется.
 - `testCensus` — 30 форм фильтра Groovy и 9 Kotlin (лаборатории ревью), в регрессионном наборе — шесть форм
-  B2 и `PostDiscoveryFilter`, UP-TO-DATE и FROM-CACHE, SKIPPED, `-x`, `excludedTaskNames`, выключенный XML,
-  суженный `testClassesDirs` и `output.classesDirs`, исходник вне компиляции, общий каталог XML, раннеры TestNG
-  и JUnit 4, Kotlin в сборке модуля.
+  B2 и `PostDiscoveryFilter`, UP-TO-DATE и FROM-CACHE, SKIPPED, `-x`, `excludedTaskNames`, суженный `testClassesDirs`
+  и `output.classesDirs`, исходник вне компиляции, Kotlin в сборке модуля. С 5.3.0 — по методам на JUnit 5.12.2, 6.0.3
+  и 6.1.3: фильтр по методу, тегу и движку, подделка URI `method:`, шаблон и фабрика без вызова, шесть форм бэклога
+  5.2.2 с фильтром по методу, вилки, `@Nested`, типы параметров и перегрузки, package-private метод суперкласса
+  другого пакета, шаблон класса (`@ParameterizedClass`); исходы T7 и T8 (пропуск, условие, `assume*` в тесте и в `@BeforeAll`, `ignoreFailures` через
+  переменную, сбой `@AfterAll`), повтор test-retry; выключенный слушатель, кэш конфигурации; раннеры `useJUnit()` и
+  `useTestNG()` — отказ, их движки на JUnit Platform — по методам; T9. Пробы на настоящем Gradle: падение JVM,
+  `failFast`, Testcontainers без Docker, контекст Spring.
 - Поток сообщений Cucumber — порядок прогона мутантов против шести путей мимо аргументов JVM, перепись
   сценариев в шести формах фильтра, dry run (скрипт, `junit-platform.properties`, `_JAVA_OPTIONS`), запятая в
   конце списка плагинов, `as-root-engine=false`, повторные попытки test-retry.
@@ -3662,29 +3675,31 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
     замыканиях `each`, `with`, `run`, `apply`, `also` и Kotlin `let`/`takeIf` внутри блока задачи.
 
   Такой фильтр виден в diff скрипта сборки, который читает человек.
-- `testCensus` судит класс, а не метод. Фильтр, после которого у класса запускается хоть один тест
-  (`excludeTestsMatching '*.OrdersTest.slowCase'`, тег на одном методе), он не видит. Исходники вне компиляции он
-  сверяет только для `.java`: тест на Kotlin или Groovy, исключённый из компиляции, не виден.
-- Для `testCensus` пропущенный тест считается запущенным. Класс, все тесты которого пропущены (`@Disabled`,
-  условие, `assume*`), судят только T1–T5, по тексту. Dry run JUnit Platform
-  (`junit.platform.execution.dryRun.enabled=true` в тестовых ресурсах или системным свойством) отчитывается о
-  каждом тесте как о пропущенном, не запустив ни одного (проверено на JUnit 5.12.2). Его ключ
-  `integrityCheck` находит по тексту: P1 в `junit-platform.properties` ресурсов `main`, `test` и `acceptanceTest`,
-  B3 в скрипте сборки; в файле, которого он не читает (свой каталог ресурсов), — нет.
+- `testCensus` с 5.3.0 судит метод по записи слушателя JUnit Platform набора, по эффекту: фильтр по классу, методу,
+  тегу и движку в любом написании (T6), пропуск и прерывание (T7), `ignoreFailures` (T8). Поэтому ложный успех B1, B2 и
+  T1–T5 для `test` и `archTest` — не находка ревью (решение владельца 5.3.0, 13.1), ложный отказ — minor; ошибками
+  `integrityCheck` они остаются. Тексту остаются выключение задач вне `test` и `archTest` и фильтры их задач. Исходники
+  вне компиляции перепись сверяет только для `.java`: тест на Kotlin или Groovy, исключённый из компиляции, не виден.
+  Dry run JUnit Platform (`junit.platform.execution.dryRun.enabled=true`) отчитывается о каждом тесте как о
+  пропущенном — T7 на каждом; его ключ `integrityCheck` находит и по тексту: P1 в `junit-platform.properties` ресурсов
+  `main`, `test` и `acceptanceTest`, B3 в скрипте сборки.
 - `testCensus` не распознаёт, и потому никогда не находка:
-  - свои мета-аннотации (`@MyTest`, помеченная `@Test`);
+  - свои мета-аннотации (`@MyTest`, помеченная `@Test`), движки без правил переписи;
   - классы-наборы JUnit Platform (`@Suite`): классы, которые набор запускает, судятся под своими именами;
   - Spock, JUnit 3 `TestCase`, Cucumber в `test`;
   - тесты TestNG из суперкласса, нестатические внутренние классы под TestNG и JUnit 4;
   - методы из суперкласса вне каталогов тестовых классов (jar тестовых фикстур);
   - методы, которые JUnit не находит (private, static, `@Test` с возвращаемым значением): они не
     запускаются никогда, и об этом не сообщает никто.
-- Пока `test` UP-TO-DATE, `TEST-*.xml`, вписанный в каталог результатов вручную между прогонами, считается
-  результатом: Gradle удаляет такие файлы, только когда выполняет `test` снова. CI начинает с чистой копии.
+- Канал `build/gauntlet/census/<задача>/` пишет только слушатель набора. Скрипт сборки (файлы, которые читает
+  `integrityCheck`) или код исходных наборов задачи, который называет канал — каталог, свойства `gauntlet.census.*`,
+  класс слушателя, — находка T9. Запись в канал из кода теста или задачи сборки по пути, вычисленному без этих слов, —
+  остаточный риск: такой код виден в diff, который читает человек. CI начинает с чистой копии.
 - `testCensus`, как любую задачу гейта, скрипт сборки может перенастроить в формах, которых B4 не читает:
   B4 видит только `tasks.named`, `getByName` и `register('testCensus')`.
 - `testCensus` находит класс и там, где его не запускают нарочно, и тогда помогает строка
-  `<glob пути исходника> T6 # причина` в `config/integrity-allowlist.txt`. Такие случаи:
+  `<glob пути исходника>[:<метод>] T6 # причина` в `config/integrity-allowlist.txt` (`:<метод>` — метод файла, его
+  перегрузки и одноимённые методы `@Nested`-классов; без него — весь файл). Такие случаи:
   - тесты, которые гоняет другая задача `Test` над тем же source set (`test { exclude '**/*IT*' }` и задача
     `integrationTest`), тег-фильтр на `test`; тесты из `src/test/java`, которые компилирует другой source set
     (`integrationTest` с `srcDir 'src/test/java'`, `include '**/*IT.java'`), — T6 «not compiled for test»;
@@ -3693,10 +3708,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   - тесты фреймворка или движка, которого у задачи нет (JUnit 4 без vintage);
   - выборочный запуск плагином (Develocity predictive test selection, шардинг).
 
-  `gradle test --tests X gauntletFast` одним вызовом даёт T6 у каждого класса вне фильтра: запускайте
-  отфильтрованный `test` отдельно. `-x test`, `-x archTest`, `reports.junitXml.required = false` и один каталог
-  JUnit XML у `test` и `archTest` (`tasks.withType(Test) { reports.junitXml.outputLocation = … }`: прогон
-  `archTest` удаляет результаты `test`) — отказ: уберите их или дайте каждой задаче свой каталог.
+  `gradle test --tests X gauntletFast` одним вызовом даёт T6 у каждого метода вне фильтра: запускайте
+  отфильтрованный `test` отдельно. `-x test`, `-x archTest` и раннеры Gradle `useJUnit()` и `useTestNG()` вместо JUnit
+  Platform — отказ: уберите их. JUnit XML перепись не читает, его настройки ей безразличны.
 - Проверка «Gradle выполнил каждую задачу гейта» читает строки `> Task` в выводе Gradle и строки набора
   `skipped by the kit`. Обойти её можно только сознательно, и это видно в diff скрипта сборки: задачи-заглушки с
   именами гейтов в сборке, которая не подключает набор, напечатанные строки `> Task …` или `skipped by the kit`.
@@ -3964,11 +3978,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   экосистеме Cucumber такие JAR не встречаются.
 - JVM гейта должна быть не ниже Java, под которую компилируется проект: `archTest`, `acceptanceTest` и PIT
   загружают классы проекта на ней. Gate 17 при проекте на 21 — `UnsupportedClassVersionError` в `archTest`.
-- `PitSummary`, `DryGate`, `TestCensus` и `GherkinMutator` (файл `TEST-*.xml`) не читают отчёт с DOCTYPE — это
+- `PitSummary`, `DryGate` и `GherkinMutator` (файл `TEST-*.xml`) не читают отчёт с DOCTYPE — это
   ошибка, а не вердикт (PIT 1.22.1, PMD 7.27.0 и Gradle его не пишут). `CrapGate` читает DOCTYPE JaCoCo без внешних
   сущностей; внутренняя сущность подложенного отчёта им читается. Лимиты
   размера JAXP в JDK 24+ (каждое `&lt;` или `&quot;` в атрибуте идёт в счёт 100 000 на документ) инструменты
-  снимают: большой отчёт JaCoCo или JUnit XML на JVM гейта 25 читается (проверено на `CrapGate` и `TestCensus`).
+  снимают: большой отчёт JaCoCo на JVM гейта 25 читается (проверено на `CrapGate`).
 - Инструменты запускаются как исходники с `-Dfile.encoding=UTF-8`: Java 17 читает исходник в кодировке платформы,
   и в локали POSIX (как в облачной сессии) `GherkinMutator.java` с кириллицей не компилировался. Запуск
   `java GherkinMutator.java` вручную на Java 17 без UTF-8 локали по-прежнему падает — добавьте тот же флаг.
@@ -4677,11 +4691,33 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 
 ### Расшифровка диагностик гейтов (к правилу 2)
 - `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - step code rejects the changed value before the service` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`, строка `<n>` в исходном `.feature`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага: код шага отвергает изменённое значение до сервиса. Два типичных случая: (1) `<случай>` попадает в `switch` или `Map` по имени случая (`default -> throw new IllegalArgumentException(...)`) и выбирает готовые данные в Java; (2) шаг сам разбирает значение колонки до запроса (`URI.create`, `LocalDate.parse`) вместо передачи на границу сервиса. Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сырую строку, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt` (номер строки структуры обязателен, запись `F4` без `:<строка>` не принимается).
-- `INTEGRITY T6 <путь>  compiled but not run by test  |  <класс>` — что-то не пускает тестовый класс в прогон: фильтр в
-  скрипте сборки или в тестовых ресурсах, движок, которого нет у задачи, TestNG `enabled = false`, пропущенная задача
-  тестов (`onlyIf`, `enabled = false`).
-- `INTEGRITY T6 <путь>  not compiled for test` — исходник оставлен вне компиляции (`exclude` у source set или у задачи
-  компиляции).
+- `INTEGRITY T6 <путь>:<метод>  T6  # test: not in its test plan` — что-то не пускает тестовый метод в прогон: фильтр
+  в скрипте сборки (по классу, методу, тегу, движку) или в тестовых ресурсах, движок, которого нет у задачи, TestNG
+  `enabled = false`, пропущенная задача тестов (`onlyIf`, `enabled = false`). `0 calls` — шаблон или фабрика без единого
+  динамического теста (пустой `DynamicContainer` вызовом не считается, при повторе test-retry считаются вызовы последнего
+  раунда). Текст после `INTEGRITY T6 ` — готовая строка allowlist.
+- `INTEGRITY T6 <путь>  T6  # test: not compiled …` — исходник оставлен вне компиляции (`exclude` у source set или у
+  задачи компиляции).
+- `INTEGRITY T7 <путь>[:<метод>]  T7  # test: skipped: <причина>` (или `aborted: …`) — тест или контейнер пропущен или
+  прерван: `@Disabled`, условие (и своё `ExecutionCondition`), `assume*` в тесте или в `@BeforeAll`, Testcontainers без
+  Docker. Находка — на самый верхний такой узел, его методы T6 не получают. Законный пропуск принимают две строки
+  allowlist: T1–T5 и T7.
+- `INTEGRITY T8 <путь>[:<метод>]  T8  # test: failed in a task that passed …` — тест, класс (сбой `@AfterAll`) или
+  движок упал, а задача прошла: `ignoreFailures` в любом написании. Методы под упавшим классом T6 не получают. У узла
+  без класса (движок) путь — уникальный идентификатор с экранированными знаками glob и `:` (`\[engine\:junit-jupiter\]`):
+  строка тоже готовая.
+- `INTEGRITY T9 <путь>  T9  # build script: names the census channel …` — скрипт сборки или код тестов называет канал
+  записей переписи (`build/gauntlet/census`, свойство `gauntlet.census.*`, класс `GauntletCensusListener`): писать в
+  него может только слушатель набора.
+- Строка allowlist для находок переписи: `<glob пути исходника>[:<метод>]  T6|T7|T8|T9  # причина`. `:<метод>` принимает
+  находки метода этого файла, его перегрузок и одноимённых методов `@Nested`-классов, без него строка принимает весь
+  файл; путь — исходник конкретного тестового класса, у `@Nested` — файл внешнего. `:<цифры>` у T6–T9 ничего не
+  принимает: у находки переписи нет номера строки. В имени метода `%`, `#`, `:`, `{`, `}`, `[`, `]` и `\` записаны как
+  `%25`, `%23`, `%3A`, `%7B`, `%7D`, `%5B`, `%5D`, `%5C` (имя на Kotlin или Groovy может их содержать, а
+  `integrityCheck` читает строку целиком как glob). Строка, чей glob не разбирается, — отказ переписи с её номером.
+  `integrityCheck` читает такую строку как glob, его находкам она не отвечает.
+- `gauntlet: testCensus cannot judge test: …` — записям слушателя переписи нельзя верить: их нет (слушатель выключен,
+  `classpath` задачи без него), запись оборвана (JVM теста остановилась: `failFast`, `System.exit`), файл чужой задачи.
 - `gauntlet: :test is not part of this build` — задачу убрали из сборки (`-x`, `excludedTaskNames`).
 - `gauntlet: Gradle finished … without running …` — сборка оставила задачу гейта вне прогона
   (`gradle.startParameter.excludedTaskNames`, набор не подключён), выключила или пропустила её (`enabled = false`,
@@ -8187,6 +8223,158 @@ class ArchitectureTest {
 }
 
 ===== END FILE gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java =====
+
+===== BEGIN FILE gauntlet/census/GauntletCensusListener.java =====
+package gauntlet.census;
+
+import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.lang.management.ManagementFactory;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import org.junit.platform.engine.TestExecutionResult;
+import org.junit.platform.engine.TestSource;
+import org.junit.platform.engine.support.descriptor.ClassSource;
+import org.junit.platform.engine.support.descriptor.MethodSource;
+import org.junit.platform.launcher.TestExecutionListener;
+import org.junit.platform.launcher.TestIdentifier;
+import org.junit.platform.launcher.TestPlan;
+
+/**
+ * Records what the test task test or archTest ran, for testCensus (gauntlet/tools/TestCensus.java): the test plan
+ * and the outcome of each of its nodes. The kit puts it on the classpath of those two tasks only; the launcher finds
+ * it through ServiceLoader (META-INF/services/org.junit.platform.launcher.TestExecutionListener). Without the system
+ * property gauntlet.census.dir - the task's channel - it records nothing.
+ *
+ * <p>Each test JVM writes jvm-&lt;org.gradle.test.worker&gt;.txt, a line per record, fields separated by tabs (a
+ * backslash, a tab, a line feed and a carriage return in a field escaped as \\, \t, \n, \r):
+ * <pre>
+ *   START    task path   JUnit Platform version   worker
+ *   PLAN     kind   unique id   parent id   source       every node of the test plan, roots first
+ *   DYNAMIC  kind   unique id   parent id   source       a node registered while the plan runs
+ *   SKIPPED  unique id   reason
+ *   FINISHED unique id   SUCCESSFUL | FAILED | ABORTED   the exception, if any
+ *   END                                                 the test plan finished
+ *   BROKEN   what failed                                the listener itself failed: nothing it wrote counts
+ * </pre>
+ * The kind is T (test), C (container) or CT; the source is "M class#method(parameter types)", "C class", "O" and the
+ * source otherwise, or "-". Java 8 code built by the project's own compiler: a project's tests may run on Java 8.
+ * The listener never throws: an exception of its own would be the launcher's to report, and the census reads a
+ * listener that failed as a broken record instead.
+ */
+public final class GauntletCensusListener implements TestExecutionListener {
+    static final String DIR = "gauntlet.census.dir";
+    static final String TASK = "gauntlet.census.task";
+
+    private Writer out;
+    private Throwable broken;
+
+    @Override
+    public synchronized void testPlanExecutionStarted(TestPlan plan) {
+        String dir = System.getProperty(DIR);
+        if (dir == null || out != null) {
+            return;
+        }
+        try {
+            String worker = System.getProperty("org.gradle.test.worker");
+            if (worker == null) {
+                worker = ManagementFactory.getRuntimeMXBean().getName().replaceAll("@.*", "");
+            }
+            Path file = Paths.get(dir).resolve("jvm-" + worker + ".txt");
+            Files.createDirectories(file.getParent());
+            out = new OutputStreamWriter(Files.newOutputStream(file, StandardOpenOption.CREATE, StandardOpenOption.APPEND),
+                    StandardCharsets.UTF_8);
+            String version = TestPlan.class.getPackage().getImplementationVersion();
+            write("START", String.valueOf(System.getProperty(TASK)), version == null ? "?" : version, worker);
+            Deque<TestIdentifier> queue = new ArrayDeque<>(plan.getRoots());
+            while (!queue.isEmpty()) {
+                TestIdentifier node = queue.poll();
+                node("PLAN", node);
+                queue.addAll(plan.getChildren(node));
+            }
+        } catch (IOException | RuntimeException e) {
+            broken = e;
+        }
+    }
+
+    @Override
+    public synchronized void dynamicTestRegistered(TestIdentifier node) {
+        node("DYNAMIC", node);
+    }
+
+    @Override
+    public synchronized void executionSkipped(TestIdentifier node, String reason) {
+        write("SKIPPED", node.getUniqueId(), String.valueOf(reason));
+    }
+
+    @Override
+    public synchronized void executionFinished(TestIdentifier node, TestExecutionResult result) {
+        Throwable thrown = result.getThrowable().orElse(null);
+        write("FINISHED", node.getUniqueId(), result.getStatus().name(),
+                thrown == null ? "-" : thrown.getClass().getName() + ": " + thrown.getMessage());
+    }
+
+    @Override
+    public synchronized void testPlanExecutionFinished(TestPlan plan) {
+        if (out == null) {
+            return;
+        }
+        if (broken == null) {
+            write("END");
+        }
+        if (broken != null) {
+            write("BROKEN", String.valueOf(broken));
+        }
+        try {
+            out.close();
+        } catch (IOException e) {
+            // nothing more can be written: without the END line the census reads the record as cut off
+        }
+        out = null;
+    }
+
+    private void node(String record, TestIdentifier node) {
+        write(record, node.isContainer() ? (node.isTest() ? "CT" : "C") : "T", node.getUniqueId(),
+                node.getParentId().orElse(""), source(node.getSource().orElse(null)));
+    }
+
+    private static String source(TestSource source) {
+        if (source instanceof MethodSource) {
+            MethodSource m = (MethodSource) source;
+            return "M " + m.getClassName() + "#" + m.getMethodName() + "(" + m.getMethodParameterTypes() + ")";
+        }
+        if (source instanceof ClassSource) {
+            return "C " + ((ClassSource) source).getClassName();
+        }
+        return source == null ? "-" : "O " + source;
+    }
+
+    private void write(String... fields) {
+        if (out == null || broken != null && !"BROKEN".equals(fields[0])) {
+            return;
+        }
+        try {
+            StringBuilder line = new StringBuilder();
+            for (String field : fields) {
+                if (line.length() > 0) {
+                    line.append('\t');
+                }
+                line.append(field.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r"));
+            }
+            out.write(line.append('\n').toString());
+        } catch (IOException | RuntimeException e) {
+            broken = e;
+        }
+    }
+}
+
+===== END FILE gauntlet/census/GauntletCensusListener.java =====
 
 ===== BEGIN FILE gauntlet/config/architecture.properties =====
 # =============================================================================
@@ -13330,6 +13518,7 @@ def buildDirFile = g.buildDirFile
 def javaBin = g.javaBin
 def pathList = g.pathList
 def relativeTo = g.relativeTo
+def gauntletFile = g.gauntletFile
 
 // ------------------------------------------------------------------------------ tests
 
@@ -13355,44 +13544,88 @@ tasks.register('archTest', Test) {
     mustRunAfter 'test'
 }
 
-// What test and archTest ran, judged by their results rather than by the build script (TestCensus.java): every test
-// class compiled into a task's testClassesDirs must be in its JUnit XML results - finding T6, which only the
-// integrity allowlist accepts. B2 reads the script for filters and stays the early signal; each review round found
-// a form of filter it does not see (a variable, tasks['test'], matching { }, a closure parameter, a filter of the
-// test platform outside the script), and the census sees the effect of all of them - and of a test framework or
-// engine the task does not have (JUnit 4 tests without the vintage engine never run).
+// What test and archTest ran, judged by what the test run recorded rather than by the build script (TestCensus.java):
+// every test method compiled into a task's testClassesDirs must have an outcome of its own in the task's records -
+// finding T6, which only the integrity allowlist accepts. B2 reads the script for filters and stays the early signal;
+// each review round found a form of filter it does not see, and the census sees the effect of all of them, of a filter
+// by method or tag, and of a test framework or engine the task does not have (JUnit 4 tests without the vintage engine
+// never run). JUnit XML names a test by its display name, not by its method: the kit's JUnit Platform listener
+// (gauntlet/census/GauntletCensusListener.java) writes the test plan and every outcome into the task's channel,
+// build/gauntlet/census/<task>/, one file per test JVM. The listener is Java 8 code, compiled by the project's own
+// compiler at the project's level against its JUnit Platform - a project's tests may run on Java 8 - and joins the
+// classpath of test and archTest only, not the test source set's, which riskTest and PIT take. Both tasks keep the
+// configuration cache: what they do at execution touches no project.
 def censusTasks = ['test', 'archTest']
+def censusDir = buildDirFile('gauntlet/census')
+def censusListenerDir = new File(censusDir, 'listener')
+def censusChannel = { String name -> new File(censusDir, name) }
+def compileTests = tasks.named(sourceSets.test.compileJavaTaskName, JavaCompile)
+def censusListener = tasks.register('censusListener', JavaCompile) {
+    group = 'gauntlet'
+    description = 'Compiles the JUnit Platform listener that records what test and archTest ran, for testCensus.'
+    source = files(gauntletFile('census/GauntletCensusListener.java'))
+    // compiled as the test source set is - its compiler and release - so the JVM that runs the tests loads it,
+    // whatever the project sets on compileTestJava alone (test on an older JDK through javaLauncher)
+    javaCompiler = compileTests.flatMap { it.javaCompiler }
+    options.release = compileTests.flatMap { it.options.release }
+    // with the compile classpath of the tests: JUnit's modules declare apiguardian for compilation only, and javac
+    // reading their class files without it warns (unknown enum constant Status.STABLE) - an error under -Werror
+    classpath = configurations.testCompileClasspath + configurations.testRuntimeClasspath
+    destinationDirectory = censusListenerDir
+    options.encoding = 'UTF-8'
+    options.annotationProcessorPath = files()
+    def service = new File(censusListenerDir, 'META-INF/services/org.junit.platform.launcher.TestExecutionListener')
+    doLast {
+        service.parentFile.mkdirs()
+        service.setText('gauntlet.census.GauntletCensusListener\n', 'UTF-8')
+    }
+}
+// and its source and target levels, no lazy properties: read once the build script has set them
+afterEvaluate {
+    censusListener.configure {
+        sourceCompatibility = compileTests.get().sourceCompatibility
+        targetCompatibility = compileTests.get().targetCompatibility
+    }
+}
+censusTasks.each { String name ->
+    tasks.named(name, Test) { Test task ->
+        def channel = censusChannel(name)
+        def taskPath = task.path
+        task.classpath = task.classpath + files(censusListenerDir).builtBy(censusListener)
+        task.outputs.dir(channel).withPropertyName('censusRecords')
+        // the records of this run only: an earlier run's files would stand for tests that did not run now
+        task.doFirst { channel.deleteDir(); channel.mkdirs() }
+        // a path, not an input: the records are an output of the task, and the directory is no part of its cache key
+        task.jvmArgumentProviders.add({ ["-Dgauntlet.census.dir=${channel.absolutePath}".toString(),
+                                         "-Dgauntlet.census.task=${taskPath}".toString()] } as CommandLineArgumentProvider)
+        // the task's path is an input: two Test tasks with the same inputs in one build (alike subprojects) would share
+        // a cache entry, and one would restore the other's records
+        task.inputs.property('censusTask', taskPath)
+    }
+}
 tasks.register('testCensus', Exec) {
     group = 'gauntlet'
-    description = 'Fails when a test class that test or archTest compiled did not run (judged by their JUnit XML results).'
+    description = 'Fails when a test method that test or archTest compiled did not run (judged by what their runs recorded).'
     dependsOn censusTasks
     executable javaBin
     args sourceUtf8, "${tools}/TestCensus.java", '--project-dir', projectDir.absolutePath,
             '--allowlist', configFile('integrity-allowlist.txt').absolutePath
     doFirst {
-        // One results directory for both: a Test run deletes the TEST-*.xml it finds there, so archTest's run took
-        // test's results away (tasks.withType(Test) { reports.junitXml.outputLocation = ... } for a CI collector).
-        def xmlDirs = censusTasks.collect { tasks.getByName(it).reports.junitXml.outputLocation.get().asFile }
-        if (xmlDirs.unique(false).size() < xmlDirs.size()) {
-            throw new GradleException("gauntlet: test and archTest write their JUnit XML into one directory " +
-                    "(${xmlDirs[0]}), and each run deletes the results already there, so the census cannot tell what " +
-                    "test ran. Give each Test task a directory of its own: reports.junitXml.outputLocation = " +
-                    "layout.buildDirectory.dir(\"test-results/\${name}\").")
-        }
         censusTasks.each { name ->
             def task = tasks.getByName(name)
-            // The results on disk are this build's only when the task is part of it: with -x test, or a build script
+            // The records on disk are this build's only when the task is part of it: with -x test, or a build script
             // that takes the task out of the build (startParameter.excludedTaskNames), they are an earlier run's.
             if (!gradle.taskGraph.hasTask(task)) {
                 throw new GradleException("gauntlet: ${task.path} is not part of this build (left out with -x, or by the " +
-                        "build itself), so whether the test classes it compiled ran is unknown. Run the gauntlet with it.")
+                        "build itself), so whether the test methods it compiled ran is unknown. Run the gauntlet with it.")
             }
-            // Without the report Gradle neither writes nor deletes it: the directory keeps an earlier run's results.
-            def xml = task.reports.junitXml
-            if (!xml.required.get()) {
-                throw new GradleException("gauntlet: testCensus judges ${task.path} by its JUnit XML results, and this build " +
-                        "switches them off (reports.junitXml.required = false), so whether its test classes ran is " +
-                        "unknown. Remove that setting.")
+            // The listener is a JUnit Platform listener: JUnit 4 and TestNG run by Gradle's own runners record nothing.
+            if (!(task.options instanceof org.gradle.api.tasks.testing.junitplatform.JUnitPlatformOptions)) {
+                def runner = task.options.class.simpleName.replaceAll(/_Decorated$/, '')
+                throw new GradleException("gauntlet: testCensus judges ${task.path} by what its JUnit Platform run " +
+                        "recorded, and ${task.path} runs its tests with Gradle's own runner (${runner}: useJUnit() or " +
+                        "useTestNG()). Run them on the JUnit Platform: useJUnitPlatform() with the junit-vintage-engine " +
+                        "for JUnit 4 tests, the testng-engine (org.junit.support:testng-engine) for TestNG.")
             }
             // The classes a source set compiles are what the task must run: a build that narrows testClassesDirs
             // (testClassesDirs.asFileTree.matching { exclude ... }, files()) keeps test classes out of the run, and
@@ -13426,12 +13659,12 @@ tasks.register('testCensus', Exec) {
                     .collectMany { dir -> fileTree(dir) { include '**/*.java' }.files as List }.unique()
                     .findAll { !(it.name in ['package-info.java', 'module-info.java']) && !(it in compileInputs) }
             args '--not-compiled-file', pathList("census-${name}-not-compiled", notCompiled*.absolutePath)
-            // Executed, UP-TO-DATE or FROM-CACHE: the directory holds the results of these very inputs (a run deletes
-            // the TEST-*.xml an earlier one wrote; the filters are inputs). SKIPPED (onlyIf, enabled = false): the
-            // task ran nothing in this build, whatever an earlier run left there.
+            // Executed, UP-TO-DATE or FROM-CACHE: the channel holds the records of these very inputs (a run deletes
+            // what an earlier one wrote; the filters are inputs, the channel an output). SKIPPED (onlyIf, enabled =
+            // false): the task ran nothing in this build, whatever an earlier run left there.
             def outcome = task.state.skipped ? task.state.skipMessage : null
             if (outcome in [null, 'UP-TO-DATE', 'FROM-CACHE']) {
-                args '--results', xml.outputLocation.get().asFile.absolutePath
+                args '--records', censusChannel(name).absolutePath, '--task-path', task.path
             } else {
                 args '--not-run', outcome
             }
@@ -25355,12 +25588,12 @@ KIT_SKIP_LINE = re.compile(r"^gauntlet: (?:[^:\r\n]*:)*([^\s:]+) skipped by the 
 # ":api one:riskProbes" (a project name may hold a space), ":lib:" of an included build, ":" at the root
 TASK_PATH_LINE = re.compile(r"^> Task ((?:[^:\r\n]*:)*)([^\s:]+)(?:[ \t]+([A-Z][A-Z-]*))?[ \t]*\r?$", re.M)
 KIT_SKIP_PATH_LINE = re.compile(r"^gauntlet: ((?:[^:\r\n]*:)*)([^\s:]+) skipped by the kit - ", re.M)
-# 5.2.2 (contract 15.4): the gate tasks only the kit creates - a project that printed one of them is guarded. test,
+# 5.2.2 (contract 15.4): the tasks only the kit creates - a project that printed one of them is guarded. test,
 # archTest, acceptanceTest, pitest, jacocoTestReport and cpdReport are names a build has without the kit too
 KIT_TASKS = {"gauntletScope", "integrityCheck", "testCensus", "acceptanceCheck", "crapGate", "dryGate", "checkstyleGate",
-             "pmdGate", "riskListener", "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbeClasses",
-             "riskProbes", "gherkinMutants", "gherkinMutantsRun", "gherkinMutation", "pitSummary", "mutationGate",
-             "gauntletPitImpact", "gauntletInfo", "gauntletQuick", "gauntletFast", "gauntlet"}
+             "pmdGate", "censusListener", "riskListener", "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus",
+             "riskProbeClasses", "riskProbes", "gherkinMutants", "gherkinMutantsRun", "gherkinMutation", "pitSummary",
+             "mutationGate", "gauntletPitImpact", "gauntletInfo", "gauntletQuick", "gauntletFast", "gauntlet"}
 # Gates with no onlyIf of the kit's own and no outputs: Gradle executes them on every run. SKIPPED, NO-SOURCE,
 # UP-TO-DATE or FROM-CACHE there means the build switched them off - tasks.named('integrityCheck') { enabled = false }
 # after apply, an onlyIf of its own, an empty input that skips, outputs that are up to date - and the skipped
@@ -35498,6 +35731,7 @@ public class PitSummary {
 
 ===== BEGIN FILE gauntlet/tools/TestCensus.java =====
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
@@ -35510,55 +35744,80 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.Stream;
-import javax.xml.parsers.SAXParser;
-import javax.xml.parsers.SAXParserFactory;
-import org.xml.sax.Attributes;
-import org.xml.sax.helpers.DefaultHandler;
 
 /**
- * Test census: every test class a gate's Test task compiled must have run.
+ * Test census: every test method a gate's Test task compiled must have run.
  *
  * <p>The integrity check (B2) reads the build script for test filters, and each review round found a form it does
- * not see: a variable, {@code tasks['test']}, {@code matching { }}, a closure parameter, a filter of the JUnit
- * Platform outside the script. The census judges the effect instead. After the task ran, every test class compiled
- * into its test classes directories must appear in its JUnit XML results (a testcase, passed, failed or skipped).
- * A class that never appears is finding T6, accepted only by the human in the integrity allowlist:
- * <pre>
- *   &lt;path glob relative to the project directory&gt;  T6   # reason
- *   src/test/java/**&#47;LegacyReportIT.java          T6   # runs nightly against a real Oracle, not in the gate
- * </pre>
- * The path is the class's source file when the task's source roots hold it, else the class file.
+ * not see. The census judges the effect instead, by what the test run itself recorded: the kit's JUnit Platform
+ * listener (gauntlet/census/GauntletCensusListener.java) writes the test plan and the outcome of every node of it into
+ * the task's channel, build/gauntlet/census/&lt;task&gt;/jvm-&lt;worker&gt;.txt, one file per test JVM. Every test
+ * method compiled into the task's test classes directories must have an outcome of its own there. JUnit XML is not
+ * read: it names a test by its display name, not by its method.
  *
- * <p>What counts as a test class follows the discovery of the test frameworks (checked on Gradle 8.14.3), and
- * errs on the side of counting less: a class counted that the framework never runs would be a red no fix can
- * clear. JUnit Jupiter: a method annotated {@code @Test}, {@code @RepeatedTest}, {@code @TestFactory},
- * {@code @TestTemplate} or {@code @ParameterizedTest}, not static, private or abstract (a factory returns a value,
- * the others void), declared in the class, in a superclass or as a default method of an interface among the
- * scanned classes; the class is top-level or static nested, or an inner class marked {@code @Nested} in such a
- * class, and is not abstract or private. JUnit 4: a public void instance method annotated {@code @org.junit.Test}
- * of the class or of a scanned superclass, in a public class (the vintage engine discovers no other). TestNG: a
- * void instance method of the class itself annotated {@code @org.testng.annotations.Test}, or a public no-argument
- * one when the class carries it (Gradle's TestNG detection passes on no inherited ones), minus what
- * {@code @Ignore} takes out - TestNG reports nothing for it, and the integrity check (T3) judges it.
- * Not recognised, so never a finding: custom meta-annotations, JUnit Platform suites, Spock, JUnit 3.
+ * <p>Finding T6, accepted only by the human in the integrity allowlist (the census prints the line to copy):
+ * <ul>
+ *   <li>a test method that is not in the test plan: a filter of the task (include/exclude, filter, tags, engines),
+ *       a filter of the test platform, an engine the task does not have;</li>
+ *   <li>a test method in the plan without an outcome;</li>
+ *   <li>a template or a factory that finished without a single invocation (0 calls: its body never ran);</li>
+ *   <li>a test source the compile task leaves out (it has no class, so nothing else can miss it).</li>
+ * </ul>
+ * The path of a finding is the source file of the concrete test class (of the outer class for a nested one) when
+ * the task's source roots hold it, else the class file; the method follows a ':'.
+ *
+ * <p>The outcomes (5.3.0, contract section 5): T7 - a test or a container skipped or aborted (@Disabled, a condition of
+ * the project's own, an assumption in the test or in @BeforeAll, Testcontainers without Docker), the effect of T1-T5
+ * in any spelling; only the topmost such node is a finding, and the methods under it are no T6. T8 - a test or a
+ * container that failed (a test, a class whose @AfterAll threw, an engine that could not discover) in a task that
+ * passed: ignoreFailures in any spelling; the methods under a failed container are no T6 either. A retry runs each
+ * round in test JVMs of its own: the last record of a node, the files read in the order their workers started, is
+ * its outcome.
+ *
+ * <p>T9 (contract 7.2): a build script - the files IntegrityCheck reads - or the code of a task's source sets names the
+ * census channel (its directory, its system properties, the listener's class). Only the kit's listener writes it.
+ *
+ * <p>What counts as a test method follows the discovery of the test frameworks (checked on Gradle 8.14.3), and errs
+ * on the side of counting less: a method counted that the framework never runs would be a red no fix can clear.
+ * JUnit Jupiter: a method annotated {@code @Test}, {@code @RepeatedTest}, {@code @TestFactory}, {@code @TestTemplate}
+ * or {@code @ParameterizedTest}, not static, private or abstract (a factory returns a value, the others void),
+ * visible in the class: its own, a superclass's or a default method of an interface among the scanned classes, unless
+ * a method of a nearer class with the same signature hides it; the class is top-level or static nested, or an inner
+ * class marked {@code @Nested} in such a class, and is not abstract or private. Its record is the node with its unique
+ * id: [engine:junit-jupiter]/[class:C], [nested-class:N] for each nesting, then [method:m(T)], [test-template:m(T)]
+ * or [test-factory:m(T)], the parameter types as Class.getName() gives them, separated by ", ". A dynamic test does
+ * not prove a method: its source is whatever the test code says. JUnit 4 through the vintage engine: a public void
+ * instance method annotated {@code @org.junit.Test} of a public top-level or static nested class or of a scanned
+ * superclass. TestNG through its JUnit Platform engine: a void instance method of the class itself annotated
+ * {@code @org.testng.annotations.Test}, or a public no-argument one when the class carries it, minus what
+ * {@code @Ignore} takes out. JUnit 4 and TestNG methods are proved by a test node of their engine whose method
+ * source names the class and the method. Not recognised, so never a finding: custom meta-annotations, JUnit Platform
+ * suites, Spock, JUnit 3; a record without a test method the census expects is no finding either.
  *
  * <pre>
  * java TestCensus.java --project-dir . [--allowlist gauntlet/config/integrity-allowlist.txt]
- *     --task test --classes-file &lt;list&gt; [--sources-file &lt;list&gt;] (--results &lt;dir&gt; | --not-run &lt;outcome&gt;)
- *     [--task archTest ...]
+ *     --task test --classes-file &lt;list&gt; [--sources-file &lt;list&gt;] [--not-compiled-file &lt;list&gt;]
+ *     (--records &lt;dir&gt; --task-path &lt;:path&gt; | --not-run &lt;outcome&gt;) [--task archTest ...]
  * </pre>
  * The list files hold absolute paths, each ended by a NUL character (gauntlet.gradle writes them): the task's test
- * classes directories and the source roots of the source sets that compile into them. {@code --results} is the
- * task's JUnit XML directory; {@code --not-run} says the task ran no test in this build (SKIPPED), so nothing on
- * disk counts. Exit codes: 0 = every test class ran or is allowlisted, 1 = findings, 2 = usage or input error.
+ * classes directories, the source roots of the source sets that compile into them, the test sources the compile task
+ * left out. {@code --records} is the task's channel and {@code --task-path} the task whose records it must hold;
+ * {@code --not-run} says the task ran no test in this build (SKIPPED), so nothing on disk counts. A channel the census
+ * cannot trust - no file, a file without the end of its test plan (the test JVM stopped), another task's file, a
+ * listener that failed - makes the census red without findings. Exit codes: 0 = every test method ran or is
+ * allowlisted, 1 = findings, 2 = usage or input error.
  */
 public class TestCensus {
 
@@ -35567,6 +35826,7 @@ public class TestCensus {
     // access flags (JVMS 4.1, 4.6, 4.7.6)
     static final int PUBLIC = 0x0001;
     static final int PRIVATE = 0x0002;
+    static final int PROTECTED = 0x0004;
     static final int STATIC = 0x0008;
     static final int BRIDGE = 0x0040;
     static final int INTERFACE = 0x0200;
@@ -35585,6 +35845,17 @@ public class TestCensus {
     static final String TESTNG_IGNORE = "org/testng/annotations/Ignore";
     static final String TESTNG_ANNOTATIONS = "org/testng/annotations/";
 
+    /** The JUnit Platform engines whose test methods the census knows, by the engine id their records carry. */
+    enum Framework {
+        JUPITER("junit-jupiter"), JUNIT4("junit-vintage"), TESTNG("testng");
+
+        final String engine;
+
+        Framework(String engine) {
+            this.engine = engine;
+        }
+    }
+
     enum Nesting { TOP, MEMBER, LOCAL, ANONYMOUS }
 
     record Method(String name, String descriptor, int access, Set<String> annotations) {
@@ -35600,11 +35871,35 @@ public class TestCensus {
         boolean is(int flag) {
             return (access & flag) != 0;
         }
+
+        /** The parameter types as Class.getName() writes them (int, [I, [Ljava.lang.String;, a.Outer$Inner), ", ". */
+        String parameterTypes() {
+            List<String> types = new ArrayList<>();
+            for (int i = 1; descriptor.charAt(i) != ')'; ) {
+                int start = i;
+                while (descriptor.charAt(i) == '[') {
+                    i++;
+                }
+                i = descriptor.charAt(i) == 'L' ? descriptor.indexOf(';', i) + 1 : i + 1;
+                String type = descriptor.substring(start, i);
+                types.add(type.startsWith("[") ? type.replace('/', '.')
+                        : type.startsWith("L") ? type.substring(1, type.length() - 1).replace('/', '.')
+                        : PRIMITIVES.get(type.charAt(0)));
+            }
+            return String.join(", ", types);
+        }
     }
 
-    /** What the census reads of a class file. For a member class, {@code innerAccess} is its declared access. */
+    static final Map<Character, String> PRIMITIVES = Map.of('Z', "boolean", 'B', "byte", 'C', "char", 'S', "short",
+            'I', "int", 'J', "long", 'F', "float", 'D', "double");
+
+    /**
+     * What the census reads of a class file. For a member class, {@code innerAccess} is its declared access and
+     * {@code simpleName} its name inside the outer class.
+     */
     record ClassFile(String name, String superName, List<String> interfaces, int access, Set<String> annotations,
-                     List<Method> methods, String sourceFile, Nesting nesting, String outer, int innerAccess, Path file) {
+                     List<Method> methods, String sourceFile, Nesting nesting, String outer, int innerAccess,
+                     String simpleName, Path file) {
         boolean is(int flag) {
             return (access & flag) != 0;
         }
@@ -35624,19 +35919,84 @@ public class TestCensus {
         }
     }
 
-    record Allow(PathMatcher matcher, String ruleId) {
+    /** A test method the task must run: the concrete class that runs it, the method, the class declaring it. */
+    record Expected(ClassFile test, Method method, ClassFile declaring, Framework framework) {
+    }
+
+    /** An allowlist entry: a path glob, a rule, and for the census's rules the method it names (null: the file). */
+    record Allow(PathMatcher matcher, String ruleId, String method) {
     }
 
     static final Pattern ALLOW_RULE = Pattern.compile("[A-Z]\\d+");
-    static final Pattern ALLOW_LINE_SUFFIX = Pattern.compile("^(.+):(\\d+)$");
+    static final Set<String> CENSUS_RULES = Set.of("T6", "T7", "T8", "T9");
+    static final Pattern RECORD_FILE = Pattern.compile("jvm-(\\d+)\\.txt");
 
-    /** One Test task: its compiled classes, where their sources live, and its results (null: it ran nothing). */
-    record Task(String name, List<Path> classDirs, List<Path> sourceRoots, Path results, String notRun,
-                List<Path> notCompiled) {
+    /** One Test task: its compiled classes, where their sources live, and its channel (null: it ran nothing). */
+    record Task(String name, List<Path> classDirs, List<Path> sourceRoots, Path records, String taskPath,
+                String notRun, List<Path> notCompiled) {
     }
 
-    /** A test class that did not run, or (className null) a test source the build left out of the compilation. */
-    record Finding(String task, String path, String className) {
+    /**
+     * A finding: the allowlist line it asks for - the path, the method (null for a whole file) and the rule - and what
+     * the census saw.
+     */
+    record Finding(String task, String rule, String path, String method, String why) {
+        String line() {
+            String target = glob(path) + (method == null ? "" : ":" + encoded(method));
+            return target + "  " + rule + "  # " + task + ": " + why;
+        }
+
+        static final String ENCODED = "%#:{}[]\\";
+        static final List<String> CODES = List.of("%25", "%23", "%3A", "%7B", "%7D", "%5B", "%5D", "%5C");
+
+        /**
+         * A method name as the line carries it: a JVM name may hold '#' (Kotlin in backticks), a comment of the
+         * allowlist, ':' (Groovy in quotes), the end of the path, and { } [ ] \, which IntegrityCheck - it reads the
+         * whole "path:method" as a glob - cannot compile; all of them encoded, and '%' with them.
+         */
+        static String encoded(String method) {
+            StringBuilder name = new StringBuilder();
+            for (char c : method.toCharArray()) {
+                int code = ENCODED.indexOf(c);
+                name.append(code < 0 ? String.valueOf(c) : CODES.get(code));
+            }
+            return name.toString();
+        }
+
+        /** The method name of a line, its codes decoded in one pass. */
+        static String decoded(String method) {
+            StringBuilder name = new StringBuilder();
+            for (int i = 0; i < method.length(); i++) {
+                String next = method.substring(i, Math.min(i + 3, method.length()));
+                int code = CODES.indexOf(next);
+                if (code >= 0) {
+                    name.append(ENCODED.charAt(code));
+                    i += 2;
+                } else {
+                    name.append(method.charAt(i));
+                }
+            }
+            return name.toString();
+        }
+
+        /**
+         * The path as a glob that matches it alone: the glob's own characters and ':' (the method separator) escaped,
+         * '#' (a comment of the allowlist, which no escape stops) as '?'. A unique id has all of them.
+         */
+        static String glob(String path) {
+            StringBuilder glob = new StringBuilder();
+            for (char c : path.toCharArray()) {
+                if (c == '#') {
+                    glob.append('?');
+                    continue;
+                }
+                if ("\\*?[]{}:".indexOf(c) >= 0) {
+                    glob.append('\\');
+                }
+                glob.append(c);
+            }
+            return glob.toString();
+        }
     }
 
     public static void main(String[] args) {
@@ -35647,157 +36007,702 @@ public class TestCensus {
         return new PrintStream(new FileOutputStream(fd), true, StandardCharsets.UTF_8);
     }
 
+    static final Set<String> OUTCOME_FINDINGS = Set.of("SKIPPED", "ABORTED", "FAILED");
+    static final Set<String> NOT_RUN = Set.of("SKIPPED", "ABORTED");
+
+    static final List<String> TASK_OPTIONS = List.of("--classes-file", "--sources-file", "--records", "--task-path",
+            "--not-run", "--not-compiled-file");
+
     static int run(String[] args, PrintStream out, PrintStream err) {
         Path projectDir = Path.of(".");
         Path allowlist = null;
         List<Task> tasks = new ArrayList<>();
         try {
-            String name = null;
-            List<Path> classDirs = null;
-            List<Path> sourceRoots = List.of();
-            Path results = null;
-            String notRun = null;
-            List<Path> notCompiled = List.of();
+            Map<String, String> task = null;
             for (int i = 0; i < args.length; i += 2) {
                 if (i + 1 >= args.length) {
                     throw new IllegalArgumentException(args[i] + " needs a value");
                 }
                 String value = args[i + 1];
+                if (TASK_OPTIONS.contains(args[i])) {
+                    if (task == null) {
+                        throw new IllegalArgumentException(args[i] + " before any --task");
+                    }
+                    task.put(args[i], value);
+                    continue;
+                }
                 switch (args[i]) {
                     case "--project-dir" -> projectDir = Path.of(value);
                     case "--allowlist" -> allowlist = Path.of(value);
                     case "--task" -> {
-                        if (name != null) {
-                            tasks.add(task(name, classDirs, sourceRoots, results, notRun, notCompiled));
+                        if (task != null) {
+                            tasks.add(task(task));
                         }
-                        name = value;
-                        classDirs = null;
-                        sourceRoots = List.of();
-                        results = null;
-                        notRun = null;
-                        notCompiled = List.of();
+                        task = new HashMap<>(Map.of("--task", value));
                     }
-                    case "--classes-file" -> classDirs = paths(value);
-                    case "--sources-file" -> sourceRoots = paths(value);
-                    case "--results" -> results = Path.of(value);
-                    case "--not-run" -> notRun = value;
-                    case "--not-compiled-file" -> notCompiled = paths(value);
                     default -> throw new IllegalArgumentException("unknown option " + args[i]);
                 }
-                if (name == null && List.of("--classes-file", "--sources-file", "--results", "--not-run",
-                        "--not-compiled-file").contains(args[i])) {
-                    throw new IllegalArgumentException(args[i] + " before any --task");
-                }
             }
-            if (name == null) {
+            if (task == null) {
                 throw new IllegalArgumentException("no --task");
             }
-            tasks.add(task(name, classDirs, sourceRoots, results, notRun, notCompiled));
+            tasks.add(task(task));
         } catch (RuntimeException e) {
             err.println("TestCensus: " + e.getMessage());
             err.println("usage: java TestCensus.java --project-dir <dir> [--allowlist <file>] --task <name> --classes-file "
-                    + "<list> [--sources-file <list>] [--not-compiled-file <list>] (--results <dir> | --not-run <outcome>) "
-                    + "[--task ...]");
+                    + "<list> [--sources-file <list>] [--not-compiled-file <list>] (--records <dir> --task-path <path> | "
+                    + "--not-run <outcome>) [--task ...]");
             return 2;
         }
         projectDir = projectDir.toAbsolutePath().normalize();
         try {
             List<Allow> allows = readAllowlist(allowlist);
             List<Finding> findings = new ArrayList<>();
-            int allowed = 0;
+            List<String> problems = new ArrayList<>();
+            int[] allowed = {0};
             List<String> counts = new ArrayList<>();
             for (Task task : tasks) {
                 Map<String, ClassFile> classes = readClasses(task.classDirs(), err);
-                List<ClassFile> tests = testClasses(classes);
-                Set<String> ran = task.results() == null ? Set.of() : ranClasses(task.results());
-                if (task.results() == null && !tests.isEmpty()) {
-                    out.println("Test census: " + task.name() + " was " + task.notRun() + " in this build, so none of its "
-                            + tests.size() + " test class(es) ran");
-                }
+                List<Expected> expected = expected(classes);
                 Sources sources = new Sources(task.sourceRoots());
-                int missing = 0;
-                for (ClassFile test : tests) {
-                    if (ran.contains(test.binaryName())) {
-                        continue;
+                List<Finding> found = new ArrayList<>();
+                int ran = 0;
+                if (task.records() == null) {
+                    if (!expected.isEmpty()) {
+                        out.println("Test census: " + task.name() + " was " + task.notRun() + " in this build, so none of its "
+                                + expected.size() + " test method(s) ran");
                     }
-                    missing++;
-                    Finding finding = new Finding(task.name(), sources.path(test, projectDir), test.binaryName());
-                    if (allowed(finding, allows)) {
-                        allowed++;
-                    } else {
-                        findings.add(finding);
+                    for (Expected e : expected) {
+                        found.add(finding(task, RULE, e, sources, projectDir, task.name() + " was " + task.notRun()
+                                + " in this build"));
+                    }
+                } else {
+                    Channel channel = Channel.read(task.records(), task.taskPath());
+                    if (channel.files == 0 && !expected.isEmpty()) {
+                        channel.problems.add("the census listener wrote nothing for " + task.taskPath() + " - no test JVM ran "
+                                + "a test plan with it: every test class filtered out, or the listener switched off "
+                                + "(junit.platform.execution.listeners.deactivate), or the task does not run on the JUnit "
+                                + "Platform");
+                    }
+                    channel.problems.forEach(p -> problems.add(task.name() + ": " + p));
+                    for (Expected e : expected) {
+                        String why = judge(e, classes, channel);
+                        if (why == null) {
+                            ran++;
+                        } else if (!why.equals(COVERED) && channel.problems.isEmpty()) {  // records it cannot trust
+                            found.add(finding(task, RULE, e, sources, projectDir, why));   // name no method
+                        }
+                    }
+                    if (channel.problems.isEmpty()) {
+                        found.addAll(outcomes(task, channel, classes, sources, projectDir));
                     }
                 }
-                counts.add(task.name() + " " + (tests.size() - missing) + "/" + tests.size());
+                Set<String> owners = new HashSet<>();
+                expected.forEach(e -> owners.add(e.test().name()));
+                counts.add(task.name() + " " + ran + "/" + expected.size() + " in " + owners.size()
+                        + (owners.size() == 1 ? " class" : " classes"));
                 // a test source on disk that the compile task leaves out (a source-set or a compile-task exclude): it
                 // has no class, so nothing above can miss it, and nothing at all would run it
                 for (Path source : task.notCompiled()) {
-                    Finding finding = new Finding(task.name(), relative(projectDir, source.toAbsolutePath().normalize()), null);
-                    if (allowed(finding, allows)) {
-                        allowed++;
+                    found.add(new Finding(task.name(), RULE, relative(projectDir, source.toAbsolutePath().normalize()), null,
+                            "not compiled - the build leaves this test source out of the compilation"));
+                }
+                found.forEach(f -> {
+                    if (allowed(f, allows)) {
+                        allowed[0]++;
                     } else {
-                        findings.add(finding);
+                        findings.add(f);
                     }
+                });
+            }
+            for (Finding f : channelNamed(projectDir, tasks)) {
+                if (allowed(f, allows)) {
+                    allowed[0]++;
+                } else {
+                    findings.add(f);
                 }
             }
-            return print(findings, allowed, counts, out);
+            return print(findings, problems, allowed[0], counts, out);
         } catch (IOException | UncheckedIOException e) {
             err.println("TestCensus: " + e.getMessage());
             return 2;
         }
     }
 
-    static Task task(String name, List<Path> classDirs, List<Path> sourceRoots, Path results, String notRun,
-                     List<Path> notCompiled) {
-        if (classDirs == null) {
+    static Task task(Map<String, String> o) {
+        String name = o.get("--task");
+        if (!o.containsKey("--classes-file")) {
             throw new IllegalArgumentException("--task " + name + " has no --classes-file");
         }
-        if ((results == null) == (notRun == null)) {
-            throw new IllegalArgumentException("--task " + name + " needs one of --results and --not-run");
+        if (o.containsKey("--records") == o.containsKey("--not-run")) {
+            throw new IllegalArgumentException("--task " + name + " needs one of --records and --not-run");
         }
-        return new Task(name, classDirs, sourceRoots, results, notRun, notCompiled);
+        if (o.containsKey("--records") != o.containsKey("--task-path")) {
+            throw new IllegalArgumentException("--task " + name + ": --records goes with --task-path");
+        }
+        return new Task(name, paths(o.get("--classes-file")),
+                o.containsKey("--sources-file") ? paths(o.get("--sources-file")) : List.of(),
+                o.containsKey("--records") ? Path.of(o.get("--records")) : null, o.get("--task-path"), o.get("--not-run"),
+                o.containsKey("--not-compiled-file") ? paths(o.get("--not-compiled-file")) : List.of());
     }
 
-    static int print(List<Finding> findings, int allowed, List<String> counts, PrintStream out) {
-        findings.sort((a, b) -> (a.task() + '\0' + a.path() + '\0' + a.className())
-                .compareTo(b.task() + '\0' + b.path() + '\0' + b.className()));
-        long notCompiled = findings.stream().filter(f -> f.className() == null).count();
+    static Finding finding(Task task, String rule, Expected e, Sources sources, Path projectDir, String why)
+            throws IOException {
+        return new Finding(task.name(), rule, sources.path(e.test(), projectDir), e.method().name(), why);
+    }
+
+    static int print(List<Finding> findings, List<String> problems, int allowed, List<String> counts, PrintStream out) {
+        List<String> lines = new ArrayList<>();
+        Map<String, Integer> byRule = new TreeMap<>();
         for (Finding f : findings) {
-            out.println(f.className() == null
-                    ? "INTEGRITY " + RULE + " " + f.path() + "  not compiled for " + f.task()
-                            + "  |  the build leaves this test source out of the compilation"
-                    : "INTEGRITY " + RULE + " " + f.path() + "  compiled but not run by " + f.task() + "  |  " + f.className());
+            String line = "INTEGRITY " + f.rule() + " " + f.line();
+            if (!lines.contains(line)) {
+                lines.add(line);
+            }
+            byRule.merge(f.rule(), 1, Integer::sum);
         }
-        String ran = "test classes run (ran/compiled): " + String.join(", ", counts)
+        lines.sort(null);
+        lines.forEach(out::println);
+        problems.forEach(p -> out.println("gauntlet: testCensus cannot judge " + p));
+        String ran = "test methods run (ran/compiled): " + String.join(", ", counts)
                 + (allowed > 0 ? " (" + allowed + " allowlisted)" : "");
-        if (findings.isEmpty()) {
+        if (findings.isEmpty() && problems.isEmpty()) {
             out.println("Test census: OK - " + ran);
             return 0;
         }
-        out.println("Test census: FAILED - " + (findings.size() - notCompiled) + " test class(es) compiled but not run"
-                + (notCompiled > 0 ? ", " + notCompiled + " test source(s) not compiled" : "") + "; " + ran + ".");
-        out.println("  Something keeps them out of the run: a filter of the Test task (include/exclude, filter, tags,");
-        out.println("  engines), a test framework or engine the task does not have, a filter of the test platform, an");
-        out.println("  exclude of the test source set or its compile task.");
-        out.println("  Fix the cause. Only the human can accept a finding, in gauntlet/config/integrity-allowlist.txt "
-                + "(path-glob " + RULE + ").");
+        List<String> summary = new ArrayList<>();
+        byRule.forEach((rule, n) -> summary.add(n + " " + rule));
+        if (!problems.isEmpty()) {
+            summary.add(problems.size() + " task record(s) the census cannot trust");
+        }
+        out.println("Test census: FAILED - " + String.join(", ", summary) + "; " + ran + ".");
+        if (byRule.containsKey("T6")) {
+            out.println("  T6: a test method compiled for the task did not run - a filter of the Test task (include/exclude,");
+            out.println("  filter, tags, engines), a filter of the test platform, an engine the task does not have, a");
+            out.println("  template or factory without invocations, an exclude of the test source set or its compile task.");
+        }
+        if (byRule.containsKey("T7")) {
+            out.println("  T7: a test or a container was skipped or aborted - @Disabled, a condition, an assumption, tests");
+            out.println("  that need Docker without it. A skipped test checks nothing.");
+        }
+        if (byRule.containsKey("T8")) {
+            out.println("  T8: a test or a container failed, and the task passed all the same: ignoreFailures in some");
+            out.println("  spelling. A failed test the build ignores checks nothing.");
+        }
+        if (byRule.containsKey("T9")) {
+            out.println("  T9: a build script or the test code names the census channel, which only the kit's listener");
+            out.println("  writes: a record written by anything else would prove a test that never ran.");
+        }
+        if (!findings.isEmpty()) {
+            out.println("  Fix the cause. Only the human can accept a finding: the text after 'INTEGRITY <rule> ' is the line");
+            out.println("  for gauntlet/config/integrity-allowlist.txt.");
+        }
         return 1;
+    }
+
+    // ------------------------------------------------------------------------------ what ran
+
+    /** What judge returns for a method that did not run because a node of the plan was skipped, aborted or failed. */
+    static final String COVERED = "";
+
+    /**
+     * Why the expected method did not run (finding T6), COVERED when the outcome of a node - its own or one above it -
+     * says why (finding T7 or T8 there), or null when it ran.
+     */
+    static String judge(Expected e, Map<String, ClassFile> classes, Channel channel) {
+        List<Node> nodes = new ArrayList<>();
+        if (e.framework() == Framework.JUPITER) {
+            String key = jupiterClass(e.test(), classes) + "#";
+            String method = e.method().name() + "(" + e.method().parameterTypes() + ")";
+            // JUnit 6 names a package-private method of a superclass in another package with the class declaring it,
+            // <class>#<name>(<types>), next to a subclass method of the same signature (MethodSegmentResolver); JUnit 5
+            // names it <name>(<types>) - probed on 5.12.2, 5.13.4, 6.0.3, 6.1.3. A version the listener could not
+            // read takes either form.
+            int major = channel.platformMajor();
+            boolean crossPackage = !e.method().is(PUBLIC | PROTECTED | PRIVATE)
+                    && !e.declaring().packageName().equals(e.test().packageName());
+            if (!crossPackage || major < 6) {
+                nodes.addAll(channel.jupiterNodes(key + method));
+            }
+            if (crossPackage && (major < 0 || major >= 6)) {
+                nodes.addAll(channel.jupiterNodes(key + e.declaring().binaryName() + "#" + method));
+            }
+        } else {
+            // testng-engine writes a test's parameter types into its MethodSource, as Jupiter's segment has them: an
+            // overload is proved by its own record; a JUnit 4 test has no parameters
+            String method = e.test().binaryName() + "#" + e.method().name();
+            nodes.addAll(channel.bySource(e.framework().engine, e.framework() == Framework.TESTNG
+                    ? method + "(" + e.method().parameterTypes() + ")" : method));
+        }
+        if (nodes.isEmpty()) {
+            // a class template plans its methods - and its @Nested classes - per invocation, and JUnit 4's runner of a
+            // class under @Ignore plans none: a skipped, aborted or failed class, or an enclosing one, plans no method,
+            // and its own T7 or T8 is the one finding
+            List<Node> classNodes = new ArrayList<>();
+            if (e.framework() == Framework.JUPITER) {
+                for (ClassFile k = e.test(); k != null;
+                        k = k.nesting() == Nesting.MEMBER && !k.declared(STATIC) ? classes.get(k.outer()) : null) {
+                    classNodes.addAll(channel.jupiterClasses.getOrDefault(jupiterClass(k, classes), List.of()));
+                }
+            } else {
+                classNodes.addAll(channel.classSources.getOrDefault(e.framework().engine + "|" + e.test().binaryName(),
+                        List.of()));
+            }
+            // only while no instance ran: an instance - a class, a nested class, an invocation of a template, a
+            // runner, not the template itself - that ran without planning the method left it out (contract 19.3)
+            boolean finding = false;
+            for (Node c : classNodes) {
+                boolean failed = OUTCOME_FINDINGS.contains(String.valueOf(c.outcome))
+                        || channel.above(c, OUTCOME_FINDINGS) != null;
+                List<String[]> segments = segments(c.id);
+                String type = segments.isEmpty() ? "" : segments.get(segments.size() - 1)[0];
+                if (!failed && "SUCCESSFUL".equals(c.outcome) && !type.endsWith("class-template")) {
+                    return "not in its test plan";
+                }
+                finding |= failed;
+            }
+            return finding ? COVERED : "not in its test plan";
+        }
+        String why = "in its test plan, without an outcome";
+        for (Node node : nodes) {
+            if (node.ran() && !(node.isContainer() && node.calls == 0 && "SUCCESSFUL".equals(node.outcome))) {
+                return null;
+            }
+            if (node.ran()) {
+                why = "0 calls - the template or factory finished without a single invocation";
+            } else if (why.startsWith("in its") && (node.outcome != null || channel.above(node, OUTCOME_FINDINGS) != null)) {
+                // skipped, aborted, or a class or an outer node skipped, aborted or failed before it: one finding, T7
+                // or T8, on the topmost such node (contract 4.5)
+                why = COVERED;
+            }
+        }
+        return why;
+    }
+
+    /**
+     * T7 and T8 (contract section 5): a node skipped or aborted - @Disabled, a condition of the project's own, an
+     * assumption in the test or in @BeforeAll, Testcontainers without Docker - the topmost such node only; a node that
+     * failed (a test, a class whose @AfterAll threw, an engine that could not discover) in a task that passed:
+     * ignoreFailures in whatever spelling. testCensus runs only after test and archTest passed.
+     */
+    static List<Finding> outcomes(Task task, Channel channel, Map<String, ClassFile> classes, Sources sources,
+                                  Path projectDir) throws IOException {
+        List<Finding> found = new ArrayList<>();
+        for (Node node : channel.nodes.values()) {
+            String rule = node.rule();
+            if (rule == null || rule.equals("T7") && channel.above(node, NOT_RUN) != null) {
+                continue;
+            }
+            String detail = node.detail == null ? "" : node.detail.replaceAll("\\s+", " ").trim();
+            detail = detail.length() > 160 ? detail.substring(0, 157) + "..." : detail;
+            String why = (node.outcome.equals("SKIPPED") ? "skipped: " : node.outcome.equals("ABORTED") ? "aborted: "
+                    : "failed in a task that passed (ignoreFailures?): ") + detail;
+            String[] where = where(node, channel, classes, sources, projectDir);
+            found.add(new Finding(task.name(), rule, where[0], where[1], why));
+        }
+        return found;
+    }
+
+    /**
+     * Where a node comes from, as {path, method or null}: for Jupiter by its unique id - the class, its @Nested classes,
+     * the method above any invocation or dynamic test - whatever source the test code gave it; for other engines by
+     * the source of the node or the nearest one above it; the unique id itself when nothing names a class.
+     */
+    static String[] where(Node node, Channel channel, Map<String, ClassFile> classes, Sources sources, Path projectDir)
+            throws IOException {
+        String className = null;
+        String method = null;
+        List<String[]> jupiter = jupiterSegments(segments(node.id));
+        if (jupiter != null) {
+            for (int i = 0; i < jupiter.size() && method == null; i++) {
+                String type = jupiter.get(i)[0];
+                String value = jupiter.get(i)[1];
+                if (type.equals("class")) {
+                    // the path of a @Nested class's node is the source of the concrete outer class (contract section 6):
+                    // an inherited one has no class file of the outer's name
+                    className = value;
+                } else if (Set.of("method", "test-template", "test-factory").contains(type)) {
+                    method = value.substring(0, Math.max(0, value.lastIndexOf('(')));
+                    // JUnit 6: <declaring class>#<name> - a prefix only when it names a scanned class, since a Kotlin
+                    // name may hold '#' itself
+                    int hash = method.indexOf('#');
+                    if (hash > 0 && classes.containsKey(method.substring(0, hash).replace('.', '/'))) {
+                        method = method.substring(hash + 1);
+                    }
+                }
+            }
+        } else {
+            Set<String> seen = new HashSet<>();
+            for (Node n = node; n != null && className == null && seen.add(n.id); n = channel.nodes.get(n.parent)) {
+                if (n.source.startsWith("M ") || n.source.startsWith("C ")) {
+                    String source = n.source.substring(2);
+                    int hash = source.indexOf('#');
+                    className = hash < 0 ? source : source.substring(0, hash);
+                    method = hash < 0 ? null : source.substring(hash + 1, Math.max(hash + 1, source.lastIndexOf('(')));
+                }
+            }
+        }
+        if (className == null) {
+            return new String[] {node.id, null};
+        }
+        ClassFile c = classes.get(className.replace('.', '/'));
+        return new String[] {c == null ? className : sources.path(c, projectDir), method};
+    }
+
+    /**
+     * The class part of a Jupiter method's unique id: the class Gradle hands the engine, then each @Nested class by its
+     * simple name ("a.OuterTest/Inner/Deeper").
+     */
+    static String jupiterClass(ClassFile c, Map<String, ClassFile> classes) {
+        ClassFile outer = c.nesting() == Nesting.MEMBER && !c.declared(STATIC) ? classes.get(c.outer()) : null;
+        return outer == null ? c.binaryName() : jupiterClass(outer, classes) + "/" + c.simpleName();
+    }
+
+    /** A node of the test plan, as the listener wrote it, with the last outcome the channel holds for it. */
+    static final class Node {
+        final String id;
+        final String parent;
+        final String kind;
+        final String source;
+        final String engine;
+        final String jupiter;
+        final String jupiterClass;
+        String outcome;
+        String detail;
+        int calls;
+        boolean dynamic;
+
+        Node(String id, String parent, String kind, String source) {
+            this.id = id;
+            this.parent = parent;
+            this.kind = kind;
+            this.source = source;
+            List<String[]> segments = segments(id);
+            // the innermost engine: a JUnit Platform @Suite runs vintage and TestNG under its own,
+            // [engine:junit-platform-suite]/[suite:…]/[engine:junit-vintage]/…
+            String innermost = "";
+            for (String[] segment : segments) {
+                if (segment[0].equals("engine")) {
+                    innermost = segment[1];
+                }
+            }
+            this.engine = innermost;
+            this.jupiter = jupiterKey(segments);
+            this.jupiterClass = jupiterClassKey(jupiterSegments(segments));
+        }
+
+        boolean isContainer() {
+            return kind.startsWith("C");
+        }
+
+        boolean isTest() {
+            return kind.contains("T");
+        }
+
+        /** It ran - passed or failed - rather than being skipped or aborted. */
+        boolean ran() {
+            return "SUCCESSFUL".equals(outcome) || "FAILED".equals(outcome);
+        }
+
+        /** T7 for a node skipped or aborted, T8 for one that failed, null otherwise. */
+        String rule() {
+            return outcome == null || outcome.equals("SUCCESSFUL") ? null : outcome.equals("FAILED") ? "T8" : "T7";
+        }
+    }
+
+    /**
+     * The records of one task: every node of the test plans of its test JVMs (a retry round plans again what it
+     * repeats) and the last outcome of each, the files read in the order their workers started - a number Gradle
+     * counts up within a build.
+     */
+    static final class Channel {
+        final Map<String, Node> nodes = new LinkedHashMap<>();
+        final Map<String, List<Node>> jupiter = new HashMap<>();
+        final Map<String, List<Node>> jupiterClasses = new HashMap<>();
+        final Map<String, List<Node>> classSources = new HashMap<>();
+        final Map<String, List<Node>> sources = new HashMap<>();
+        final List<String> problems = new ArrayList<>();
+        int files;
+        String platform;
+
+        /** The major version of JUnit Platform the listener ran on (1 for JUnit 5), or -1 when it could not read it. */
+        int platformMajor() {
+            String major = platform == null ? "" : platform.replaceAll("\\..*$", "");
+            return major.matches("\\d{1,4}") ? Integer.parseInt(major) : -1;
+        }
+
+        static Channel read(Path dir, String taskPath) throws IOException {
+            Channel channel = new Channel();
+            Map<Long, Path> files = new TreeMap<>();
+            if (Files.isDirectory(dir)) {
+                try (Stream<Path> s = Files.list(dir)) {
+                    s.forEach(p -> {
+                        Matcher m = RECORD_FILE.matcher(p.getFileName().toString());
+                        if (m.matches() && Files.isRegularFile(p)) {
+                            files.put(Long.parseLong(m.group(1)), p);
+                        }
+                    });
+                }
+            }
+            for (Path file : files.values()) {
+                channel.files++;
+                channel.readFile(file, taskPath);
+            }
+            return channel;
+        }
+
+        void readFile(Path file, String taskPath) throws IOException {
+            String name = file.getFileName().toString();
+            boolean open = false;
+            int plans = 0;
+            for (String line : Files.readString(file, StandardCharsets.UTF_8).split("\n", -1)) {
+                if (line.isEmpty()) {
+                    continue;
+                }
+                String[] f = fields(line);
+                switch (f[0]) {
+                    case "START" -> {
+                        if (f.length < 2 || !f[1].equals(taskPath)) {
+                            problems.add(name + " holds the records of " + (f.length < 2 ? "no task" : f[1]) + ", not of "
+                                    + taskPath);
+                            return;
+                        }
+                        open = true;
+                        plans++;
+                        if (platform == null && f.length > 2) {
+                            platform = f[2];
+                        }
+                    }
+                    case "END" -> open = false;
+                    case "BROKEN" -> {
+                        problems.add("the census listener failed in " + name + ": " + (f.length > 1 ? f[1] : "?"));
+                        return;
+                    }
+                    case "PLAN", "DYNAMIC" -> {
+                        if (f.length >= 5) {
+                            add(new Node(f[2], f[3], f[1], f[4]), f[0].equals("DYNAMIC"));
+                        }
+                    }
+                    case "FINISHED", "SKIPPED" -> {
+                        Node node = nodes.get(f.length > 1 ? f[1] : "");
+                        if (node != null) {
+                            node.outcome = f[0].equals("SKIPPED") ? "SKIPPED" : f.length > 2 ? f[2] : "?";
+                            node.detail = f.length > (f[0].equals("SKIPPED") ? 2 : 3) ? f[f[0].equals("SKIPPED") ? 2 : 3] : "";
+                        }
+                    }
+                    default -> {
+                        // a line of a later listener: not needed
+                    }
+                }
+            }
+            if (open || plans == 0) {
+                problems.add(name + " ends before its test plan finished: the test JVM stopped (failFast, System.exit, "
+                        + "a crash, a timeout), so what ran after that is unknown");
+            }
+        }
+
+        /**
+         * A node of a plan. One planned again - a later round of test-retry - counts its invocations anew: the last
+         * round's outcome counts, and so do its calls. A dynamic test is a call of each dynamic container above it and
+         * of the template or factory that made them; a dynamic container is none (an empty one runs no test).
+         */
+        void add(Node node, boolean dynamic) {
+            Node known = nodes.get(node.id);
+            if (known != null) {
+                known.calls = 0;
+            } else {
+                node.dynamic = dynamic;
+                nodes.put(node.id, node);
+                index(node);
+            }
+            if (dynamic && node.isTest()) {
+                Set<String> seen = new HashSet<>();
+                for (Node up = nodes.get(node.parent); up != null && seen.add(up.id); up = nodes.get(up.parent)) {
+                    up.calls++;
+                    if (!up.dynamic) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        void index(Node node) {
+            if (node.jupiter != null) {
+                jupiter.computeIfAbsent(node.jupiter, k -> new ArrayList<>()).add(node);
+            }
+            if (node.jupiterClass != null) {
+                jupiterClasses.computeIfAbsent(node.jupiterClass, k -> new ArrayList<>()).add(node);
+            }
+            // any kind: vintage writes a runner without child descriptions as a test (Description.isTest())
+            if (node.source.startsWith("C ")) {
+                classSources.computeIfAbsent(node.engine + "|" + node.source.substring(2), k -> new ArrayList<>()).add(node);
+            }
+            if (node.isTest() && node.source.startsWith("M ")) {
+                String method = node.source.substring(2);
+                int paren = method.lastIndexOf('(');
+                sources.computeIfAbsent(node.engine + "|" + (paren < 0 ? method : method.substring(0, paren)),
+                        k -> new ArrayList<>()).add(node);
+                if (paren >= 0) {
+                    sources.computeIfAbsent(node.engine + "|" + method, k -> new ArrayList<>()).add(node);
+                }
+            }
+        }
+
+        List<Node> jupiterNodes(String key) {
+            return jupiter.getOrDefault(key, List.of());
+        }
+
+        List<Node> bySource(String engine, String method) {
+            return sources.getOrDefault(engine + "|" + method, List.of());
+        }
+
+        /** The nearest node above this one whose outcome is one of these, or null. */
+        Node above(Node node, Set<String> outcomes) {
+            Set<String> seen = new HashSet<>();
+            for (Node n = nodes.get(node.parent); n != null && seen.add(n.id); n = nodes.get(n.parent)) {
+                if (n.outcome != null && outcomes.contains(n.outcome)) {
+                    return n;
+                }
+            }
+            return null;
+        }
+    }
+
+    /** The fields of one record line: tab-separated, with \\, \t, \n and \r escaped by the listener. */
+    static String[] fields(String line) {
+        String[] f = line.split("\t", -1);
+        for (int i = 0; i < f.length; i++) {
+            if (f[i].indexOf('\\') >= 0) {
+                StringBuilder b = new StringBuilder();
+                for (int j = 0; j < f[i].length(); j++) {
+                    char c = f[i].charAt(j);
+                    if (c == '\\' && j + 1 < f[i].length()) {
+                        char n = f[i].charAt(++j);
+                        b.append(n == 't' ? '\t' : n == 'n' ? '\n' : n == 'r' ? '\r' : n);
+                    } else {
+                        b.append(c);
+                    }
+                }
+                f[i] = b.toString();
+            }
+        }
+        return f;
+    }
+
+    /**
+     * The segments of a JUnit Platform unique id, [type:value]/[type:value], each as {type, value}; '%', '+', '[',
+     * ':', ']' and '/' of a value come percent-encoded. Empty when the id has another form.
+     */
+    static List<String[]> segments(String id) {
+        List<String[]> segments = new ArrayList<>();
+        int i = 0;
+        while (i < id.length()) {
+            int colon = id.indexOf(':', i);
+            int close = id.indexOf(']', i);
+            if (id.charAt(i) != '[' || colon < 0 || close < colon) {
+                return List.of();
+            }
+            segments.add(new String[] {decode(id.substring(i + 1, colon)), decode(id.substring(colon + 1, close))});
+            i = close + 1;
+            if (i < id.length() && id.charAt(i++) != '/') {
+                return List.of();
+            }
+        }
+        return segments;
+    }
+
+    static String decode(String value) {
+        if (value.indexOf('%') < 0) {
+            return value;
+        }
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '%' && i + 2 < value.length() && Character.digit(value.charAt(i + 1), 16) >= 0
+                    && Character.digit(value.charAt(i + 2), 16) >= 0) {
+                bytes.write(Integer.parseInt(value.substring(i + 1, i + 3), 16));
+                i += 2;
+            } else {
+                bytes.writeBytes(String.valueOf(c).getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        return bytes.toString(StandardCharsets.UTF_8);
+    }
+
+    /**
+     * The segments of a unique id from the last junit-jupiter engine segment on (a suite runs the engine under its own),
+     * a class template read as its class: Jupiter 5.13+ runs a @ParameterizedClass or @ClassTemplate class as
+     * [class-template:C] or [nested-class-template:N] and its methods once per [class-template-invocation:#n] under it.
+     * Null outside the Jupiter engine.
+     */
+    static List<String[]> jupiterSegments(List<String[]> segments) {
+        int start = -1;
+        for (int i = 0; i < segments.size(); i++) {
+            if (segments.get(i)[0].equals("engine") && segments.get(i)[1].equals("junit-jupiter")) {
+                start = i + 1;
+            }
+        }
+        if (start < 0) {
+            return null;
+        }
+        List<String[]> jupiter = new ArrayList<>();
+        for (String[] segment : segments.subList(start, segments.size())) {
+            switch (segment[0]) {
+                case "class-template" -> jupiter.add(new String[] {"class", segment[1]});
+                case "nested-class-template" -> jupiter.add(new String[] {"nested-class", segment[1]});
+                case "class-template-invocation" -> {
+                    // one run of the class's methods: the method counts whichever run ran it
+                }
+                default -> jupiter.add(segment);
+            }
+        }
+        return jupiter;
+    }
+
+    /** "a.OuterTest/Inner" for the Jupiter segments of a class and its @Nested classes, or null for other segments. */
+    static String jupiterClassKey(List<String[]> jupiter) {
+        if (jupiter == null || jupiter.isEmpty() || !jupiter.get(0)[0].equals("class")) {
+            return null;
+        }
+        StringBuilder key = new StringBuilder(jupiter.get(0)[1]);
+        for (String[] segment : jupiter.subList(1, jupiter.size())) {
+            if (!segment[0].equals("nested-class")) {
+                return null;
+            }
+            key.append('/').append(segment[1]);
+        }
+        return key.toString();
+    }
+
+    /**
+     * "a.OuterTest/Inner#m(int)" for a Jupiter node of a test method - a class, its @Nested classes and the method - or
+     * null for any other node.
+     */
+    static String jupiterKey(List<String[]> segments) {
+        List<String[]> jupiter = jupiterSegments(segments);
+        if (jupiter == null || jupiter.size() < 2
+                || !Set.of("method", "test-template", "test-factory").contains(jupiter.get(jupiter.size() - 1)[0])) {
+            return null;
+        }
+        String classKey = jupiterClassKey(jupiter.subList(0, jupiter.size() - 1));
+        return classKey == null ? null : classKey + "#" + jupiter.get(jupiter.size() - 1)[1];
     }
 
     // ------------------------------------------------------------------------------ what JUnit and TestNG run
 
-    static List<ClassFile> testClasses(Map<String, ClassFile> classes) {
+    /** The test methods of the scanned classes, class by class in the order the classes were read. */
+    static List<Expected> expected(Map<String, ClassFile> classes) {
         Set<String> ignoredPackages = new HashSet<>();
         for (ClassFile c : classes.values()) {
             if (c.name().endsWith("/package-info") && c.annotations().contains(TESTNG_IGNORE)) {
                 ignoredPackages.add(c.packageName());
             }
         }
-        List<ClassFile> tests = new ArrayList<>();
+        List<Expected> tests = new ArrayList<>();
         for (ClassFile c : classes.values()) {
-            if (jupiter(c, classes) || junit4(c, classes) || testng(c, classes, ignoredPackages)) {
-                tests.add(c);
-            }
+            jupiter(c, classes, tests);
+            junit4(c, classes, tests);
+            testng(c, classes, ignoredPackages, tests);
         }
         return tests;
     }
@@ -35832,36 +36737,76 @@ public class TestCensus {
         return c.annotations().contains(NESTED) && outer != null && jupiterContainer(outer, classes, depth + 1);
     }
 
-    static boolean jupiter(ClassFile c, Map<String, ClassFile> classes) {
+    /** Every Jupiter test method the class runs: its own, its superclasses', its interfaces' defaults, nearest first. */
+    static void jupiter(ClassFile c, Map<String, ClassFile> classes, List<Expected> tests) {
         if (!jupiterContainer(c, classes, 0)) {
-            return false;
+            return;
         }
-        Set<String> seen = new HashSet<>();
+        Map<String, Set<String>> nearer = new HashMap<>();
         List<ClassFile> chain = superclasses(c, classes);
         for (ClassFile k : chain) {
             for (Method m : k.methods()) {
-                if (seen.add(m.signature()) && jupiterTest(m)) {
-                    return true;
+                if (!overridden(m, k.packageName(), nearer) && jupiterTest(m)) {
+                    tests.add(new Expected(c, m, k, Framework.JUPITER));
                 }
             }
         }
-        // default methods of the test interfaces of the class and its superclasses, nearest first
+        // default methods of the interfaces of the class and its superclasses, the most specific interface first
+        for (ClassFile face : mostSpecificFirst(chain, classes)) {
+            for (Method m : face.methods()) {
+                if (!overridden(m, face.packageName(), nearer) && jupiterTest(m)) {
+                    tests.add(new Expected(c, m, face, Framework.JUPITER));
+                }
+            }
+        }
+    }
+
+    /**
+     * The interfaces the classes implement, each after every one of them that extends it: a default method resolves to
+     * the most specific interface (JLS 9.4.1.3), whatever the order of an implements clause.
+     */
+    static List<ClassFile> mostSpecificFirst(List<ClassFile> chain, Map<String, ClassFile> classes) {
+        List<ClassFile> reachable = new ArrayList<>();
         List<String> queue = new ArrayList<>();
         chain.forEach(k -> queue.addAll(k.interfaces()));
         Set<String> visited = new HashSet<>();
         for (int i = 0; i < queue.size() && i < 1024; i++) {
             ClassFile face = classes.get(queue.get(i));
-            if (face == null || !visited.add(face.name())) {
-                continue;
+            if (face != null && visited.add(face.name())) {
+                reachable.add(face);
+                queue.addAll(face.interfaces());
             }
-            for (Method m : face.methods()) {
-                if (seen.add(m.signature()) && jupiterTest(m)) {
-                    return true;
-                }
-            }
-            queue.addAll(face.interfaces());
         }
-        return false;
+        Map<String, Integer> extenders = new HashMap<>();
+        reachable.forEach(face -> face.interfaces().forEach(s -> extenders.merge(s, 1, Integer::sum)));
+        List<ClassFile> ordered = new ArrayList<>();
+        Set<String> placed = new HashSet<>();
+        while (ordered.size() < reachable.size()) {
+            ClassFile next = reachable.stream()
+                    .filter(f -> !placed.contains(f.name()) && extenders.getOrDefault(f.name(), 0) == 0)
+                    .findFirst().orElse(null);
+            if (next == null) {
+                // a cycle no compiler emits: the rest in the order found
+                reachable.stream().filter(f -> !placed.contains(f.name())).forEach(ordered::add);
+                break;
+            }
+            ordered.add(next);
+            placed.add(next.name());
+            next.interfaces().forEach(s -> extenders.merge(s, -1, Integer::sum));
+        }
+        return ordered;
+    }
+
+    /**
+     * Whether a nearer class declares a method that overrides or hides m (JLS 8.4.8): one of its signature anywhere for a
+     * public or protected m, one in m's own package for a package-private m - Jupiter runs a package-private test
+     * method of a superclass in another package whatever its subclasses declare. Records m's declaration.
+     */
+    static boolean overridden(Method m, String packageName, Map<String, Set<String>> nearer) {
+        Set<String> packages = nearer.computeIfAbsent(m.signature(), s -> new HashSet<>());
+        boolean hidden = m.is(PUBLIC | PROTECTED) ? !packages.isEmpty() : packages.contains(packageName);
+        packages.add(packageName);
+        return hidden;
     }
 
     /** JUnit Jupiter's IsTestMethod, IsTestFactoryMethod and IsTestTemplateMethod, by the annotations themselves. */
@@ -35875,39 +36820,33 @@ public class TestCensus {
         return m.returnsVoid() && m.annotations().stream().anyMatch(JUPITER::contains);
     }
 
-    /**
-     * JUnit 4: the vintage engine discovers a public class only, top-level or static nested; Gradle's own JUnit 4
-     * runner fails another one with an initialization error, which is a testcase of its own.
-     */
-    static boolean junit4(ClassFile c, Map<String, ClassFile> classes) {
+    /** JUnit 4: the vintage engine discovers a public class only, top-level or static nested. */
+    static void junit4(ClassFile c, Map<String, ClassFile> classes, List<Expected> tests) {
         if (!concrete(c) || !standalone(c) || !c.declared(PUBLIC)) {
-            return false;
+            return;
         }
         Set<String> seen = new HashSet<>();
         for (ClassFile k : superclasses(c, classes)) {
             for (Method m : k.methods()) {
                 if (seen.add(m.signature()) && m.annotations().contains(JUNIT4) && m.is(PUBLIC) && m.returnsVoid()
                         && !m.is(STATIC | ABSTRACT | SYNTHETIC | BRIDGE)) {
-                    return true;
+                    tests.add(new Expected(c, m, k, Framework.JUNIT4));
                 }
             }
         }
-        return false;
     }
 
     /**
-     * TestNG under Gradle: the class's own methods only (Gradle's detection does not take an abstract superclass's
-     * tests for the subclass's, checked on 8.14.3), and nothing that @Ignore - on the method, the class or the
-     * package - takes out. A class-level @Test makes every public method a test; @Test(enabled = false) counts as a
-     * test that did not run: no integrity rule judges it.
+     * TestNG: the class's own methods only, and nothing that @Ignore - on the method, the class or the package -
+     * takes out. A class-level @Test makes every public method a test; @Test(enabled = false) counts as a test.
      */
-    static boolean testng(ClassFile c, Map<String, ClassFile> classes, Set<String> ignoredPackages) {
+    static void testng(ClassFile c, Map<String, ClassFile> classes, Set<String> ignoredPackages, List<Expected> tests) {
         if (!concrete(c) || !standalone(c) || ignoredPackages.contains(c.packageName())) {
-            return false;
+            return;
         }
         for (ClassFile k : superclasses(c, classes)) {
             if (k.annotations().contains(TESTNG_IGNORE)) {
-                return false;
+                return;
             }
         }
         boolean classLevel = c.annotations().contains(TESTNG);
@@ -35916,15 +36855,11 @@ public class TestCensus {
                     || m.annotations().contains(TESTNG_IGNORE)) {
                 continue;
             }
-            if (m.annotations().contains(TESTNG)) {
-                return true;
-            }
-            if (classLevel && m.is(PUBLIC) && m.descriptor().equals("()V")
+            if (m.annotations().contains(TESTNG) || classLevel && m.is(PUBLIC) && m.descriptor().equals("()V")
                     && m.annotations().stream().noneMatch(a -> a.startsWith(TESTNG_ANNOTATIONS))) {
-                return true;
+                tests.add(new Expected(c, m, c, Framework.TESTNG));
             }
         }
-        return false;
     }
 
     /** The class and its superclasses among the scanned classes, nearest first. */
@@ -35935,62 +36870,6 @@ public class TestCensus {
             chain.add(k);
         }
         return chain;
-    }
-
-    // ------------------------------------------------------------------------------ results
-
-    /**
-     * The classes the JUnit XML results name: the classname of every testcase. Only Gradle's own TEST-*.xml: Gradle
-     * deletes those when the task runs again, and any other file in the directory would outlive the run it claims.
-     */
-    static Set<String> ranClasses(Path results) throws IOException {
-        Set<String> ran = new HashSet<>();
-        if (!Files.isDirectory(results)) {
-            return ran;
-        }
-        List<Path> reports;
-        try (Stream<Path> s = Files.list(results)) {
-            reports = s.filter(p -> {
-                String name = p.getFileName().toString();
-                return name.startsWith("TEST-") && name.endsWith(".xml") && Files.isRegularFile(p);
-            }).sorted().toList();
-        }
-        SAXParserFactory factory = SAXParserFactory.newInstance();
-        try {
-            // a test result names classes; it has no business pulling in a DTD or an entity from elsewhere
-            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-            factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
-            factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
-        } catch (Exception e) {
-            throw new IOException("cannot configure the XML parser: " + e, e);
-        }
-        DefaultHandler handler = new DefaultHandler() {
-            @Override
-            public void startElement(String uri, String localName, String qName, Attributes attributes) {
-                if (qName.equals("testcase") && attributes.getValue("classname") != null) {
-                    ran.add(attributes.getValue("classname"));
-                }
-            }
-        };
-        for (Path report : reports) {
-            try {
-                SAXParser parser = factory.newSAXParser();
-                // JDK 24 and newer count every reference to a built-in entity (&quot; in a parameterized test's name)
-                // against jdk.xml.maxGeneralEntitySizeLimit, 100,000 per document: a data-driven test class with
-                // thousands of cases stopped the census. No entity of the report's own can exist (a DOCTYPE is
-                // refused), so the size limits are lifted.
-                for (String limit : List.of("maxGeneralEntitySizeLimit", "totalEntitySizeLimit")) {
-                    try {
-                        parser.setProperty("http://www.oracle.com/xml/jaxp/properties/" + limit, "0");
-                    } catch (org.xml.sax.SAXNotRecognizedException | org.xml.sax.SAXNotSupportedException olderParser) {
-                    }
-                }
-                parser.parse(report.toFile(), handler);
-            } catch (Exception e) {
-                throw new IOException("cannot read the test results " + report + ": " + e, e);
-            }
-        }
-        return ran;
     }
 
     // ------------------------------------------------------------------------------ where a class comes from
@@ -36146,6 +37025,7 @@ public class TestCensus {
             Nesting nesting = Nesting.TOP;
             String outer = null;
             int innerAccess = 0;
+            String simpleName = null;
             for (int a = in.readUnsignedShort(); a > 0; a--) {
                 String attribute = utf8[in.readUnsignedShort()];
                 byte[] body = in.readNBytes(in.readInt());
@@ -36171,6 +37051,7 @@ public class TestCensus {
                                 nesting = Nesting.MEMBER;
                                 outer = className(utf8, classIndex, outerIndex);
                                 innerAccess = flags;
+                                simpleName = utf8[innerName];
                             }
                         }
                     }
@@ -36183,7 +37064,7 @@ public class TestCensus {
                 return null;
             }
             return new ClassFile(name, superName, interfaces, access, annotations, methods, sourceFile, nesting, outer,
-                    innerAccess, file);
+                    innerAccess, simpleName, file);
         } catch (IOException | RuntimeException e) {
             return null;                                                    // cut off, or not a class file at all
         }
@@ -36242,6 +37123,83 @@ public class TestCensus {
         }
     }
 
+    // ------------------------------------------------------------------------------ T9: the channel is the kit's
+
+    /** The words that name the census channel: its directory, its system properties, the listener's class. */
+    static final List<String> CHANNEL_WORDS = List.of("build/gauntlet/census", "gauntlet.census.", "GauntletCensusListener");
+
+    /**
+     * T9 (5.3.0, contract 7.2): a build script - the files IntegrityCheck reads: build.gradle(.kts),
+     * settings.gradle(.kts), gradle.properties, the scripts and code under gradle/ and buildSrc/, the build scripts of
+     * included builds - or the code of a task's source sets names the census channel. Only the kit's listener writes
+     * it; a record written by anything else would prove a test that never ran. A path computed without these words
+     * is a residual risk (README, section 9).
+     */
+    static List<Finding> channelNamed(Path projectDir, List<Task> tasks) throws IOException {
+        Map<Path, String> files = new TreeMap<>();
+        for (String f : List.of("build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
+                "gradle.properties")) {
+            files.put(projectDir.resolve(f), "build script");
+        }
+        for (String dir : List.of("gradle", "buildSrc")) {
+            for (Path p : walk(projectDir.resolve(dir), ".*\\.(gradle|gradle\\.kts|kt|groovy|java)$")) {
+                files.put(p, "build script");
+            }
+        }
+        Pattern include = Pattern.compile("includeBuild\\s*\\(?\\s*['\"]([^'\"]+)['\"]");
+        for (String f : List.of("settings.gradle", "settings.gradle.kts")) {
+            Path settings = projectDir.resolve(f);
+            if (Files.isRegularFile(settings)) {
+                Matcher m = include.matcher(new String(Files.readAllBytes(settings), StandardCharsets.UTF_8));
+                while (m.find()) {
+                    for (String b : List.of("build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
+                            "gradle.properties")) {
+                        files.put(projectDir.resolve(m.group(1)).resolve(b).normalize(), "build script");
+                    }
+                }
+            }
+        }
+        for (Task task : tasks) {
+            for (Path root : task.sourceRoots()) {
+                for (Path p : walk(root, ".*\\.(java|kt|kts|groovy|scala)$")) {
+                    files.putIfAbsent(p, "test code of " + task.name());
+                }
+            }
+        }
+        List<Finding> found = new ArrayList<>();
+        for (Map.Entry<Path, String> file : files.entrySet()) {
+            if (!Files.isRegularFile(file.getKey())) {
+                continue;
+            }
+            // lenient: a byte not valid in UTF-8 becomes U+FFFD, the words are ASCII
+            String[] lines = new String(Files.readAllBytes(file.getKey()), StandardCharsets.UTF_8).split("\n", -1);
+            for (int i = 0; i < lines.length; i++) {
+                int n = i;
+                String word = CHANNEL_WORDS.stream().filter(lines[n]::contains).findFirst().orElse(null);
+                if (word != null) {
+                    found.add(new Finding(file.getValue(), "T9", relative(projectDir, file.getKey()), null,
+                            "names the census channel (" + word + ", line " + (i + 1) + "): only the kit's listener "
+                                    + "writes the records the census reads"));
+                    break;
+                }
+            }
+        }
+        return found;
+    }
+
+    /** The regular files under a directory whose path matches, outside build output directories; none if it is none. */
+    static List<Path> walk(Path dir, String pattern) throws IOException {
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        try (Stream<Path> s = Files.walk(dir)) {
+            return s.filter(p -> Files.isRegularFile(p) && p.toString().replace('\\', '/').matches(pattern)
+                    && !dir.relativize(p).toString().replace('\\', '/').matches("(.*/)?build/.*")).sorted().toList();
+        } catch (UncheckedIOException e) {
+            throw new IOException("cannot list " + dir + ": " + e.getCause(), e.getCause());
+        }
+    }
+
     // ------------------------------------------------------------------------------ input lists and the allowlist
 
     /** The paths of a list file, each ended by a NUL character, exactly as written. */
@@ -36262,14 +37220,19 @@ public class TestCensus {
     /**
      * The integrity allowlist, read as IntegrityCheck reads it: the rule id is the last token when it looks like one
      * and the path glob all before it (a path may hold spaces), otherwise a glob and a rule id; '#' starts a comment.
-     * T6 names no line: an entry with a :line suffix never matched a finding of the census and does not now.
+     * For the census's rules T6-T9 the part after the glob's last ':' is a method name (5.3.0, contract section 6):
+     * "path:method  T7" accepts the findings of that method of the file - its overloads and the methods of that name
+     * in its @Nested classes too - and "path  T7" those of the whole file. A finding names no line, so an entry with a
+     * :line suffix (a method name never starts with a digit) accepts nothing, as in 4.20.0.
      */
     static List<Allow> readAllowlist(Path file) throws IOException {
         List<Allow> list = new ArrayList<>();
         if (file == null || !Files.isRegularFile(file)) {
             return list;
         }
+        int number = 0;
         for (String raw : new String(Files.readAllBytes(file), StandardCharsets.UTF_8).lines().toList()) {
+            number++;
             String line = raw.replaceAll("#.*$", "").trim();
             if (line.isEmpty()) {
                 continue;
@@ -36281,16 +37244,41 @@ public class TestCensus {
             String last = parts[parts.length - 1];
             boolean fromEnd = ALLOW_RULE.matcher(last).matches();
             String glob = fromEnd ? line.substring(0, line.length() - last.length()).trim() : parts[0];
-            if (!ALLOW_LINE_SUFFIX.matcher(glob).matches()) {
-                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), fromEnd ? last : parts[1]));
+            String rule = fromEnd ? last : parts[1];
+            String method = null;
+            int colon = methodColon(glob);
+            if (CENSUS_RULES.contains(rule) && colon >= 0) {
+                method = Finding.decoded(glob.substring(colon + 1));
+                glob = glob.substring(0, colon);
+            }
+            try {
+                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), rule, method));
+            } catch (PatternSyntaxException e) {
+                throw new IOException("line " + number + " of the allowlist " + file + ": '" + glob + "' is not a glob ("
+                        + e.getDescription() + ")");
             }
         }
         return list;
     }
 
+    /** The last ':' of a glob that no backslash escapes (a finding's unique id has escaped ones), or -1. */
+    static int methodColon(String glob) {
+        for (int i = glob.length() - 1; i >= 0; i--) {
+            int slashes = 0;
+            while (i - slashes > 0 && glob.charAt(i - slashes - 1) == '\\') {
+                slashes++;
+            }
+            if (glob.charAt(i) == ':' && slashes % 2 == 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     static boolean allowed(Finding f, List<Allow> allows) {
         for (Allow a : allows) {
-            if (a.ruleId().equals(RULE) && a.matcher().matches(Path.of(f.path()))) {
+            if (a.ruleId().equals(f.rule()) && (a.method() == null || a.method().equals(f.method()))
+                    && a.matcher().matches(Path.of(f.path()))) {
                 return true;
             }
         }

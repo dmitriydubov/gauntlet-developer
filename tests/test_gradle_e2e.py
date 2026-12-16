@@ -457,7 +457,7 @@ class WholeGauntlet(GradleCase):
         r = self.gradle("gauntlet", "-Pgauntlet.scope=all", "--continue")
         self.assert_build(r, True)
         for line in ("Integrity check: OK", "Checkstyle: OK", "PMD: OK", "Acceptance: 3 scenario(s), none skipped - OK",
-                     "Test census: OK - test classes run (ran/compiled): test 1/1, archTest 1/1",
+                     "Test census: OK - test methods run (ran/compiled): test 1/1 in 1 class, archTest 6/6 in 1 class",
                      "CRAP gate: OK", "DRY gate: OK", "riskCensus: nothing to check (all the code)",
                      "PIT summary: 2 mutant(s) {KILLED=2}",
                      "Gherkin mutation: 9 mutant(s) - 9 killed, 0 survived, 0 error(s); 6 control(s) - 6 passed",
@@ -2066,6 +2066,24 @@ class GateJvm(GradleCase):
         self.assert_ran_on(r, gate, "archTest")
         self.assert_ran_on(r, homes[old], "test")
 
+    def test_5_3_0_the_census_listener_is_compiled_as_the_tests_for_a_test_jvm_older_than_the_build_s(self):
+        # green on 5.2.2 too. Review of PR #40 (Carbon, minor 8): release only on compileJava and compileTestJava and
+        # test on an older JDK through javaLauncher - the listener, compiled for the build's JDK, did not load there
+        # (UnsupportedClassVersionError: class file version 65.0), and test failed
+        homes = jdk_homes()
+        old = min(homes, default=None)
+        if old is None or old >= 17:
+            self.skipTest("needs a JDK older than 17")
+        self.project(example=False, build_extra=(
+            f"tasks.named('compileJava') {{ options.release = {old} }}\n"
+            f"tasks.named('compileTestJava') {{ options.release = {old} }}\n"
+            f"test {{ javaLauncher = javaToolchains.launcherFor {{ languageVersion = JavaLanguageVersion.of({old}) }} }}\n"))
+        self.file("gradle.properties", f"org.gradle.java.installations.paths={homes[old]}\n"
+                                       "org.gradle.java.installations.auto-download=false\n")
+        r = self.gradle("testCensus")
+        self.assert_build(r, True)
+        self.assertIn("Test census: OK - ", r.out)
+
 
 class ArchPolicy(GradleCase):
 
@@ -2104,9 +2122,12 @@ CENSUS_DEPENDENCIES = """dependencies {
     testRuntimeOnly 'org.junit.vintage:junit-vintage-engine'
 }
 """
-# A realistic set of test classes next to OrdersTest: every one runs and leaves a testcase in the JUnit XML - also the
-# disabled, the conditional and the assuming one (skipped), the one inherited from an abstract contract or a test
-# interface, the @Nested and the static nested one, JUnit 4 through the vintage engine.
+# A realistic set of test classes next to OrdersTest: every test method runs and has an outcome of its own in the
+# records of the kit's listener - the one inherited from an abstract contract or a test interface, the @Nested and the
+# static nested one, a parameterized one and a factory, JUnit 4 through the vintage engine. 5.3.0: two methods of one
+# class, the parameter types as JUnit Platform names them, overloads, one name in nested classes, PER_CLASS. The
+# disabled, the conditional and the assuming class ran as skipped testcases for 5.2.2; since 5.3.0 they are findings
+# T7 (Outcomes).
 CENSUS_TESTS = {
     "SlowOrdersTest": '@Tag("slow")\nclass SlowOrdersTest {\n    @Test\n    void slow() {\n        assertEquals(0, new Orders().total(1, 1));\n    }\n}\n',
     "NestedOrdersTest": "class NestedOrdersTest {\n    @Nested\n    class WhenEmpty {\n        @Test\n        void zero() {\n"
@@ -2117,10 +2138,6 @@ CENSUS_TESTS = {
     "OrdersContract": "interface OrdersContract {\n    @Test\n    default void fromTheInterface() {\n"
                       "        assertEquals(2, new Orders().total(3, 1));\n    }\n}\n",
     "ContractOrdersTest": "class ContractOrdersTest implements OrdersContract {\n}\n",
-    "DisabledOrdersTest": '@Disabled("waits for the new tariff")\nclass DisabledOrdersTest {\n    @Test\n    void later() {\n    }\n}\n',
-    "WindowsOrdersTest": "@EnabledOnOs(OS.WINDOWS)\nclass WindowsOrdersTest {\n    @Test\n    void onWindows() {\n    }\n}\n",
-    "AssumingOrdersTest": "class AssumingOrdersTest {\n    @BeforeAll\n    static void stand() {\n"
-                          '        Assumptions.assumeTrue(false, "no stand here");\n    }\n\n    @Test\n    void withTheStand() {\n    }\n}\n',
     "ParameterizedOrdersTest": "class ParameterizedOrdersTest {\n    @ParameterizedTest\n    @ValueSource(ints = {1, 2})\n"
                                "    void keepsTheSum(int sum) {\n        assertEquals(sum, new Orders().total(sum, 0));\n    }\n}\n",
     "OrdersFactoryTest": "class OrdersFactoryTest {\n    @TestFactory\n    Stream<DynamicTest> totals() {\n"
@@ -2129,14 +2146,40 @@ CENSUS_TESTS = {
     "RoundingHolder": "class RoundingHolder {\n    static class Rounding {\n        @Test\n        void rounds() {\n"
                       "            assertEquals(3, new Orders().total(3, 0));\n        }\n    }\n}\n",
     "TestData": "final class TestData {\n    static final int SUM = 100;\n\n    private TestData() {\n    }\n}\n",
+    "MethodsOrdersTest": "class MethodsOrdersTest {\n    @Test\n    void kept() {\n        assertEquals(1, new Orders().total(1, 0));\n"
+                         "    }\n\n    @Test\n    @Tag(\"slowMethod\")\n    void tagged() {\n        assertEquals(2, new Orders().total(2, 0));\n"
+                         "    }\n\n    @Test\n    void filtered() {\n        assertEquals(3, new Orders().total(3, 0));\n    }\n\n"
+                         "    @Nested\n    class Inner {\n        @Test\n        void same() {\n        }\n\n        @Nested\n"
+                         "        class Deeper {\n            @Test\n            void same() {\n            }\n        }\n    }\n}\n",
+    "TypesOrdersTest": "class TypesOrdersTest {\n    static class Box {\n    }\n\n"
+                       "    static Stream<int[]> ints() {\n        return Stream.of(new int[] {1});\n    }\n\n"
+                       "    static Stream<Arguments> strings() {\n        return Stream.of(Arguments.of((Object) new String[] {\"a\"}));\n    }\n\n"
+                       "    static Stream<Box> boxes() {\n        return Stream.of(new Box());\n    }\n\n"
+                       "    static Stream<List<String>> lists() {\n        return Stream.of(List.of(\"x\"));\n    }\n\n"
+                       "    static Stream<Arguments> pairs() {\n        return Stream.of(Arguments.of(1L, Map.of()));\n    }\n\n"
+                       "    @ParameterizedTest\n    @MethodSource(\"ints\")\n    void primArray(int[] a) {\n        assertEquals(1, a.length);\n    }\n\n"
+                       "    @ParameterizedTest\n    @MethodSource(\"strings\")\n    void strings(String[] a) {\n        assertEquals(1, a.length);\n    }\n\n"
+                       "    @ParameterizedTest\n    @MethodSource(\"strings\")\n    void varargs(String... a) {\n        assertEquals(1, a.length);\n    }\n\n"
+                       "    @ParameterizedTest\n    @MethodSource(\"boxes\")\n    void nestedType(Box b) {\n        assertEquals(Box.class, b.getClass());\n    }\n\n"
+                       "    @ParameterizedTest\n    @MethodSource(\"lists\")\n    void generic(List<String> l) {\n        assertEquals(1, l.size());\n    }\n\n"
+                       "    @ParameterizedTest\n    @MethodSource(\"pairs\")\n    void two(long l, Map<String, Box[][]> m) {\n        assertEquals(1L, l);\n    }\n\n"
+                       "    @Test\n    void same() {\n    }\n\n"
+                       "    @ParameterizedTest\n    @ValueSource(ints = {3})\n    void same(int i) {\n        assertEquals(3, i);\n    }\n}\n",
+    "PerClassOrdersTest": "@TestInstance(TestInstance.Lifecycle.PER_CLASS)\nclass PerClassOrdersTest {\n    @Test\n    void once() {\n"
+                          "        assertEquals(4, new Orders().total(4, 0));\n    }\n}\n",
 }
 CENSUS_HEAD = ("package com.example.service.domain;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\n"
-               "import java.util.stream.Stream;\nimport org.junit.jupiter.api.*;\nimport org.junit.jupiter.api.condition.*;\n"
-               "import org.junit.jupiter.params.ParameterizedTest;\nimport org.junit.jupiter.params.provider.ValueSource;\n\n")
+               "import java.util.List;\nimport java.util.Map;\nimport java.util.stream.Stream;\nimport org.junit.jupiter.api.*;\n"
+               "import org.junit.jupiter.api.condition.*;\nimport org.junit.jupiter.params.ParameterizedTest;\n"
+               "import org.junit.jupiter.params.provider.Arguments;\nimport org.junit.jupiter.params.provider.MethodSource;\n"
+               "import org.junit.jupiter.params.provider.ValueSource;\n\n")
 LEGACY_TEST = ("package com.example.service.domain;\n\nimport static org.junit.Assert.assertEquals;\n\nimport org.junit.Test;\n\n"
                "public class LegacyOrdersTest {\n    @Test\n    public void legacy() {\n        assertEquals(5, new Orders().total(6, 1));\n"
                "    }\n}\n")
-CENSUS_COUNTED = 12     # OrdersTest and the classes above that JUnit runs: not the contracts, the outer classes, TestData
+# the test methods JUnit runs (OrdersTest's and the classes' above), the classes that hold them (a @Nested class is
+# one of its own), and the findings when none ran - a method name shared in a file (an overload, a nested namesake)
+# is one line of the allowlist
+CENSUS_COUNTED, CENSUS_CLASSES, CENSUS_LINES = 23, 14, 21
 DOMAIN_PACKAGE = "com.example.service.domain."
 NO_SLOW_TESTS = """package com.example.service.domain;
 
@@ -2152,37 +2195,119 @@ public class NoSlowTests implements PostDiscoveryFilter {
     }
 }
 """
+# 5.3.0: what 5.2.2 judged by the class saw nothing of - a forged source, a template and a factory without a call
+HOLLOW_TEST = ("class HollowOrdersTest {\n    static Stream<String> none() {\n        return Stream.empty();\n    }\n\n"
+               "    @Test\n    void kept() {\n        assertEquals(1, new Orders().total(1, 0));\n    }\n\n"
+               "    @ParameterizedTest(allowZeroInvocations = true)\n    @MethodSource(\"none\")\n    void zero(String s) {\n"
+               "        assertEquals(s, s);\n    }\n\n    @TestFactory\n    Stream<DynamicTest> empty() {\n        return Stream.empty();\n"
+               "    }\n\n    @TestFactory\n    Stream<DynamicTest> forged() {\n"
+               "        return Stream.of(DynamicTest.dynamicTest(\"forged\", java.net.URI.create(\n"
+               "                \"method:com.example.service.domain.MethodsOrdersTest#filtered()\"), () -> assertEquals(1, 1)));\n"
+               "    }\n}\n")
+# the six forms of the backlog of 5.2.2 (contract 5.3.0, section 1, item 3), each with a filter by method: the class
+# stays in the run, so 5.2.2's census by class saw nothing
+BACKLOG_TEST = ("class BacklogOrdersTest {\n    @Test\n    void kept() {\n    }\n\n"
+                + "".join(f"    @Test\n    void {m}() {{\n    }}\n\n" for m in
+                          ("viaIndex", "viaQuoted", "viaReassigned", "viaNamed", "viaOnEach", "viaOwnTap")).rstrip("\n")
+                + "\n}\n")
+BACKLOG_GROOVY = (
+    "[tasks.test][0].filter { excludeTestsMatching '*BacklogOrdersTest.viaIndex' }\n"
+    "tasks.matching { it.name == 'jar' }.'with' { tasks.test }.filter { excludeTestsMatching '*BacklogOrdersTest.viaQuoted' }\n"
+    "tasks.configureEach { if (it.name == 'jar') { it = tasks.test; it.filter.excludeTestsMatching "
+    "'*BacklogOrdersTest.viaReassigned' } }\n")
+BACKLOG_KOTLIN = (
+    "fun <T : Task> TaskCollection<T>.tap(f: () -> TaskCollection<Test>) = f()\n"
+    "tasks.named<org.gradle.api.tasks.testing.Test>(\"test\") { filter { excludeTestsMatching(\"*BacklogOrdersTest.viaNamed\") } }\n"
+    "tasks.withType<Test>().onEach { it.filter.excludeTestsMatching(\"*BacklogOrdersTest.viaOnEach\") }\n"
+    "tasks.matching { it.name == \"jar\" }.tap { tasks.withType<Test>() }.configureEach { "
+    "filter.excludeTestsMatching(\"*BacklogOrdersTest.viaOwnTap\") }\n")
+BUILD_KTS = """plugins {{
+    java
+}}
+group = "com.example"
+repositories {{ mavenCentral() }}
+dependencies {{
+    testImplementation(platform("org.junit:junit-bom:{junit}"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation("junit:junit:4.13.2")
+    testRuntimeOnly("org.junit.vintage:junit-vintage-engine")
+}}
+tasks.test {{ useJUnitPlatform() }}
+{extra}
+apply(from = "gauntlet/gauntlet.gradle")
+"""
+
+
+PARAMETERIZED_CLASS = """package com.example.service.domain;
+
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.ValueSource;
+
+@ParameterizedClass
+@ValueSource(ints = {1, 2})
+class PerRateOrdersTest {
+    @Parameter
+    int rate;
+
+    @Test
+    void subtracts() {
+    }
+
+    @Nested
+    @ParameterizedClass
+    @ValueSource(strings = {"a", "b"})
+    class PerCode {
+        @Parameter
+        String code;
+
+        @Test
+        void keeps() {
+        }
+    }
+}
+"""
 
 
 class Census(GradleCase):
-    """testCensus: every test class test and archTest compiled must be in their JUnit XML results (finding T6) - judged
-    by what ran, whatever kept a class out: the build-script forms B2 does not read, a filter of the test platform."""
+    """testCensus: every test method test and archTest compiled must have an outcome of its own in what the kit's JUnit
+    Platform listener recorded for them (finding T6) - judged by what ran, whatever kept a method out: the build-script
+    forms B2 does not read, a filter of the test platform, a filter by method, tag or engine (5.3.0)."""
 
-    def census_project(self, extra=""):
+    def census_project(self, extra="", junit=JUNIT):
         self.project(build_extra=CENSUS_DEPENDENCIES + extra, example=False)
+        self.junit = junit
+        self.build(extra)
         for name, body in CENSUS_TESTS.items():
             self.file(DOMAIN_TEST + name + ".java", CENSUS_HEAD + body)
         self.file(DOMAIN_TEST + "LegacyOrdersTest.java", LEGACY_TEST)
 
     def build(self, extra):
-        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=CENSUS_DEPENDENCIES + extra))
+        self.file("build.gradle", BUILD.format(junit=getattr(self, "junit", JUNIT), extra=CENSUS_DEPENDENCIES + extra))
 
     @staticmethod
-    def not_run(result, task="test"):
-        """{class name: path} of the T6 findings for the task."""
+    def not_run(result, task="test", rule="T6"):
+        """{(path, method): why} of the findings for the task, read from the allowlist line each prints."""
         found = {}
-        for m in re.finditer(rf"(?m)^INTEGRITY T6 (\S+)  compiled but not run by {task}  \|  (\S+)$", result.out):
-            found[m.group(2).replace(DOMAIN_PACKAGE, "")] = m.group(1)
+        for m in re.finditer(rf"(?m)^INTEGRITY {rule} (.+?)  {rule}  # {task}: (.*)$", result.out):
+            target = m.group(1)
+            path, method = ((target, None) if target.endswith((".java", ".kt", ".class")) or ":" not in target
+                            else target.rsplit(":", 1))
+            found[(path.replace(DOMAIN_TEST, ""), method)] = m.group(2)
         return found
 
-    def assert_census_ok(self, result, ran=CENSUS_COUNTED):
+    def assert_census_ok(self, result, ran=CENSUS_COUNTED, classes=CENSUS_CLASSES):
         self.assert_build(result, True)
-        self.assertIn(f"Test census: OK - test classes run (ran/compiled): test {ran}/{ran}, archTest 1/1", result.out)
+        self.assertIn(f"Test census: OK - test methods run (ran/compiled): test {ran}/{ran} in {classes} classes, archTest "
+                      "6/6 in 1 class", result.out)
 
-    def test_every_test_class_ran_and_each_filter_names_the_class_it_kept_out(self):
+    def test_every_test_method_ran_and_each_filter_names_the_method_it_kept_out(self):
         self.census_project()
         self.assert_census_ok(self.gradle("testCensus"))
-        slow = {"SlowOrdersTest": DOMAIN_TEST + "SlowOrdersTest.java"}
+        slow = {("SlowOrdersTest.java", "slow"): "not in its test plan"}
         # four of the first five are forms B2 does not read (README section 9); matching { } it reads since 5.2.2
         # (contract 15.3), and the tag filter is one it does
         forms = {
@@ -2199,8 +2324,8 @@ class Census(GradleCase):
                 r = self.gradle("testCensus")
                 self.assert_build(r, False)
                 self.assertEqual(self.not_run(r), slow)
-                self.assertIn(f"Test census: FAILED - 1 test class(es) compiled but not run; test classes run (ran/compiled): "
-                              f"test {CENSUS_COUNTED - 1}/{CENSUS_COUNTED}, archTest 1/1.", r.out)
+                self.assertIn(f"Test census: FAILED - 1 T6; test methods run (ran/compiled): test {CENSUS_COUNTED - 1}/"
+                              f"{CENSUS_COUNTED} in {CENSUS_CLASSES} classes, archTest 6/6 in 1 class.", r.out)
         with self.subTest("a PostDiscoveryFilter of the test platform, outside the build script"):
             self.build("dependencies { testImplementation 'org.junit.platform:junit-platform-launcher' }")
             self.file(DOMAIN_TEST + "NoSlowTests.java", NO_SLOW_TESTS)
@@ -2209,17 +2334,127 @@ class Census(GradleCase):
             r = self.gradle("testCensus")
             self.assert_build(r, False)
             self.assertEqual(self.not_run(r), slow)
-            os.remove(os.path.join(self.lab, "src/test/resources/META-INF/services/org.junit.platform.launcher.PostDiscoveryFilter"))
-        with self.subTest("junit.jupiter.conditions.deactivate runs the disabled class: nothing is missing"):
-            self.file("src/test/resources/junit-platform.properties", "junit.jupiter.conditions.deactivate=org.junit.*DisabledCondition\n")
-            self.assert_census_ok(self.gradle("testCensus"))
-            self.assertNotIn("<skipped", kit.read(os.path.join(
-                self.lab, "build/test-results/test/TEST-com.example.service.domain.DisabledOrdersTest.xml")))
+
+    def test_5_3_0_a_filter_by_method_tag_or_engine_and_a_template_without_a_call_are_t6(self):
+        # 5.2.2 judged the class: a filter that kept one of its methods in the run hid the others, and a dynamic test
+        # naming a method, a template or a factory without a call counted as a run
+        self.census_project("test {\n    filter { excludeTestsMatching '*MethodsOrdersTest.filtered' }\n"
+                            "    useJUnitPlatform { excludeTags 'slowMethod'; excludeEngines 'junit-vintage' }\n}\n")
+        self.file(DOMAIN_TEST + "HollowOrdersTest.java", CENSUS_HEAD + HOLLOW_TEST)
+        r = self.gradle("testCensus")
+        self.assert_build(r, False)
+        zero = "0 calls - the template or factory finished without a single invocation"
+        self.assertEqual(self.not_run(r), {("MethodsOrdersTest.java", "filtered"): "not in its test plan",
+                                           ("MethodsOrdersTest.java", "tagged"): "not in its test plan",
+                                           ("LegacyOrdersTest.java", "legacy"): "not in its test plan",
+                                           ("HollowOrdersTest.java", "zero"): zero,
+                                           ("HollowOrdersTest.java", "empty"): zero})
+        self.assertIn(f"Test census: FAILED - 5 T6; test methods run (ran/compiled): test {CENSUS_COUNTED - 1}/"
+                      f"{CENSUS_COUNTED + 4} in {CENSUS_CLASSES + 1} classes, archTest 6/6 in 1 class.", r.out)
+
+    def test_5_3_0_the_six_backlog_forms_with_a_filter_by_method_are_t6(self):
+        # contract 5.3.0, section 1, item 3 and section 14, item 4: the census red on each, B2 as in 5.2.2
+        self.census_project(BACKLOG_GROOVY)
+        self.file(DOMAIN_TEST + "BacklogOrdersTest.java", CENSUS_HEAD + BACKLOG_TEST)
+        r = self.gradle("testCensus", "integrityCheck", "--continue")
+        self.assertEqual(set(self.not_run(r)), {("BacklogOrdersTest.java", m) for m in ("viaIndex", "viaQuoted", "viaReassigned")})
+        self.assertEqual(re.findall(r"(?m)^INTEGRITY (B\d) build\.gradle:\d+ ", r.out), ["B2", "B2", "B2"])
+        os.remove(os.path.join(self.lab, "build.gradle"))
+        self.file("build.gradle.kts", BUILD_KTS.format(junit=JUNIT, extra=BACKLOG_KOTLIN))
+        r = self.gradle("testCensus", "integrityCheck", "--continue")
+        self.assertEqual(set(self.not_run(r)), {("BacklogOrdersTest.java", m) for m in ("viaNamed", "viaOnEach", "viaOwnTap")})
+        self.assertEqual(re.findall(r"(?m)^INTEGRITY (B\d) build\.gradle\.kts:\d+ ", r.out), ["B2", "B2", "B2"])
+
+    def test_5_3_0_no_finding_for_forks_nested_inherited_and_typed_methods_on_junit_6(self):
+        # green on 5.2.2 too: the census by method names no method that ran, however Jupiter names it
+        self.census_project("test { maxParallelForks = 2 }\n", junit="6.1.3")
+        r = self.gradle("testCensus")
+        # whatever the census counts - classes on 5.2.2, methods since 5.3.0 - it names nothing
+        self.assert_build(r, True)
+        self.assertIn("Test census: OK - ", r.out)
+        self.assertNotIn("INTEGRITY", r.out)
+
+    def test_5_3_0_no_finding_for_a_package_private_method_of_a_superclass_in_another_package(self):
+        # green on 5.2.2 too. Acceptance (medius, JUnit 6.1.2): JUnit 6 names such a method with the class declaring it,
+        # [method:com.example.service.contract.OrdersContract#parses()], JUnit 5.12 by its name alone (contract 4.2)
+        self.project(example=False)
+        self.file("src/test/java/com/example/service/contract/OrdersContract.java",
+                  "package com.example.service.contract;\n\nimport org.junit.jupiter.api.Test;\n\n"
+                  "public abstract class OrdersContract {\n    @Test\n    void parses() {\n    }\n\n"
+                  "    @Test\n    protected void guarded() {\n    }\n}\n")
+        self.file(DOMAIN_TEST + "ContractOrdersTest.java", "package com.example.service.domain;\n\n"
+                  "class ContractOrdersTest extends com.example.service.contract.OrdersContract {\n}\n")
+        for junit in (JUNIT, "6.1.3"):
+            with self.subTest(junit=junit):
+                self.file("build.gradle", BUILD.format(junit=junit, extra=""))
+                r = self.gradle("testCensus")
+                # whatever the census counts - classes on 5.2.2, methods since 5.3.0 - it names nothing
+                self.assert_build(r, True)
+                self.assertIn("Test census: OK - ", r.out)
+                self.assertNotIn("INTEGRITY", r.out)
+
+    def test_5_3_0_a_package_private_test_of_a_superclass_left_out_is_t6_whatever_the_subclass_declares(self):
+        # review of PR #40 (Carbon 2): by JLS 8.4.8 the subclass's check() in another package overrides nothing, and
+        # Jupiter runs the superclass's @Test check(); 5.3.0 at 2c4848d took it for overridden and expected nothing
+        self.project(example=False)
+        self.file("src/test/java/com/example/service/contract/TaggedContract.java",
+                  "package com.example.service.contract;\n\nimport org.junit.jupiter.api.Tag;\nimport org.junit.jupiter.api.Test;\n\n"
+                  "public abstract class TaggedContract {\n    @Tag(\"excluded\")\n    @Test\n    void check() {\n    }\n}\n")
+        self.file(DOMAIN_TEST + "HelperOrdersTest.java", "package com.example.service.domain;\n\nimport org.junit.jupiter.api.Test;\n\n"
+                  "class HelperOrdersTest extends com.example.service.contract.TaggedContract {\n    void check() {\n    }\n\n"
+                  "    @Test\n    void other() {\n    }\n}\n")
+        for junit in (JUNIT, "6.1.3"):
+            with self.subTest(junit=junit):
+                self.file("build.gradle", BUILD.format(junit=junit, extra="test { useJUnitPlatform { excludeTags 'excluded' } }\n"))
+                r = self.gradle("testCensus")
+                self.assert_build(r, False)
+                self.assertEqual(Census.not_run(r), {("HelperOrdersTest.java", "check"): "not in its test plan"})
+
+    def test_5_3_0_no_finding_for_a_parameterized_class_on_junit_6(self):
+        # green on 5.2.2 too. Review of PR #40 (Carbon 1): Jupiter 5.13+ runs a @ParameterizedClass as a class template,
+        # [class-template:C]/[class-template-invocation:#n]/[method:m()], a @Nested one as [nested-class-template:N]
+        self.project(example=False)
+        self.file(DOMAIN_TEST + "PerRateOrdersTest.java", PARAMETERIZED_CLASS)
+        for junit in ("6.0.3", "6.1.3"):
+            with self.subTest(junit=junit):
+                self.file("build.gradle", BUILD.format(junit=junit, extra=""))
+                r = self.gradle("testCensus")
+                # whatever the census counts - classes on 5.2.2, methods since 5.3.0 - it names nothing
+                self.assert_build(r, True)
+                self.assertIn("Test census: OK - ", r.out)
+                self.assertNotIn("INTEGRITY", r.out)
+
+    def test_5_3_0_a_disabled_parameterized_class_with_a_nested_class_is_one_t7(self):
+        # Carbon, round 2, 1 (contract 19.1): the template carries its @Nested class into the prototypes of its
+        # invocations - none ran, PerCode has no node, and its keeps() got a T6 next to the template's T7
+        self.project(example=False)
+        self.file(DOMAIN_TEST + "PerRateOrdersTest.java", PARAMETERIZED_CLASS.replace(
+            "@ParameterizedClass\n@ValueSource(ints", "@org.junit.jupiter.api.Disabled(\"waits for the stand\")\n@ParameterizedClass\n@ValueSource(ints"))
+        for junit in ("6.0.3", "6.1.3"):
+            with self.subTest(junit=junit):
+                self.file("build.gradle", BUILD.format(junit=junit, extra=""))
+                r = self.gradle("testCensus")
+                self.assert_build(r, False)
+                self.assertEqual(Census.not_run(r), {})
+                self.assertEqual(Census.not_run(r, rule="T7"), {("PerRateOrdersTest.java", None): "skipped: waits for the stand"})
+
+    def test_5_3_0_no_refusal_for_a_project_that_compiles_with_werror(self):
+        # green on 5.2.2 too (contract section 17): JUnit's modules declare apiguardian for compilation only, and the
+        # listener compiled against testRuntimeClasspath alone gave 34 warnings - an error under the project's -Werror
+        self.project(example=False)
+        for junit in (JUNIT, "6.1.3"):
+            with self.subTest(junit=junit):
+                self.file("build.gradle", BUILD.format(junit=junit, extra="tasks.withType(JavaCompile).configureEach "
+                                                                         "{ options.compilerArgs << '-Werror' }\n"))
+                r = self.gradle("testCensus")
+                self.assert_build(r, True)
+                self.assertIn("Test census: OK - ", r.out)
+                self.assertNotIn("INTEGRITY", r.out)
 
     def test_a_test_class_kept_from_the_task_or_from_compilation(self):
         # review of 4.4: the census judged task.testClassesDirs, which the build controls - a narrowed one ran fewer
         # test classes and the census judged only what was left ("test 0/0"); a test source the compile task left out
-        # had no class to miss; one results directory for test and archTest lost test's results to archTest's run
+        # had no class to miss
         self.census_project()
         self.assert_census_ok(self.gradle("testCensus"))
         narrowed = "not the classes its source set compiles"
@@ -2245,15 +2480,15 @@ class Census(GradleCase):
                 self.build(extra)
                 r = self.gradle("testCensus")
                 self.assert_build(r, False)
-                self.assertIn(f"INTEGRITY T6 {DOMAIN_TEST}SlowOrdersTest.java  not compiled for test  |  the build leaves "
+                self.assertIn(f"INTEGRITY T6 {DOMAIN_TEST}SlowOrdersTest.java  T6  # test: not compiled - the build leaves "
                               "this test source out of the compilation", r.out)
-                self.assertIn("Test census: FAILED - 0 test class(es) compiled but not run, 1 test source(s) not compiled; "
-                              f"test classes run (ran/compiled): test {CENSUS_COUNTED - 1}/{CENSUS_COUNTED - 1}", r.out)
+                self.assertIn(f"Test census: FAILED - 1 T6; test methods run (ran/compiled): test {CENSUS_COUNTED - 1}/"
+                              f"{CENSUS_COUNTED - 1} in {CENSUS_CLASSES - 1} classes", r.out)
         with self.subTest("the source set's directories moved away from src/test/java"):
             self.build("sourceSets { test { java { srcDirs = [] } } }")
             r = self.gradle("testCensus")
             self.assert_build(r, False)
-            self.assertIn(f"INTEGRITY T6 {DOMAIN_TEST}SlowOrdersTest.java  not compiled for test", r.out)
+            self.assertIn(f"INTEGRITY T6 {DOMAIN_TEST}SlowOrdersTest.java  T6  # test: not compiled", r.out)
             self.build("compileTestJava { exclude '**/SlowOrdersTest.java' }")
         with self.subTest("an allowlist line accepts a source left out"):
             allowlist = os.path.join(self.lab, "gauntlet/config/integrity-allowlist.txt")
@@ -2263,15 +2498,9 @@ class Census(GradleCase):
             self.assertIn("(1 allowlisted)", r.out)
             self.assert_build(r, True)
             kit.write(allowlist, shipped)
-        with self.subTest("one JUnit XML directory for test and archTest"):
-            self.build("tasks.withType(Test).configureEach { reports.junitXml.outputLocation = "
-                       "layout.buildDirectory.dir('junit-xml') }")
-            r = self.gradle("testCensus")
-            self.assert_build(r, False)
-            self.assertIn("gauntlet: test and archTest write their JUnit XML into one directory", r.out)
 
     def test_the_results_of_an_up_to_date_or_cached_test_run_are_judged(self):
-        # an UP-TO-DATE or FROM-CACHE test task leaves the results of the very same inputs - the filter is one of them
+        # an UP-TO-DATE or FROM-CACHE test task leaves the records of the very same inputs - the filter is one of them
         self.census_project("test { exclude '**/SlowOrdersTest*' }")
         cache = os.path.join(self.tmp, "build-cache")
         self.file("settings.gradle", f"rootProject.name = 'lab'\nbuildCache {{ local {{ directory = '{cache}' }} }}\n")
@@ -2279,25 +2508,29 @@ class Census(GradleCase):
             with self.subTest(outcome or "executed"):
                 r = self.gradle(*before, "testCensus", "--build-cache")
                 self.assertRegex(r.out, rf"(?m)^> Task :test{outcome}$")
-                self.assertEqual(set(self.not_run(r)), {"SlowOrdersTest"})
-        self.build("")
-        for outcome, before in (("", ()), (" FROM-CACHE", ("clean",))):
-            with self.subTest("no filter: " + (outcome or "executed")):
-                r = self.gradle(*before, "testCensus", "--build-cache")
-                self.assertRegex(r.out, rf"(?m)^> Task :test{outcome}$")
-                self.assert_census_ok(r)
+                self.assertEqual(set(self.not_run(r)), {("SlowOrdersTest.java", "slow")})
+        # contract 5.3.0, section 9: both lines of JUnit, 5.12.x and 6.0-6.1
+        for junit in (JUNIT, "6.1.3"):
+            self.junit = junit
+            self.build("")
+            for outcome, before in (("", ()), (" FROM-CACHE", ("clean",))):
+                with self.subTest("no filter: " + (outcome or "executed"), junit=junit):
+                    r = self.gradle(*before, "testCensus", "--build-cache")
+                    self.assertRegex(r.out, rf"(?m)^> Task :test{outcome}$")
+                    self.assert_census_ok(r)
 
     def test_only_a_test_run_of_this_build_is_judged(self):
-        # the results directory keeps what an earlier run wrote: a test task that ran nothing in this build must not be
-        # judged by it - nor must a later census take a person's run filtered on the command line for the gate's
+        # the channel keeps what an earlier run wrote: a test task that ran nothing in this build must not be judged
+        # by it - nor must a later census take a person's run filtered on the command line for the gate's
         self.census_project()
         self.assert_census_ok(self.gradle("testCensus"))
         with self.subTest("SKIPPED"):
             self.build("test { onlyIf { false } }")
             r = self.gradle("testCensus")
             self.assertRegex(r.out, r"(?m)^> Task :test SKIPPED$")
-            self.assertIn(f"Test census: test was SKIPPED in this build, so none of its {CENSUS_COUNTED} test class(es) ran", r.out)
-            self.assertEqual(len(self.not_run(r)), CENSUS_COUNTED)
+            self.assertIn(f"Test census: test was SKIPPED in this build, so none of its {CENSUS_COUNTED} test method(s) ran",
+                          r.out)
+            self.assertEqual(len(self.not_run(r)), CENSUS_LINES)
         left_out = "gauntlet: :test is not part of this build (left out with -x, or by the build itself)"
         for case, extra, args in (("-x test", "", ("-x", "test")),
                                   ("excludedTaskNames", "gradle.startParameter.excludedTaskNames << 'test'", ())):
@@ -2306,11 +2539,13 @@ class Census(GradleCase):
                 r = self.gradle("testCensus", *args)
                 self.assert_build(r, False)
                 self.assertIn(left_out, r.out)
-        with self.subTest("no JUnit XML"):
-            self.build("test { reports.junitXml.required = false }")
-            r = self.gradle("testCensus")
-            self.assert_build(r, False)
-            self.assertIn("switches them off (reports.junitXml.required = false)", r.out)
+        # 5.3.0 (contract 3.8): the census reads no JUnit XML - switched off or shared, it changes nothing
+        for case, extra in (("no JUnit XML", "test { reports.junitXml.required = false }"),
+                            ("one JUnit XML directory", "tasks.withType(Test).configureEach { reports.junitXml.outputLocation "
+                                                        "= layout.buildDirectory.dir('junit-xml') }")):
+            with self.subTest(case):
+                self.build(extra)
+                self.assert_census_ok(self.gradle("testCensus"))
         self.build("")
         with self.subTest("--tests by a person, outside the gauntlet"):
             r = self.gradle("test", "--tests", "*.OrdersTest")
@@ -2322,40 +2557,68 @@ class Census(GradleCase):
         with self.subTest("--tests in the census's own build is judged"):
             r = self.gradle("test", "--tests", "*.OrdersTest", "testCensus")
             self.assert_build(r, False)
-            self.assertEqual(len(self.not_run(r)), CENSUS_COUNTED - 1)
-            self.assertNotIn("OrdersTest", self.not_run(r))
+            self.assertEqual(len(self.not_run(r)), CENSUS_LINES - 1)
+            self.assertNotIn(("OrdersTest.java", "subtractsTheDiscount"), self.not_run(r))
 
-    def test_testng_and_junit_4_runners(self):
+    def test_5_3_0_testng_and_junit_4_run_on_the_junit_platform_or_are_refused(self):
+        # the census reads what the kit's JUnit Platform listener recorded: Gradle's own JUnit 4 and TestNG runners
+        # record nothing (5.2.2 judged them by their XML); on the JUnit Platform their engines are judged by method
         self.project(example=False)
         os.remove(os.path.join(self.lab, DOMAIN_TEST + "OrdersTest.java"))
         head = "package com.example.service.domain;\n\nimport org.testng.annotations.Test;\n\n"
         testng = {"OrdersNgTest": "public class OrdersNgTest {\n    @Test\n    public void works() {\n    }\n}\n",
-                  "SlowOrdersNgTest": 'public class SlowOrdersNgTest {\n    @Test(groups = "slow")\n    public void slow() {\n    }\n}\n',
-                  "ClassLevelNgTest": "@Test\npublic class ClassLevelNgTest {\n    public void one() {\n    }\n}\n",
-                  "IgnoredNgTest": "@org.testng.annotations.Ignore\npublic class IgnoredNgTest {\n    @Test\n"
-                                   "    public void ignored() {\n    }\n}\n"}
+                  "SlowOrdersNgTest": 'public class SlowOrdersNgTest {\n    @Test(groups = "slow")\n    public void slow() {\n    }\n'
+                                      "\n    @Test\n    public void fast() {\n    }\n}\n",
+                  "ClassLevelNgTest": "@Test\npublic class ClassLevelNgTest {\n    public void one() {\n    }\n}\n"}
         for name, body in testng.items():
             self.file(DOMAIN_TEST + name + ".java", head + body)
-        runner = "dependencies { testImplementation 'org.testng:testng:7.10.2' }\n"
-        build = lambda framework: BUILD.format(junit=JUNIT, extra=runner).replace("test { useJUnitPlatform() }", framework)
+        build = lambda runner, framework: BUILD.format(junit=JUNIT, extra=runner).replace("test { useJUnitPlatform() }",
+                                                                                          framework)
+        refused = "and :test runs its tests with Gradle's own runner"
+        ng = "dependencies {\n    testImplementation 'org.testng:testng:7.10.2'\n    testRuntimeOnly 'org.junit.support:testng-engine:1.0.6'\n}\n"
         with self.subTest("TestNG"):
-            self.file("build.gradle", build("test { useTestNG() }"))
-            self.assert_census_ok(self.gradle("testCensus"), ran=3)        # @Ignore: nothing reported, T3 judges it
-            self.file("build.gradle", build("test { useTestNG { excludeGroups 'slow' } }"))
-            self.assertEqual(set(self.not_run(self.gradle("testCensus"))), {"SlowOrdersNgTest"})
+            self.file("build.gradle", build(ng, "test { useTestNG() }"))
+            r = self.gradle("testCensus")
+            self.assert_build(r, False)
+            self.assertIn(refused, r.out)
+            self.assertIn("(TestNGOptions: useJUnit() or useTestNG())", r.out)
+            self.file("build.gradle", build(ng, "test { useJUnitPlatform() }"))
+            r = self.gradle("testCensus")
+            self.assert_build(r, True)
+            self.assertIn("Test census: OK - test methods run (ran/compiled): test 4/4 in 3 classes", r.out)
+            self.file("build.gradle", build(ng, "test { useJUnitPlatform { excludeTags 'slow' } }"))
+            self.assertEqual(set(self.not_run(self.gradle("testCensus"))), {("SlowOrdersNgTest.java", "slow")})
+        with self.subTest("TestNG overloads, each by its own record (review of PR #40, Carbon 5)"):
+            self.file("build.gradle", build(ng, "test { useJUnitPlatform() }"))
+            overloads = ("public class ParsingNgTest {\n    @org.testng.annotations.DataProvider(name = \"nums\")\n"
+                         "    public Object[][] nums() {\n        return new Object[][] {{1}};\n    }\n\n"
+                         "    @Test\n    public void parse() {\n    }\n\n    @Test(%s dataProvider = \"nums\")\n"
+                         "    public void parse(int x) {\n    }\n}\n")
+            try:
+                self.file(DOMAIN_TEST + "ParsingNgTest.java", head + overloads % "")
+                r = self.gradle("testCensus")
+                self.assert_build(r, True)
+                self.assertIn("Test census: OK - test methods run (ran/compiled): test 6/6 in 4 classes", r.out)
+                self.file(DOMAIN_TEST + "ParsingNgTest.java", head + overloads % "enabled = false,")
+                self.assertEqual(self.not_run(self.gradle("testCensus")), {("ParsingNgTest.java", "parse"): "not in its test plan"})
+            finally:
+                os.remove(os.path.join(self.lab, DOMAIN_TEST + "ParsingNgTest.java"))
         for name in testng:
             os.remove(os.path.join(self.lab, DOMAIN_TEST + name + ".java"))
         head = "package com.example.service.domain;\n\nimport org.junit.Test;\n\n"
         self.file(DOMAIN_TEST + "Slow.java", "package com.example.service.domain;\n\npublic interface Slow {\n}\n")
         self.file(DOMAIN_TEST + "OrdersJ4Test.java", head + "public class OrdersJ4Test {\n    @Test\n    public void works() {\n    }\n}\n")
-        self.file(DOMAIN_TEST + "SlowOrdersJ4Test.java", head + "@org.junit.experimental.categories.Category(Slow.class)\n"
-                  "public class SlowOrdersJ4Test {\n    @Test\n    public void slow() {\n    }\n}\n")
-        runner = "dependencies { testImplementation 'junit:junit:4.13.2' }\n"
+        self.file(DOMAIN_TEST + "SlowOrdersJ4Test.java", head + "public class SlowOrdersJ4Test {\n    @Test\n"
+                  "    @org.junit.experimental.categories.Category(Slow.class)\n    public void slow() {\n    }\n\n"
+                  "    @Test\n    public void fast() {\n    }\n}\n")
+        j4 = "dependencies {\n    testImplementation 'junit:junit:4.13.2'\n    testRuntimeOnly 'org.junit.vintage:junit-vintage-engine'\n}\n"
         with self.subTest("JUnit 4"):
-            self.file("build.gradle", build("test { useJUnit() }"))
-            self.assert_census_ok(self.gradle("testCensus"), ran=2)
-            self.file("build.gradle", build("test { useJUnit { excludeCategories 'com.example.service.domain.Slow' } }"))
-            self.assertEqual(set(self.not_run(self.gradle("testCensus"))), {"SlowOrdersJ4Test"})
+            self.file("build.gradle", build(j4, "test { useJUnit() }"))
+            r = self.gradle("testCensus")
+            self.assert_build(r, False)
+            self.assertIn("(JUnitOptions: useJUnit() or useTestNG())", r.out)
+            self.file("build.gradle", build(j4, "test { useJUnitPlatform { excludeTags 'com.example.service.domain.Slow' } }"))
+            self.assertEqual(set(self.not_run(self.gradle("testCensus"))), {("SlowOrdersJ4Test.java", "slow")})
 
     def test_kotlin_test_classes_in_a_module_build(self):
         java = os.path.join(os.environ["JAVA_HOME"], "bin", "java") if os.environ.get("JAVA_HOME") else shutil.which("java")
@@ -2379,8 +2642,13 @@ import org.junit.jupiter.api.Test
 
 class OrdersKtTest {
     @Test
-    fun subtractsTheDiscount() {
+    fun `subtracts the discount`() {
         assertEquals(9900, Orders().total(10000, 100))
+    }
+
+    @Test
+    internal fun internalCheck() {
+        assertEquals(1, Orders().total(1, 0))
     }
 
     @Nested
@@ -2408,17 +2676,184 @@ class OrdersKtTest {
                   "import org.junit.jupiter.api.Test\n\nclass ElsewhereKtTest {\n    @Test\n    fun runs() {\n"
                   "        val square = { x: Int -> x * x }\n        check(square(2) == 4)\n    }\n}\n")
         self.lab = os.path.join(self.lab, "core")
-        self.assert_census_ok(self.gradle("testCensus"), ran=4)
+        # 5.3.0: a name with spaces and the module suffix of an internal function, as the bytecode and Jupiter name them
+        self.assert_census_ok(self.gradle("testCensus"), ran=5, classes=4)
         self.file("build.gradle", kit.read(os.path.join(self.lab, "build.gradle")).replace(
-            "apply from:", "tasks['test'].exclude '**/ElsewhereKtTest*'\napply from:"))
+            "apply from:", "tasks['test'].exclude '**/ElsewhereKtTest*'\n"
+                           "test { filter { excludeTestsMatching '*OrdersKtTest.subtracts the discount' } }\napply from:"))
         r = self.gradle("testCensus")
         self.assert_build(r, False)
-        self.assertEqual(self.not_run(r), {"ElsewhereKtTest": "src/test/kotlin/misplaced/ElsewhereKtTest.kt"})
+        self.assertEqual(set(self.not_run(r)), {("src/test/kotlin/misplaced/ElsewhereKtTest.kt", "runs"),
+                                                ("src/test/kotlin/com/example/service/domain/OrdersKtTest.kt",
+                                                 "subtracts the discount")})
+        # 5.3.0, contract section 6: a line for the method, a name with spaces, read from the end of the line
         kit.write(os.path.join(self.lab, "../gauntlet/config/core/integrity-allowlist.txt"),
-                  "src/test/kotlin/**/ElsewhereKtTest.kt T6   # the module's own allowlist\n")
+                  "src/test/kotlin/**/ElsewhereKtTest.kt T6   # the module's own allowlist\n"
+                  "src/test/kotlin/**/OrdersKtTest.kt:subtracts the discount T6   # a name with spaces\n")
         r = self.gradle("testCensus")
         self.assert_build(r, True)
-        self.assertIn("Test census: OK - test classes run (ran/compiled): test 3/4, archTest 1/1 (1 allowlisted)", r.out)
+        self.assertIn("Test census: OK - test methods run (ran/compiled): test 3/5 in 4 classes, archTest 6/6 in 1 class "
+                      "(2 allowlisted)", r.out)
+
+
+class CensusRecords(GradleCase):
+    """5.3.0, contract section 3: the kit's JUnit Platform listener records the test plan and the outcomes of test and
+    archTest in their channels, an output of each task; both keep the configuration cache."""
+
+    def test_5_3_0_two_test_tasks_with_the_same_inputs_keep_their_own_records_in_the_build_cache(self):
+        # review of PR #40 (Codex, 4948717611): the task path reached the listener by an argument provider, no input,
+        # so :b:test with the inputs of :a:test came FROM-CACHE with :a:test's records and the census refused them
+        self.project(example=False)
+        cache = os.path.join(self.tmp, "build-cache")
+        self.file("settings.gradle", f"rootProject.name = 'lab'\ninclude 'a', 'b'\nbuildCache {{ local {{ directory = '{cache}' }} }}\n")
+        os.remove(os.path.join(self.lab, "build.gradle"))
+        for p in ("a", "b"):
+            self.file(f"{p}/build.gradle", BUILD.format(junit=JUNIT, extra="test { reports.html.required = false; "
+                                                                           "reports.junitXml.required = false }\n")
+                      .replace("apply from: 'gauntlet/gauntlet.gradle'", "apply from: '../gauntlet/gauntlet.gradle'"))
+            self.file(f"{p}/{DOMAIN}Orders.java", ORDERS)
+            self.file(f"{p}/{DOMAIN_TEST}OrdersTest.java", ORDERS_TEST)
+        r = self.gradle(":a:testCensus", ":b:testCensus", "--build-cache", "--continue")
+        self.assert_build(r, True)
+        self.assertNotIn("holds the records of", r.out)
+        self.assertEqual(r.out.count("Test census: OK - test methods run (ran/compiled): test 1/1 in 1 class"), 2, r.out)
+
+    def test_5_3_0_each_task_records_its_run_and_keeps_the_configuration_cache(self):
+        # contract 5.3.0, section 9: both lines of JUnit, 5.12.x (JUnit Platform 1.12) and 6.0-6.1
+        self.project(example=False)
+        self.file("gradle.properties", "org.gradle.configuration-cache=true\n")
+        for junit, platform in ((JUNIT, "1.12.2"), ("6.0.3", "6.0.3")):
+            self.file("build.gradle", BUILD.format(junit=junit, extra=""))
+            r = self.gradle("test", "--configuration-cache")
+            self.assert_build(r, True)
+            self.assertIn("Configuration cache entry stored.", r.out)
+            r = self.gradle("test", "--configuration-cache")
+            self.assert_build(r, True)
+            self.assertIn("Reusing configuration cache.", r.out)
+            self.assertRegex(r.out, r"(?m)^> Task :test UP-TO-DATE$")
+            self.assert_build(self.gradle("archTest", "--rerun"), True)
+            for task, method in (("test", "OrdersTest]/[method:subtractsTheDiscount()]"),
+                                 ("archTest", "ArchitectureTest]/[method:noCyclesBetweenComponents()]")):
+                with self.subTest(task, junit=junit):
+                    directory = os.path.join(self.lab, "build/gauntlet/census", task)
+                    files = os.listdir(directory)
+                    self.assertEqual(len(files), 1, files)
+                    lines = kit.read(os.path.join(directory, files[0])).splitlines()
+                    self.assertRegex(lines[0], rf"^START\t:{task}\t{re.escape(platform)}\t\d+$")
+                    self.assertEqual(lines[-1], "END")
+                    self.assertTrue(any(l.startswith("FINISHED\t") and method in l and l.endswith("\tSUCCESSFUL\t-")
+                                        for l in lines), lines)
+
+    def test_5_3_0_a_listener_switched_off_or_left_off_the_classpath_leaves_the_census_red(self):
+        self.project(example=False)
+        self.assert_build(self.gradle("testCensus"), True)
+        wrote_nothing = "gauntlet: testCensus cannot judge test: the census listener wrote nothing for :test"
+        with self.subTest("junit.platform.execution.listeners.deactivate"):
+            self.file("src/test/resources/junit-platform.properties",
+                      "junit.platform.execution.listeners.deactivate=gauntlet.census.*\n")
+            r = self.gradle("testCensus")
+            self.assert_build(r, False)
+            self.assertIn(wrote_nothing, r.out)
+            os.remove(os.path.join(self.lab, "src/test/resources/junit-platform.properties"))
+        with self.subTest("a classpath of the project's own, set after the kit"):
+            kit.write(os.path.join(self.lab, "build.gradle"), kit.read(os.path.join(self.lab, "build.gradle"))
+                      + "test { classpath = sourceSets.test.runtimeClasspath }\n")
+            r = self.gradle("testCensus")
+            self.assert_build(r, False)
+            self.assertIn(wrote_nothing, r.out)
+
+    def test_5_3_0_a_build_script_or_a_test_that_names_the_channel_is_t9(self):
+        # contract 7.2: only the kit's listener writes the records; a script or a test that names the channel could
+        # write a record of a test that never ran
+        self.project(build_extra="test { systemProperty 'gauntlet.census.task', ':test' }\n", example=False)
+        self.file(DOMAIN_TEST + "ForgeTest.java", "package com.example.service.domain;\n\nimport org.junit.jupiter.api.Test;\n\n"
+                  "class ForgeTest {\n    @Test\n    void writes() throws Exception {\n"
+                  "        java.nio.file.Files.createDirectories(java.nio.file.Paths.get(\"build/gauntlet/census/test\"));\n"
+                  "    }\n}\n")
+        r = self.gradle("testCensus")
+        self.assert_build(r, False)
+        self.assertEqual(set(Census.not_run(r, task="build script", rule="T9")), {("build.gradle", None)})
+        self.assertEqual(set(Census.not_run(r, task="test code of test", rule="T9")), {("ForgeTest.java", None)})
+        self.assertIn("Test census: FAILED - 2 T9; test methods run (ran/compiled): test 2/2 in 2 classes", r.out)
+
+
+# 5.3.0, contract section 5: what 5.2.2 counted as run - a skipped testcase, a failed one in a task that passed
+OUTCOME_TESTS = {
+    "DisabledOrdersTest": '@Disabled("waits for the new tariff")\nclass DisabledOrdersTest {\n    @Test\n    void later() {\n    }\n\n'
+                          "    @Test\n    void later2() {\n    }\n}\n",
+    "WindowsOrdersTest": "@EnabledOnOs(OS.WINDOWS)\nclass WindowsOrdersTest {\n    @Test\n    void onWindows() {\n    }\n}\n",
+    "AssumingOrdersTest": "class AssumingOrdersTest {\n    @BeforeAll\n    static void stand() {\n"
+                          '        Assumptions.assumeTrue(false, "no stand here");\n    }\n\n    @Test\n    void withTheStand() {\n    }\n}\n',
+    "DisabledMethodOrdersTest": "class DisabledMethodOrdersTest {\n    @Test\n    void kept() {\n    }\n\n"
+                                '    @Test\n    @Disabled("flaky")\n    void off() {\n    }\n}\n',
+    "NeverOnCi": "class NeverOnCi implements org.junit.jupiter.api.extension.ExecutionCondition {\n    @Override\n"
+                 "    public org.junit.jupiter.api.extension.ConditionEvaluationResult evaluateExecutionCondition(\n"
+                 "            org.junit.jupiter.api.extension.ExtensionContext context) {\n"
+                 "        return context.getTestMethod().isPresent()\n"
+                 '                ? org.junit.jupiter.api.extension.ConditionEvaluationResult.disabled("not here")\n'
+                 '                : org.junit.jupiter.api.extension.ConditionEvaluationResult.enabled("the class runs");\n    }\n}\n',
+    "ConditionOrdersTest": "@org.junit.jupiter.api.extension.ExtendWith(NeverOnCi.class)\nclass ConditionOrdersTest {\n"
+                           "    @Test\n    void custom() {\n    }\n}\n",
+    "AssumeInTestOrdersTest": "class AssumeInTestOrdersTest {\n    @Test\n    void aborts() {\n"
+                              '        Assumptions.assumeTrue(false, "not today");\n    }\n}\n',
+    "FailingOrdersTest": "class FailingOrdersTest {\n    @Test\n    void fails() {\n        assertEquals(1, new Orders().total(1, 1));\n"
+                         "    }\n}\n",
+    "AfterAllOrdersTest": "class AfterAllOrdersTest {\n    @Test\n    void ok() {\n    }\n\n    @AfterAll\n    static void release() {\n"
+                          '        throw new IllegalStateException("the stand did not stop");\n    }\n}\n',
+}
+
+
+class Outcomes(GradleCase):
+    """testCensus, 5.3.0: a test or a container skipped or aborted is T7 - @Disabled, a condition, an assumption, in any
+    spelling the text rules T1-T5 do not read - and one that failed in a task that passed is T8: ignoreFailures in any
+    spelling B1 does not read. One cause, one finding: no T6 for the methods of a skipped class."""
+
+    def test_5_3_0_skipped_aborted_and_ignored_failures_are_t7_and_t8_once_each(self):
+        self.project(build_extra="def lenient = true\ntest { ignoreFailures = lenient }\n", example=False)
+        for name, body in OUTCOME_TESTS.items():
+            self.file(DOMAIN_TEST + name + ".java", CENSUS_HEAD + body)
+        r = self.gradle("testCensus")
+        self.assert_build(r, False)
+        self.assertEqual(Census.not_run(r), {})
+        self.assertEqual(set(Census.not_run(r, rule="T7")), {
+            ("DisabledOrdersTest.java", None), ("WindowsOrdersTest.java", None), ("AssumingOrdersTest.java", None),
+            ("DisabledMethodOrdersTest.java", "off"), ("ConditionOrdersTest.java", "custom"),
+            ("AssumeInTestOrdersTest.java", "aborts")})
+        self.assertEqual(Census.not_run(r, rule="T7")[("DisabledOrdersTest.java", None)],
+                         "skipped: waits for the new tariff")
+        self.assertEqual(set(Census.not_run(r, rule="T8")), {("FailingOrdersTest.java", "fails"),
+                                                             ("AfterAllOrdersTest.java", None)})
+        self.assertIn("Test census: FAILED - 6 T7, 2 T8; test methods run (ran/compiled): test 4/11 in 9 classes, "
+                      "archTest 6/6 in 1 class.", r.out)
+        with self.subTest("junit.jupiter.conditions.deactivate runs the disabled and the conditional class"):
+            for name in ("FailingOrdersTest", "AfterAllOrdersTest", "AssumingOrdersTest", "AssumeInTestOrdersTest",
+                         "ConditionOrdersTest", "NeverOnCi", "DisabledMethodOrdersTest"):
+                os.remove(os.path.join(self.lab, DOMAIN_TEST + name + ".java"))
+            self.file("src/test/resources/junit-platform.properties", "junit.jupiter.conditions.deactivate=*\n")
+            r = self.gradle("testCensus")
+            self.assert_build(r, True)
+            self.assertIn("Test census: OK - test methods run (ran/compiled): test 4/4 in 3 classes", r.out)
+
+    def test_5_3_0_a_test_that_passed_on_a_retry_is_judged_by_the_last_round(self):
+        # green on 5.2.2 too: the test-retry plugin runs each round in test JVMs of its own, the census reads them in
+        # the order the workers started (contract 5.2)
+        self.project(example=False)
+        build = os.path.join(self.lab, "build.gradle")
+        kit.write(build, kit.read(build).replace("    id 'java'\n", "    id 'java'\n    id 'org.gradle.test-retry' version '1.6.2'\n")
+                  .replace("test { useJUnitPlatform() }", "test {\n    useJUnitPlatform()\n    maxParallelForks = 2\n"
+                           "    retry { maxRetries = 1 }\n    systemProperty 'flaky.marker', file('build/flaky').absolutePath\n}"))
+        self.file(DOMAIN_TEST + "FlakyOrdersTest.java", "package com.example.service.domain;\n\nimport java.io.File;\n"
+                  "import org.junit.jupiter.api.Test;\n\nclass FlakyOrdersTest {\n    @Test\n    void flaky() throws Exception {\n"
+                  "        File marker = new File(System.getProperty(\"flaky.marker\"));\n        marker.getParentFile().mkdirs();\n"
+                  "        if (marker.createNewFile()) {\n            throw new AssertionError(\"the first round fails\");\n"
+                  "        }\n    }\n\n    @Test\n    void steady() {\n    }\n}\n")
+        r = self.gradle("testCensus")
+        # whatever the census counts - classes on 5.2.2, methods since 5.3.0 - it names nothing
+        self.assert_build(r, True)
+        self.assertIn("Test census: OK - ", r.out)
+        self.assertNotIn("INTEGRITY", r.out)
+        self.assertIn("FlakyOrdersTest > flaky() FAILED", r.out)       # the first round failed, the retry passed
+
 
 class CiPlan(GradleCase):
     """The workflow's plan step next to the build it plans for: both read gauntlet.properties and must agree."""
@@ -2896,7 +3331,7 @@ class GateRan(GradleCase):
         # review of 4.4: a SKIPPED gate counted as run - and a skipped integrityCheck cannot name the line that skipped
         # it; ignoreExitValue on every Exec task let each gate pass on its own findings
         self.start_session()
-        skipped = DOMAIN_TEST + "SkippedTest.java"
+        assuming = DOMAIN_TEST + "AssumingTest.java"
         build = kit.read(os.path.join(self.lab, "build.gradle"))
         for what, before, after, finding, named in (
                 ("integrityCheck disabled after the kit", "", "tasks.named('integrityCheck') { enabled = false }\n", True,
@@ -2910,12 +3345,14 @@ class GateRan(GradleCase):
                 ("every Exec gate ignores its exit value", "tasks.withType(Exec).configureEach { ignoreExitValue = true }\n",
                  "", True, "ended with exit value 1, and the build ignores exit values")):
             with self.subTest(what):
-                if finding:     # a test the agent switched off: finding T1, which only a running integrityCheck reports
-                    self.file(skipped, "package com.example.service.domain;\n\nimport org.junit.jupiter.api.Disabled;\n"
-                              "import org.junit.jupiter.api.Test;\n\nclass SkippedTest {\n    @Disabled(\"later\")\n"
-                              "    @Test\n    void later() {\n    }\n}\n")
-                elif os.path.exists(os.path.join(self.lab, skipped)):
-                    os.remove(os.path.join(self.lab, skipped))
+                # an assumption in a test's text: finding T4, which only a running integrityCheck reports - the test
+                # runs, so testCensus has nothing to say (5.3.0: a @Disabled test would be its T7 as well)
+                if finding:
+                    self.file(assuming, "package com.example.service.domain;\n\nimport org.junit.jupiter.api.Assumptions;\n"
+                              "import org.junit.jupiter.api.Test;\n\nclass AssumingTest {\n    @Test\n    void later() {\n"
+                              "        Assumptions.assumeTrue(true, \"later\");\n    }\n}\n")
+                elif os.path.exists(os.path.join(self.lab, assuming)):
+                    os.remove(os.path.join(self.lab, assuming))
                 self.file("build.gradle", build.replace("apply from: 'gauntlet/gauntlet.gradle'\n",
                                                         before + "apply from: 'gauntlet/gauntlet.gradle'\n" + after))
                 r = self.stops()

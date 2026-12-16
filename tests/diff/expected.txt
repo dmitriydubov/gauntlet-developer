@@ -1,0 +1,3 @@
+# The IntegrityCheck verdicts this pull request changes on purpose (tests/diff/README.md):
+#   <id> <base verdict>-><head verdict>  # why
+# as compare.py prints them in its CHANGED lines. Empty after a merge: the next pull request starts from the base.

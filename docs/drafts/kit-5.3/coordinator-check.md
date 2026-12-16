@@ -40,3 +40,28 @@
 
 Итог на `31fa661`: `Test census: FAILED - 1 T6; test methods run (ran/compiled): test 203/204 in 62 classes, archTest 6/6
 in 1 class (1 allowlisted)` — единственная находка ожидаемая.
+
+## Сверка правок бота (голова `fb48295`)
+
+Коммиты `3bd7087` (находки бота A и B) и `fb48295` (C). Пробы — тот же клон medius `core` (JUnit 6.1.2) с
+`junit:junit:4.13.2`, `junit-vintage-engine` и `junit-platform-suite` из BOM. Классы в пакете `probe530j4`, вне строки
+T7 для `probe530/**`: `IgnoredJ4ProbeTest` (`@Ignore` на классе, два метода), `SuiteOnlyJ4ProbeTest` (один метод),
+`J4ProbeSuite` (`@Suite`, `@IncludeEngines("junit-vintage")`). Канал записан один раз, `TestCensus.java` двух голов
+прогнан по нему по очереди (`test` UP-TO-DATE).
+
+| Проба | `31fa661` | `fb48295` |
+|---|---|---|
+| X: vintage запускает классы напрямую, сьют — `SuiteOnlyJ4ProbeTest` | T7 `IgnoredJ4ProbeTest.java`, T6 нет | то же |
+| Y: `excludeEngines 'junit-vintage'`, сьют — оба класса | T6 `SuiteOnlyJ4ProbeTest.java:works`, `IgnoredJ4ProbeTest.java:first`, `:second` — ложные; T7 | T7 `IgnoredJ4ProbeTest.java`, T6 нет |
+
+Находка B воспроизводится: тест JUnit 4, который идёт только через сьют, получал ложную T6, теперь не получает.
+Находка A в описанном ботом виде на vintage 6.1.2 не возникает: vintage планирует методы класса под `@Ignore`
+(`PLAN T …/[runner:…IgnoredJ4ProbeTest]/[test:first(…)]`), раннер пропущен, методы без исхода. Обе головы дают одну
+T7. Правка A защищает раннер, который не планирует методов. Ложных успехов она не добавляет: T6 метода закрывается,
+только если сам класс или его предок пропущен, прерван или упал (`OUTCOME_FINDINGS`). Тогда видна находка класса:
+T7, T8 или красный `test`.
+
+Формат записи сьюта совпадает с синтетикой юнит-теста:
+`[engine:junit-platform-suite]/[suite:…J4ProbeSuite]/[engine:junit-vintage]/[runner:…]/[test:works(…)]`, источник
+`M …SuiteOnlyJ4ProbeTest#works()`. Находка C (`gen_ic.py`) проверяется юнит-тестом `Batches` на настоящем
+`IntegrityCheck` из бандла. Живая проба не нужна.

@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (73566 байт)
+- `gauntlet/tools/TestCensus.java` (74072 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -36207,7 +36207,11 @@ public class TestCensus {
                 nodes.addAll(channel.jupiterNodes(key + e.declaring().binaryName() + "#" + method));
             }
         } else {
-            nodes.addAll(channel.bySource(e.framework().engine, e.test().binaryName() + "#" + e.method().name()));
+            // testng-engine writes a test's parameter types into its MethodSource, as Jupiter's segment has them: an
+            // overload is proved by its own record; a JUnit 4 test has no parameters
+            String method = e.test().binaryName() + "#" + e.method().name();
+            nodes.addAll(channel.bySource(e.framework().engine, e.framework() == Framework.TESTNG
+                    ? method + "(" + e.method().parameterTypes() + ")" : method));
         }
         if (nodes.isEmpty()) {
             // a class template plans its methods per invocation: a skipped, aborted or failed one plans none of them,
@@ -36482,6 +36486,9 @@ public class TestCensus {
                 int paren = method.lastIndexOf('(');
                 sources.computeIfAbsent(node.engine + "|" + (paren < 0 ? method : method.substring(0, paren)),
                         k -> new ArrayList<>()).add(node);
+                if (paren >= 0) {
+                    sources.computeIfAbsent(node.engine + "|" + method, k -> new ArrayList<>()).add(node);
+                }
             }
         }
 

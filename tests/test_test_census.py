@@ -1168,6 +1168,38 @@ class InterfaceDefaults(CensusCase):
         self.assertIn("Test census: OK - test methods run (ran/compiled): test 6/6 in 3 classes", r.out)
 
 
+class TestNgOverloads(CensusCase):
+    """Review of PR #40 (Carbon 5): testng-engine writes a test's MethodSource with its parameter types, as Jupiter's
+    method segment has them: a TestNG method is proved by the record of its own overload. JUnit 4 has no parameters."""
+
+    def setUp(self):
+        super().setUp()
+        self.project = os.path.join(self.work.name, "project")
+        source = kit.write(os.path.join(self.project, "src/test/java/ng/OverloadedNgTest.java"),
+                           "package ng;\n\nimport org.testng.annotations.Test;\n\npublic class OverloadedNgTest {\n"
+                           "    @Test public void parse() { }\n    @Test(enabled = false) public void parse(int x) { }\n"
+                           "    @Test public void read(String[] lines, int n) { }\n}\n")
+        self.classes = os.path.join(self.project, "build/classes/java/test")
+        self.javac(os.path.join(self.tmp, "stubs"), self.classes, [source])
+
+    def run_census(self, segments):
+        shutil.rmtree(self.channel, ignore_errors=True)
+        records = Records()
+        root = records.node("[engine:testng]", "", "C")
+        klass = records.node(f"{root}/[class:ng.OverloadedNgTest]", root, "C", "C ng.OverloadedNgTest")
+        for segment in segments:
+            records.finish(records.node(f"{klass}/[method:{segment}]", klass, "T", f"M ng.OverloadedNgTest#{segment}"))
+        records.write(self.channel)
+        return self.census()
+
+    def test_an_overload_is_proved_by_its_own_record(self):
+        r = self.run_census(["parse()", "read([Ljava.lang.String;, int)"])
+        self.assertEqual(self.found(r), {("src/test/java/ng/OverloadedNgTest.java", "parse"): "test: not in its test plan"})
+        self.assertIn("test methods run (ran/compiled): test 2/3 in 1 class", r.out)
+        r = self.run_census(["parse()", "parse(int)", "read([Ljava.lang.String;, int)"])
+        self.assertEqual(r.code, 0, r)
+
+
 class ChannelNamed(CensusCase):
     """5.3.0, contract 7.2: T9 - a build script (the files IntegrityCheck reads) or the code of a task's source sets
     names the census channel, which only the kit's listener writes."""

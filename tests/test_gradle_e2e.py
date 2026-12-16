@@ -2556,6 +2556,21 @@ class Census(GradleCase):
             self.assertIn("Test census: OK - test methods run (ran/compiled): test 4/4 in 3 classes", r.out)
             self.file("build.gradle", build(ng, "test { useJUnitPlatform { excludeTags 'slow' } }"))
             self.assertEqual(set(self.not_run(self.gradle("testCensus"))), {("SlowOrdersNgTest.java", "slow")})
+        with self.subTest("TestNG overloads, each by its own record (review of PR #40, Carbon 5)"):
+            self.file("build.gradle", build(ng, "test { useJUnitPlatform() }"))
+            overloads = ("public class ParsingNgTest {\n    @org.testng.annotations.DataProvider(name = \"nums\")\n"
+                         "    public Object[][] nums() {\n        return new Object[][] {{1}};\n    }\n\n"
+                         "    @Test\n    public void parse() {\n    }\n\n    @Test(%s dataProvider = \"nums\")\n"
+                         "    public void parse(int x) {\n    }\n}\n")
+            try:
+                self.file(DOMAIN_TEST + "ParsingNgTest.java", head + overloads % "")
+                r = self.gradle("testCensus")
+                self.assert_build(r, True)
+                self.assertIn("Test census: OK - test methods run (ran/compiled): test 6/6 in 4 classes", r.out)
+                self.file(DOMAIN_TEST + "ParsingNgTest.java", head + overloads % "enabled = false,")
+                self.assertEqual(self.not_run(self.gradle("testCensus")), {("ParsingNgTest.java", "parse"): "not in its test plan"})
+            finally:
+                os.remove(os.path.join(self.lab, DOMAIN_TEST + "ParsingNgTest.java"))
         for name in testng:
             os.remove(os.path.join(self.lab, DOMAIN_TEST + name + ".java"))
         head = "package com.example.service.domain;\n\nimport org.junit.Test;\n\n"

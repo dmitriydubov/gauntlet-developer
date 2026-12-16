@@ -95,6 +95,27 @@ class Compare(unittest.TestCase):
             self.assertNotIn("CHANGED", r.out)
 
 
+class Batches(unittest.TestCase):
+
+    def test_a_batch_integrity_check_did_not_finish_is_an_error_not_a_verdict(self):
+        # review of PR #40 (Codex, 4950246528): run() read a refused or crashed IntegrityCheck as "no findings", and
+        # compare.py as OK - two broken trees compared clean
+        begin, end = "===== BEGIN FILE gauntlet/tools/IntegrityCheck.java =====\n", "\n===== END FILE gauntlet/tools/IntegrityCheck.java ====="
+        before, rest = kit.read(kit.BUNDLE).split(begin, 1)
+        body, after = rest.split(end, 1)
+        call = "System.exit(run(args, utf8(FileDescriptor.out), utf8(FileDescriptor.err)));"
+        self.assertEqual(body.count(call), 1)
+        for how, broken in (("exit 2", "System.exit(2);"), ("an exception", 'throw new IllegalStateException("broken");')):
+            with self.subTest(how), tempfile.TemporaryDirectory() as tmp:
+                for tree in ("base", "head"):
+                    kit.write(os.path.join(tmp, tree, "gauntlet-kit-bundle.md"), before + begin + body.replace(call, broken) + end + after)
+                    kit.write(os.path.join(tmp, tree, "tests", "kit.py"), kit.read(os.path.join(kit.REPO, "tests", "kit.py")))
+                r = kit.run([sys.executable, os.path.join(DIFF, "compare.py"), os.path.join(tmp, "base"), os.path.join(tmp, "head"),
+                             "--families", "names"], env=kit.java_env())
+                self.assertEqual(r.code, 2, r)
+                self.assertIn("IntegrityCheck did not finish", r.out)
+
+
 class Workflow(unittest.TestCase):
     """The job of .github/workflows/kit-tests.yml that runs the comparisons."""
 

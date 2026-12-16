@@ -129,6 +129,13 @@ def run(kitmod, wt, forms, batch=250):
             finally:
                 os.chdir(cwd)
             out = getattr(r, "out", None) or getattr(r, "stdout", "") or ""
+            code = getattr(r, "code", None)
+            # a verdict only from a check that finished: exit 0 with OK, exit 1 with FAILED - a refusal (exit 2) or a
+            # crash (exit 1 without its verdict) checked nothing, and its missing findings would read as OK
+            if not (code == 0 and "Integrity check: OK" in out or code == 1 and "Integrity check: FAILED - " in out):
+                tail = " | ".join(out.strip().splitlines()[-5:])
+                raise RuntimeError(f"IntegrityCheck did not finish on forms {b}-{b + len(forms[b:b + batch]) - 1} of {wt} "
+                                   f"(exit {code}): {tail}")
             for line in out.splitlines():
                 m = re.match(r"INTEGRITY (\S+) (?:\.\./)?f(\d+)/build\.gradle(?:\.kts)?:", line)
                 if m:

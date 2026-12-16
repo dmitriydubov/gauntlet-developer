@@ -130,7 +130,11 @@ def main(argv):
     started = time.time()
     forms, pairs = corpus(families)
     keys = sorted(forms)
-    base, head = verdicts(args[0], keys), verdicts(args[1], keys)
+    try:
+        base, head = verdicts(args[0], keys), verdicts(args[1], keys)
+    except RuntimeError as e:
+        print(f"compare: {e}")
+        return 2
     declared = expected(path)
     changed = [k for k in keys if base[k] != head[k]]
     undeclared = [k for k in changed if declared.get(ident(*k)) != f"{base[k]}->{head[k]}"]

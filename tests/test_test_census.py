@@ -742,5 +742,60 @@ class Outcomes(CensusCase):
                 self.assertEqual(self.census(allowlist=line).code, code)
 
 
+class AllowlistByMethod(CensusCase):
+    """5.3.0, contract section 6: for T6-T9 the part after the glob's last ':' is a method name - "path:method  T6"
+    accepts that method's findings in the file, its overloads and its namesakes in @Nested classes too; "path  T6" the
+    whole file; ":<digits>" names a line, which a finding never has, and accepts nothing."""
+
+    MISSING = {"TwoMethodsTest#slow()", "TwoMethodsTest#fast()", "TypesTest#same()", "TypesTest#same(int)",
+               "SameNameTest/Inner/Deeper#same()"}
+
+    def test_a_line_with_a_method_accepts_that_method_of_the_file_only(self):
+        Records().everything(skip=self.MISSING).write(self.channel)
+        everything = {("src/test/java/jupiter/TwoMethodsTest.java", "slow"), ("src/test/java/jupiter/TwoMethodsTest.java", "fast"),
+                      ("src/test/java/jupiter/TypesTest.java", "same"), ("src/test/java/jupiter/SameNameTest.java", "same")}
+        for line, accepted in (
+                ("src/test/java/jupiter/TwoMethodsTest.java:slow  T6  # nightly\n", {("TwoMethodsTest", "slow")}),
+                ("src/test/java/**/TypesTest.java:same  T6\n", {("TypesTest", "same")}),            # both overloads
+                ("src/test/java/jupiter/SameNameTest.java:same T6\n", {("SameNameTest", "same")}),  # the nested one
+                ("src/test/java/jupiter/TwoMethodsTest.java  T6\n", {("TwoMethodsTest", "slow"), ("TwoMethodsTest", "fast")}),
+                ("src/test/java/jupiter/TwoMethodsTest.java:12  T6\n", set()),
+                ("src/test/java/jupiter/TwoMethodsTest.java:slow  T7\n", set()),
+                ("src/test/java/jupiter/TwoMethodsTest.java:slo  T6\n", set())):
+            with self.subTest(line=line):
+                r = self.census(allowlist=line)
+                left = everything - {(f"src/test/java/jupiter/{c}.java", m) for c, m in accepted}
+                self.assertEqual(set(self.found(r)), left)
+                if accepted:
+                    self.assertIn("allowlisted)", r.out)
+
+    def test_the_line_a_finding_prints_accepts_it(self):
+        records = Records().everything(skip={"PlainTest#works()", "TwoMethodsTest#slow()"})
+        records.skip(records.jupiter("PlainTest", ("method", "works()"), status=None), "later # not now")
+        records.write(self.channel)
+        r = self.census()
+        lines = [l[len("INTEGRITY T6 "):] for l in r.out.splitlines() if l.startswith("INTEGRITY T6 ")]
+        lines += [l[len("INTEGRITY T7 "):] for l in r.out.splitlines() if l.startswith("INTEGRITY T7 ")]
+        self.assertEqual(len(lines), 2, r.out)
+        r = self.census(allowlist="\n".join(lines) + "\n")
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("(2 allowlisted)", r.out)
+
+    def test_integrity_check_reads_a_method_line_as_a_glob_that_accepts_none_of_its_findings(self):
+        # IntegrityCheck is not changed (contract section 6): "path:method  T6" names no file it scans, and its
+        # "path:line" entries read as before
+        root = os.path.join(self.work.name, "root")
+        kit.write(os.path.join(root, "build.gradle"), "apply from: 'gauntlet/gauntlet.gradle'\n")
+        kit.write(os.path.join(root, "src/test/java/x/LaterTest.java"),
+                  "package x;\n\nclass LaterTest {\n    @org.junit.jupiter.api.Disabled\n    void later() { }\n}\n")
+        allow = kit.write(os.path.join(self.work.name, "ic-allow.txt"), "src/test/java/x/LaterTest.java:later  T6\n"
+                          "src/test/java/x/LaterTest.java:later  T1\n")
+        r = kit.tool("IntegrityCheck", "--root", root, "--allowlist", allow)
+        self.assertIn("INTEGRITY T1 src/test/java/x/LaterTest.java:4", r.out)
+        kit.write(allow, "src/test/java/x/LaterTest.java:4  T1\n")
+        r = kit.tool("IntegrityCheck", "--root", root, "--allowlist", allow)
+        self.assertNotIn("INTEGRITY T1", r.out)
+
+
 if __name__ == "__main__":
     unittest.main()

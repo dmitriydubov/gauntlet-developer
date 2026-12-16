@@ -69,11 +69,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (11925 байт)
 - `.github/workflows/gauntlet.yml` (56349 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (45572 байт)
+- `gauntlet/INSTALL.md` (45587 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (230062 байт)
+- `gauntlet/README.md` (230255 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (97684 байт)
+- `gauntlet/REFERENCE.md` (98474 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (58187 байт)
+- `gauntlet/tools/TestCensus.java` (58948 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -2287,7 +2287,7 @@ DRY, PIT и Gherkin-мутация проверят пустое множест�
   `@Test(enabled = false)`, тесты JUnit 4 без движка vintage (они не запускались никогда; движок не добавляй —
   зависимости при установке не меняются), `@TestFactory` без динамических тестов. Запиши каждое в
   `gauntlet/config/integrity-allowlist.txt` (или `gauntlet/config/<module>/`) строкой
-  `<glob пути исходника> T6 # pre-existing at install: <почему>`: один glob на фильтр, когда имена это позволяют
+  `<glob пути исходника>[:<метод>] T6 # pre-existing at install: <почему>`: один glob на фильтр, когда имена это позволяют
   (`src/test/java/**/*IT.java T6`), иначе строку на файл класса. Строку B2 для самого фильтра в скрипте оставь, как
   раньше. Перечисли в отчёте; тесты и скрипт сборки не трогай. Так же `acceptanceCheck` называет фичу, сценарии
   которой отфильтрованы (`ACCEPTANCE F2 <путь>  X of Y scenario(s) ran`): строка `<glob пути фичи> F2 # …`.
@@ -3689,7 +3689,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 - `testCensus`, как любую задачу гейта, скрипт сборки может перенастроить в формах, которых B4 не читает:
   B4 видит только `tasks.named`, `getByName` и `register('testCensus')`.
 - `testCensus` находит класс и там, где его не запускают нарочно, и тогда помогает строка
-  `<glob пути исходника> T6 # причина` в `config/integrity-allowlist.txt`. Такие случаи:
+  `<glob пути исходника>[:<метод>] T6 # причина` в `config/integrity-allowlist.txt` (`:<метод>` — метод файла, его
+  перегрузки и одноимённые методы `@Nested`-классов; без него — весь файл). Такие случаи:
   - тесты, которые гоняет другая задача `Test` над тем же source set (`test { exclude '**/*IT*' }` и задача
     `integrationTest`), тег-фильтр на `test`; тесты из `src/test/java`, которые компилирует другой source set
     (`integrationTest` с `srcDir 'src/test/java'`, `include '**/*IT.java'`), — T6 «not compiled for test»;
@@ -4694,6 +4695,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   allowlist: T1–T5 и T7.
 - `INTEGRITY T8 <путь>[:<метод>]  T8  # test: failed in a task that passed …` — тест, класс (сбой `@AfterAll`) или
   движок упал, а задача прошла: `ignoreFailures` в любом написании. Методы под упавшим классом T6 не получают.
+- Строка allowlist для находок переписи: `<glob пути исходника>[:<метод>]  T6|T7|T8|T9  # причина`. `:<метод>` принимает
+  находки метода этого файла, его перегрузок и одноимённых методов `@Nested`-классов, без него строка принимает весь
+  файл; путь — исходник конкретного тестового класса, у `@Nested` — файл внешнего. `:<цифры>` у T6–T9 ничего не
+  принимает: у находки переписи нет номера строки. `integrityCheck` читает такую строку как glob, его находкам она не
+  отвечает.
 - `gauntlet: testCensus cannot judge test: …` — записям слушателя переписи нельзя верить: их нет (слушатель выключен,
   `classpath` задачи без него), запись оборвана (JVM теста остановилась: `failFast`, `System.exit`), файл чужой задачи.
 - `gauntlet: :test is not part of this build` — задачу убрали из сборки (`-x`, `excludedTaskNames`).
@@ -35879,11 +35885,12 @@ public class TestCensus {
     record Expected(ClassFile test, Method method, Framework framework) {
     }
 
-    record Allow(PathMatcher matcher, String ruleId) {
+    /** An allowlist entry: a path glob, a rule, and for the census's rules the method it names (null: the file). */
+    record Allow(PathMatcher matcher, String ruleId, String method) {
     }
 
     static final Pattern ALLOW_RULE = Pattern.compile("[A-Z]\\d+");
-    static final Pattern ALLOW_LINE_SUFFIX = Pattern.compile("^(.+):(\\d+)$");
+    static final Set<String> CENSUS_RULES = Set.of("T6", "T7", "T8", "T9");
     static final Pattern RECORD_FILE = Pattern.compile("jvm-(\\d+)\\.txt");
 
     /** One Test task: its compiled classes, where their sources live, and its channel (null: it ran nothing). */
@@ -36864,7 +36871,10 @@ public class TestCensus {
     /**
      * The integrity allowlist, read as IntegrityCheck reads it: the rule id is the last token when it looks like one
      * and the path glob all before it (a path may hold spaces), otherwise a glob and a rule id; '#' starts a comment.
-     * T6 names no line: an entry with a :line suffix never matched a finding of the census and does not now.
+     * For the census's rules T6-T9 the part after the glob's last ':' is a method name (5.3.0, contract section 6):
+     * "path:method  T7" accepts the findings of that method of the file - its overloads and the methods of that name
+     * in its @Nested classes too - and "path  T7" those of the whole file. A finding names no line, so an entry with a
+     * :line suffix (a method name never starts with a digit) accepts nothing, as in 4.20.0.
      */
     static List<Allow> readAllowlist(Path file) throws IOException {
         List<Allow> list = new ArrayList<>();
@@ -36883,16 +36893,22 @@ public class TestCensus {
             String last = parts[parts.length - 1];
             boolean fromEnd = ALLOW_RULE.matcher(last).matches();
             String glob = fromEnd ? line.substring(0, line.length() - last.length()).trim() : parts[0];
-            if (!ALLOW_LINE_SUFFIX.matcher(glob).matches()) {
-                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), fromEnd ? last : parts[1]));
+            String rule = fromEnd ? last : parts[1];
+            String method = null;
+            int colon = glob.lastIndexOf(':');
+            if (CENSUS_RULES.contains(rule) && colon >= 0) {
+                method = glob.substring(colon + 1);
+                glob = glob.substring(0, colon);
             }
+            list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), rule, method));
         }
         return list;
     }
 
     static boolean allowed(Finding f, List<Allow> allows) {
         for (Allow a : allows) {
-            if (a.ruleId().equals(f.rule()) && a.matcher().matches(Path.of(f.path()))) {
+            if (a.ruleId().equals(f.rule()) && (a.method() == null || a.method().equals(f.method()))
+                    && a.matcher().matches(Path.of(f.path()))) {
                 return true;
             }
         }

@@ -2540,9 +2540,10 @@ class OrdersKtTest {
         self.assertEqual(set(self.not_run(r)), {("src/test/kotlin/misplaced/ElsewhereKtTest.kt", "runs"),
                                                 ("src/test/kotlin/com/example/service/domain/OrdersKtTest.kt",
                                                  "subtracts the discount")})
+        # 5.3.0, contract section 6: a line for the method, a name with spaces, read from the end of the line
         kit.write(os.path.join(self.lab, "../gauntlet/config/core/integrity-allowlist.txt"),
                   "src/test/kotlin/**/ElsewhereKtTest.kt T6   # the module's own allowlist\n"
-                  "src/test/kotlin/**/OrdersKtTest.kt T6   # a name with spaces\n")
+                  "src/test/kotlin/**/OrdersKtTest.kt:subtracts the discount T6   # a name with spaces\n")
         r = self.gradle("testCensus")
         self.assert_build(r, True)
         self.assertIn("Test census: OK - test methods run (ran/compiled): test 3/5 in 4 classes, archTest 6/6 in 1 class "

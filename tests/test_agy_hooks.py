@@ -19,18 +19,24 @@ NON_PATH_ACTIONS = frozenset({"command", "mcp", "read_url"})
 
 
 def green_gradlew(prefix=":"):
+    """Prints "> Task" and, like the kit's service, writes the journal of task outcomes ($GAUNTLET_TASK_JOURNAL,
+    kit.journal_sh) - the Stop hook judges that (5.3.1)."""
     gate = kit.stop_gate()
-    lines = ["#!/usr/bin/env bash", 'echo "$*" >> gradle-calls', "task=$1", "declare -A excluded", "prev="]
+    lines = ["#!/usr/bin/env bash", kit.journal_sh(), 'echo "$*" >> gradle-calls', "task=$1", "declare -A excluded",
+             "prev="]
     lines += ['for a in "$@"; do [ "$prev" != -x ] || excluded[$a]=1; prev=$a; done']
     lines += ["case $task in"]
     for name in gate.GATE_TASKS:
         lines += [f"  {name}) names='{' '.join(gate.gate_tasks(name))}' ;;"]
     lines += ["  *) names=$task ;;", "esac"]
     lines += [
+        "j_start",
         "for n in $names; do",
         '  [ -z "${excluded[$n]}" ] || continue',
         f'  echo "> Task {prefix}$n"',
+        f'  j_task "{prefix}$n"',
         "done",
+        "j_end",
         "echo 'BUILD SUCCESSFUL in 1s'",
         "exit 0",
         "",

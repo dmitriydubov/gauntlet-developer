@@ -1,0 +1,4 @@
+{"run":"acec3247-0c93-4da1-8c25-8b4a2dc2b9a3","journal":1,"gradle":"8.14.3","root":"/work/lab"}
+{"run":"acec3247-0c93-4da1-8c25-8b4a2dc2b9a3","task":":compileJava","outcome":"UP-TO-DATE"}
+{"run":"acec3247-0c93-4da1-8c25-8b4a2dc2b9a3","task":":ok","outcome":"EXECUTED"}
+{"run":"acec3247-0c93-4da1-8c25-8b4a2dc2b9a3","end":true,"tasks":2}

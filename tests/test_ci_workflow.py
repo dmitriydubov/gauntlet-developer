@@ -25,19 +25,23 @@ PARITY_AGGREGATE = "Verify accelerator parity across all guarded builds"
 
 
 # a wrapper that records how it was called and, like Gradle, reads whatever stdin offers. `gauntlet` prints a
-# "> Task" line for every gate task, as Gradle does with --console=plain - except the names listed in the file
-# left-out (a build script that left them out of the graph; "*" = all of them)
-GRADLEW = """#!/usr/bin/env bash
-cat >/dev/null
+# "> Task" line and, like the kit's service, writes a record of the journal ($GAUNTLET_TASK_JOURNAL, kit.journal_sh) for
+# every gate task - except the names listed in the file left-out (a build script that left them out of the graph; "*" =
+# all of them). The variable each command got goes to $CALLS.journal
+JOURNALED = "#!/usr/bin/env bash\n" + kit.journal_sh()
+GRADLEW = JOURNALED + """cat >/dev/null
 echo "$(basename "$PWD")|$*|JAVA_HOME=$JAVA_HOME|GATE=$GAUNTLET_GATE_JAVA_HOME|java=$(command -v java)" >> "$CALLS"
+echo "$1|${GAUNTLET_TASK_JOURNAL:-}" >> "$CALLS.journal"
 [ ! -f fail ] || exit 1
 if [ "$1" = gauntlet ]; then
+  j_start
   for task in %s; do
-    grep -qxF -e "$task" -e '*' left-out 2>/dev/null || echo "> Task :$task"
+    grep -qxF -e "$task" -e '*' left-out 2>/dev/null || { echo "> Task :$task"; j_task ":$task"; }
   done
+  j_end
   echo 'BUILD SUCCESSFUL in 1s'
 fi
-""" % " ".join(kit.stop_gate().gate_tasks("gauntlet"))
+""".replace("%s", " ".join(kit.stop_gate().gate_tasks("gauntlet")), 1)
 
 
 def workflow(name="gauntlet.yml"):
@@ -190,6 +194,21 @@ class WorkflowText(unittest.TestCase):
             content = kit.read(init_file)
             self.assertIn("https://maven-central.storage-download.googleapis.com/maven2/", content)
             self.assertIn("https://repo.maven.apache.org/maven2", content)
+
+
+    def test_5_3_1_the_journal_of_each_run_of_the_gate_goes_to_the_artifact(self):
+        # contract 5.7: the journals the verdicts rest on are kept with the reports of the run
+        text = workflow()
+        for step in (RUN, PARITY_RUN):
+            script = step_script(step)
+            self.assertNotIn("--verify-ran gauntlet --log", script, step)
+            for line in (l for l in script.splitlines() if "--classify-run" in l or "--verify-ran" in l):
+                self.assertIn("--journal", line, line)
+            for line in (l for l in script.splitlines() if "./gradlew gauntlet " in l):
+                self.assertRegex(line, r"GAUNTLET_TASK_JOURNAL=\S+ \./gradlew gauntlet ", line)
+            for line in (l for l in script.splitlines() if "./gradlew gauntletInfo" in l):
+                self.assertNotIn("GAUNTLET_TASK_JOURNAL", line)
+        self.assertIn("${{ runner.temp }}/gauntlet-journal-*.jsonl", text)
 
 
 class PlanStep(unittest.TestCase):
@@ -431,7 +450,9 @@ class RunStep(unittest.TestCase):
         kit.write(os.path.join(ws.root, "core", "left-out"), "*\n")
         r = ws.step(RUN, GAUNTLET_BASE_REF="origin/main")
         self.assertEqual(r.code, 1, r)
-        self.assertIn("gauntlet: Gradle finished gauntlet without running gauntlet, gauntletFast, mutationGate", r.out)
+        # 5.3.1: no task ran - the kit's service wrote no journal: no verdict, with the reason
+        self.assertIn("gauntlet: cannot judge gauntlet: Gradle ran no task (all left out: "
+                      "gradle.startParameter.excludedTaskNames", r.out)
         self.assertIn("::error::gauntlet in 'core': Gradle did not run every gate task", r.out)
         self.assertNotIn("in 'adapter'", r.out)
         self.assertEqual([c.split("|")[0] for c in ws.called()], ["core"] * 3 + ["adapter"] * 3)
@@ -443,13 +464,33 @@ class RunStep(unittest.TestCase):
                 kit.write(os.path.join(ws.root, "left-out"), task + "\n")
                 r = ws.step(RUN, GAUNTLET_BASE_REF="origin/main")
                 self.assertEqual(r.code, 1, r)
-                self.assertIn(f"gauntlet: Gradle finished gauntlet without running {task} - no", r.out)
+                self.assertIn(f"gauntlet: Gradle finished gauntlet without running {task} - the journal", r.out)
 
     def test_every_gate_task_named_is_a_green_build(self):
         ws = self.planned("", [[".", "17", "21"]])
         r = ws.step(RUN, GAUNTLET_BASE_REF="origin/main")
         self.assertEqual(r.code, 0, r)
         self.assertIn("> Task :integrityCheck", r.out)          # the output still reaches the log
+
+    def test_5_3_1_the_gate_s_command_alone_names_a_journal_and_the_verdict_reads_it(self):
+        # contract 3.2, 5.7 (critic 12): GAUNTLET_TASK_JOURNAL on the command of the gate only - on the subshell,
+        # gauntletInfo before it would add its own block -, a file in RUNNER_TEMP; --verify-ran and --classify-run judge it
+        ws = self.planned("", [[".", "17", "21"]])
+        r = ws.step(RUN, GAUNTLET_BASE_REF="origin/main")
+        self.assertEqual(r.code, 0, r)
+        calls = [c.split("|") for c in kit.read(ws.calls + ".journal").splitlines()]
+        self.assertEqual([c[0] for c in calls], ["--version", "gauntletInfo", "gauntlet"])
+        self.assertEqual([c[1] for c in calls[:2]], ["", ""])
+        journal = calls[2][1]
+        self.assertTrue(journal.startswith(ws.temp + os.sep), journal)
+        self.assertIn('"end":true', kit.read(journal))
+        # a journal another run wrote into as well (two blocks) is no verdict: the build is red with its reason
+        ws = self.planned("", [[".", "17", "21"]], tmp=os.path.join(self.tmp.name, "two"))
+        kit.write(os.path.join(ws.root, "gradlew"),
+                  GRADLEW.replace("  j_start\n", "  j_start; j_task :gauntletInfo; j_end; j_start\n", 1))
+        r = ws.step(RUN, GAUNTLET_BASE_REF="origin/main")
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("gauntlet: cannot judge gauntlet: it is no journal of one run", r.out)
 
     def test_version_without_an_installed_jdk_fails(self):
         ws = self.planned("", [[".", "11", "21"]])
@@ -1114,8 +1155,7 @@ class MatrixAndAggregatorTests(unittest.TestCase):
 
     def test_nightly_parity_check_runs_sharded_and_changed_modes_and_compares_verdicts_on_same_sha(self):
         gate_list = " ".join(kit.stop_gate().gate_tasks("gauntlet"))
-        wrapper = f"""#!/usr/bin/env bash
-cat >/dev/null
+        wrapper = JOURNALED + f"""cat >/dev/null
 echo "$(basename "$PWD")|$*" >> "$CALLS"
 if [ "$1" = gauntlet ]; then
   mkdir -p build/reports build/gherkin-mutation/mutants build/gherkin-mutation/results
@@ -1130,11 +1170,15 @@ if [ "$1" = gauntlet ]; then
   if [ -n "${{FAIL_MODE:-}}" ] && [[ "$*" == *"$FAIL_MODE"* ]]; then
     echo "> Task :gauntletScope"
     echo "> Task :gherkinMutation FAILED"
+    j_start; j_task :gauntletScope; j_task :gherkinMutation FAILED; j_end
     exit 1
   fi
+  j_start
   for task in {gate_list}; do
     echo "> Task :$task"
+    j_task ":$task"
   done
+  j_end
   echo 'BUILD SUCCESSFUL in 1s'
 fi
 """
@@ -1200,8 +1244,7 @@ fi
     def test_three_way_dependency_or_infra_failure_fails_parity_instead_of_matching_fail_equals_fail(self):
         # R2-2: gauntletInfo passes, all three `gauntlet` invocations fail on dependency resolution (or before gates
         # run); aggregator must reject `infra_error` (exit 1, parity_ok=False, counts_for_14_nights=False).
-        wrapper = """#!/usr/bin/env bash
-cat >/dev/null
+        wrapper = JOURNALED + """cat >/dev/null
 if [ "$1" = gauntlet ]; then
   if [ "${FAILURE_KIND:-dep}" = "dep" ]; then
     echo "FAILURE: Build failed with an exception."
@@ -1211,10 +1254,12 @@ if [ "$1" = gauntlet ]; then
     echo "> Task :gauntletScope"
     echo "> Task :checkstyleGate FAILED"
     echo "> Could not resolve all files for configuration ':checkstyle'."
+    j_start; j_task :gauntletScope; j_task :checkstyleGate FAILED; j_end
     exit 1
   elif [ "${FAILURE_KIND:-}" = "real_gate" ]; then
     echo "> Task :gauntletScope"
     echo "> Task :test FAILED"
+    j_start; j_task :gauntletScope; j_task :test FAILED; j_end
     exit 1
   fi
 fi
@@ -1284,15 +1329,17 @@ fi
         # counts_for_14_nights=False; (b) initial single-commit repo without HEAD^1 leaves changed_vs_parent="not_run"
         # and fails parity (parity_ok=False, counts_for_14_nights=False, exit 1).
         gate_list = " ".join(kit.stop_gate().gate_tasks("gauntlet"))
-        wrapper = f"""#!/usr/bin/env bash
-cat >/dev/null
+        wrapper = JOURNALED + f"""cat >/dev/null
 if [ "$1" = gauntlet ]; then
   mkdir -p build/gherkin-mutation/mutants
   printf 'id\\tfeature\\tline\\tscenario\\tkey\\toriginal\\tmutated\\tuses\\n' > build/gherkin-mutation/mutants/manifest.tsv
   printf 'm1\\tonly.feature\\t4\\tS1\\ta\\t1\\t2\\t3\\n' >> build/gherkin-mutation/mutants/manifest.tsv
+  j_start
   for task in {gate_list}; do
     echo "> Task :$task"
+    j_task ":$task"
   done
+  j_end
   echo 'BUILD SUCCESSFUL in 1s'
 fi
 """
@@ -1358,8 +1405,7 @@ fi
         # R2-5: tracked file inside `core/build/tracked-input.txt` with custom output dir `out/build` and sibling
         # project output `../shared-lib/build/marker` must stay intact and isolated across full, sharded, and changed runs.
         gate_list = " ".join(kit.stop_gate().gate_tasks("gauntlet"))
-        wrapper = f"""#!/usr/bin/env bash
-cat >/dev/null
+        wrapper = JOURNALED + f"""cat >/dev/null
 [ -f build/tracked-input.txt ] || {{ echo "missing build/tracked-input.txt"; exit 1; }}
 if [ "$1" = gauntlet ]; then
   [ ! -e out/build/ran ] || {{ echo "stale out/build/ran leaked into clean run"; exit 1; }}
@@ -1367,9 +1413,12 @@ if [ "$1" = gauntlet ]; then
   mkdir -p out/build ../shared-lib/build
   printf '%s' "$*" > out/build/ran
   printf '%s' "$*" > ../shared-lib/build/ran
+  j_start
   for task in {gate_list}; do
     echo "> Task :$task"
+    j_task ":$task"
   done
+  j_end
   echo 'BUILD SUCCESSFUL in 1s'
 fi
 """

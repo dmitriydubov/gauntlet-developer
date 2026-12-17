@@ -9,6 +9,7 @@ A test module can also be run on its own: the helpers below then unpack and comp
 import atexit
 import functools
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -233,3 +234,82 @@ def vendor(name):
         return wrapper
 
     return decorate
+
+
+# ------------------------------------------------------------------------------ journals of task outcomes (5.3.1)
+
+JOURNAL_FIXTURES = os.path.join(REPO, "tests", "fixtures", "journal")
+
+
+def journal_kind(record):
+    """The kind of a record of the kit's journal (gauntlet/gradle/journal.gradle): start, end, a task by its outcome, a
+    skip of the kit by its tree and rootBuild."""
+    if "journal" in record:
+        return "start"
+    if "end" in record:
+        return "end"
+    if "task" in record:
+        return "task", record.get("outcome")
+    return "kitSkip", record.get("tree"), record.get("rootBuild")
+
+
+@functools.lru_cache(maxsize=None)
+def journal_templates():
+    """The first real record of each kind in the journals taken from a real Gradle with the kit's service
+    (tests/fixtures/journal): what a hand-written record of a test is built from, so it has no key the service lacks."""
+    templates = {}
+    for name in sorted(os.listdir(JOURNAL_FIXTURES)):
+        if name.endswith(".jsonl"):
+            for line in read(os.path.join(JOURNAL_FIXTURES, name)).splitlines():
+                record = json.loads(line)
+                templates.setdefault(journal_kind(record), record)
+    return templates
+
+
+def journal_records(root, entries, run="run-1", end=True):
+    """A journal of one run of the build in `root`: a start record, then for each entry a task record ((path, outcome))
+    or a skip of the kit (("kitSkip", path) - the path in the tree, a task of the root build - or ("kitSkip", path,
+    tree, rootBuild)), then an end record unless end is False. Every record is a real one with its values replaced."""
+    t = journal_templates()
+    records = [dict(t["start"], run=run, root=os.path.realpath(root))]
+    tasks = 0
+    for entry in entries:
+        if entry[0] == "kitSkip":
+            tree, root_build = entry[2:] or (True, True)
+            records.append(dict(t["kitSkip", tree, root_build], run=run, kitSkip=entry[1]))
+        else:
+            records.append(dict(t["task", entry[1]], run=run, task=entry[0]))
+            tasks += 1
+    if end:
+        records.append(dict(t["end"], run=run, tasks=tasks))
+    return records
+
+
+def journal_text(records):
+    """The lines the service writes for these records (compact JSON, one per line)."""
+    return "".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n" for r in records)
+
+
+def journal_sh():
+    """Bash functions a stand-in gradlew writes the journal of its run with, into $GAUNTLET_TASK_JOURNAL as the service
+    does, from the real templates: j_start, j_task <path> [outcome], j_skip <path> (the kit's skip of a task of the root
+    build), j_end. Nothing without the variable; as the service, the start record comes with the first record - a run
+    without a task leaves no journal."""
+    t = journal_templates()
+
+    def tpl(record, **marks):
+        return json.dumps(dict(record, **marks), separators=(",", ":")).replace("'", "")
+
+    lines = ['j_put() { [ -z "$GAUNTLET_TASK_JOURNAL" ] || printf \'%s\\n\' "$1" >> "$GAUNTLET_TASK_JOURNAL"; }',
+             f"j_line() {{ if [ -z \"$j_opened\" ]; then j_opened=1; local s='{tpl(t['start'], run='@RUN@', root='@ROOT@')}'; "
+             's=${s//@RUN@/$j_run}; j_put "${s//@ROOT@/$(pwd -P)}"; fi; j_put "$1"; }',
+             "j_start() { j_run=run-$$; j_n=0; j_opened=; }",
+             'j_task() { j_n=$((j_n + 1)); local l; case "${2:-EXECUTED}" in']
+    for kind, record in sorted((k, v) for k, v in t.items() if isinstance(k, tuple) and k[0] == "task"):
+        lines.append(f"  {kind[1]}) l='{tpl(record, run='@RUN@', task='@TASK@')}' ;;")
+    lines += ['esac; l=${l//@RUN@/$j_run}; j_line "${l//@TASK@/$1}"; }',
+              f"j_skip() {{ local l='{tpl(t['kitSkip', True, True], run='@RUN@', kitSkip='@TASK@')}'; "
+              'l=${l//@RUN@/$j_run}; j_line "${l//@TASK@/$1}"; }',
+              f"j_end() {{ [ -n \"$j_opened\" ] || return 0; local l='{tpl(t['end'], run='@RUN@', tasks=0)}'; "
+              'l=${l//@RUN@/$j_run}; j_put "${l/\\"tasks\\":0/\\"tasks\\":$j_n}"; }']
+    return "\n".join(lines) + "\n"

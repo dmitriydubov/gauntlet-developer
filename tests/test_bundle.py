@@ -712,6 +712,8 @@ class BundleContainer(unittest.TestCase):
                             if p.startswith("gauntlet/") and p.endswith(".gradle") and sz >= 30_000}
         self.assertEqual(java_oversized, {})
         self.assertEqual(gradle_oversized, {})
+        # 5.3.1 (contract section 8): the hook lost the console's verdict and gained the journal's - no larger than this
+        self.assertLessEqual(self.manifest["gauntlet/hooks/stop_gate.py"], 125_000)
 
     def test_run_py_strips_gauntlet_guard_and_stop_hook_from_environ(self):
         self.assertNotIn("GAUNTLET_GUARD", os.environ)

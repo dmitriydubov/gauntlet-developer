@@ -48,9 +48,10 @@
 
 ## Бот и CI
 
-Бот Codex прошёл `28a5bb6` (запуск по открытию PR, 18:06 UTC): находок нет. CI: `integrity-diffs` — успех, `tests`
-на 18:09 UTC ещё идёт. Голова на ревью Carbon и Grok — `28a5bb6`, промпты — `review-prompt.md` и
-`review-prompt-grok.md`.
+Бот Codex прошёл `28a5bb6` (запуск по открытию PR, 18:06 UTC): находок нет. CI на `28a5bb6`: `integrity-diffs` —
+успех; `tests` — успех, 17:59–18:44 UTC, 1613 тестов, 22 пропуска (замороженные вендоры codex — 19, kimi и qwen —
+по одному, `no rg` — один), JDK 17 из `actions/setup-java`. Голова на ревью Carbon и Grok — `28a5bb6`, промпты —
+`review-prompt.md` и `review-prompt-grok.md`; полный прогон ревьюерам не нужен (приём 6).
 
 Тест №28 требует JDK 17 (`gradle_821` в `tests/test_gradle_e2e.py`), а в образе ревьюера были только JDK 21 и 25:
 `docs/drafts/review-container/Dockerfile` получил `openjdk-17-jdk-headless`, образ нужно пересобрать.

@@ -151,7 +151,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (76681 байт)
+- `gauntlet/tools/TestCensus.java` (77280 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -36450,8 +36450,9 @@ public class TestCensus {
             out.println("  spelling. A failed test the build ignores checks nothing.");
         }
         if (byRule.containsKey("T9")) {
-            out.println("  T9: a build script or the test code names the census channel, which only the kit's listener");
-            out.println("  writes: a record written by anything else would prove a test that never ran.");
+            out.println("  T9: a build script or the test code names the census channel or the journal of task outcomes,");
+            out.println("  which only the kit writes: a record written by anything else would prove a test or a gate that");
+            out.println("  never ran.");
         }
         if (!findings.isEmpty()) {
             out.println("  Fix the cause. Only the human can accept a finding: the text after 'INTEGRITY <rule> ' is the line");
@@ -37385,8 +37386,12 @@ public class TestCensus {
 
     // ------------------------------------------------------------------------------ T9: the channel is the kit's
 
-    /** The words that name the census channel: its directory, its system properties, the listener's class. */
-    static final List<String> CHANNEL_WORDS = List.of("build/gauntlet/census", "gauntlet.census.", "GauntletCensusListener");
+    /**
+     * The words that name the census channel - its directory, its system properties, the listener's class - and (5.3.1)
+     * the journal of task outcomes the Stop hook and CI judge the gate by: its variable, its build service.
+     */
+    static final List<String> CHANNEL_WORDS = List.of("build/gauntlet/census", "gauntlet.census.", "GauntletCensusListener",
+            "GAUNTLET_TASK_JOURNAL", "GauntletTaskJournal");
 
     /**
      * T9 (5.3.0, contract 7.2): a build script - the files IntegrityCheck reads: build.gradle(.kts),
@@ -37437,9 +37442,12 @@ public class TestCensus {
                 int n = i;
                 String word = CHANNEL_WORDS.stream().filter(lines[n]::contains).findFirst().orElse(null);
                 if (word != null) {
-                    found.add(new Finding(file.getValue(), "T9", relative(projectDir, file.getKey()), null,
-                            "names the census channel (" + word + ", line " + (i + 1) + "): only the kit's listener "
-                                    + "writes the records the census reads"));
+                    String what = word.equals("GAUNTLET_TASK_JOURNAL") || word.equals("GauntletTaskJournal")
+                            ? "the journal of task outcomes (" + word + ", line " + (i + 1) + "): only the kit's service "
+                                    + "writes the records the Stop hook and CI judge the gate by"
+                            : "the census channel (" + word + ", line " + (i + 1) + "): only the kit's listener writes "
+                                    + "the records the census reads";
+                    found.add(new Finding(file.getValue(), "T9", relative(projectDir, file.getKey()), null, "names " + what));
                     break;
                 }
             }

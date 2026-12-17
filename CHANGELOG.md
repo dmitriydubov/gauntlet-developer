@@ -38,6 +38,9 @@
   отпечатков явно; `journal.gradle` убирает переменную из `environment` задач `Test` и `JavaExec` действием
   `doFirst`: код тестов, JVM шардов `gherkinMutantsRun` и Gradle, запущенный из теста, её не видят. `tests/run.py`
   убирает её из окружения, как `GAUNTLET_GUARD` и `GAUNTLET_STOP_HOOK`.
+- Имя журнала в сборке — T9 (п. 6, раздел 3.5). Было: T9 называла только канал записей переписи. Стало: скрипт
+  сборки или код исходных наборов задачи, где есть `GAUNTLET_TASK_JOURNAL` или `GauntletTaskJournal`, — находка T9
+  `names the journal of task outcomes`: журнал пишет только служба набора.
 
 ### Размеры затронутых файлов бандла
 
@@ -50,6 +53,7 @@
 | `gauntlet/gradle/pit.gradle` | 29062 | 29212 |
 | `gauntlet/hooks/selftest.py` | 306608 | 307629 |
 | `gauntlet/hooks/stop_gate.py` | 122513 | 124921 |
+| `gauntlet/tools/TestCensus.java` | 76681 | 77280 |
 
 ## Ревизия 5.3.0 — 2026-12-16
 

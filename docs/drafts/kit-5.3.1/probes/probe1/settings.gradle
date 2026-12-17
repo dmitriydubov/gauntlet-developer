@@ -1,0 +1,3 @@
+rootProject.name = 'probe1'
+include 'a', 'empty'
+includeBuild 'lib'

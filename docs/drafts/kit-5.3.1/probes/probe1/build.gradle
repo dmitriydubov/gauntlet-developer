@@ -1,0 +1,41 @@
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
+import org.gradle.tooling.events.OperationCompletionListener
+import org.gradle.tooling.events.FinishEvent
+import org.gradle.tooling.events.task.TaskFinishEvent
+import org.gradle.tooling.events.task.TaskSkippedResult
+import org.gradle.tooling.events.task.TaskFailureResult
+import org.gradle.tooling.events.task.TaskSuccessResult
+import org.gradle.build.event.BuildEventsListenerRegistry
+import javax.inject.Inject
+
+abstract class Journal implements BuildService<Journal.Params>, OperationCompletionListener, AutoCloseable {
+    interface Params extends BuildServiceParameters { RegularFileProperty getFile() }
+    synchronized void onFinish(FinishEvent e) {
+        if (!(e instanceof TaskFinishEvent)) { parameters.file.get().asFile << "OTHER\t${e.class.simpleName}\n"; return }
+        def r = e.result
+        def outcome = r instanceof TaskSkippedResult ? "SKIPPED[" + r.skipMessage + "]" :
+                      r instanceof TaskFailureResult ? "FAILED" :
+                      r instanceof TaskSuccessResult ? (r.fromCache ? "FROM-CACHE" : (r.upToDate ? "UP-TO-DATE" : "EXECUTED")) : r.class.name
+        parameters.file.get().asFile << "${e.descriptor.taskPath}\t${outcome}\n"
+    }
+    synchronized void close() { parameters.file.get().asFile << "END\n" }
+}
+
+abstract class JournalPlugin implements Plugin<Project> {
+    @Inject abstract BuildEventsListenerRegistry getRegistry()
+    void apply(Project p) {
+        def f = p.layout.projectDirectory.file("journal.txt")
+        def svc = p.gradle.sharedServices.registerIfAbsent("journal", Journal) { it.parameters.file.set(f) }
+        registry.onTaskCompletion(svc)
+    }
+}
+apply plugin: JournalPlugin
+
+tasks.register('ok') { doLast { println 'ok ran' } }
+tasks.register('off') { enabled = false; doLast { println 'never' } }
+tasks.register('onlyIfFalse') { onlyIf('waits for stand') { false }; doLast { println 'never' } }
+tasks.register('boom') { doLast { throw new GradleException('boom') } }
+tasks.register('withLib') { dependsOn gradle.includedBuild('lib').task(':hello') }
+tasks.register('excluded') { doLast { println 'excluded ran' } }
+tasks.register('all') { dependsOn 'ok', 'off', 'onlyIfFalse', ':a:jar', ':empty:compileJava', 'withLib', 'excluded' }

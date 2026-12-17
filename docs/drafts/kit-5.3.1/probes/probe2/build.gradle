@@ -1,0 +1,22 @@
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
+import org.gradle.tooling.events.OperationCompletionListener
+import org.gradle.tooling.events.FinishEvent
+import org.gradle.tooling.events.task.TaskFinishEvent
+import org.gradle.build.event.BuildEventsListenerRegistry
+import javax.inject.Inject
+
+abstract class Journal implements BuildService<BuildServiceParameters.None>, OperationCompletionListener, AutoCloseable {
+    private File target() { def p = System.getenv('PROBE_JOURNAL'); p ? new File(p) : null }
+    synchronized void onFinish(FinishEvent e) {
+        def f = target(); if (f == null || !(e instanceof TaskFinishEvent)) return
+        f << "${e.descriptor.taskPath}\n"
+    }
+    synchronized void close() { def f = target(); if (f != null) f << "END pid=${ProcessHandle.current().pid()}\n" }
+}
+abstract class JournalPlugin implements Plugin<Project> {
+    @Inject abstract BuildEventsListenerRegistry getRegistry()
+    void apply(Project p) { registry.onTaskCompletion(p.gradle.sharedServices.registerIfAbsent("probeJournal", Journal) {}) }
+}
+apply plugin: JournalPlugin
+tasks.register('ok') { dependsOn gradle.includedBuild('lib').task(':hello'); doLast { println 'ok ran' } }

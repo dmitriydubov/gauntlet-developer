@@ -399,3 +399,7 @@ Stop-хука.
 
 В бэклог 5.3.x (не в эту ревизию): в составной сборке `:lib:riskProbeClasses` включённой сборки падает в `onlyIf`
 (`gauntlet/tools/risk_map.py failed`) — так же на 5.3.0.
+
+Дополнение, 2026-12-17 (вопрос исполнителя по 5.7): журнал в CI — отдельный артефакт `gauntlet-journals-<сборка>`
+из `$RUNNER_TEMP` отдельным шагом `actions/upload-artifact` с `if: always()`. Раскладка `gauntlet-reports-*` не
+меняется: при общем `path` корнем архива стал бы общий предок рабочей копии и `$RUNNER_TEMP`.

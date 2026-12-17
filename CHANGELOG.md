@@ -32,6 +32,12 @@
 - Путь задачи в аргументе (п. 4, №25). Было: `--verify-ran :api:riskProbes` брал только имя задачи, и если `:api` не
   выполнил ни одной задачи набора, выполненная `:lib:riskProbes` засчитывалась ему. Стало: проект из пути задачи
   проверяется всегда, как проект, выполнивший задачу набора.
+- Переменная журнала вне ускорителей (п. 5, раздел 3.4). Было бы без правки: `GAUNTLET_TASK_JOURNAL` с префиксом
+  `GAUNTLET_` входит в отпечатки окружения истории PIT и проверенного прогона мутантов Gherkin, а путь журнала новый
+  на каждом прогоне: каждый `mutationGate` — без истории, мутанты Gherkin — заново. Стало: ключ исключён из обоих
+  отпечатков явно; `journal.gradle` убирает переменную из `environment` задач `Test` и `JavaExec` действием
+  `doFirst`: код тестов, JVM шардов `gherkinMutantsRun` и Gradle, запущенный из теста, её не видят. `tests/run.py`
+  убирает её из окружения, как `GAUNTLET_GUARD` и `GAUNTLET_STOP_HOOK`.
 
 ### Размеры затронутых файлов бандла
 
@@ -39,7 +45,9 @@
 |---|---:|---:|
 | `.github/workflows/gauntlet.yml` | 56349 | 57872 |
 | `gauntlet/gauntlet.gradle` | 26396 | 27121 |
-| `gauntlet/gradle/journal.gradle` | — | 7360 |
+| `gauntlet/gradle/gherkin-env.gradle` | 18921 | 19077 |
+| `gauntlet/gradle/journal.gradle` | — | 7951 |
+| `gauntlet/gradle/pit.gradle` | 29062 | 29212 |
 | `gauntlet/hooks/selftest.py` | 306608 | 307629 |
 | `gauntlet/hooks/stop_gate.py` | 122513 | 124921 |
 

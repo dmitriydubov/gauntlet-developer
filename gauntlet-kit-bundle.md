@@ -108,14 +108,14 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/risks.properties` (2114 байт)
 - `gauntlet/gauntlet.gradle` (27121 байт)
 - `gauntlet/gradle/checks.gradle` (17145 байт)
-- `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
+- `gauntlet/gradle/gherkin-env.gradle` (19077 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
-- `gauntlet/gradle/journal.gradle` (7360 байт)
+- `gauntlet/gradle/journal.gradle` (7951 байт)
 - `gauntlet/gradle/jvm.gradle` (26270 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
-- `gauntlet/gradle/pit.gradle` (29062 байт)
+- `gauntlet/gradle/pit.gradle` (29212 байт)
 - `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
@@ -10174,6 +10174,8 @@ def computeMutantEnvStamp = { Test runTask ->
             trackedEnv.add(k)
         }
     }
+    // 5.3.1: the journal of task outcomes is a new file on every run - not in the stamp of the verified run
+    trackedEnv.remove('GAUNTLET_TASK_JOURNAL')
     trackedEnv.each { String envKey ->
         def present = runTask.environment.containsKey(envKey)
         md.update("ENV:${envKey}:${present ? 'SET=' + (runTask.environment[envKey] ?: '') : 'UNSET'}\n".getBytes('UTF-8'))
@@ -10893,6 +10895,17 @@ abstract class GauntletTaskJournalPlugin implements Plugin<Project> {
 }
 
 apply plugin: GauntletTaskJournalPlugin
+
+// 5.3.1 (contract 3.4): the variable names the journal of one run. The code of the tests, the JVMs of the Gherkin
+// mutant shards and a Gradle a test starts do not get it: a child Gradle with it would write a second run into the file
+class DropTaskJournalVariable implements Action<Task> {
+    @Override
+    void execute(Task task) {
+        ((ProcessForkOptions) task).environment.remove('GAUNTLET_TASK_JOURNAL')
+    }
+}
+tasks.withType(Test).configureEach { it.doFirst(new DropTaskJournalVariable()) }
+tasks.withType(JavaExec).configureEach { it.doFirst(new DropTaskJournalVariable()) }
 
 ===== END FILE gauntlet/gradle/journal.gradle =====
 
@@ -12360,6 +12373,8 @@ def computePitEnvStamp = { Task pitTask ->
         }
         hostEnv.keySet().each { String k -> if (!envMap.containsKey(k)) trackedEnv.add(k) }
     }
+    // 5.3.1: the journal of task outcomes is a new file on every run - not in the name of the history
+    trackedEnv.remove('GAUNTLET_TASK_JOURNAL')
     trackedEnv.each { String k ->
         def pvEnv = pitTask.environment.containsKey(k) ? "SET=${pitTask.environment[k] ?: ''}" : 'UNSET'
         def tvEnv = (testTask instanceof Test && testTask.environment.containsKey(k)) ? "SET=${testTask.environment[k] ?: ''}" : 'UNSET'

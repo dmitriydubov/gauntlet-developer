@@ -3053,6 +3053,28 @@ class HardenerStop(GradleCase):
                           "    static int boundaryAmount() {\n        return %d;\n    }\n\n"
                           "    @Test\n    void helperSelfCheck() {\n        assertEquals(%d, boundaryAmount());\n    }\n}\n")
 
+    def test_5_3_1_a_new_journal_on_every_run_keeps_the_pit_history(self):
+        # contract 3.4 (critic 19, a blocker): the variable is new on every run of the gate and its prefix GAUNTLET_ put
+        # it into the fingerprint of PIT's history - every local mutationGate ran without its history
+        self.start_session()
+        self.file(DOMAIN + "Prices.java", self.PRICES)
+        self.file(DOMAIN + "Discounts.java", self.DISCOUNTS)
+        self.file(DOMAIN_TEST + "PricesTest.java", self.LEAF_PRICES_TEST % 10)
+        self.file(DOMAIN_TEST + "DiscountsTest.java", self.DISCOUNTS_TEST)
+        self.commit("prices and discounts")
+        r1 = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true",
+                         env={"GAUNTLET_TASK_JOURNAL": os.path.join(self.tmp, "run-1.jsonl")})
+        self.assert_build(r1, True)
+        hist_dir = os.path.join(self.lab, "build/gauntlet/pit-history")
+        first = sorted(os.listdir(hist_dir))
+        self.assertEqual(len(first), 1, first)
+        self.file(DOMAIN_TEST + "PricesTest.java", self.LEAF_PRICES_TEST % 20)
+        r2 = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true", "--info",
+                         env={"GAUNTLET_TASK_JOURNAL": os.path.join(self.tmp, "run-2.jsonl")})
+        self.assert_build(r2, True)
+        self.assertEqual(sorted(os.listdir(hist_dir)), first)
+        self.assertIn("Incremental analysis reduced number of mutations by", r2.out)
+
     def test_leaf_test_change_reuses_pit_history_for_unchanged_class_and_disables_in_ci_or_flag(self):
         self.start_session()
         self.file(DOMAIN + "Prices.java", self.PRICES)
@@ -3621,7 +3643,6 @@ class TaskJournal(GradleCase):
                             "--no-configuration-cache", "--console=plain"], cwd=self.lab, env=dict(env, **extra))
         return run
 
-
     def test_5_3_1_the_kit_s_skip_is_a_record_with_the_task_s_path_in_the_tree(self):
         # contract section 4: skippedByTheKit prints its line and writes the record kitSkip; the included build finds the
         # root's service when the task runs (it is configured before the root, critic 4)
@@ -3829,6 +3850,46 @@ class TaskJournal(GradleCase):
         r = self.gradle("integrityCheck", env={"GAUNTLET_TASK_JOURNAL": missing})
         self.assert_build(r, True)
         self.assertFalse(os.path.exists(missing))
+
+
+class JournalVariable(GradleCase):
+    """5.3.1 (contract 3.4): the variable that names the journal of a run is new on every run. It must not change the
+    stamps of the kit's caches, and the code of the tests must not see it."""
+
+    def test_5_3_1_a_new_journal_on_every_run_keeps_the_verified_gherkin_mutant_run(self):
+        self.project()
+        # the JVMs of the scenarios - acceptanceTest and the shards of gherkinMutantsRun - do not see the variable: with
+        # it every control fails, and gherkinMutation is red
+        self.file(GLUE + "JournalHook.java", "package com.example.service.acceptance;\n\nimport io.cucumber.java.Before;\n\n"
+                  "public class JournalHook {\n    @Before\n    public void noJournal() {\n"
+                  '        if (System.getenv("GAUNTLET_" + "TASK_JOURNAL") != null) {\n'
+                  '            throw new IllegalStateException("the scenario sees the journal");\n        }\n    }\n}\n')
+        outs = []
+        for n in (1, 2):
+            r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all",
+                            env={"GAUNTLET_TASK_JOURNAL": os.path.join(self.tmp, f"run-{n}.jsonl")})
+            self.assert_build(r, True)
+            outs.append(r.out)
+        self.assertIn("gauntlet: :gherkinMutantsRun skipped by the kit - inputs unchanged since green gherkinMutation",
+                      r.out)
+        self.assertIn("6 control(s) - 6 passed", outs[0])
+
+    def test_5_3_1_the_code_of_the_tests_does_not_see_the_journal(self):
+        # a test, a JavaExec and the Gradle a test would start get no variable: a child Gradle with it is a second run
+        name = '"GAUNTLET_" + "TASK_JOURNAL"'
+        self.project(example=False, build_extra=(
+            "tasks.register('envMain', JavaExec) { classpath = sourceSets.test.runtimeClasspath; "
+            "mainClass = 'com.example.service.domain.EnvMain' }"))
+        self.file(DOMAIN_TEST + "EnvMain.java", "package com.example.service.domain;\n\npublic class EnvMain {\n"
+                  f"    public static void main(String[] args) {{\n        System.out.println(\"journal=\" + System.getenv({name}));"
+                  "\n    }\n}\n")
+        self.file(DOMAIN_TEST + "EnvTest.java", "package com.example.service.domain;\n\n"
+                  "import static org.junit.jupiter.api.Assertions.assertNull;\n\nimport org.junit.jupiter.api.Test;\n\n"
+                  f"class EnvTest {{\n    @Test\n    void noJournal() {{\n        assertNull(System.getenv({name}));\n"
+                  "    }\n}\n")
+        r = self.gradle("test", "envMain", env={"GAUNTLET_TASK_JOURNAL": os.path.join(self.tmp, "run.jsonl")})
+        self.assert_build(r, True)
+        self.assertIn("journal=null", r.out)
 
 
 def selftest_stand_in(tmp, *args):

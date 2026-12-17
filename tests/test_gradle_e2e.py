@@ -3433,6 +3433,165 @@ class GateRan(GradleCase):
         self.assertEqual(r_ver.code, 0, r_ver)
 
 
+CONSOLE_TASK = re.compile(r"^> Task (\S+)(?: ([A-Z][A-Z-]*))?[ \t]*$", re.M)
+JOURNAL_TASKS = """tasks.register('ok') { doLast { println 'ok ran' } }
+tasks.register('off') { enabled = false; doLast { println 'never' } }
+tasks.register('waits') { onlyIf('waits for a stand') { false }; doLast { println 'never' } }
+tasks.register('boom') { doLast { throw new GradleException('boom') } }
+tasks.register('nothing', Copy) { from 'no-such-dir'; into layout.buildDirectory.dir('nothing') }"""
+
+
+def gradle_version(_known=[]):
+    """The version of the `gradle` of PATH, as the journal's start record names it."""
+    if not _known:
+        _known.append(re.search(r"(?m)^Gradle (\S+)$", kit.run(["gradle", "--version"]).out).group(1))
+    return _known[0]
+
+
+class TaskJournal(GradleCase):
+    """5.3.1 (contract section 3): the kit's build service in the root of the build tree writes the outcome of every task
+    of the tree into the file the run of the gate names (GAUNTLET_TASK_JOURNAL) - a start record, a record per task, an
+    end record, all with the id of the run. The Stop hook and CI judged the console instead: -q hid every "> Task"
+    line, and a path of an included build or a project name with a space hung on regular expressions."""
+
+    def journal_run(self, *args, name="journal.jsonl", env=None, cwd=None):
+        path = os.path.join(self.tmp, name)
+        environment = kit.java_env()
+        for key in ("CI", "GITHUB_ACTIONS"):
+            environment.pop(key, None)
+        environment.update(env or {}, GAUNTLET_TASK_JOURNAL=path)
+        cache = [] if "--build-cache" in args else ["--no-build-cache"]
+        cache += [] if "--configuration-cache" in args else ["--no-configuration-cache"]
+        r = kit.run(["gradle", *args, *cache, "--console=plain"], cwd=cwd or self.lab, env=environment)
+        return r, path
+
+    def records(self, path):
+        with open(path, encoding="utf-8") as f:
+            return [json.loads(line) for line in f]
+
+    def assert_one_run(self, records, root):
+        """One start record first and one end record last, every record of one run; the task records."""
+        start, end = records[0], records[-1]
+        self.assertEqual((start["journal"], start["gradle"], start["root"]),
+                         (1, gradle_version(), os.path.realpath(root)))
+        self.assertTrue(isinstance(start["run"], str) and start["run"])
+        self.assertEqual({r["run"] for r in records}, {start["run"]})
+        self.assertEqual([r for r in records if "journal" in r], [start])
+        self.assertEqual([r for r in records if "end" in r], [end])
+        tasks = [r for r in records if "task" in r]
+        self.assertEqual(end, {"run": start["run"], "end": True, "tasks": len(tasks)})
+        return tasks
+
+    def test_5_3_1_every_task_gradle_names_is_in_the_journal_with_its_outcome(self):
+        self.project(build_extra=JOURNAL_TASKS)
+        for what, args, failed in (("first run", ("gauntletFast", "ok", "off", "waits", "nothing", "boom", "--continue"),
+                                    True),
+                                   ("again, up to date", ("compileJava", "ok"), False),
+                                   ("the build cache", ("compileJava", "--build-cache"), False)):
+            with self.subTest(what):
+                if what == "the build cache":
+                    self.file("settings.gradle", "rootProject.name = 'lab'\n"
+                              f"buildCache {{ local {{ directory = file('{self.tmp}/cache') }} }}\n")
+                    shutil.rmtree(os.path.join(self.lab, "build"))
+                    self.assert_build(self.journal_run(*args, name="seed.jsonl")[0], True)
+                    shutil.rmtree(os.path.join(self.lab, "build"))
+                r, path = self.journal_run(*args, name=f"{len(what)}.jsonl")
+                self.assert_build(r, not failed)
+                tasks = self.assert_one_run(self.records(path), self.lab)
+                console = [(p, o or "EXECUTED") for p, o in CONSOLE_TASK.findall(r.out)]
+                self.assertEqual(sorted((t["task"], t["outcome"]) for t in tasks), sorted(console))
+                for t in tasks:
+                    self.assertEqual(set(t) - {"skip"}, {"run", "task", "outcome"}, t)
+                    if t["outcome"] in ("SKIPPED", "NO-SOURCE"):
+                        self.assertEqual(t["skip"], t["outcome"], t)
+                    else:
+                        self.assertNotIn("skip", t)
+                outcomes = {t["task"]: t["outcome"] for t in tasks}
+                expected = {"first run": {":ok": "EXECUTED", ":off": "SKIPPED", ":waits": "SKIPPED",
+                                          ":nothing": "NO-SOURCE", ":boom": "FAILED"},
+                            "again, up to date": {":compileJava": "UP-TO-DATE", ":ok": "EXECUTED"},
+                            "the build cache": {":compileJava": "FROM-CACHE"}}[what]
+                self.assertEqual({k: outcomes.get(k) for k in expected}, expected)
+
+    def test_5_3_1_a_quiet_log_level_hides_the_console_not_the_journal(self):
+        self.project(example=False)
+        for what, args in (("-q", ("-q", "integrityCheck", "gauntletScope")),
+                           ("org.gradle.logging.level=quiet", ("integrityCheck", "gauntletScope"))):
+            with self.subTest(what):
+                if what.startswith("org."):
+                    self.file("gradle.properties", "org.gradle.logging.level=quiet\n")
+                r, path = self.journal_run(*args, name=f"{len(what)}.jsonl")
+                self.assertEqual(r.code, 0, r)
+                self.assertNotIn("> Task", r.out)
+                self.assertNotIn("BUILD SUCCESSFUL", r.out)
+                tasks = self.assert_one_run(self.records(path), self.lab)
+                self.assertEqual({t["task"]: t["outcome"] for t in tasks if t["task"] in (":integrityCheck",
+                                                                                          ":gauntletScope")},
+                                 {":integrityCheck": "EXECUTED", ":gauntletScope": "EXECUTED"})
+
+    def test_5_3_1_one_journal_for_the_tree_with_the_kit_in_the_root_and_an_included_build(self):
+        # contract 3.1 (critic 1, 3): a service in each build of the tree got the events of the whole tree - every task
+        # twice, two start and two end records; the kit registers it in the root build only
+        self.included_lib()
+        r, path = self.journal_run(":lib:integrityCheck", "integrityCheck")
+        self.assert_build(r, True)
+        tasks = self.assert_one_run(self.records(path), self.lab)
+        paths = [t["task"] for t in tasks]
+        self.assertEqual(len(paths), len(set(paths)), paths)
+        self.assertIn(":lib:integrityCheck", paths)
+        self.assertIn(":integrityCheck", paths)
+        # the root without the kit, the kit in the included build only: no journal (contract 3.1)
+        self.file("build.gradle", "tasks.register('gate') { dependsOn gradle.includedBuild('lib').task(':integrityCheck') }\n")
+        r, path = self.journal_run("gate", name="no-kit-root.jsonl")
+        self.assert_build(r, True)
+        self.assertIn("> Task :lib:integrityCheck", r.out)
+        self.assertFalse(os.path.exists(path))
+
+    def test_5_3_1_the_configuration_cache_and_the_daemon_leave_the_journal_whole(self):
+        # contract section 6 (critic 5): the gate's tasks discard the cache entry on every run; the journal is whole
+        self.project(example=False)
+        for n in (1, 2):
+            with self.subTest(run=n):
+                r, path = self.journal_run("integrityCheck", "--configuration-cache", name=f"cc{n}.jsonl")
+                self.assert_build(r, True)
+                self.assertIn("Configuration cache entry discarded", r.out)
+                tasks = self.assert_one_run(self.records(path), self.lab)
+                self.assertIn({"run": tasks[0]["run"], "task": ":integrityCheck", "outcome": "EXECUTED"}, tasks)
+
+    def test_5_3_1_a_service_of_the_build_under_the_journal_s_name_is_refused(self):
+        # contract 3.1 (critic 8): registerIfAbsent does not compare types - the kit would get the build's own service
+        self.project(example=False, build_extra=(
+            "abstract class OwnService implements BuildService<org.gradle.api.services.BuildServiceParameters.None> {}\n"
+            "gradle.sharedServices.registerIfAbsent('Gauntlet' + 'TaskJournal', OwnService) {}"))
+        r, path = self.journal_run("integrityCheck")
+        self.assert_build(r, False)
+        self.assertIn("gauntlet: a build service named GauntletTaskJournal is registered by the build", r.out)
+        self.assertFalse(os.path.exists(path))
+
+    def included_lib(self):
+        """The lab with the kit in the root and in includeBuild('lib'), no feature file in either."""
+        self.project(example=False)
+        lib = os.path.join(self.lab, "lib")
+        shutil.copytree(os.path.join(self.lab, "gauntlet"), os.path.join(lib, "gauntlet"))
+        self.file("lib/settings.gradle", "rootProject.name = 'lib'\n")
+        self.file("lib/build.gradle", BUILD.format(junit=JUNIT, extra=""))
+        self.file("lib/" + DOMAIN + "Orders.java", ORDERS)
+        self.file("settings.gradle", "rootProject.name = 'lab'\nincludeBuild('lib')\n")
+        self.commit("an included build with the kit")
+
+    def test_5_3_1_no_variable_no_journal_and_a_journal_it_cannot_write_fails_no_build(self):
+        # contract 3.2, 3.3 (critic 18): a manual run writes nothing; a path the service cannot write (a stale variable of
+        # the agent's environment) leaves no end record and no failed build
+        self.project(example=False)
+        r = self.gradle("integrityCheck")
+        self.assert_build(r, True)
+        self.assertEqual([f for f in os.listdir(self.tmp) if f.endswith(".jsonl")], [])
+        missing = os.path.join(self.tmp, "no-such-dir", "journal.jsonl")
+        r = self.gradle("integrityCheck", env={"GAUNTLET_TASK_JOURNAL": missing})
+        self.assert_build(r, True)
+        self.assertFalse(os.path.exists(missing))
+
+
 def selftest_stand_in(tmp, *args):
     """The gate tasks the stand-in gradlew of gauntlet/hooks/selftest.py prints for these arguments."""
     spec = importlib.util.spec_from_file_location("selftest_stand_in",

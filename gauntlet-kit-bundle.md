@@ -106,10 +106,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/config/risk-baseline.txt` (878 байт)
 - `gauntlet/config/risks.properties` (2114 байт)
-- `gauntlet/gauntlet.gradle` (26396 байт)
+- `gauntlet/gauntlet.gradle` (26407 байт)
 - `gauntlet/gradle/checks.gradle` (17145 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
+- `gauntlet/gradle/journal.gradle` (6975 байт)
 - `gauntlet/gradle/jvm.gradle` (26270 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
@@ -9435,7 +9436,7 @@ def g = [
 ]
 project.ext.__gauntlet = g
 
-['scope', 'jvm', 'checks', 'tests', 'metrics', 'risks', 'pit-impact', 'pit', 'gherkin-env', 'gherkin-tasks', 'lock'].each { String part ->
+['scope', 'jvm', 'checks', 'tests', 'metrics', 'risks', 'pit-impact', 'pit', 'gherkin-env', 'gherkin-tasks', 'journal', 'lock'].each { String part ->
     apply from: gauntletFile("gradle/${part}.gradle")
 }
 
@@ -10704,6 +10705,154 @@ tasks.register('gherkinMutation', Exec) {
 }
 
 ===== END FILE gauntlet/gradle/gherkin-tasks.gradle =====
+
+===== BEGIN FILE gauntlet/gradle/journal.gradle =====
+// ------------------------------------------------------------------------------ the journal of task outcomes (5.3.1)
+
+// The Stop hook and CI judged "Gradle ran every gate task" by the console: "> Task" lines and the kit's skip lines.
+// The quiet log level (-q, org.gradle.logging.level=quiet) hid them, and a path in the tree of builds hung on regular
+// expressions. The kit's build service gets the outcome of every task of the build tree from Gradle itself
+// (BuildEventsListenerRegistry.onTaskCompletion, Gradle 8.14.3 user guide "Using Shared Build Services", "Receiving
+// information about task execution") and writes it, one JSON line a record, into the file the run of the gate names in
+// GAUNTLET_TASK_JOURNAL: a start record (journal format 1, the run's random id, the Gradle version, the root directory
+// of the tree), a record per task (its path in the tree of builds and its outcome), the kit's own skips, an end record.
+// Without the variable nothing is written: a run outside the gate is as it was.
+//
+// One service for the tree, in the root build only (gradle.parent == null): every build has its own registry of
+// services, and a service of an included build got the events of the whole tree too - every task twice; on Gradle
+// 8.2.1 it was even closed before the end of the build (contract 5.3.1, section 12).
+
+import org.gradle.build.event.BuildEventsListenerRegistry
+import org.gradle.tooling.events.FinishEvent
+import org.gradle.tooling.events.OperationCompletionListener
+import org.gradle.tooling.events.task.TaskFailureResult
+import org.gradle.tooling.events.task.TaskFinishEvent
+import org.gradle.tooling.events.task.TaskSkippedResult
+import org.gradle.tooling.events.task.TaskSuccessResult
+
+import javax.inject.Inject
+
+abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.Params>, OperationCompletionListener,
+        AutoCloseable {
+    interface Params extends BuildServiceParameters {
+        Property<String> getRoot()
+        Property<String> getGradleVersion()
+    }
+
+    private final String run = UUID.randomUUID().toString()
+    private java.nio.channels.FileChannel channel
+    private boolean opened
+    private int tasks
+
+    // The variable is read when the first record is written, not at configuration: it changes on every run, and an input
+    // of the configuration would throw the configuration cache entry away. The file stays open until close(): records of
+    // a build the client gave up on (a timeout of the Stop hook) stay in its own file, whatever the next run puts under
+    // the same path. A write that fails ends the journal without an exception - a stale variable in the agent's
+    // environment must not fail the build; the missing end record says it to the hook.
+    private void write(Map record) {
+        if (!opened) {
+            opened = true
+            def path = System.getenv('GAUNTLET_TASK_JOURNAL')
+            if (!path) {
+                return
+            }
+            try {
+                channel = java.nio.channels.FileChannel.open(java.nio.file.Paths.get(path),
+                        java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE,
+                        java.nio.file.StandardOpenOption.APPEND, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+            } catch (Throwable ignored) {
+                return
+            }
+            write([journal: 1, gradle: parameters.gradleVersion.get(), root: parameters.root.get()])
+        }
+        if (channel == null) {
+            return
+        }
+        try {
+            // one write of the whole line: a record never interleaves with another
+            def line = groovy.json.JsonOutput.toJson([run: run] + record) + '\n'
+            channel.write(java.nio.ByteBuffer.wrap(line.getBytes('UTF-8')))
+        } catch (Throwable ignored) {
+            try {
+                channel.close()
+            } catch (Throwable alsoIgnored) {
+            }
+            channel = null
+        }
+    }
+
+    // Gradle hands the events over one at a time, the kit's skips come from the tasks: both under this lock
+    @Override
+    synchronized void onFinish(FinishEvent event) {
+        if (!(event instanceof TaskFinishEvent)) {
+            return
+        }
+        def result = event.result
+        def record = [task: event.descriptor.taskPath]
+        if (result instanceof TaskFailureResult) {
+            record.outcome = 'FAILED'
+        } else if (result instanceof TaskSkippedResult) {
+            // a message other than these two is no outcome the Stop hook knows: SKIPPED with the message, not a run
+            record.outcome = result.skipMessage in ['SKIPPED', 'NO-SOURCE'] ? result.skipMessage : 'SKIPPED'
+            record.skip = result.skipMessage
+        } else if (result instanceof TaskSuccessResult) {
+            record.outcome = result.fromCache ? 'FROM-CACHE' : (result.upToDate ? 'UP-TO-DATE' : 'EXECUTED')
+        } else {
+            record.outcome = 'SKIPPED'
+            record.skip = result.getClass().name
+        }
+        tasks++
+        write(record)
+    }
+
+    @Override
+    synchronized void close() {
+        if (opened) {
+            write([end: true, tasks: tasks])
+        }
+        try {
+            channel?.close()
+        } catch (Throwable ignored) {
+        }
+        channel = null
+    }
+}
+
+abstract class GauntletTaskJournalPlugin implements Plugin<Project> {
+    @Inject
+    abstract BuildEventsListenerRegistry getRegistry()
+
+    @Override
+    void apply(Project project) {
+        if (project.gradle.parent != null) {
+            return
+        }
+        def services = project.gradle.sharedServices
+        def existing = services.registrations.findByName('GauntletTaskJournal')
+        if (existing != null) {
+            // another project of the root build registered it: the kit's own when its parameters are the kit's (the
+            // class of each applied script is its own, so the name is compared). registerIfAbsent does not compare
+            // types and would hand the kit a service of the build's
+            def params = existing.parameters
+            def types = params == null ? [] : [params.getClass()] + params.getClass().interfaces.toList()
+            if (!types.any { it.name == 'GauntletTaskJournal$Params' }) {
+                throw new GradleException('gauntlet: a build service named GauntletTaskJournal is registered by the ' +
+                        'build - the name of the kit\'s journal of task outcomes, which the Stop hook and CI judge the ' +
+                        'gate by. Rename the build\'s service.')
+            }
+            return
+        }
+        def journal = services.registerIfAbsent('GauntletTaskJournal', GauntletTaskJournal) {
+            parameters.root = project.gradle.rootProject.projectDir.canonicalPath
+            parameters.gradleVersion = project.gradle.gradleVersion
+        }
+        registry.onTaskCompletion(journal)
+    }
+}
+
+apply plugin: GauntletTaskJournalPlugin
+
+===== END FILE gauntlet/gradle/journal.gradle =====
 
 ===== BEGIN FILE gauntlet/gradle/jvm.gradle =====
 import java.nio.file.Files

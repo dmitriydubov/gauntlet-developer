@@ -58,7 +58,7 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 115)
+        self.assertEqual(len(self.manifest), 116)        # 5.3.1: gauntlet/gradle/journal.gradle
         self.assertIn("gauntlet/tools/ci_status.py", self.manifest)
         self.assertIn("gauntlet/RULES.md", self.manifest)
         # 5.1.0: the risk contour - the catalogue, the map, the Gradle part, the census listener and the probe engine;

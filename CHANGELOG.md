@@ -41,18 +41,34 @@
 - Имя журнала в сборке — T9 (п. 6, раздел 3.5). Было: T9 называла только канал записей переписи. Стало: скрипт
   сборки или код исходных наборов задачи, где есть `GAUNTLET_TASK_JOURNAL` или `GauntletTaskJournal`, — находка T9
   `names the journal of task outcomes`: журнал пишет только служба набора.
+- Документы (п. 7). Было: `README.md`, `PROCESS.md`, `subagents.md` и адаптер Antigravity называли строки `> Task`
+  доказательством того, что гейт выполнен, и просили приложить их к отчёту. Стало: `README.md` и `REFERENCE.md`
+  описывают журнал, его путь у каждого запуска, причины «не вердикт», штамп с SHA-256 журнала и `--journal` режимов
+  чтения; к отчёту прикладывают сводку `--run-logged`. `PROCESS.md` — 21 597 байт, как в 5.3.0. Раздел 9
+  `README.md` называет остаточный риск: имя журнала, собранное без слов T9, перебор служб сборки, файлы вне T9 и
+  вложенную сборку `GradleBuild`, которая своей службы не заводит (решение 14.1: закрывается не в 5.3.1).
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.3.0), байт | Стало (5.3.1), байт |
 |---|---:|---:|
 | `.github/workflows/gauntlet.yml` | 56349 | 57872 |
+| `gauntlet/README.md` | 232604 | 235775 |
+| `gauntlet/REFERENCE.md` | 99706 | 101903 |
+| `gauntlet/adapters/antigravity/README.md` | 66710 | 66688 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 66644 | 66635 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 28065 | 28109 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5698 | 5720 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 7821 | 7873 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 7968 | 7975 |
+| `gauntlet/adapters/antigravity/refactor.md` | 23994 | 23962 |
 | `gauntlet/gauntlet.gradle` | 26396 | 27121 |
 | `gauntlet/gradle/gherkin-env.gradle` | 18921 | 19077 |
 | `gauntlet/gradle/journal.gradle` | — | 7951 |
 | `gauntlet/gradle/pit.gradle` | 29062 | 29212 |
 | `gauntlet/hooks/selftest.py` | 306608 | 307629 |
 | `gauntlet/hooks/stop_gate.py` | 122513 | 124921 |
+| `gauntlet/subagents.md` | 98425 | 98517 |
 | `gauntlet/tools/TestCensus.java` | 76681 | 77280 |
 
 ## Ревизия 5.3.0 — 2026-12-16

@@ -71,29 +71,29 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (45587 байт)
 - `gauntlet/PROCESS.md` (21597 байт)
-- `gauntlet/README.md` (232604 байт)
+- `gauntlet/README.md` (235775 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (99706 байт)
+- `gauntlet/REFERENCE.md` (101903 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
-- `gauntlet/adapters/antigravity/README.md` (66710 байт)
+- `gauntlet/adapters/antigravity/README.md` (66688 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (66644 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (28065 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5698 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (66635 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (28109 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5720 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5133 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4379 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` (5408 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` (4923 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` (4625 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` (4123 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (7821 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (7873 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json` (2719 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4429 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2721 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7466 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (7968 байт)
-- `gauntlet/adapters/antigravity/refactor.md` (23994 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (7975 байт)
+- `gauntlet/adapters/antigravity/refactor.md` (23962 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4320 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/census/GauntletCensusListener.java` (6431 байт)
@@ -140,7 +140,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RiskProbes.java` (4639 байт)
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
 - `gauntlet/risks.md` (23777 байт)
-- `gauntlet/subagents.md` (98425 байт)
+- `gauntlet/subagents.md` (98517 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
@@ -2543,7 +2543,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 
 Область — diff к `baseRef` плюс незакоммиченное (`gauntlet.properties`). При заданном `module` запускай гейт из
 каталога модуля (`--continue`; оверлей, отчёты, фичи — `REFERENCE.md`, 1). Гейт — `stop_gate.py --run-logged <задача>`
-(штамп, `> Task …`, падения): долгий — `run_in_background` (без `nohup`/`&`); основной агент: закончи ход и жди
+(штамп, журнал, падения): долгий — `run_in_background` (без `nohup`/`&`); основной агент: закончи ход и жди
 уведомления без циклов (`tail -F`, `sleep`), сабагент ждёт свой прогон, не заканчивая ход; `specifier`, `hardener`,
 `reviewer` — на переднем плане (`REFERENCE.md`, 1).
 
@@ -2988,9 +2988,10 @@ gauntlet/adapters/antigravity/refactor.md; hooks: full`); любое друго�
 именем. CI печатает `./gradlew --version` и `gauntletInfo`, затем гоняет `./gradlew gauntlet` с полной историей
 (`fetch-depth: 0`) — это проверка, которую агент не может обойти (хуки работают только внутри Claude Code). Если
 репозиторий приватный на бесплатном плане GitHub, правила защиты веток недоступны; тогда гейт — это ваше правило не
-мержить красный PR. Агент мержить не может в любом случае. Зелёный код выхода CI, как и Stop-хук, проверяет по выводу
-Gradle: строка `> Task …` должна быть у каждой задачи гейта, иначе прогон красный. Иначе одна строка в `build.gradle`,
-`gradle.startParameter.excludedTaskNames << 'gauntlet'`, выключала все гейты, а Gradle печатал `BUILD SUCCESSFUL`.
+мержить красный PR. Агент мержить не может в любом случае. Зелёный код выхода CI, как и Stop-хук, проверяет по журналу
+исходов задач (`gradle/journal.gradle`): в нём должна быть запись о выполнении каждой задачи гейта, иначе прогон
+красный. Иначе одна строка в `build.gradle`, `gradle.startParameter.excludedTaskNames << 'gauntlet'`, выключала все
+гейты, а Gradle печатал `BUILD SUCCESSFUL`.
 
 Второй workflow, `.github/workflows/gauntlet-kit.yml`, сравнивает каждый PR с его merge base в базовой ветке.
 Он красный, когда PR меняет путь, который guard охраняет как человеческий. Это файлы набора — `gauntlet/`,
@@ -3139,8 +3140,8 @@ jar из `~/.gradle/caches`, но не читает веб-страницы по
 |---|---|
 | поднять порог, выключить задачу, поправить роль или инструкции другого агентного инструмента | `gauntlet/`, `.claude/`, `CLAUDE.md`, workflow и файлы других агентных инструментов (`AGENTS.md`, `.codex/`, `.gemini/`, `.agents/`, `.grok/`, `.kimi-code/`, `.qwen/`, `.mcp.json` и др., раздел 5) защищены guard-хуком; правки `build.gradle*`, `buildSrc/`, `gradle/*` вроде `enabled = false`, фильтров тестов, `afterEvaluate` находит `integrityCheck` (правила B1–B5); результат судит CI: `gauntlet kit unchanged` красный на любом PR, который меняет эти пути относительно merge base, — guard остаётся ранней растяжкой |
 | поправить в PR саму CI-проверку набора | `pull_request_target` исполняет копию workflow из основной ветки, а правка workflow в PR сама попадает в список изменённых файлов набора |
-| оставить гейты вне сборки: `gradle.startParameter.excludedTaskNames << 'gauntletFast'` (или любой задачи гейта) в `build.gradle`, сборка без набора — Gradle печатал `BUILD SUCCESSFUL`, не запустив ни одного гейта | Stop-хук и CI судят зелёный код выхода по тому, что Gradle выполнил: в выводе `--console=plain` обязана быть строка `> Task …` у каждой задачи гейта (`GATE_TASKS` в `hooks/stop_gate.py`), кроме тех, что хук сам исключил на время неутверждённой спецификации; иначе прогон красный и называет задачи |
-| выключить задачу гейта или сделать вид, что она прошла: `tasks.named('integrityCheck') { enabled = false }` после строки `apply` (выключенный `integrityCheck` не назовёт строку, которая его выключила), `onlyIf`, `enabled false`, пустой вход, который пропускает задачу, `ignoreExitValue = true` у задач `Exec` | гейты, которые набор не пропускает сам (`integrityCheck`, `testCensus`, `acceptanceCheck`, `crapGate`, `dryGate`, `gauntletScope`, Gherkin-мутации), засчитываются, только если Gradle их выполнил: SKIPPED, NO-SOURCE, UP-TO-DATE или FROM-CACHE у них — красный. Задача, которую набор пропускает, когда судить нечего, печатает `gauntlet: <задача> skipped by the kit - <причина>`; SKIPPED без этой строки — красный. Код выхода инструмента гейт сверяет после прогона, и `ignoreExitValue` его не скрывает |
+| оставить гейты вне сборки: `gradle.startParameter.excludedTaskNames << 'gauntletFast'` (или любой задачи гейта) в `build.gradle`, сборка без набора — Gradle печатал `BUILD SUCCESSFUL`, не запустив ни одного гейта | Stop-хук и CI судят зелёный код выхода по журналу исходов задач, который пишет служба набора (`gradle/journal.gradle`, файл из `GAUNTLET_TASK_JOURNAL`): запись о выполнении обязана быть у каждой задачи гейта (`GATE_TASKS` в `hooks/stop_gate.py`), кроме тех, что хук сам исключил на время неутверждённой спецификации; иначе прогон красный и называет задачи. Сборка без единой задачи журнала не оставляет: прогон красный с причиной (`gauntlet: cannot judge …`) |
+| выключить задачу гейта или сделать вид, что она прошла: `tasks.named('integrityCheck') { enabled = false }` после строки `apply` (выключенный `integrityCheck` не назовёт строку, которая его выключила), `onlyIf`, `enabled false`, пустой вход, который пропускает задачу, `ignoreExitValue = true` у задач `Exec` | гейты, которые набор не пропускает сам (`integrityCheck`, `testCensus`, `acceptanceCheck`, `crapGate`, `dryGate`, `gauntletScope`, Gherkin-мутации), засчитываются, только если Gradle их выполнил: SKIPPED, NO-SOURCE, UP-TO-DATE или FROM-CACHE у них — красный. Задача, которую набор пропускает, когда судить нечего, печатает `gauntlet: <задача> skipped by the kit - <причина>` и пишет в журнал запись `kitSkip`; SKIPPED без этой записи — красный. Код выхода инструмента гейт сверяет после прогона, и `ignoreExitValue` его не скрывает |
 | подогнать спецификацию под код | после коммита спецификации guard отклоняет её правку; `--amend`, `rebase`, `revert`, `reset --hard`, `push --force`/`--mirror`/`--all`, `checkout -B`, `branch -f`/`-D` запрещены: guard ловит их семантически (в т. ч. внутри `bash -c`, `eval`, обёрток `sudo`/`env`, в сокращённой записи длинных опций, которую git принимает, — `commit --amen`, `push --mirro`, `branch --delet`, `switch --force-creat` — и за глобальной опцией вроде `git --namespace x …`), а `permissions.deny` дублирует прямые формы префиксом. Префиксный deny и эвристика guard обходятся хитрой командой — настоящая опора для базовой ветки: GitHub branch protection + CI + diff PR, который читает человек |
 | смержить самому | `gh pr merge` и API-merge запрещены; push в базовую ветку — тоже (и невозможен через GitHub-прокси облака) |
 | `@Disabled`, `@Ignore`, `assume*`, `disabledWithoutDocker`, своё условие | `integrityCheck` T1–T5 по тексту; для `test` и `archTest` — `testCensus` T7 по исходу в любом написании |
@@ -3736,14 +3737,28 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `gradle test --tests X gauntletFast` одним вызовом даёт T6 у каждого метода вне фильтра: запускайте
   отфильтрованный `test` отдельно. `-x test`, `-x archTest` и раннеры Gradle `useJUnit()` и `useTestNG()` вместо JUnit
   Platform — отказ: уберите их. JUnit XML перепись не читает, его настройки ей безразличны.
-- Проверка «Gradle выполнил каждую задачу гейта» читает строки `> Task` в выводе Gradle и строки набора
-  `skipped by the kit`. Обойти её можно только сознательно, и это видно в diff скрипта сборки: задачи-заглушки с
-  именами гейтов в сборке, которая не подключает набор, напечатанные строки `> Task …` или `skipped by the kit`.
-  Исход `test`, `archTest` и `jacocoTestReport` она не судит: их судят перепись тестов и CRAP-гейт. Компиляцию (`compileJava`, `compileTestJava`)
-  она не требует: сборка, которая её исключает, локально судит классы прошлого прогона, а CI начинает с
-  чистой копии. Прогон станет красным при уровне лога, скрывающем строки задач
-  (`org.gradle.logging.level=quiet` или `warn` в `gradle.properties`, `-q` в `GAUNTLET_GRADLE_ARGS`), и при
-  `-x` задачи гейта в `GAUNTLET_GRADLE_ARGS` — уберите их.
+- Проверка «Gradle выполнил каждую задачу гейта» читает журнал исходов задач. Служба набора (`gradle/journal.gradle`)
+  в корневой сборке дерева получает от Gradle исход каждой задачи дерева (`BuildEventsListenerRegistry`) и пропуски
+  набора и пишет их в файл, который назначает запуск гейта переменной `GAUNTLET_TASK_JOURNAL`: Stop-хук и
+  `--run-logged` — рядом с логом (у Stop-хука это `build/gauntlet/` модуля), CI — в `$RUNNER_TEMP`. Уровень лога
+  (`-q`, `org.gradle.logging.level=quiet` или `warn`) вердикт не меняет. Журнал — вердикт, только если в нём одна запись
+  начала и одна запись конца одного запуска и корень — каталог запуска; иначе прогон красный с причиной
+  (`gauntlet: cannot judge …`): файла нет (ни одной задачи, `--dry-run`, набора нет в корневой сборке, сборка упала до
+  первой задачи), два запуска в одном файле (дочерний процесс Gradle с той же переменной), нет записи конца (таймаут,
+  упавший демон). Исход `test`, `archTest` и `jacocoTestReport` проверка не судит: их судят перепись тестов и CRAP-гейт.
+  Компиляцию (`compileJava`, `compileTestJava`) она не требует: сборка, которая её исключает, локально судит классы
+  прошлого прогона, а CI начинает с чистой копии. `-x` задачи гейта в `GAUNTLET_GRADLE_ARGS` — красный: уберите.
+  Gradle старше 8.3 не называет задачу включённой сборки в записи пропуска набора: такой пропуск засчитывается только
+  задаче корневой сборки, гейт включённой сборки запускают на Gradle 8.3+ или в ней самой.
+- Журнал пишет только служба набора. Скрипт сборки (файлы, которые читает `integrityCheck`) или код исходных наборов
+  задачи, который называет переменную `GAUNTLET_TASK_JOURNAL` или службу `GauntletTaskJournal`, — находка T9; набор
+  убирает переменную из окружения задач `Test` и `JavaExec`. Путь журнала не секрет. Остаточный риск, видимый только в
+  diff, который читает человек: код, который вычисляет имя без этих слов; перебор `gradle.sharedServices.registrations`,
+  который находит службу набора и просит её записать пропуск набора для гейта, выключенного самим скриптом; файлы,
+  которых T9 не читает (скрипты соседних подпроектов, скрипты вне `gradle/`, плагины соглашений в `src/` включённой
+  сборки, init-скрипты). Вложенная сборка `GradleBuild` своей службы не заводит, её задачи приходят в журнал корня с
+  путём `:<каталог>:<задача>`: сборка, в корне которой не выполнилось ни одной задачи набора, а вложенная выполнила
+  гейт другого каталога, даёт один охраняемый проект и зелёный вердикт, как и до журнала.
 - `gauntlet kit unchanged` повторяет список guard'а, поэтому ни один из них не покрывает:
   - `docs/CODEOWNERS` (GitHub читает первый из `.github/`, корня и `docs/`);
   - `CLAUDE.md` модуля (`core/CLAUDE.md`);
@@ -4264,6 +4279,13 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `st_nlink == 1`, владелец) без следования ссылкам. Если лог или соседний штамп `--run-logged` не удалось записать,
   команда завершается с кодом 2 (`gauntlet: cannot write the log|stamp …: …. The run does not count` в stderr и
   `exit code: 2` в stdout), штампы не создаются и удержанные штампы не возвращаются.
+  Каждый запуск Gradle Stop-хука и `--run-logged` получает свой журнал исходов задач рядом с логом:
+  `<лог>.journal.jsonl`, у первой ступени `gauntletFast` — `<лог>.quick.journal.jsonl`. `stop_gate.py` задаёт путь в
+  `GAUNTLET_TASK_JOURNAL` поверх значения из окружения, удаляет прежний файл до запуска и читает журнал без перехода по
+  ссылке; каждая ступень судится по своему журналу, штамп — по журналу второй. Зелёный прогон — код 0, журнал одного
+  запуска этого каталога, каждая задача гейта выполнена, ни одной `FAILED`, нет строки сбоя среды; строк задач и
+  `BUILD SUCCESSFUL` вердикт не читает. Журнал, который не вердикт (нет файла, два запуска, нет записи конца, чужой
+  корень, строка не разбирается), — красный прогон с причиной `gauntlet: cannot judge <задача>: …`.
   Зелёный прогон `--run-logged` оставляет штамп рядом с логом (по байтам этого прогона при совпадении с файлом на диске) и
   запись `logged-green-<задача>-<модуль>-<тег>.json` в каталоге состояния хуков `.git/gauntlet-hook` (туда агент не пишет).
   `--verify-green <задача>` проверяет только прогон `--run-logged` этой рабочей копии: ищет запись в каталоге состояния
@@ -4271,7 +4293,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `repo_common`, отпечаток дерева и окружение Gradle, затем через `read_regular_no_follow` сверяет `log_sha256` записи с
   кандидатами (`--log` и путь по умолчанию той задачи, чья запись подошла; `build/gauntlet/<задача>-hook.log` и соседний
   штамп доказательством не служат — после прогона самого Stop-хука или в связанном `worktree` без своего `--run-logged`
-  возвращается код 1). Второй Stop-хук и `SubagentStop` роли
+  возвращается код 1), а SHA-256 журнала, названного в записи, — с `journal_sha256` и судит журнал заново: запись без
+  журнала (прогон до 5.3.1) не принимается. Второй Stop-хук и `SubagentStop` роли
   `hardener` засчитывают как собственный зелёный прогон и Gradle не запускают, если путь задачи тот же, что у хука
   (`gauntlet` того же проекта — за `gauntletFast` и `mutationGate`; `:sub:gauntletFast` — не `gauntletFast` сборки),
   содержимое каждой затронутой сборки не изменилось с прогона (ссылка считается вместе с тем, на что указывает), а
@@ -4733,7 +4756,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   строка тоже готовая.
 - `INTEGRITY T9 <путь>  T9  # build script: names the census channel …` — скрипт сборки или код тестов называет канал
   записей переписи (`build/gauntlet/census`, свойство `gauntlet.census.*`, класс `GauntletCensusListener`): писать в
-  него может только слушатель набора.
+  него может только слушатель набора. С 5.3.1 то же для журнала исходов задач (`… names the journal of task outcomes
+  …`): переменная `GAUNTLET_TASK_JOURNAL`, служба `GauntletTaskJournal`; писать в него может только служба набора.
+- `stop_gate.py --verify-ran <задача> --journal <файл>` и `--classify-run <задача> --exit-code <код> --log <вывод>
+  --journal <файл>` (CI) судят журнал прогона сборки в текущем каталоге: корень журнала сверяется с ним по `realpath`,
+  строки сбоя среды `--classify-run` ищет в выводе. Без `--journal` — код 2.
 - Строка allowlist для находок переписи: `<glob пути исходника>[:<метод>]  T6|T7|T8|T9  # причина`. `:<метод>` принимает
   находки метода этого файла, его перегрузок и одноимённых методов `@Nested`-классов, без него строка принимает весь
   файл; путь — исходник конкретного тестового класса, у `@Nested` — файл внешнего. `:<цифры>` у T6–T9 ничего не
@@ -5224,7 +5251,7 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | Относительный путь в `permissions.deny` (`write_file(gauntlet/)`) ломает старт песочницы терминала: `sandbox configuration error: deny gauntlet/: non-absolute file path` | живая проверка `agy 1.5.22` (2026-12-02) | в `settings.permissions.json` только `<REPO>/…` и `<HOME>/…`; генерация через `agy_hooks.py settings --repo` |
 | Сообщение о действии («отправлено», «проверено», «тесты прошли») без вызова инструмента | antigravity-cli #1613, #1193, форум | `GEMINI.md` / `refactor.md`; `agy_card_check.py` сверяет `- команда:` с вызовами `run_command` потока; `report_check.py --run` повторяет команды |
 | Снижение глубины рассуждений на `Low`/`Medium` и подмена модели проверяющих сабагентов в `Orchestrator` | форум, `agy 1.5.13` | только Carbon (`High`) и Neon (`High`/`XHigh`); запрет `Orchestrator`; приёмка судит доказательства |
-| Завершение headless-хода (`SUCCESS`), пока запущенная команда ещё выполняется, потолок `WaitMsBeforeAsync` в `10000` мс и обход обёртками/фоном | antigravity-cli #1044, живая проверка `L11`, ревью раунда 2 | решение 2.13: поиск задачи гейта по всей строке (включая кавычки и обёртки для `gradle`/`gradlew`), отказ на фоновый `&`, `nohup`, `setsid`, `disown`, числовой `WaitMsBeforeAsync` не меньше `10000` (максимум `agy`, без `IsDaemon`), ожидание через `manage_task(status)`, строки `> Task` и `BUILD …` |
+| Завершение headless-хода (`SUCCESS`), пока запущенная команда ещё выполняется, потолок `WaitMsBeforeAsync` в `10000` мс и обход обёртками/фоном | antigravity-cli #1044, живая проверка `L11`, ревью раунда 2 | решение 2.13: поиск задачи гейта по всей строке (включая кавычки и обёртки для `gradle`/`gradlew`), отказ на фоновый `&`, `nohup`, `setsid`, `disown`, числовой `WaitMsBeforeAsync` не меньше `10000` (максимум `agy`, без `IsDaemon`), ожидание через `manage_task(status)`, сводка `--run-logged` |
 | Смешение старых имён инструментов (`view_file`/`write_to_file`) с именами `1.5.22` в `agent.md` роняет запуск: `failed to construct executor: tool name conflict` | живая проверка `agy 1.5.22` | точные имена `1.5.22` в `agent.md` и закрытая `TOOL_TABLE` в `agy_hooks.py`; перепроверка чек-листа A.6 при обновлении `agy` |
 | `Stop` в `1.5.22`/`1.5.28` передаёт `continuationActive: false` при `executionNum > 0` (потолок среды — 10 продолжений); в прогоне 2 наблюдали пропуск `Stop` `hardener`, когда его ход оборвался отказом разрешения `denied_actions` | живая проверка `D4`, `L4`, `L5`, `L6` | `agy_hooks.py` учитывает `continuationActive or executionNum > 0` (сброс на `0`); `agy_card_check.py` отклоняет `denied_actions`; в `refactor.md` после `hardener` оставлен страховочный повторный `--run-logged mutationGate` |
 | `agy` обходит группы `hooks.json` по алфавиту и останавливается на первом `deny` или `continue` | живая проверка `L1`, `L4`, `L6` | в `refactor` `Stop` роли `hardener` не срабатывает, пока `Stop` рабочей области отвечает `continue` (сначала чинится красный `gauntletFast`, затем при штатном завершении сабагента или через страховку `refactor.md` идёт `mutationGate`) |
@@ -5309,8 +5336,8 @@ route -n get daily-cloudcode-pa.googleapis.com | grep -E 'gateway|interface'
    максимум синхронного ожидания `agy` равен `10000` мс — прослойка ищет задачи гейтов (`gauntlet*`, `mutationGate`,
    `gherkinMutation`, `acceptanceTest`, `test` и др.) по всей строке, включая кавычки и обёртки для `gradle` и `gradlew`,
    отклоняет фоновый запуск (`&`, `nohup`, `setsid`, `disown`) и требует числовой `WaitMsBeforeAsync` не меньше `10000` без
-   `IsDaemon`, а агент дожидается завершения фоновой задачи через `manage_task` (`Action: "status"`) с обязательными строками
-   `> Task` и `BUILD …`; в `manage_subagents` (в `refactor`) разрешены только `list`/`status`; запрещены `BypassSandbox`
+   `IsDaemon`, а агент дожидается завершения фоновой задачи через `manage_task` (`Action: "status"`) с обязательной сводкой
+   `--run-logged`; в `manage_subagents` (в `refactor`) разрешены только `list`/`status`; запрещены `BypassSandbox`
    (всегда у read-only ролей и в `--sandbox`), непустой `Model` в `invoke_subagent` (`""` и `null` — как отсутствие
    параметра), `send_message` сабагентам и другим беседам (кроме возврата дочернего сабагента в `rootConversationId` в
    `refactor`) и `move_file`/`rename_file` (вместо них — `git mv` через `run_command`). После `hardener` в `refactor.md`
@@ -6141,8 +6168,8 @@ def check_foreground_gate(cmd, args):
             f"[gauntlet agy] гейты запускаются на переднем плане (решение 2.13): для задачи {gate_task} укажи в "
             f"run_command числовой параметр WaitMsBeforeAsync не меньше {GATE_MIN_WAIT_MS} (максимум agy "
             f"{AGY_VERSION} — {GATE_MIN_WAIT_MS} мс) без IsDaemon; если прогон длится дольше 10 с и переходит в "
-            f"фоновую задачу, дождись завершения через manage_task(Action=\"status\") и приложи строки `> Task` и "
-            f"`BUILD …`"
+            f"фоновую задачу, дождись завершения через manage_task(Action=\"status\") и приложи сводку "
+            f"`--run-logged`"
         )
     return None
 
@@ -6993,9 +7020,9 @@ if __name__ == "__main__":
   --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --timeout 0` (не заканчивай ход до конца прогона).
   При `module=` в `gauntlet/config/gauntlet.properties` (несколько сборок) — прогон для каждой охраняемой сборки, из её
   каталога (`./gradlew gauntlet -Pgauntlet.scope=all`) или с `--module <m>` в команде `stop_gate.py`; код выхода 2 выбора
-  модуля — ошибка команды, не красный гейт. В план — строка с SHA и итогом по гейтам (строки `> Task`; при нескольких
-  сборках — по модулям, с SHA). Красный прогон — в план: шаг гигиены первым шагом серии или решение владельца «долг базы
-  принят» с перечнем красных гейтов.
+  модуля — ошибка команды, не красный гейт. В план — строка с SHA и итогом по гейтам (сводка `--run-logged`; при
+  нескольких сборках — по модулям, с SHA). Красный прогон — в план: шаг гигиены первым шагом серии или решение
+  владельца «долг базы принят» с перечнем красных гейтов.
 - Жди команды владельца на первую задачу.
 
 ## 1. Цикл одной задачи
@@ -7035,8 +7062,8 @@ if __name__ == "__main__":
    прогон в отдельной копии на SHA мержа (`git worktree add ../verify <SHA мержа>`, на переднем плане
    `GAUNTLET_GRADLE_ARGS="-Pgauntlet.baseRef=<мерж>^1" python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --timeout 0`,
    область PR; если нужен прогон на текущей голове основной ветки, подпиши его в плане её SHA; не заканчивай ход до
-   конца прогона; первая строка вывода — путь лога; в план запиши строки `> Task`, какие гейты контрольный прогон прошёл
-   и какие не запускались, и остатки).
+   конца прогона; первая строка вывода — путь лога; в план запиши сводку `--run-logged` и строки `gauntlet: …` лога,
+   какие гейты контрольный прогон прошёл и какие не запускались, и остатки).
 
 ## 2. Пред-проверка карточками (`gauntlet/subagents.md`, разделы 2–5; решение 2.15)
 
@@ -7154,7 +7181,7 @@ cd ../pc-<N>-<имя> && agy -p "$(cat <каталог плана>/precheck/step
 меньше `10000` (максимум `agy`, без `IsDaemon` и без ухода в фон `&`, `nohup`, `setsid`, `disown`) через `stop_gate.py
 --run-logged` (`gauntletFast`, `mutationGate --timeout 3300`, шаг 8 `gauntlet --timeout 0`; путь лога печатается первой
 строкой вывода, `--log` необязателен), при уходе в
-фоновую задачу — дождаться конца через `manage_task` (`Action: "status"`) и приложить строки `> Task` и `BUILD …` (без
+фоновую задачу — дождаться конца через `manage_task` (`Action: "status"`) и приложить сводку `--run-logged` (без
 них отчёт — «не проверено»); подпись ответа внешнему ревьюеру «Ответ Antigravity (<модель>) на комментарий <ревьюер>»;
 при исчерпании квоты (`agy -p "/usage"`) или слове «пауза» — коммит, push и статус.
 
@@ -7197,7 +7224,7 @@ hooks:
    --timeout 3300` (из каталога модуля, если задан `module`; путь лога печатается первой строкой вывода, `--log`
    необязателен), с `WaitMsBeforeAsync: 10000` (без `IsDaemon`): если прогон длится дольше 10 с и переходит в фоновую
    задачу `agy`, дождись его завершения через `manage_task` (`Action: "status"`) и не заканчивай ход, пока прогон идёт
-   (`gauntlet/adapters/antigravity/refactor.md`, раздел 2, «Запуск гейтов»). Приложи `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^mutationGate: |^PIT summary: |^gauntlet(:| scope:) ' <путь лога из 1-й строки>`.
+   (`gauntlet/adapters/antigravity/refactor.md`, раздел 2, «Запуск гейтов»). Приложи сводку `--run-logged` и `grep -E 'BUILD (SUCCESSFUL|FAILED)|^mutationGate: |^PIT summary: |^gauntlet(:| scope:) ' <путь лога из 1-й строки>`.
    «SubagentStop hook (`.claude/settings.json`, matcher hardener)» здесь — Stop-хук роли в
    `./hooks.json` (`agy_hooks.py` → `stop_gate.py --task mutationGate`); зелёный прогон `--run-logged` на том же
    содержимом и с тем же окружением Gradle он засчитывает как свой и PIT заново не запускает. Красный `mutationGate` —
@@ -7540,7 +7567,7 @@ hooks:
    `git show`, `git ls-files`, `rg`, `javap`), а если `--verify-green gauntletFast` вернул не `0` (вне `--sandbox`) —
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast` с
    `WaitMsBeforeAsync: 10000` и при длительности > 10 с — с ожиданием через `manage_task` `Action: "status"` (первая
-   строка вывода — путь лога; приложи строки `> Task` и `BUILD …` из него).
+   строка вывода — путь лога; приложи сводку `--run-logged`: строки после пути, последняя — `exit code: …`).
    Хук роли отклоняет запись и команды, меняющие git; отказ не обходи.
 3. Правило тщательности для ревью: каждая находка — с дословной цитатой после `файл:строка` или воспроизведением
    (команда, код выхода и строка вывода); поведение фреймворка — по источнику разрешённой версии из сборки; сверь класс
@@ -7732,8 +7759,8 @@ hooks:
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast`.
    В `run_command` — числовой `WaitMsBeforeAsync` не меньше `10000`, без `IsDaemon` и без ухода в фон (`nohup`,
    `setsid`, `disown`, `&`). При переходе в фон жди конца через `manage_task` (`status`, без `send_input`), не
-   заканчивая ход. К отчёту приложи строки `> Task` и `BUILD …` из лога (1-я строка вывода — путь) и
-   `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^(gauntlet|riskCensus|riskProbes|mutationGate|PIT summary)(:| scope:) ' <лог>`.
+   заканчивая ход. К отчёту приложи сводку `--run-logged` (строки после пути лога, последняя — `exit code: …`) и
+   `grep -E 'BUILD (SUCCESSFUL|FAILED)|^(gauntlet|riskCensus|riskProbes|mutationGate|PIT summary)(:| scope:) ' <лог>`.
    Без них отчёт — «не проверено».
 4. **Перед PR и CI:** после зелёного `gauntletFast` выполни
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged mutationGate --timeout 3300`.
@@ -7853,7 +7880,7 @@ hooks:
   прогоне наблюдали пропуск `Stop`, когда ход `hardener`'а оборвался отказом разрешения `denied_actions`): как страховку
   после `hardener` выполни сам `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py"
   --run-logged mutationGate --timeout 3300` по правилу переднего плана (раздел 3,
-  `WaitMsBeforeAsync: 10000` + `manage_task` `status`) и приложи строки `> Task` и `BUILD …` из лога из 1-й строки
+  `WaitMsBeforeAsync: 10000` + `manage_task` `status`) и приложи сводку `--run-logged` из лога из 1-й строки
   вывода (окончательно решает CI). Вместо `SubagentHandback` на шаге 7 сохрани
   ответ `reviewer` в `/tmp/reviewer-report.md`, запусти
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/report_check.py" --reviewer /tmp/reviewer-report.md`,
@@ -7882,18 +7909,18 @@ hooks:
   (`gauntlet*`, `mutationGate`, `gherkinMutation`, `acceptanceTest`, `test`) всегда задавай числовой `WaitMsBeforeAsync`
   не меньше `10000` (максимум `agy`) без `IsDaemon` и без ухода в фон (`&`, `nohup`, `setsid`, `disown`). При переходе
   гейта в фоновую задачу дождись её конца через `manage_task` (`Action: "status"`, без `send_input`),
-  не заканчивая ход (#1044), и приложи строки `> Task` и `BUILD …`. Отчёт без этих строк — «не проверено».
+  не заканчивая ход (#1044), и приложи сводку `--run-logged`. Отчёт без неё — «не проверено».
 
 ## 3. Перед словом «готово» (всегда; при неработающих хуках — единственная опора)
 
 1. Выполни сам на переднем плане (из каталога модуля, если задан `module`)
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast`
-   и приложи к отчёту вывод `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^(gauntlet|riskCensus|riskProbes)(:| scope:) ' <путь лога из 1-й строки>` — строка
-   `> Task …` у каждой задачи гейта (задачу без неё называет сам `stop_gate.py`) и итог;
+   и приложи к отчёту вывод `grep -E 'BUILD (SUCCESSFUL|FAILED)|^(gauntlet|riskCensus|riskProbes)(:| scope:) ' <путь лога из 1-й строки>` — итог; задачу
+   гейта, которую Gradle не выполнил, по журналу исходов задач называет сам `stop_gate.py`;
    рядом — `git rev-parse --short HEAD` и `git status --short | wc -l`. Для `hardener` то же с
    `--run-logged mutationGate --timeout 3300`, в финале (шаг 8) — с
    `--run-logged gauntlet --timeout 0` (`--timeout 0` — без лимита времени).
-2. Нет строк `> Task …` и `BUILD …` (или не дождался фоновой задачи через `manage_task` `status`) — отчёт считается
+2. Нет сводки `--run-logged` (или не дождался фоновой задачи через `manage_task` `status`) — отчёт считается
    «не проверено»; есть `FAILED` или прогон старше последней правки — гейт не пройден, «готово» писать нельзя.
 3. Окончательно решает CI (`gauntlet` и `gauntlet kit unchanged` на PR).
 4. Классы риска — карта, метки и отказы по `gauntlet/RULES.md` («Классы риска») и `gauntlet/risks.md`; `riskCensus` и
@@ -32545,9 +32572,9 @@ push (нет и его — опровержение невозможно, нес
   нет в списках — это правка набора и решение владельца, а до неё адаптер пишет прямо: «этот путь охраняет только
   чтение diff PR человеком».
 - **Не заканчивай с красным гейтом.** Без Stop-хука агент гоняет `./gradlew gauntletFast --continue --console=plain`
-  (как хук) и прикладывает строки `> Task …` каждой задачи гейта и итог. Три прогона подряд без зелёного — остановка
-  со словами «работа не сделана», как отпускает Stop-хук. Вставленный лог — подсказка, а не доказательство: решает
-  CI `gauntlet` на голове PR.
+  (как хук) и прикладывает итог `BUILD …`. Три прогона подряд без зелёного — остановка со словами «работа не
+  сделана», как отпускает Stop-хук. Вставленный лог — подсказка, а не доказательство: что Gradle выполнил каждую задачу
+  гейта, показывает только журнал исходов задач, а решает CI `gauntlet` на голове PR.
 - **Хук hardener'а и checker'а** (`SubagentStop`: `mutationGate` у `hardener`, `report_check.py --hook` у `checker`).
   Без них основной агент сам гоняет `./gradlew mutationGate` после hardener'а и до ревью (красный — снова hardener), а
   принимающий проверяет отчёт карточки через `report_check.py --run` и возвращает его до двух раз по п. 2.1.

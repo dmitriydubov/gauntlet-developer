@@ -3807,6 +3807,20 @@ class TaskJournal(GradleCase):
         self.assertEqual(r.code, 1, r)
         self.assertIn("or it could not write", r.out)
 
+    def test_5_3_1_a_nested_gradle_build_is_one_run_with_its_tasks_under_its_directory(self):
+        # contract 7 and answer 14.1: GradleBuild registers no service of its own (gradle.parent is set), its tasks come
+        # into the root's journal as :<directory>:<task> - one run; the residual risk of section 9 of gauntlet/README.md
+        self.project(example=False, build_extra="tasks.register('nested', GradleBuild) { dir = file('sub'); tasks = ['inner'] }")
+        shutil.copytree(os.path.join(self.lab, "gauntlet"), os.path.join(self.lab, "sub", "gauntlet"))
+        self.file("sub/settings.gradle", "rootProject.name = 'sub'\n")
+        self.file("sub/build.gradle", BUILD.format(junit=JUNIT, extra="tasks.register('inner') { doLast { println 'inner ran' } }"))
+        r, path = self.journal_run("nested")
+        self.assert_build(r, True)
+        self.assertIn("inner ran", r.out)
+        tasks = self.assert_one_run(self.records(path), self.lab)
+        outcomes = {t["task"]: t["outcome"] for t in tasks}
+        self.assertEqual((outcomes.get(":nested"), outcomes.get(":sub:inner")), ("EXECUTED", "EXECUTED"), outcomes)
+
     def test_5_3_1_a_run_the_hook_cut_short_has_no_end(self):
         # contract 5.2, 11 (critic 18): the timeout of stop_gate.py kills the client; the daemon cancels the build. The
         # journal read then has no end record: no verdict, whatever came after

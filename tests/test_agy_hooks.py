@@ -1052,7 +1052,11 @@ class AgyHooksTests(unittest.TestCase):
             self.assertIn(needle, flat_reference)
         flat_ready = " ".join(ready.split())
         self.assertIn("^(gauntlet|riskCensus|riskProbes)(:| scope:) ", flat_ready)
-        self.assertIn("задачу без неё называет сам `stop_gate.py`", flat_ready)
+        # 5.3.1, contract item 7: the task the gate did not run is named by stop_gate.py from the journal, not by a
+        # missing "> Task" line
+        self.assertIn("задачу гейта, которую Gradle не выполнил, по журналу исходов задач называет сам `stop_gate.py`",
+                      flat_ready)
+        self.assertNotIn("> Task", ready)
         gemini = " ".join(kit.read(os.path.join(adapter, "project", "GEMINI.md")).split())
         for needle in ("`gauntlet/RULES.md`", "«Классы риска»", "`gauntlet/risks.md`", "`riskCensus`", "`riskProbes`",
                        "`gauntletFast`"):

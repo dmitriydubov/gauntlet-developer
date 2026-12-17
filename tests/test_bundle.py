@@ -48,6 +48,33 @@ def unpacked_files(root):
     return found
 
 
+class JournalIsTheProof(unittest.TestCase):
+    """5.3.1, contract item 7: the documents of the kit name the journal of task outcomes as what says a gate ran.
+    "> Task" lines of the console prove nothing - the quiet log level hides them, and the hook does not read them."""
+
+    DOCS = ("gauntlet/README.md", "gauntlet/REFERENCE.md", "gauntlet/PROCESS.md", "gauntlet/subagents.md",
+            "gauntlet/adapters/antigravity/README.md", "gauntlet/adapters/antigravity/coordinator.md",
+            "gauntlet/adapters/antigravity/refactor.md", "gauntlet/adapters/antigravity/project/GEMINI.md",
+            "gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md",
+            "gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md",
+            "gauntlet/adapters/antigravity/agy_hooks.py")
+
+    def test_no_document_takes_task_lines_for_a_run(self):
+        for rel in self.DOCS:
+            with self.subTest(rel):
+                self.assertNotIn("> Task", kit.read(os.path.join(kit.kit(), rel)))
+
+    def test_the_readme_and_the_reference_name_the_journal(self):
+        readme = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
+        for needle in ("по журналу\nисходов задач (`gradle/journal.gradle`)", "`GAUNTLET_TASK_JOURNAL`", "`GauntletTaskJournal`",
+                       "Вложенная сборка `GradleBuild`", "Gradle старше 8.3 не называет задачу включённой сборки"):
+            self.assertIn(needle, readme)
+        reference = kit.read(os.path.join(kit.kit(), "gauntlet", "REFERENCE.md"))
+        for needle in ("`<лог>.journal.jsonl`", "`journal_sha256`", "`stop_gate.py --verify-ran <задача> --journal <файл>`",
+                       "`gauntlet: cannot judge <задача>: …`"):
+            self.assertIn(needle, reference)
+
+
 class BundleContainer(unittest.TestCase):
 
     @classmethod

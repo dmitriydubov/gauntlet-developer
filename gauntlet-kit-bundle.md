@@ -125,7 +125,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (307629 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (124795 байт)
+- `gauntlet/hooks/stop_gate.py` (124921 байт)
 - `gauntlet/install.sh` (41757 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
@@ -26720,11 +26720,13 @@ def journal_of(path, code, root, dir_fd=None):
 def not_run(task, journal, excluded=()):
     """The gate tasks of `task` the journal does not show run, but those the hook left out: no record, or an outcome
     that says the build switched the gate off (MUST_EXECUTE, KIT_SKIPS). 5.2.2 (14.4, 16.4): by the full path; a project
-    that ran a task only the kit creates (KIT_TASKS) runs every gate task; one gives the names, several the paths. 5.3.1
-    (No 28): a skip of the kit without the path in the tree (Gradle < 8.3) counts for the root build only."""
+    that ran a task only the kit creates (KIT_TASKS) runs every gate task; one gives the names, several the paths. 5.3.1:
+    so does the project of a task path (No 25); a skip of the kit without the path in the tree (Gradle < 8.3, No 28)
+    counts for the root build only."""
     names = gate_tasks(task)
     kit_skipped = {r["kitSkip"] for r in journal if "kitSkip" in r and (r.get("tree") or r.get("rootBuild"))}
-    ran, guarded = {}, set()
+    own = task[:len(task) - len(names[0])]
+    ran, guarded = ({own: set()}, {own}) if own else ({}, set())
     for r in (r for r in journal if "task" in r):
         path, outcome = r["task"], r["outcome"]
         name = path.rsplit(":", 1)[-1]

@@ -3747,6 +3747,16 @@ class TaskJournal(GradleCase):
         self.assert_build(r, True)
         self.assertEqual(self.verify_ran("riskAcceptanceTest", path).code, 0)
 
+    def test_5_3_1_no_25_a_task_path_guards_its_project(self):
+        # No 25: the run of a task of the kit in the included build stood for the root's task of the same name
+        self.included_lib()
+        r, path = self.journal_run(":lib:integrityCheck")
+        self.assert_build(r, True)
+        r = self.verify_ran(":integrityCheck", path)
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("without running :integrityCheck - the journal", r.out)
+        self.assertEqual(self.verify_ran(":lib:integrityCheck", path).code, 0)
+
     def test_5_3_1_gauntlet_info_with_the_gate_s_variable_is_a_second_run(self):
         # contract 3.2 (critic 9, 12): CI ran gauntletInfo and the gate in one subshell - with the variable there, both
         # write into one file: two runs, no verdict

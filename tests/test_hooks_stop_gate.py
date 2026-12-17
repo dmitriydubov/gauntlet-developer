@@ -560,6 +560,25 @@ class VerifyRan(unittest.TestCase):
         included = [(":lib:riskProbes", "SKIPPED"), ("kitSkip", ":lib:riskProbes", True, False), (":riskProbes", "EXECUTED")]
         self.assertEqual(gate.not_run("riskProbes", self.journal(included), excluded=others), [])
 
+    def test_5_3_1_no_25_the_project_of_a_task_path_is_always_guarded(self):
+        # No 25 (Astra, round 3 of PR #39): --verify-ran :api:riskProbes took the name alone - :api ran no task of the kit,
+        # and the run of :lib:riskProbes stood for it
+        gate = kit.stop_gate()
+        lib = [(":lib:riskProbes", "EXECUTED")]
+        self.assertEqual(gate.not_run(":api:riskProbes", self.journal(lib)), [":api:riskProbes"])
+        r = self.verify(":api:riskProbes", lib)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("without running :api:riskProbes - the journal", r.stdout)
+        # skipped without the kit's record: red as in 5.2.2 (the skipped task of the kit guards :api)
+        skipped = lib + [(":api:riskProbes", "SKIPPED")]
+        self.assertEqual(gate.not_run(":api:riskProbes", self.journal(skipped)), [":api:riskProbes"])
+        # the project's own run counts; the root project's path too
+        self.assertEqual(gate.not_run(":api:riskProbes", self.journal(lib + [(":api:riskProbes", "EXECUTED")])), [])
+        self.assertEqual(gate.not_run(":riskProbes", self.journal(lib)), [":riskProbes"])
+        self.assertEqual(gate.not_run("riskProbes", self.journal(lib)), [])
+        app = [(f":app:{n}", "EXECUTED") for n in gate.gate_tasks("gauntletFast")]
+        self.assertEqual(self.verify(":app:gauntletFast", app).returncode, 0)
+
     def test_5_3_1_no_28_a_skip_of_the_kit_without_the_path_in_the_tree_counts_for_the_root_build_only(self):
         # contract section 4 (No 28): before Gradle 8.3 the kit's record names the project's own path (tree false). A task
         # of the root build has that path in the tree too; one of an included build has not, and Gradle does not say

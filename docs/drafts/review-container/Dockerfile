@@ -1,6 +1,7 @@
 # Контейнер ревьюера набора: инструменты CI набора (.github/workflows/kit-tests.yml) и CLI ревьюеров agy и Grok Build.
-# Ubuntu 24.04 на любой архитектуре (на Mac с Apple Silicon — arm64), Python 3.12, JDK 21 по умолчанию и JDK 25,
-# Gradle 8.14.3 на PATH. Сокет Docker хоста сюда не пробрасывается: тестам набора демон Docker не нужен.
+# Ubuntu 24.04 на любой архитектуре (на Mac с Apple Silicon — arm64), Python 3.12, JDK 21 по умолчанию, JDK 17 (Gradle
+# 8.2.1 для №28 ревизии 5.3.1) и JDK 25, Gradle 8.14.3 на PATH. Сокет Docker хоста сюда не пробрасывается: тестам
+# набора демон Docker не нужен.
 ARG BASE_IMAGE=ubuntu:24.04
 FROM ${BASE_IMAGE}
 
@@ -18,7 +19,7 @@ ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates curl gnupg git unzip jq less ripgrep tmux procps file \
-      openjdk-21-jdk-headless openjdk-25-jdk-headless \
+      openjdk-17-jdk-headless openjdk-21-jdk-headless openjdk-25-jdk-headless \
       python3 python3-venv \
       gh \
       dbus gnome-keyring libsecret-1-0 libsecret-tools \

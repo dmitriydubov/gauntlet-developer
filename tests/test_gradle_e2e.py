@@ -3579,6 +3579,62 @@ class TaskJournal(GradleCase):
         self.file("settings.gradle", "rootProject.name = 'lab'\nincludeBuild('lib')\n")
         self.commit("an included build with the kit")
 
+    def gradle_821(self):
+        """Gradle 8.2.1 on a JDK 17 for this lab: a wrapper the gradle of PATH writes (No 28 - Project.buildTreePath came
+        with 8.3). The PIT plugin 1.19.0 asks for Gradle 8.4: its check is off in these runs only."""
+        homes = jdk_homes()
+        self.assertIn(17, homes, "Gradle 8.2.1 runs on a JDK 17 (No 28 of contract 5.3.1): install one")
+        empty = os.path.join(self.tmp, "wrapper")
+        kit.write(os.path.join(empty, "settings.gradle"), "rootProject.name = 'wrapper'\n")
+        r = kit.run(["gradle", "wrapper", "--gradle-version", "8.2.1", "--distribution-type", "bin",
+                     "--no-configuration-cache"], cwd=empty, env=kit.java_env())
+        self.assertEqual(r.code, 0, r)
+        shutil.copy(os.path.join(empty, "gradlew"), os.path.join(self.lab, "gradlew"))
+        shutil.copytree(os.path.join(empty, "gradle"), os.path.join(self.lab, "gradle"), dirs_exist_ok=True)
+        env = kit.java_env()
+        for key in ("CI", "GITHUB_ACTIONS"):
+            env.pop(key, None)
+        env.update(JAVA_HOME=homes[17], PATH=os.path.join(homes[17], "bin") + os.pathsep + env.get("PATH", ""))
+
+        def run(*args, journal=None):
+            extra = {"GAUNTLET_TASK_JOURNAL": journal} if journal else {}
+            return kit.run(["./gradlew", *args, "-Pgpp.disableGradleVersionEnforcement", "--no-build-cache",
+                            "--no-configuration-cache", "--console=plain"], cwd=self.lab, env=dict(env, **extra))
+        return run
+
+
+    def test_5_3_1_the_kit_s_skip_is_a_record_with_the_task_s_path_in_the_tree(self):
+        # contract section 4: skippedByTheKit prints its line and writes the record kitSkip; the included build finds the
+        # root's service when the task runs (it is configured before the root, critic 4)
+        self.included_lib()
+        r, path = self.journal_run(":lib:riskAcceptanceTest", "riskAcceptanceTest")
+        self.assert_build(r, True)
+        self.assertIn("gauntlet: :lib:riskAcceptanceTest skipped by the kit - no feature file", r.out)
+        records = self.records(path)
+        tasks = self.assert_one_run(records, self.lab)
+        skips = [{k: v for k, v in s.items() if k != "run"} for s in records if "kitSkip" in s]
+        self.assertEqual(sorted(skips, key=lambda s: s["kitSkip"]), [
+            {"kitSkip": ":lib:riskAcceptanceTest", "tree": True, "rootBuild": False, "reason": "no feature file"},
+            {"kitSkip": ":riskAcceptanceTest", "tree": True, "rootBuild": True, "reason": "no feature file"}])
+        self.assertIn({"run": records[0]["run"], "task": ":lib:riskAcceptanceTest", "outcome": "SKIPPED",
+                       "skip": "SKIPPED"}, tasks)
+
+    def test_5_3_1_on_gradle_8_2_1_the_kit_s_skip_says_it_is_no_path_in_the_tree(self):
+        # No 28 (contract section 4): before Gradle 8.3 a project has no path in the tree of builds - the record carries
+        # the project's own path, tree false; the task's own record has the path in the tree on 8.2.1 too
+        self.included_lib()
+        gradle = self.gradle_821()
+        path = os.path.join(self.tmp, "journal-821.jsonl")
+        r = gradle(":lib:riskAcceptanceTest", "riskAcceptanceTest", journal=path)
+        self.assertIn("BUILD SUCCESSFUL", r.out, r.out[-4000:])
+        records = self.records(path)
+        self.assertEqual(records[0]["gradle"], "8.2.1")
+        skips = [{k: v for k, v in s.items() if k != "run"} for s in records if "kitSkip" in s]
+        self.assertEqual(sorted(skips, key=lambda s: s["rootBuild"]), [
+            {"kitSkip": ":riskAcceptanceTest", "tree": False, "rootBuild": False, "reason": "no feature file"},
+            {"kitSkip": ":riskAcceptanceTest", "tree": False, "rootBuild": True, "reason": "no feature file"}])
+        self.assertIn(":lib:riskAcceptanceTest", [t.get("task") for t in records])
+
     def test_5_3_1_no_variable_no_journal_and_a_journal_it_cannot_write_fails_no_build(self):
         # contract 3.2, 3.3 (critic 18): a manual run writes nothing; a path the service cannot write (a stale variable of
         # the agent's environment) leaves no end record and no failed build

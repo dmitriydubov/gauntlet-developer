@@ -106,11 +106,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/config/risk-baseline.txt` (878 байт)
 - `gauntlet/config/risks.properties` (2114 байт)
-- `gauntlet/gauntlet.gradle` (26407 байт)
+- `gauntlet/gauntlet.gradle` (27121 байт)
 - `gauntlet/gradle/checks.gradle` (17145 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
-- `gauntlet/gradle/journal.gradle` (6975 байт)
+- `gauntlet/gradle/journal.gradle` (7360 байт)
 - `gauntlet/gradle/jvm.gradle` (26270 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
@@ -9282,13 +9282,25 @@ def tools = gauntletFile('tools').absolutePath
 // The tools are compiled once per (gate javac + SHA-256 of tools/*.java) into a shared cache directory, falling back
 // to single-file source launch when javac is unavailable. UTF-8 is passed explicitly for Java 17 under POSIX locales.
 def sourceUtf8 = '-Dfile.encoding=UTF-8'
-// A gate the kit skips itself says why, in the build's output: the Stop hook and CI count a SKIPPED gate as run only
-// with this line. A project's enabled = false, or an onlyIf of its own, skips the task without one.
+// A gate the kit skips itself says why, in the build's output and in the journal of task outcomes: the Stop hook and CI
+// count a SKIPPED gate as run only with the kit's record. A project's enabled = false, or an onlyIf of its own, skips the
+// task without one.
 def skippedByTheKit = { Task task, String reason ->
     // 5.2.2 (contract 15.4): the task's path in the tree of builds, as "> Task" prints it - :lib:riskProbes of
     // includeBuild('lib'), where task.path is :riskProbes. Project.buildTreePath came with Gradle 8.3
-    def tree = task.project.hasProperty('buildTreePath') ? task.project.buildTreePath : task.project.path
-    task.logger.lifecycle("gauntlet: ${tree == ':' ? '' : tree}:${task.name} skipped by the kit - ${reason}")
+    def inTree = task.project.hasProperty('buildTreePath')
+    def project = inTree ? task.project.buildTreePath : task.project.path
+    def path = "${project == ':' ? '' : project}:${task.name}".toString()
+    task.logger.lifecycle("gauntlet: ${path} skipped by the kit - ${reason}")
+    // 5.3.1 (contract section 4): the record kitSkip goes to the service of the root build, looked up when the task runs
+    // (an included build is configured before the root: no service yet). Before Gradle 8.3 the path is the project's own
+    // (tree false): the Stop hook counts it for a task of the root build only
+    def top = task.project.gradle
+    while (top.parent != null) {
+        top = top.parent
+    }
+    top.sharedServices.registrations.findByName('GauntletTaskJournal')?.service?.get()
+            ?.kitSkip(path, inTree, task.project.gradle.parent == null, reason.toString())
     return false
 }
 def buildDirFile = { String path -> layout.buildDirectory.file(path).get().asFile }
@@ -10779,6 +10791,12 @@ abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.P
             }
             channel = null
         }
+    }
+
+    // a skip of the kit (skippedByTheKit, gauntlet.gradle): the task's path - in the tree of builds, or before Gradle 8.3
+    // its project's own (tree false) - and whether the task is the root build's
+    synchronized void kitSkip(String path, boolean tree, boolean rootBuild, String reason) {
+        write([kitSkip: path, tree: tree, rootBuild: rootBuild, reason: reason])
     }
 
     // Gradle hands the events over one at a time, the kit's skips come from the tasks: both under this lock

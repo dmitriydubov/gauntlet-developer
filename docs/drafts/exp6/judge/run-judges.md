@@ -30,8 +30,8 @@ REVIEW_DIR=/tmp/exp6-judge-carbon/pkgNNN ./review-container.sh agy
    Баннер — «Gemini 4 Carbon (High)». Вставьте промпт судьи (ниже) и дождитесь ответа. Сессии можно вести
    параллельно в разных окнах.
 
-3. Когда вердикт готов, в ту же сессию — самоанализ судьи: текст между чертами в `judge/self-analysis.md`. Судья
-   запишет `self-analysis.md` в корень пакета.
+3. Когда вердикт готов, в ту же сессию — отчёт о покрытии: текст между чертами в `judge/coverage-report.md`. Судья
+   запишет `coverage.md` в корень пакета.
 
 4. Ответы — на Mac:
 
@@ -40,7 +40,7 @@ REVIEW_DIR=/tmp/exp6-judge-carbon/pkgNNN ./review-container.sh agy
 ```
 
 ```bash
-./review-container.sh cp /tmp/exp6-judge-carbon/pkgNNN/self-analysis.md ./carbon-pkgNNN-self.md
+./review-container.sh cp /tmp/exp6-judge-carbon/pkgNNN/coverage.md ./carbon-pkgNNN-coverage.md
 ```
 
 ## Grok
@@ -67,5 +67,5 @@ REVIEW_DIR=/tmp/exp6-judge-carbon/pkgNNN ./review-container.sh agy
 
 ## Что прислать координатору
 
-Строку JSON соответствия от каждого судьи и по каждому пакету `verdict.md` и `self-analysis.md`. Время сессии и расход токенов —
+Строку JSON соответствия от каждого судьи и по каждому пакету `verdict.md` и `coverage.md`. Время сессии и расход токенов —
 если CLI их показывает.

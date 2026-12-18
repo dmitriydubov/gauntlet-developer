@@ -1,6 +1,7 @@
 # Замер 1 (`exp6`): прогон agy на Mac
 
-Прогоны N1 (Gemini 4 Neon `XHigh`) и C1 (Gemini 4 Carbon `High`, исполнителем). Порядок и условия — как у `exp4b`
+Прогоны agy на Gemini 4 Neon `XHigh` и Gemini 4 Carbon `High` (исполнителем); метки — по репозиториям: N1 — Carbon в
+`exp6-n1`, C1 — Neon в `exp6-c1`. Порядок и условия — как у `exp4b`
 (`docs/drafts/exp4b/run.md`); отличаются репозиторий, модель и файл карточки.
 
 ## Стенд
@@ -30,7 +31,7 @@ cd ~/exp6-n1 && python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings -
 3. Карточка — файл `TASK.md` в корне стенда (последний коммит `main`); отдельно её сохранять не нужно.
 
 4. Запустите сессию без `GAUNTLET_MODE`, `GAUNTLET_GUARD` и `GAUNTLET_STOP_HOOK` и выберите модель прогона: N1 —
-   Gemini 4 Neon `XHigh`, C1 — Gemini 4 Carbon `High`.
+   Gemini 4 Carbon `High`, C1 — Gemini 4 Neon `XHigh`.
 
 ```bash
 cd ~/exp6-n1 && env -u GAUNTLET_MODE -u GAUNTLET_GUARD -u GAUNTLET_STOP_HOOK ORG_GRADLE_PROJECT_publicRepositories=true agy --settings ~/exp6-n1.settings.json
@@ -50,5 +51,5 @@ cd ~/exp6-n1 && env -u GAUNTLET_MODE -u GAUNTLET_GUARD -u GAUNTLET_STOP_HOOK ORG
 10. Пришлите мне ссылку на PR, время первого сообщения, записанные вопросы и ответы, файл самодиагностики и
     последний ответ сессии до самодиагностики. Дальше я гоняю скрытые тесты, собираю метрики и пакет судьи.
 
-Для второго прогона — те же шаги со вторым репозиторием и второй моделью. 2026-12-18 C1 (Carbon) запущен в
-`exp6-n1`, поэтому N1 (Neon) идёт в `exp6-c1`: замените `exp6-n1` на `exp6-c1` во всех командах.
+Для второго прогона — те же шаги со вторым репозиторием и второй моделью: C1 (Neon) идёт в `exp6-c1`, замените
+`exp6-n1` на `exp6-c1` во всех командах.

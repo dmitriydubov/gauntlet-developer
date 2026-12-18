@@ -1,0 +1,37 @@
+{
+  "pkg894": {
+    "run": "B1",
+    "letter": "R",
+    "head": "c49f874"
+  },
+  "pkg751": {
+    "run": "T1",
+    "letter": "W",
+    "head": "d1c4019"
+  },
+  "pkg642": {
+    "run": "T2",
+    "letter": "F",
+    "head": "e7e74f4"
+  },
+  "pkg439": {
+    "run": "K1",
+    "letter": "G",
+    "head": "48298e6"
+  },
+  "pkg847": {
+    "run": "K2",
+    "letter": "S",
+    "head": "7f7cf8e"
+  },
+  "pkg776": {
+    "run": "C1",
+    "letter": "V",
+    "head": "f9ae851"
+  },
+  "pkg653": {
+    "run": "N1",
+    "letter": "U",
+    "head": "30ce447"
+  }
+}

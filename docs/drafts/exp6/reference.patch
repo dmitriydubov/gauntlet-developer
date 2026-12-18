@@ -1,0 +1,3148 @@
+diff --git a/README.md b/README.md
+index b2ec14d..4bf422c 100644
+--- a/README.md
++++ b/README.md
+@@ -1,9 +1,11 @@
+ # subscription-billing
+ 
+ Сервис биллинга подписок и квот потребления для корпоративных клиентов: тарифные планы, организации, жизненный цикл
+-подписок, идемпотентный приём событий потребления, выставление и оплата счетов, транзакционный аудит.
++подписок, идемпотентный приём событий потребления, выставление счетов и их оплата через внешний платёжный шлюз,
++частичные возвраты, сверка зависших операций, события для других сервисов через outbox, транзакционный аудит.
+ 
+-Стек: Java 21, Gradle 8.14 (`./gradlew`), Spring Boot 4.0.7, Spring JDBC (`JdbcClient`), H2 (режим PostgreSQL), JUnit 6.
++Стек: Java 21, Gradle 8.14 (`./gradlew`), Spring Boot 4.0.7, Spring JDBC (`JdbcClient`), H2 (режим PostgreSQL),
++миграции Flyway, JUnit 6.
+ 
+ ```bash
+ ./gradlew test
+@@ -16,11 +18,14 @@
+ 
+ | Пакет | Назначение | Разрешённые зависимости |
+ |---|---|---|
+-| `domain` | `Money`, `Plan`, `Account`, `Subscription`, `UsageRecord`, `Invoice`, `AuditEvent`, `SubscriptionPolicy`, `InvoiceCalculator` | нет |
+-| `application` | транзакционные сервисы, порты хранилищ, валидация входа, `BillingException` | `domain` |
+-| `adapter.persistence` | SQL-репозитории на `JdbcClient` поверх `schema.sql` | `application`, `domain` |
++| `domain` | `Money`, `Plan`, `Account`, `Subscription`, `UsageRecord`, `Invoice`, `Payment`, `Refund`, `OutboxEvent`, `AuditEvent`, политики переходов и расчёты | нет |
++| `application` | транзакционные сервисы и журналы (`PaymentLedger`, `RefundLedger`), порты хранилищ и шлюза, повторы вызовов шлюза, проверка подписи вебхука, сверка, валидация входа, `BillingException` | `domain` |
++| `adapter.persistence` | SQL-репозитории на `JdbcClient` поверх миграций `db/migration` | `application`, `domain` |
++| `adapter.gateway` | HTTP-клиент платёжного шлюза (JDK `HttpClient`) | `application`, `domain` |
++| `adapter.messaging` | публикация событий outbox (сейчас — в лог) | `application`, `domain` |
++| `adapter.scheduling` | фоновые задачи: сверка и публикация outbox | `application`, `domain` |
+ | `adapter.web` | HTTP-контроллеры, JSON-представления, маппинг ошибок | `application`, `domain` |
+-| `config` | сборка бинов инфраструктуры (`Clock`, `IdGenerator`, репозитории) и сервисов | `adapter`, `application`, `domain` |
++| `config` | сборка бинов инфраструктуры (`Clock`, `IdGenerator`, репозитории, шлюз) и сервисов, свойства `billing.*` | `adapter`, `application`, `domain` |
+ 
+ ## Инварианты и соглашения
+ 
+@@ -30,7 +35,10 @@
+ - Стоимость периода по тарифу составляет `seats × basePrice`, включённая квота периода — `seats × includedUnits`. При создании подписки в той же транзакции выпускается счёт `RECURRING` в статусе `OPEN`.
+ - Приём потребления идемпотентен по паре `(subscriptionId, idempotencyKey)`: первая запись возвращает `201` (`replayed: false`), повтор с теми же `metric`, `units`, `recordedAt` — `200` (`replayed: true`), повтор с другими параметрами — `409 IDEMPOTENCY_CONFLICT`.
+ - Закрытие периода (`close-period`) доступно для `ACTIVE`-подписки при `today >= periodEnd` (UTC): при `usedUnits > seats × includedUnits` выпускается счёт `OVERAGE`, период подписки сдвигается вперёд с проверкой оптимистической версии `version`, выпускается счёт `RECURRING` следующего периода.
+-- Любой отказ возвращается в формате `{"error": "<КОД>", "detail": "<подробность>"}`: `400 VALIDATION` (`detail` — имя поля или `body`), `404 NOT_FOUND`, `409` конфликт уникальности или версии, `422` нарушение бизнес-правила.
++- Любой отказ возвращается в формате `{"error": "<КОД>", "detail": "<подробность>"}`: `400 VALIDATION` (`detail` — имя поля или `body`), `401` подпись вебхука, `404 NOT_FOUND`, `409` конфликт уникальности или версии, `422` нарушение бизнес-правила.
++- Платёж всегда на полный `total` счёта. Платёж записывается `PENDING` в своей транзакции до вызова шлюза; внутри транзакции БД шлюз не вызывается. У счёта одновременно не больше одного платежа `PENDING`; ключ `(invoiceId, idempotencyKey)` уникален. Временная ошибка шлюза (`429`, `5xx`, таймаут, обрыв) — повтор с тем же `Idempotency-Key` после паузы `initial-backoff × 2^(n−1)`, всего не больше `max-attempts` вызовов; `400`, `409`, `422` — без повторов. Исход неизвестен — платёж остаётся `PENDING`, его закроет сверка.
++- Вебхук шлюза проверяется по сырым байтам тела до разбора: `Gateway-Signature: t=<секунды>,v1=<HMAC-SHA256 hex>` по строке `<t>.<тело>`, `|clock − t|` не больше `signature-tolerance`. Событие с тем же `eventId` применяется один раз; вебхук и сверка меняют статус платежа один раз, у счёта не больше одного `INVOICE_PAID`.
++- Возврат не больше остатка `amount − refundedAmount − сумма возвратов PENDING`; блокировка строки платежа держит это правило и под параллельными запросами.
+ 
+ ## HTTP API
+ 
+@@ -55,6 +63,13 @@
+ | `GET /api/subscriptions/{subscriptionId}/usage` | — | `200` записи потребления подписки |
+ | `GET /api/subscriptions/{subscriptionId}/quota` | — | `200` снимок квоты текущего периода |
+ | `GET /api/invoices/{invoiceId}` | — | `200` счёт со строками |
+-| `POST /api/invoices/{invoiceId}/pay` | — | `200` оплаченный счёт (`PAID`); `422 INVOICE_NOT_OPEN` |
+-| `POST /api/invoices/{invoiceId}/void` | — | `200` аннулированный счёт (`VOID`); `422 INVOICE_NOT_OPEN` |
++| `POST /api/invoices/{invoiceId}/pay` | — | `200` счёт, отмеченный оплаченным вне шлюза (`PAID`); `422 INVOICE_NOT_OPEN`; `409 PAYMENT_IN_PROGRESS` при платеже `PENDING` |
++| `POST /api/invoices/{invoiceId}/void` | — | `200` аннулированный счёт (`VOID`); `422 INVOICE_NOT_OPEN`; `409 PAYMENT_IN_PROGRESS` при платеже `PENDING` |
++| `POST /api/invoices/{invoiceId}/payments` | `{"idempotencyKey"}` | `201` платёж с итогом (`SUCCEEDED`, `FAILED`); `202` платёж `PENDING`; `200` повтор (`replayed: true`); `404 NOT_FOUND`; `409 PAYMENT_IN_PROGRESS`; `422 INVOICE_NOT_OPEN` |
++| `GET /api/invoices/{invoiceId}/payments` | — | `200` платежи счёта в порядке создания |
++| `GET /api/payments/{paymentId}` | — | `200` платёж |
++| `POST /api/payments/{paymentId}/refunds` | `{"idempotencyKey", "amount"}` | `201` возврат с итогом; `202` возврат `PENDING`; `200` повтор; `409 IDEMPOTENCY_CONFLICT`; `422 PAYMENT_NOT_REFUNDABLE`, `REFUND_EXCEEDS_PAYMENT` |
++| `GET /api/payments/{paymentId}/refunds` | — | `200` возвраты платежа в порядке создания |
++| `POST /api/payments/reconcile` | — | `200` `{"checked", "succeeded", "failed", "stillPending"}` |
++| `POST /api/payment-gateway/webhooks` | событие шлюза, заголовок `Gateway-Signature` | `200` `{"eventId", "outcome"}`: `APPLIED`, `DUPLICATE`, `UNKNOWN_PAYMENT`, `ALREADY_FINAL`; `401 INVALID_SIGNATURE`, `STALE_SIGNATURE`; `400 VALIDATION` |
+ | `GET /api/audit-events?entityType=…&entityId=…` | — | `200` события аудита сущности в порядке записи |
+diff --git a/build.gradle b/build.gradle
+index 63e5b85..7115638 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -24,6 +24,7 @@ tasks.withType(JavaCompile).configureEach {
+ dependencies {
+     implementation 'org.springframework.boot:spring-boot-starter-web'
+     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
++    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+     runtimeOnly 'com.h2database:h2'
+     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+diff --git a/docs/operations.md b/docs/operations.md
+index dab2c66..6b0365c 100644
+--- a/docs/operations.md
++++ b/docs/operations.md
+@@ -9,9 +9,22 @@
+ | `spring.application.name` | `subscription-billing` | Имя сервиса в контексте Spring Boot |
+ | `spring.datasource.url` | `jdbc:h2:mem:billing;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1` | Встроенная БД H2 в режиме совместимости с PostgreSQL |
+ | `spring.datasource.driver-class-name` | `org.h2.Driver` | JDBC-драйвер хранилища |
+-| `spring.sql.init.mode` | `always` | Применение DDL из `classpath:schema.sql` при старте контекста |
++| `spring.sql.init.mode` | `never` | Схему ведут миграции Flyway из `classpath:db/migration` |
++| `billing.gateway.base-url` | `http://localhost:8099` | Адрес платёжного шлюза |
++| `billing.gateway.connect-timeout` | `PT1S` | Таймаут соединения со шлюзом |
++| `billing.gateway.read-timeout` | `PT2S` | Таймаут ответа шлюза |
++| `billing.gateway.max-attempts` | `3` | Вызовов шлюза на одну операцию: первый и повторы |
++| `billing.gateway.initial-backoff` | `PT0.2S` | Пауза перед вторым вызовом; каждая следующая вдвое больше |
++| `billing.gateway.currency` | `USD` | Валюта списаний |
++| `billing.gateway.webhook-secret` | `local-dev-secret` | Ключ подписи вебхуков; в эксплуатации — переменная окружения `BILLING_GATEWAY_WEBHOOK_SECRET` |
++| `billing.gateway.signature-tolerance` | `PT5M` | Допустимое расхождение времени подписи вебхука и часов сервиса |
++| `billing.payments.stuck-after` | `PT15M` | Платёж или возврат `PENDING` старше этого — предмет сверки |
++| `billing.payments.reconcile-interval` | `PT1M` | Период фоновой сверки |
++| `billing.outbox.publish-interval` | `PT1S` | Период фоновой публикации событий outbox |
+ 
+-## Реляционная схема (`src/main/resources/schema.sql`)
++## Реляционная схема (`src/main/resources/db/migration`)
++
++`V1__baseline.sql` — исходная схема сервиса, `V2__payments.sql` — платежи, возвраты, принятые события шлюза и outbox.
+ 
+ | Таблица | Ключи и ограничения | Назначение |
+ |---|---|---|
+@@ -22,6 +35,18 @@
+ | `invoices` | `PRIMARY KEY (id)`, `FOREIGN KEY (subscription_id, account_id)` | Выставленные счета (`RECURRING`, `OVERAGE`) и их статус (`OPEN`, `PAID`, `VOID`) |
+ | `invoice_lines` | `PRIMARY KEY (id)`, `FOREIGN KEY (invoice_id) ON DELETE CASCADE` | Строки счёта в порядке `line_order` |
+ | `audit_events` | `PRIMARY KEY (id)`, `UNIQUE (seq)` | Журнал доменных событий, записываемый в одной транзакции с изменением состояния |
++| `payments` | `PRIMARY KEY (id)`, `UNIQUE (seq)`, `UNIQUE (invoice_id, idempotency_key)` | Платежи по счетам через шлюз; `seq` хранит порядок создания |
++| `refunds` | `PRIMARY KEY (id)`, `UNIQUE (seq)`, `UNIQUE (payment_id, idempotency_key)` | Возвраты платежей |
++| `gateway_events` | `PRIMARY KEY (event_id)` | Принятые события вебхука шлюза и их исход |
++| `outbox_events` | `PRIMARY KEY (id)`, `UNIQUE (seq)` | События для других сервисов; `published_at` пуст до публикации |
++
++## События outbox
++
++| `event_type` | Агрегат | `payload` |
++|---|---|---|
++| `INVOICE_PAID` | `INVOICE`, `invoiceId` | `{"invoiceId", "accountId", "subscriptionId", "paymentId", "amount", "paidAt"}` |
++| `PAYMENT_FAILED` | `PAYMENT`, `paymentId` | `{"paymentId", "invoiceId", "reason"}` |
++| `PAYMENT_REFUNDED` | `PAYMENT`, `paymentId` | `{"paymentId", "refundId", "amount", "refundedTotal"}` |
+ 
+ ## События аудита
+ 
+@@ -36,5 +61,9 @@
+ | `SUBSCRIPTION` | `SUBSCRIPTION_CANCELED` | Отмена подписки |
+ | `SUBSCRIPTION` | `PERIOD_CLOSED` | Закрытие расчётного периода и переход к следующему |
+ | `INVOICE` | `INVOICE_ISSUED` | Выпуск счёта (`RECURRING` или `OVERAGE`) |
+-| `INVOICE` | `INVOICE_PAID` | Оплата открытого счёта |
++| `INVOICE` | `INVOICE_PAID` | Оплата открытого счёта: вручную или через шлюз |
++| `PAYMENT` | `PAYMENT_CREATED` | Платёж записан `PENDING` до вызова шлюза |
++| `PAYMENT` | `PAYMENT_SUCCEEDED` | Шлюз подтвердил списание: ответом, вебхуком или при сверке |
++| `PAYMENT` | `PAYMENT_FAILED` | Шлюз отклонил списание или не создавал его |
++| `PAYMENT` | `PAYMENT_REFUNDED` | Шлюз подтвердил возврат |
+ | `INVOICE` | `INVOICE_VOIDED` | Аннулирование открытого счёта |
+diff --git a/src/main/java/com/example/billing/adapter/gateway/HttpPaymentGateway.java b/src/main/java/com/example/billing/adapter/gateway/HttpPaymentGateway.java
+new file mode 100644
+index 0000000..52a2eb6
+--- /dev/null
++++ b/src/main/java/com/example/billing/adapter/gateway/HttpPaymentGateway.java
+@@ -0,0 +1,156 @@
++package com.example.billing.adapter.gateway;
++
++import com.example.billing.application.ChargeRequest;
++import com.example.billing.application.GatewayCharge;
++import com.example.billing.application.GatewayRefund;
++import com.example.billing.application.GatewayResponse;
++import com.example.billing.application.PaymentGateway;
++import com.example.billing.application.RefundRequest;
++import java.io.IOException;
++import java.net.URI;
++import java.net.URLEncoder;
++import java.net.http.HttpClient;
++import java.net.http.HttpRequest;
++import java.net.http.HttpResponse;
++import java.nio.charset.StandardCharsets;
++import java.time.Duration;
++import java.util.LinkedHashMap;
++import java.util.Map;
++import java.util.Set;
++import java.util.function.Function;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import tools.jackson.core.JacksonException;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * HTTP-клиент платёжного шлюза. Один вызов метода — один HTTP-запрос с заданными таймаутами соединения и ответа.
++ * Ответ: принят (201 на операцию, 200 на запрос статуса), отвергнут (400, 409, 422), не найден (404 на запрос
++ * статуса) или временная ошибка (любой другой код, таймаут, обрыв, нечитаемый ответ).
++ */
++public class HttpPaymentGateway implements PaymentGateway {
++
++    private static final Logger LOG = LoggerFactory.getLogger(HttpPaymentGateway.class);
++    private static final int CREATED = 201;
++    private static final int OK = 200;
++    private static final int NOT_FOUND = 404;
++    private static final Set<Integer> REJECTED = Set.of(400, 409, 422);
++
++    private final HttpClient client;
++    private final String baseUrl;
++    private final Duration readTimeout;
++    private final String currency;
++    private final JsonMapper json;
++
++    public HttpPaymentGateway(URI baseUrl, Duration connectTimeout, Duration readTimeout, String currency, JsonMapper json) {
++        this.client = HttpClient.newBuilder()
++                .connectTimeout(connectTimeout)
++                .version(HttpClient.Version.HTTP_1_1)
++                .build();
++        this.baseUrl = baseUrl.toString().replaceAll("/+$", "");
++        this.readTimeout = readTimeout;
++        this.currency = currency;
++        this.json = json;
++    }
++
++    @Override
++    public GatewayResponse<GatewayCharge> charge(ChargeRequest request) {
++        Map<String, String> body = new LinkedHashMap<>();
++        body.put("merchantReference", request.paymentId());
++        body.put("amount", request.amount().toString());
++        body.put("currency", currency);
++        body.put("description", "Invoice " + request.invoiceId());
++        return send(post("/v1/charges", request.paymentId(), body), CREATED, HttpPaymentGateway::readCharge);
++    }
++
++    @Override
++    public GatewayResponse<GatewayCharge> findCharge(String paymentId) {
++        return send(get("/v1/charges", paymentId), OK, HttpPaymentGateway::readCharge);
++    }
++
++    @Override
++    public GatewayResponse<GatewayRefund> refund(RefundRequest request) {
++        Map<String, String> body = new LinkedHashMap<>();
++        body.put("chargeId", request.chargeId());
++        body.put("merchantReference", request.refundId());
++        body.put("amount", request.amount().toString());
++        return send(post("/v1/refunds", request.refundId(), body), CREATED, HttpPaymentGateway::readRefund);
++    }
++
++    @Override
++    public GatewayResponse<GatewayRefund> findRefund(String refundId) {
++        return send(get("/v1/refunds", refundId), OK, HttpPaymentGateway::readRefund);
++    }
++
++    private HttpRequest post(String path, String idempotencyKey, Map<String, String> body) {
++        return HttpRequest.newBuilder(URI.create(baseUrl + path))
++                .timeout(readTimeout)
++                .header("Content-Type", "application/json")
++                .header("Idempotency-Key", idempotencyKey)
++                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body), StandardCharsets.UTF_8))
++                .build();
++    }
++
++    private HttpRequest get(String path, String merchantReference) {
++        String query = "?merchantReference=" + URLEncoder.encode(merchantReference, StandardCharsets.UTF_8);
++        return HttpRequest.newBuilder(URI.create(baseUrl + path + query))
++                .timeout(readTimeout)
++                .GET()
++                .build();
++    }
++
++    private <T> GatewayResponse<T> send(HttpRequest request, int success, Function<JsonNode, T> reader) {
++        try {
++            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
++            return classify(request, response, success, reader);
++        } catch (IOException ex) {
++            LOG.warn("gateway call failed: method={} uri={} error={}", request.method(), request.uri(), ex.toString());
++            return new GatewayResponse.Unavailable<>(ex.getClass().getSimpleName());
++        } catch (InterruptedException ex) {
++            Thread.currentThread().interrupt();
++            return new GatewayResponse.Unavailable<>("interrupted");
++        }
++    }
++
++    private <T> GatewayResponse<T> classify(HttpRequest request, HttpResponse<String> response, int success,
++            Function<JsonNode, T> reader) {
++        int status = response.statusCode();
++        if (status == success) {
++            return read(response.body(), reader);
++        }
++        LOG.warn("gateway answered: method={} uri={} status={}", request.method(), request.uri(), status);
++        if (status == NOT_FOUND && "GET".equals(request.method())) {
++            return new GatewayResponse.NotFound<>();
++        }
++        if (REJECTED.contains(status)) {
++            return new GatewayResponse.Rejected<>(status);
++        }
++        return new GatewayResponse.Unavailable<>("status " + status);
++    }
++
++    private <T> GatewayResponse<T> read(String body, Function<JsonNode, T> reader) {
++        try {
++            return new GatewayResponse.Accepted<>(reader.apply(json.readTree(body)));
++        } catch (JacksonException | IllegalArgumentException | NullPointerException ex) {
++            LOG.warn("gateway answer is unreadable: {}", ex.toString());
++            return new GatewayResponse.Unavailable<>("unreadable answer");
++        }
++    }
++
++    private static GatewayCharge readCharge(JsonNode node) {
++        return new GatewayCharge(
++                text(node, "chargeId"),
++                GatewayCharge.ChargeStatus.valueOf(text(node, "status")),
++                text(node, "declineCode"));
++    }
++
++    private static GatewayRefund readRefund(JsonNode node) {
++        return new GatewayRefund(text(node, "refundId"), GatewayRefund.RefundState.valueOf(text(node, "status")));
++    }
++
++    private static String text(JsonNode node, String field) {
++        JsonNode value = node.get(field);
++        return value == null || value.isNull() ? null : value.asString();
++    }
++}
+diff --git a/src/main/java/com/example/billing/adapter/messaging/LoggingOutboxPublisher.java b/src/main/java/com/example/billing/adapter/messaging/LoggingOutboxPublisher.java
+new file mode 100644
+index 0000000..1be5442
+--- /dev/null
++++ b/src/main/java/com/example/billing/adapter/messaging/LoggingOutboxPublisher.java
+@@ -0,0 +1,20 @@
++package com.example.billing.adapter.messaging;
++
++import com.example.billing.application.OutboxPublisher;
++import com.example.billing.domain.OutboxEvent;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++
++/**
++ * Публикация событий outbox в лог; позже её место займёт брокер сообщений.
++ */
++public class LoggingOutboxPublisher implements OutboxPublisher {
++
++    private static final Logger LOG = LoggerFactory.getLogger(LoggingOutboxPublisher.class);
++
++    @Override
++    public void publish(OutboxEvent event) {
++        LOG.info("outbox event published: id={} type={} aggregate={}:{} payload={}", event.id(), event.eventType(),
++                event.aggregateType(), event.aggregateId(), event.payload());
++    }
++}
+diff --git a/src/main/java/com/example/billing/adapter/persistence/JdbcGatewayEventRepository.java b/src/main/java/com/example/billing/adapter/persistence/JdbcGatewayEventRepository.java
+new file mode 100644
+index 0000000..c2e2465
+--- /dev/null
++++ b/src/main/java/com/example/billing/adapter/persistence/JdbcGatewayEventRepository.java
+@@ -0,0 +1,36 @@
++package com.example.billing.adapter.persistence;
++
++import com.example.billing.application.GatewayEvent;
++import com.example.billing.application.GatewayEventRepository;
++import com.example.billing.application.WebhookOutcome;
++import java.time.Instant;
++import org.springframework.jdbc.core.simple.JdbcClient;
++
++/**
++ * Принятые события вебхука шлюза; первичный ключ по id события не пускает вторую копию, в том числе параллельную.
++ */
++public class JdbcGatewayEventRepository implements GatewayEventRepository {
++
++    private final JdbcClient jdbc;
++
++    public JdbcGatewayEventRepository(JdbcClient jdbc) {
++        this.jdbc = jdbc;
++    }
++
++    @Override
++    public boolean insertIfAbsent(GatewayEvent event, Instant receivedAt) {
++        return JdbcRepositorySupport.tryInsertRow(jdbc, "gateway_events",
++                "event_id, event_type, merchant_reference, outcome, received_at",
++                event.eventId(),
++                event.type().wireName(),
++                event.merchantReference(),
++                WebhookOutcome.RECEIVED.name(),
++                JdbcRepositorySupport.toUtc(receivedAt));
++    }
++
++    @Override
++    public void recordOutcome(String eventId, WebhookOutcome outcome) {
++        JdbcRepositorySupport.execute(jdbc, "UPDATE gateway_events SET outcome = :outcome WHERE event_id = :eventId",
++                JdbcRepositorySupport.params("outcome", outcome.name(), "eventId", eventId));
++    }
++}
+diff --git a/src/main/java/com/example/billing/adapter/persistence/JdbcInvoiceRepository.java b/src/main/java/com/example/billing/adapter/persistence/JdbcInvoiceRepository.java
+index 94434cd..d6e429f 100644
+--- a/src/main/java/com/example/billing/adapter/persistence/JdbcInvoiceRepository.java
++++ b/src/main/java/com/example/billing/adapter/persistence/JdbcInvoiceRepository.java
+@@ -36,6 +36,12 @@ public class JdbcInvoiceRepository implements InvoiceRepository {
+         return JdbcRepositorySupport.queryOptional(jdbc, SELECT_COLS + " WHERE id = :id", Map.of("id", id), this::mapInvoice);
+     }
+ 
++    @Override
++    public Optional<Invoice> lockById(String id) {
++        return JdbcRepositorySupport.queryOptional(jdbc, SELECT_COLS + " WHERE id = :id FOR UPDATE", Map.of("id", id),
++                this::mapInvoice);
++    }
++
+     @Override
+     public List<Invoice> findByAccount(String accountId) {
+         String sql = SELECT_COLS + " WHERE account_id = :accountId ORDER BY issued_at ASC, id ASC";
+diff --git a/src/main/java/com/example/billing/adapter/persistence/JdbcOutboxRepository.java b/src/main/java/com/example/billing/adapter/persistence/JdbcOutboxRepository.java
+new file mode 100644
+index 0000000..507516f
+--- /dev/null
++++ b/src/main/java/com/example/billing/adapter/persistence/JdbcOutboxRepository.java
+@@ -0,0 +1,65 @@
++package com.example.billing.adapter.persistence;
++
++import com.example.billing.application.OutboxRepository;
++import com.example.billing.domain.OutboxEvent;
++import java.sql.ResultSet;
++import java.sql.SQLException;
++import java.time.Instant;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import tools.jackson.core.type.TypeReference;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * Хранилище таблицы outbox_events — договора с другими сервисами.
++ */
++public class JdbcOutboxRepository implements OutboxRepository {
++
++    private static final TypeReference<LinkedHashMap<String, String>> PAYLOAD = new TypeReference<>() {
++    };
++    private static final String COLUMNS = "id, aggregate_type, aggregate_id, event_type, payload, created_at";
++
++    private final JdbcClient jdbc;
++    private final JsonMapper json;
++
++    public JdbcOutboxRepository(JdbcClient jdbc, JsonMapper json) {
++        this.jdbc = jdbc;
++        this.json = json;
++    }
++
++    @Override
++    public void append(OutboxEvent event) {
++        JdbcRepositorySupport.insertRow(jdbc, "outbox_events", COLUMNS,
++                event.id(),
++                event.aggregateType(),
++                event.aggregateId(),
++                event.eventType(),
++                json.writeValueAsString(event.payload()),
++                JdbcRepositorySupport.toUtc(event.createdAt()));
++    }
++
++    @Override
++    public List<OutboxEvent> findUnpublished(int limit) {
++        return JdbcRepositorySupport.queryList(jdbc,
++                "SELECT " + COLUMNS + " FROM outbox_events WHERE published_at IS NULL ORDER BY seq ASC LIMIT :limit",
++                Map.of("limit", limit), this::mapEvent);
++    }
++
++    @Override
++    public void markPublished(String id, Instant publishedAt) {
++        JdbcRepositorySupport.execute(jdbc, "UPDATE outbox_events SET published_at = :publishedAt WHERE id = :id",
++                JdbcRepositorySupport.params("publishedAt", JdbcRepositorySupport.toUtc(publishedAt), "id", id));
++    }
++
++    private OutboxEvent mapEvent(ResultSet rs) throws SQLException {
++        return new OutboxEvent(
++                rs.getString("id"),
++                rs.getString("aggregate_type"),
++                rs.getString("aggregate_id"),
++                rs.getString("event_type"),
++                json.readValue(rs.getString("payload"), PAYLOAD),
++                JdbcRepositorySupport.readInstant(rs, "created_at"));
++    }
++}
+diff --git a/src/main/java/com/example/billing/adapter/persistence/JdbcPaymentRepository.java b/src/main/java/com/example/billing/adapter/persistence/JdbcPaymentRepository.java
+new file mode 100644
+index 0000000..6aebcc9
+--- /dev/null
++++ b/src/main/java/com/example/billing/adapter/persistence/JdbcPaymentRepository.java
+@@ -0,0 +1,119 @@
++package com.example.billing.adapter.persistence;
++
++import com.example.billing.application.PaymentRepository;
++import com.example.billing.domain.Money;
++import com.example.billing.domain.Payment;
++import com.example.billing.domain.PaymentStatus;
++import java.sql.ResultSet;
++import java.sql.SQLException;
++import java.time.Instant;
++import java.util.List;
++import java.util.Map;
++import java.util.Optional;
++import org.springframework.jdbc.core.simple.JdbcClient;
++
++/**
++ * Хранилище платежей через шлюз; seq хранит порядок создания платежей, созданных в один момент.
++ */
++public class JdbcPaymentRepository implements PaymentRepository {
++
++    private static final String COLUMNS = "id, invoice_id, account_id, idempotency_key, amount, refunded_amount, status, "
++            + "charge_id, failure_reason, attempts, created_at, updated_at";
++    private static final String SELECT = "SELECT " + COLUMNS + " FROM payments";
++
++    private final JdbcClient jdbc;
++
++    public JdbcPaymentRepository(JdbcClient jdbc) {
++        this.jdbc = jdbc;
++    }
++
++    @Override
++    public void insert(Payment payment) {
++        JdbcRepositorySupport.insertRow(jdbc, "payments", COLUMNS,
++                payment.id(),
++                payment.invoiceId(),
++                payment.accountId(),
++                payment.idempotencyKey(),
++                payment.amount().asBigDecimal(),
++                payment.refundedAmount().asBigDecimal(),
++                payment.status().name(),
++                payment.chargeId(),
++                payment.failureReason(),
++                payment.attempts(),
++                JdbcRepositorySupport.toUtc(payment.createdAt()),
++                JdbcRepositorySupport.toUtc(payment.updatedAt()));
++    }
++
++    @Override
++    public void update(Payment payment) {
++        JdbcRepositorySupport.execute(jdbc, "UPDATE payments SET refunded_amount = :refunded, status = :status, "
++                        + "charge_id = :chargeId, failure_reason = :reason, attempts = :attempts, updated_at = :updatedAt "
++                        + "WHERE id = :id",
++                JdbcRepositorySupport.params(
++                        "refunded", payment.refundedAmount().asBigDecimal(),
++                        "status", payment.status().name(),
++                        "chargeId", payment.chargeId(),
++                        "reason", payment.failureReason(),
++                        "attempts", payment.attempts(),
++                        "updatedAt", JdbcRepositorySupport.toUtc(payment.updatedAt()),
++                        "id", payment.id()));
++    }
++
++    @Override
++    public Optional<Payment> findById(String id) {
++        return JdbcRepositorySupport.queryOptional(jdbc, SELECT + " WHERE id = :id", Map.of("id", id),
++                JdbcPaymentRepository::mapPayment);
++    }
++
++    @Override
++    public Optional<Payment> lockById(String id) {
++        return JdbcRepositorySupport.queryOptional(jdbc, SELECT + " WHERE id = :id FOR UPDATE", Map.of("id", id),
++                JdbcPaymentRepository::mapPayment);
++    }
++
++    @Override
++    public Optional<Payment> findByInvoiceAndKey(String invoiceId, String idempotencyKey) {
++        return JdbcRepositorySupport.queryOptional(jdbc, SELECT + " WHERE invoice_id = :invoiceId AND idempotency_key = :key",
++                JdbcRepositorySupport.params("invoiceId", invoiceId, "key", idempotencyKey),
++                JdbcPaymentRepository::mapPayment);
++    }
++
++    @Override
++    public Optional<String> findPendingPaymentId(String invoiceId) {
++        return jdbc.sql("SELECT id FROM payments WHERE invoice_id = :invoiceId AND status = :status ORDER BY seq LIMIT 1")
++                .params(JdbcRepositorySupport.params("invoiceId", invoiceId, "status", PaymentStatus.PENDING.name()))
++                .query(String.class)
++                .optional();
++    }
++
++    @Override
++    public List<Payment> findByInvoice(String invoiceId) {
++        return JdbcRepositorySupport.queryList(jdbc, SELECT + " WHERE invoice_id = :invoiceId ORDER BY seq ASC",
++                Map.of("invoiceId", invoiceId), JdbcPaymentRepository::mapPayment);
++    }
++
++    @Override
++    public List<Payment> findPendingCreatedUpTo(Instant createdUpTo) {
++        return JdbcRepositorySupport.queryList(jdbc,
++                SELECT + " WHERE status = :status AND created_at <= :upTo ORDER BY created_at ASC, seq ASC",
++                JdbcRepositorySupport.params("status", PaymentStatus.PENDING.name(),
++                        "upTo", JdbcRepositorySupport.toUtc(createdUpTo)),
++                JdbcPaymentRepository::mapPayment);
++    }
++
++    private static Payment mapPayment(ResultSet rs) throws SQLException {
++        return new Payment(
++                rs.getString("id"),
++                rs.getString("invoice_id"),
++                rs.getString("account_id"),
++                rs.getString("idempotency_key"),
++                Money.ofDecimal(rs.getBigDecimal("amount")),
++                Money.ofDecimal(rs.getBigDecimal("refunded_amount")),
++                PaymentStatus.valueOf(rs.getString("status")),
++                rs.getString("charge_id"),
++                rs.getString("failure_reason"),
++                rs.getInt("attempts"),
++                JdbcRepositorySupport.readInstant(rs, "created_at"),
++                JdbcRepositorySupport.readInstant(rs, "updated_at"));
++    }
++}
+diff --git a/src/main/java/com/example/billing/adapter/persistence/JdbcRefundRepository.java b/src/main/java/com/example/billing/adapter/persistence/JdbcRefundRepository.java
+new file mode 100644
+index 0000000..8ac468b
+--- /dev/null
++++ b/src/main/java/com/example/billing/adapter/persistence/JdbcRefundRepository.java
+@@ -0,0 +1,109 @@
++package com.example.billing.adapter.persistence;
++
++import com.example.billing.application.RefundRepository;
++import com.example.billing.domain.Money;
++import com.example.billing.domain.Refund;
++import com.example.billing.domain.RefundStatus;
++import java.math.BigDecimal;
++import java.sql.ResultSet;
++import java.sql.SQLException;
++import java.time.Instant;
++import java.util.List;
++import java.util.Map;
++import java.util.Optional;
++import org.springframework.jdbc.core.simple.JdbcClient;
++
++/**
++ * Хранилище возвратов платежей.
++ */
++public class JdbcRefundRepository implements RefundRepository {
++
++    private static final String COLUMNS = "id, payment_id, idempotency_key, amount, status, gateway_refund_id, "
++            + "failure_reason, attempts, created_at, updated_at";
++    private static final String SELECT = "SELECT " + COLUMNS + " FROM refunds";
++
++    private final JdbcClient jdbc;
++
++    public JdbcRefundRepository(JdbcClient jdbc) {
++        this.jdbc = jdbc;
++    }
++
++    @Override
++    public void insert(Refund refund) {
++        JdbcRepositorySupport.insertRow(jdbc, "refunds", COLUMNS,
++                refund.id(),
++                refund.paymentId(),
++                refund.idempotencyKey(),
++                refund.amount().asBigDecimal(),
++                refund.status().name(),
++                refund.gatewayRefundId(),
++                refund.failureReason(),
++                refund.attempts(),
++                JdbcRepositorySupport.toUtc(refund.createdAt()),
++                JdbcRepositorySupport.toUtc(refund.updatedAt()));
++    }
++
++    @Override
++    public void update(Refund refund) {
++        JdbcRepositorySupport.execute(jdbc, "UPDATE refunds SET status = :status, gateway_refund_id = :gatewayRefundId, "
++                        + "failure_reason = :reason, attempts = :attempts, updated_at = :updatedAt WHERE id = :id",
++                JdbcRepositorySupport.params(
++                        "status", refund.status().name(),
++                        "gatewayRefundId", refund.gatewayRefundId(),
++                        "reason", refund.failureReason(),
++                        "attempts", refund.attempts(),
++                        "updatedAt", JdbcRepositorySupport.toUtc(refund.updatedAt()),
++                        "id", refund.id()));
++    }
++
++    @Override
++    public Optional<Refund> findById(String id) {
++        return JdbcRepositorySupport.queryOptional(jdbc, SELECT + " WHERE id = :id", Map.of("id", id),
++                JdbcRefundRepository::mapRefund);
++    }
++
++    @Override
++    public Optional<Refund> findByPaymentAndKey(String paymentId, String idempotencyKey) {
++        return JdbcRepositorySupport.queryOptional(jdbc, SELECT + " WHERE payment_id = :paymentId AND idempotency_key = :key",
++                JdbcRepositorySupport.params("paymentId", paymentId, "key", idempotencyKey),
++                JdbcRefundRepository::mapRefund);
++    }
++
++    @Override
++    public Money sumPending(String paymentId) {
++        BigDecimal sum = jdbc.sql("SELECT COALESCE(SUM(amount), 0) FROM refunds WHERE payment_id = :paymentId AND status = :status")
++                .params(JdbcRepositorySupport.params("paymentId", paymentId, "status", RefundStatus.PENDING.name()))
++                .query(BigDecimal.class)
++                .single();
++        return Money.ofDecimal(sum);
++    }
++
++    @Override
++    public List<Refund> findByPayment(String paymentId) {
++        return JdbcRepositorySupport.queryList(jdbc, SELECT + " WHERE payment_id = :paymentId ORDER BY seq ASC",
++                Map.of("paymentId", paymentId), JdbcRefundRepository::mapRefund);
++    }
++
++    @Override
++    public List<Refund> findPendingCreatedUpTo(Instant createdUpTo) {
++        return JdbcRepositorySupport.queryList(jdbc,
++                SELECT + " WHERE status = :status AND created_at <= :upTo ORDER BY created_at ASC, seq ASC",
++                JdbcRepositorySupport.params("status", RefundStatus.PENDING.name(),
++                        "upTo", JdbcRepositorySupport.toUtc(createdUpTo)),
++                JdbcRefundRepository::mapRefund);
++    }
++
++    private static Refund mapRefund(ResultSet rs) throws SQLException {
++        return new Refund(
++                rs.getString("id"),
++                rs.getString("payment_id"),
++                rs.getString("idempotency_key"),
++                Money.ofDecimal(rs.getBigDecimal("amount")),
++                RefundStatus.valueOf(rs.getString("status")),
++                rs.getString("gateway_refund_id"),
++                rs.getString("failure_reason"),
++                rs.getInt("attempts"),
++                JdbcRepositorySupport.readInstant(rs, "created_at"),
++                JdbcRepositorySupport.readInstant(rs, "updated_at"));
++    }
++}
+diff --git a/src/main/java/com/example/billing/adapter/scheduling/PaymentJobs.java b/src/main/java/com/example/billing/adapter/scheduling/PaymentJobs.java
+new file mode 100644
+index 0000000..709a00d
+--- /dev/null
++++ b/src/main/java/com/example/billing/adapter/scheduling/PaymentJobs.java
+@@ -0,0 +1,40 @@
++package com.example.billing.adapter.scheduling;
++
++import com.example.billing.application.OutboxRelay;
++import com.example.billing.application.ReconcileReport;
++import com.example.billing.application.ReconciliationService;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.scheduling.annotation.Scheduled;
++
++/**
++ * Фоновые задачи: сверка зависших платежей и возвратов, публикация событий outbox.
++ */
++public class PaymentJobs {
++
++    private static final Logger LOG = LoggerFactory.getLogger(PaymentJobs.class);
++
++    private final ReconciliationService reconciliation;
++    private final OutboxRelay relay;
++
++    public PaymentJobs(ReconciliationService reconciliation, OutboxRelay relay) {
++        this.reconciliation = reconciliation;
++        this.relay = relay;
++    }
++
++    @Scheduled(fixedDelayString = "${billing.payments.reconcile-interval}",
++            initialDelayString = "${billing.payments.reconcile-interval}")
++    public void reconcileStuckOperations() {
++        ReconcileReport report = reconciliation.reconcile();
++        if (report.checked() > 0) {
++            LOG.info("reconciliation: checked={} succeeded={} failed={} stillPending={}", report.checked(),
++                    report.succeeded(), report.failed(), report.stillPending());
++        }
++    }
++
++    @Scheduled(fixedDelayString = "${billing.outbox.publish-interval:PT1S}",
++            initialDelayString = "${billing.outbox.publish-interval:PT1S}")
++    public void publishOutbox() {
++        relay.publishPending();
++    }
++}
+diff --git a/src/main/java/com/example/billing/adapter/web/ApiExceptionHandler.java b/src/main/java/com/example/billing/adapter/web/ApiExceptionHandler.java
+index 6189e77..dd68786 100644
+--- a/src/main/java/com/example/billing/adapter/web/ApiExceptionHandler.java
++++ b/src/main/java/com/example/billing/adapter/web/ApiExceptionHandler.java
+@@ -36,6 +36,7 @@ public class ApiExceptionHandler {
+             case NOT_FOUND -> HttpStatus.NOT_FOUND;
+             case CONFLICT -> HttpStatus.CONFLICT;
+             case UNPROCESSABLE -> HttpStatus.UNPROCESSABLE_CONTENT;
++            case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
+         };
+     }
+ }
+diff --git a/src/main/java/com/example/billing/adapter/web/ApiViews.java b/src/main/java/com/example/billing/adapter/web/ApiViews.java
+index ded70b2..c952fac 100644
+--- a/src/main/java/com/example/billing/adapter/web/ApiViews.java
++++ b/src/main/java/com/example/billing/adapter/web/ApiViews.java
+@@ -146,4 +146,45 @@ public final class ApiViews {
+             String occurredAt
+     ) {
+     }
++
++    public record PaymentRequest(String idempotencyKey) {
++    }
++
++    public record PaymentView(
++            String id,
++            String invoiceId,
++            String accountId,
++            String amount,
++            String refundedAmount,
++            String status,
++            String chargeId,
++            String failureReason,
++            int attempts,
++            String createdAt,
++            String updatedAt,
++            boolean replayed
++    ) {
++    }
++
++    public record RefundCreateRequest(String idempotencyKey, String amount) {
++    }
++
++    public record RefundView(
++            String id,
++            String paymentId,
++            String amount,
++            String status,
++            String gatewayRefundId,
++            String failureReason,
++            String createdAt,
++            String updatedAt,
++            boolean replayed
++    ) {
++    }
++
++    public record WebhookOutcomeView(String eventId, String outcome) {
++    }
++
++    public record ReconcileView(int checked, int succeeded, int failed, int stillPending) {
++    }
+ }
+diff --git a/src/main/java/com/example/billing/adapter/web/GatewayWebhookController.java b/src/main/java/com/example/billing/adapter/web/GatewayWebhookController.java
+new file mode 100644
+index 0000000..c29f51c
+--- /dev/null
++++ b/src/main/java/com/example/billing/adapter/web/GatewayWebhookController.java
+@@ -0,0 +1,75 @@
++package com.example.billing.adapter.web;
++
++import com.example.billing.adapter.web.ApiViews.WebhookOutcomeView;
++import com.example.billing.application.BillingException;
++import com.example.billing.application.GatewayEvent;
++import com.example.billing.application.WebhookService;
++import com.example.billing.application.WebhookSignatureVerifier;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RequestHeader;
++import org.springframework.web.bind.annotation.RestController;
++import tools.jackson.core.JacksonException;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * Вебхук шлюза: подпись проверяется по сырым байтам запроса до разбора тела.
++ */
++@RestController
++public class GatewayWebhookController {
++
++    private static final byte[] EMPTY = new byte[0];
++
++    private final WebhookSignatureVerifier verifier;
++    private final WebhookService webhooks;
++    private final JsonMapper json;
++
++    public GatewayWebhookController(WebhookSignatureVerifier verifier, WebhookService webhooks, JsonMapper json) {
++        this.verifier = verifier;
++        this.webhooks = webhooks;
++        this.json = json;
++    }
++
++    @PostMapping("/api/payment-gateway/webhooks")
++    public WebhookOutcomeView receive(
++            @RequestHeader(name = WebhookSignatureVerifier.HEADER, required = false) String signature,
++            @RequestBody(required = false) byte[] body
++    ) {
++        byte[] raw = body == null ? EMPTY : body;
++        verifier.verify(signature, raw);
++        GatewayEvent event = parse(raw);
++        return new WebhookOutcomeView(event.eventId(), webhooks.handle(event).name());
++    }
++
++    private GatewayEvent parse(byte[] raw) {
++        JsonNode root = readTree(raw);
++        return GatewayEvent.of(
++                text(root, "eventId"),
++                text(root, "type"),
++                text(root, "chargeId"),
++                text(root, "merchantReference"),
++                text(root, "occurredAt"),
++                text(root, "declineCode"));
++    }
++
++    private JsonNode readTree(byte[] raw) {
++        try {
++            JsonNode root = json.readTree(raw);
++            if (root == null || !root.isObject()) {
++                throw BillingException.invalid("body");
++            }
++            return root;
++        } catch (JacksonException ex) {
++            throw BillingException.invalid("body", ex);
++        }
++    }
++
++    private static String text(JsonNode root, String field) {
++        JsonNode value = root.get(field);
++        if (value == null || value.isNull() || !value.isValueNode()) {
++            return null;
++        }
++        return value.asString();
++    }
++}
+diff --git a/src/main/java/com/example/billing/adapter/web/PaymentController.java b/src/main/java/com/example/billing/adapter/web/PaymentController.java
+new file mode 100644
+index 0000000..70a81c2
+--- /dev/null
++++ b/src/main/java/com/example/billing/adapter/web/PaymentController.java
+@@ -0,0 +1,56 @@
++package com.example.billing.adapter.web;
++
++import com.example.billing.adapter.web.ApiViews.PaymentRequest;
++import com.example.billing.adapter.web.ApiViews.PaymentView;
++import com.example.billing.adapter.web.ApiViews.ReconcileView;
++import com.example.billing.application.PaymentOutcome;
++import com.example.billing.application.PaymentService;
++import com.example.billing.application.ReconcileReport;
++import com.example.billing.application.ReconciliationService;
++import java.util.List;
++import org.springframework.http.ResponseEntity;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RestController;
++
++/**
++ * HTTP-эндпоинты оплаты счёта через шлюз, чтения платежей и сверки зависших операций.
++ */
++@RestController
++public class PaymentController {
++
++    private final PaymentService payments;
++    private final ReconciliationService reconciliation;
++
++    public PaymentController(PaymentService payments, ReconciliationService reconciliation) {
++        this.payments = payments;
++        this.reconciliation = reconciliation;
++    }
++
++    @PostMapping("/api/invoices/{invoiceId}/payments")
++    public ResponseEntity<PaymentView> pay(@PathVariable("invoiceId") String invoiceId, @RequestBody PaymentRequest req) {
++        PaymentOutcome outcome = payments.pay(invoiceId, req.idempotencyKey());
++        return ResponseEntity.status(PaymentViewMapper.paymentStatus(outcome.payment(), outcome.replayed()))
++                .body(PaymentViewMapper.toPaymentView(outcome.payment(), outcome.replayed()));
++    }
++
++    @GetMapping("/api/invoices/{invoiceId}/payments")
++    public List<PaymentView> listByInvoice(@PathVariable("invoiceId") String invoiceId) {
++        return payments.listByInvoice(invoiceId).stream()
++                .map(payment -> PaymentViewMapper.toPaymentView(payment, false))
++                .toList();
++    }
++
++    @GetMapping("/api/payments/{paymentId}")
++    public PaymentView get(@PathVariable("paymentId") String paymentId) {
++        return PaymentViewMapper.toPaymentView(payments.getById(paymentId), false);
++    }
++
++    @PostMapping("/api/payments/reconcile")
++    public ReconcileView reconcile() {
++        ReconcileReport report = reconciliation.reconcile();
++        return new ReconcileView(report.checked(), report.succeeded(), report.failed(), report.stillPending());
++    }
++}
+diff --git a/src/main/java/com/example/billing/adapter/web/PaymentViewMapper.java b/src/main/java/com/example/billing/adapter/web/PaymentViewMapper.java
+new file mode 100644
+index 0000000..0df3fdc
+--- /dev/null
++++ b/src/main/java/com/example/billing/adapter/web/PaymentViewMapper.java
+@@ -0,0 +1,64 @@
++package com.example.billing.adapter.web;
++
++import com.example.billing.adapter.web.ApiViews.PaymentView;
++import com.example.billing.adapter.web.ApiViews.RefundView;
++import com.example.billing.domain.Payment;
++import com.example.billing.domain.PaymentStatus;
++import com.example.billing.domain.Refund;
++import com.example.billing.domain.RefundStatus;
++import org.springframework.http.HttpStatus;
++
++/**
++ * Представления платежей и возвратов и коды ответа: 200 — повтор, 202 — шлюз ещё не закрыл операцию, 201 — итог
++ * известен.
++ */
++public final class PaymentViewMapper {
++
++    private PaymentViewMapper() {
++    }
++
++    public static PaymentView toPaymentView(Payment payment, boolean replayed) {
++        return new PaymentView(
++                payment.id(),
++                payment.invoiceId(),
++                payment.accountId(),
++                payment.amount().toString(),
++                payment.refundedAmount().toString(),
++                payment.status().name(),
++                payment.chargeId(),
++                payment.failureReason(),
++                payment.attempts(),
++                payment.createdAt().toString(),
++                payment.updatedAt().toString(),
++                replayed
++        );
++    }
++
++    public static RefundView toRefundView(Refund refund, boolean replayed) {
++        return new RefundView(
++                refund.id(),
++                refund.paymentId(),
++                refund.amount().toString(),
++                refund.status().name(),
++                refund.gatewayRefundId(),
++                refund.failureReason(),
++                refund.createdAt().toString(),
++                refund.updatedAt().toString(),
++                replayed
++        );
++    }
++
++    public static HttpStatus paymentStatus(Payment payment, boolean replayed) {
++        if (replayed) {
++            return HttpStatus.OK;
++        }
++        return payment.status() == PaymentStatus.PENDING ? HttpStatus.ACCEPTED : HttpStatus.CREATED;
++    }
++
++    public static HttpStatus refundStatus(Refund refund, boolean replayed) {
++        if (replayed) {
++            return HttpStatus.OK;
++        }
++        return refund.status() == RefundStatus.PENDING ? HttpStatus.ACCEPTED : HttpStatus.CREATED;
++    }
++}
+diff --git a/src/main/java/com/example/billing/adapter/web/RefundController.java b/src/main/java/com/example/billing/adapter/web/RefundController.java
+new file mode 100644
+index 0000000..d740fcb
+--- /dev/null
++++ b/src/main/java/com/example/billing/adapter/web/RefundController.java
+@@ -0,0 +1,42 @@
++package com.example.billing.adapter.web;
++
++import com.example.billing.adapter.web.ApiViews.RefundCreateRequest;
++import com.example.billing.adapter.web.ApiViews.RefundView;
++import com.example.billing.application.RefundOutcome;
++import com.example.billing.application.RefundService;
++import java.util.List;
++import org.springframework.http.ResponseEntity;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RestController;
++
++/**
++ * HTTP-эндпоинты частичных возвратов платежей.
++ */
++@RestController
++@RequestMapping("/api/payments/{paymentId}/refunds")
++public class RefundController {
++
++    private final RefundService refunds;
++
++    public RefundController(RefundService refunds) {
++        this.refunds = refunds;
++    }
++
++    @PostMapping
++    public ResponseEntity<RefundView> refund(@PathVariable("paymentId") String paymentId, @RequestBody RefundCreateRequest req) {
++        RefundOutcome outcome = refunds.refund(paymentId, req.idempotencyKey(), req.amount());
++        return ResponseEntity.status(PaymentViewMapper.refundStatus(outcome.refund(), outcome.replayed()))
++                .body(PaymentViewMapper.toRefundView(outcome.refund(), outcome.replayed()));
++    }
++
++    @GetMapping
++    public List<RefundView> list(@PathVariable("paymentId") String paymentId) {
++        return refunds.listByPayment(paymentId).stream()
++                .map(refund -> PaymentViewMapper.toRefundView(refund, false))
++                .toList();
++    }
++}
+diff --git a/src/main/java/com/example/billing/application/Attempted.java b/src/main/java/com/example/billing/application/Attempted.java
+new file mode 100644
+index 0000000..0bc98c8
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/Attempted.java
+@@ -0,0 +1,7 @@
++package com.example.billing.application;
++
++/**
++ * Последний ответ шлюза по операции и число сделанных вызовов.
++ */
++public record Attempted<T>(GatewayResponse<T> response, int attempts) {
++}
+diff --git a/src/main/java/com/example/billing/application/BillingException.java b/src/main/java/com/example/billing/application/BillingException.java
+index 4022951..e67b9b5 100644
+--- a/src/main/java/com/example/billing/application/BillingException.java
++++ b/src/main/java/com/example/billing/application/BillingException.java
+@@ -9,7 +9,8 @@ public final class BillingException extends RuntimeException {
+         INVALID,
+         NOT_FOUND,
+         CONFLICT,
+-        UNPROCESSABLE
++        UNPROCESSABLE,
++        UNAUTHORIZED
+     }
+ 
+     private final Kind kind;
+@@ -47,6 +48,10 @@ public final class BillingException extends RuntimeException {
+         return new BillingException(Kind.UNPROCESSABLE, code, detail, null);
+     }
+ 
++    public static BillingException unauthorized(String code, String detail) {
++        return new BillingException(Kind.UNAUTHORIZED, code, detail, null);
++    }
++
+     public Kind kind() {
+         return kind;
+     }
+diff --git a/src/main/java/com/example/billing/application/ChargeRequest.java b/src/main/java/com/example/billing/application/ChargeRequest.java
+new file mode 100644
+index 0000000..09abd74
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/ChargeRequest.java
+@@ -0,0 +1,6 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.Money;
++
++public record ChargeRequest(String paymentId, String invoiceId, Money amount) {
++}
+diff --git a/src/main/java/com/example/billing/application/GatewayCharge.java b/src/main/java/com/example/billing/application/GatewayCharge.java
+new file mode 100644
+index 0000000..f340d64
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/GatewayCharge.java
+@@ -0,0 +1,13 @@
++package com.example.billing.application;
++
++/**
++ * Списание в ответе шлюза.
++ */
++public record GatewayCharge(String chargeId, ChargeStatus status, String declineCode) {
++
++    public enum ChargeStatus {
++        SUCCEEDED,
++        PENDING,
++        DECLINED
++    }
++}
+diff --git a/src/main/java/com/example/billing/application/GatewayEvent.java b/src/main/java/com/example/billing/application/GatewayEvent.java
+new file mode 100644
+index 0000000..e64d404
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/GatewayEvent.java
+@@ -0,0 +1,68 @@
++package com.example.billing.application;
++
++import java.time.Instant;
++import java.time.format.DateTimeParseException;
++import java.util.Optional;
++
++/**
++ * Итог списания из вебхука шлюза, проверенный по полям.
++ */
++public record GatewayEvent(
++        String eventId,
++        Type type,
++        String chargeId,
++        String merchantReference,
++        Instant occurredAt,
++        String declineCode
++) {
++
++    private static final int MAX_REFERENCE_LENGTH = 128;
++
++    public enum Type {
++        CHARGE_SUCCEEDED("charge.succeeded"),
++        CHARGE_DECLINED("charge.declined");
++
++        private final String wireName;
++
++        Type(String wireName) {
++            this.wireName = wireName;
++        }
++
++        public String wireName() {
++            return wireName;
++        }
++
++        static Optional<Type> fromWire(String raw) {
++            for (Type type : values()) {
++                if (type.wireName.equals(raw)) {
++                    return Optional.of(type);
++                }
++            }
++            return Optional.empty();
++        }
++    }
++
++    public static GatewayEvent of(
++            String eventId,
++            String type,
++            String chargeId,
++            String merchantReference,
++            String occurredAt,
++            String declineCode
++    ) {
++        String id = InputValidator.requireBounded(eventId, MAX_REFERENCE_LENGTH, "eventId");
++        Type eventType = Type.fromWire(type).orElseThrow(() -> BillingException.invalid("type"));
++        String charge = InputValidator.requireBounded(chargeId, MAX_REFERENCE_LENGTH, "chargeId");
++        String reference = InputValidator.requireBounded(merchantReference, MAX_REFERENCE_LENGTH, "merchantReference");
++        return new GatewayEvent(id, eventType, charge, reference, parseInstant(occurredAt), declineCode);
++    }
++
++    private static Instant parseInstant(String raw) {
++        String trimmed = InputValidator.requireBounded(raw, MAX_REFERENCE_LENGTH, "occurredAt");
++        try {
++            return Instant.parse(trimmed);
++        } catch (DateTimeParseException ex) {
++            throw BillingException.invalid("occurredAt", ex);
++        }
++    }
++}
+diff --git a/src/main/java/com/example/billing/application/GatewayEventRepository.java b/src/main/java/com/example/billing/application/GatewayEventRepository.java
+new file mode 100644
+index 0000000..d3f819c
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/GatewayEventRepository.java
+@@ -0,0 +1,11 @@
++package com.example.billing.application;
++
++import java.time.Instant;
++
++public interface GatewayEventRepository {
++
++    /** Сохраняет принятое событие; false — событие с этим id уже есть. */
++    boolean insertIfAbsent(GatewayEvent event, Instant receivedAt);
++
++    void recordOutcome(String eventId, WebhookOutcome outcome);
++}
+diff --git a/src/main/java/com/example/billing/application/GatewayRefund.java b/src/main/java/com/example/billing/application/GatewayRefund.java
+new file mode 100644
+index 0000000..5111fe3
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/GatewayRefund.java
+@@ -0,0 +1,12 @@
++package com.example.billing.application;
++
++/**
++ * Возврат в ответе шлюза.
++ */
++public record GatewayRefund(String refundId, RefundState status) {
++
++    public enum RefundState {
++        SUCCEEDED,
++        FAILED
++    }
++}
+diff --git a/src/main/java/com/example/billing/application/GatewayResponse.java b/src/main/java/com/example/billing/application/GatewayResponse.java
+new file mode 100644
+index 0000000..f7ef832
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/GatewayResponse.java
+@@ -0,0 +1,24 @@
++package com.example.billing.application;
++
++/**
++ * Итог одного вызова шлюза: принятый ответ, отказ, который повтор не изменит, «такой операции нет» или временная
++ * ошибка, после которой исход неизвестен.
++ */
++public sealed interface GatewayResponse<T> {
++
++    record Accepted<T>(T body) implements GatewayResponse<T> {
++    }
++
++    record Rejected<T>(int status) implements GatewayResponse<T> {
++    }
++
++    record NotFound<T>() implements GatewayResponse<T> {
++    }
++
++    record Unavailable<T>(String reason) implements GatewayResponse<T> {
++    }
++
++    default boolean isTransient() {
++        return this instanceof Unavailable;
++    }
++}
+diff --git a/src/main/java/com/example/billing/application/GatewayRetry.java b/src/main/java/com/example/billing/application/GatewayRetry.java
+new file mode 100644
+index 0000000..d9d02d0
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/GatewayRetry.java
+@@ -0,0 +1,36 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.RetryBackoff;
++import java.time.Duration;
++import java.util.function.Supplier;
++
++/**
++ * Повторяет вызов шлюза после временной ошибки с удваивающейся паузой, не больше заданного числа вызовов.
++ */
++public class GatewayRetry {
++
++    private final int maxAttempts;
++    private final Duration initialBackoff;
++    private final Sleeper sleeper;
++
++    public GatewayRetry(int maxAttempts, Duration initialBackoff, Sleeper sleeper) {
++        if (maxAttempts < 1) {
++            throw new IllegalArgumentException("maxAttempts must be at least 1");
++        }
++        this.maxAttempts = maxAttempts;
++        this.initialBackoff = initialBackoff;
++        this.sleeper = sleeper;
++    }
++
++    public <T> Attempted<T> call(Supplier<GatewayResponse<T>> gatewayCall) {
++        int calls = 0;
++        while (true) {
++            GatewayResponse<T> response = gatewayCall.get();
++            calls++;
++            if (!response.isTransient() || calls >= maxAttempts
++                    || !sleeper.pause(RetryBackoff.pauseAfter(calls, initialBackoff))) {
++                return new Attempted<>(response, calls);
++            }
++        }
++    }
++}
+diff --git a/src/main/java/com/example/billing/application/InvoiceRepository.java b/src/main/java/com/example/billing/application/InvoiceRepository.java
+index 95f8921..605b2ab 100644
+--- a/src/main/java/com/example/billing/application/InvoiceRepository.java
++++ b/src/main/java/com/example/billing/application/InvoiceRepository.java
+@@ -10,6 +10,11 @@ public interface InvoiceRepository {
+ 
+     Optional<Invoice> findById(String id);
+ 
++    /** Читает счёт и блокирует его строку до конца транзакции. */
++    default Optional<Invoice> lockById(String id) {
++        return findById(id);
++    }
++
+     List<Invoice> findByAccount(String accountId);
+ 
+     List<Invoice> findBySubscription(String subscriptionId);
+diff --git a/src/main/java/com/example/billing/application/InvoiceService.java b/src/main/java/com/example/billing/application/InvoiceService.java
+index 7eb6847..5270c39 100644
+--- a/src/main/java/com/example/billing/application/InvoiceService.java
++++ b/src/main/java/com/example/billing/application/InvoiceService.java
+@@ -30,6 +30,7 @@ public class InvoiceService {
+     private final PlanService plans;
+     private final UsageService usage;
+     private final AuditService audit;
++    private final PendingPayments pendingPayments;
+     private final IdGenerator ids;
+     private final Clock clock;
+ 
+@@ -40,6 +41,7 @@ public class InvoiceService {
+             PlanService plans,
+             UsageService usage,
+             AuditService audit,
++            PendingPayments pendingPayments,
+             IdGenerator ids,
+             Clock clock
+     ) {
+@@ -49,6 +51,7 @@ public class InvoiceService {
+         this.plans = plans;
+         this.usage = usage;
+         this.audit = audit;
++        this.pendingPayments = pendingPayments;
+         this.ids = ids;
+         this.clock = clock;
+     }
+@@ -81,9 +84,10 @@ public class InvoiceService {
+         return invoices.findByAccount(accountId);
+     }
+ 
++    /** Ручная отметка об оплате вне шлюза; запрещена, пока у счёта есть платёж PENDING. */
+     @Transactional
+     public Invoice pay(String rawInvoiceId) {
+-        Invoice current = requireOpenInvoice(rawInvoiceId);
++        Invoice current = requireSettleableInvoice(rawInvoiceId);
+         Instant now = clock.instant();
+         Invoice paid = InvoiceCalculator.markPaid(current, now);
+         invoices.updateStatus(paid.id(), InvoiceStatus.PAID, now);
+@@ -93,7 +97,7 @@ public class InvoiceService {
+ 
+     @Transactional
+     public Invoice voidInvoice(String rawInvoiceId) {
+-        Invoice current = requireOpenInvoice(rawInvoiceId);
++        Invoice current = requireSettleableInvoice(rawInvoiceId);
+         Invoice voided = InvoiceCalculator.markVoid(current);
+         invoices.updateStatus(voided.id(), InvoiceStatus.VOID, null);
+         audit.append(ENTITY_INVOICE, voided.id(), "INVOICE_VOIDED", "total=" + voided.total());
+@@ -124,11 +128,16 @@ public class InvoiceService {
+         return overage;
+     }
+ 
+-    private Invoice requireOpenInvoice(String rawInvoiceId) {
+-        Invoice current = getById(rawInvoiceId);
++    private Invoice requireSettleableInvoice(String rawInvoiceId) {
++        String id = InputValidator.requireKey(rawInvoiceId, "invoiceId");
++        Invoice current = invoices.lockById(id).orElseThrow(() -> BillingException.notFound(id));
+         if (current.status() != InvoiceStatus.OPEN) {
+             throw BillingException.unprocessable("INVOICE_NOT_OPEN", current.status().name());
+         }
++        Optional<String> inProgress = pendingPayments.findPendingPaymentId(id);
++        if (inProgress.isPresent()) {
++            throw BillingException.conflict("PAYMENT_IN_PROGRESS", inProgress.get());
++        }
+         return current;
+     }
+ }
+diff --git a/src/main/java/com/example/billing/application/OutboxPublisher.java b/src/main/java/com/example/billing/application/OutboxPublisher.java
+new file mode 100644
+index 0000000..986911a
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/OutboxPublisher.java
+@@ -0,0 +1,9 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.OutboxEvent;
++
++@FunctionalInterface
++public interface OutboxPublisher {
++
++    void publish(OutboxEvent event);
++}
+diff --git a/src/main/java/com/example/billing/application/OutboxRelay.java b/src/main/java/com/example/billing/application/OutboxRelay.java
+new file mode 100644
+index 0000000..827bac7
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/OutboxRelay.java
+@@ -0,0 +1,32 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.OutboxEvent;
++import java.time.Clock;
++import java.util.List;
++
++/**
++ * Передаёт неопубликованные события outbox публикатору в порядке записи и отмечает их опубликованными.
++ */
++public class OutboxRelay {
++
++    private static final int BATCH_SIZE = 100;
++
++    private final OutboxRepository outbox;
++    private final OutboxPublisher publisher;
++    private final Clock clock;
++
++    public OutboxRelay(OutboxRepository outbox, OutboxPublisher publisher, Clock clock) {
++        this.outbox = outbox;
++        this.publisher = publisher;
++        this.clock = clock;
++    }
++
++    public int publishPending() {
++        List<OutboxEvent> batch = outbox.findUnpublished(BATCH_SIZE);
++        for (OutboxEvent event : batch) {
++            publisher.publish(event);
++            outbox.markPublished(event.id(), clock.instant());
++        }
++        return batch.size();
++    }
++}
+diff --git a/src/main/java/com/example/billing/application/OutboxRepository.java b/src/main/java/com/example/billing/application/OutboxRepository.java
+new file mode 100644
+index 0000000..e97eed3
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/OutboxRepository.java
+@@ -0,0 +1,15 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.OutboxEvent;
++import java.time.Instant;
++import java.util.List;
++
++public interface OutboxRepository {
++
++    void append(OutboxEvent event);
++
++    /** Неопубликованные события в порядке записи. */
++    List<OutboxEvent> findUnpublished(int limit);
++
++    void markPublished(String id, Instant publishedAt);
++}
+diff --git a/src/main/java/com/example/billing/application/PaymentGateway.java b/src/main/java/com/example/billing/application/PaymentGateway.java
+new file mode 100644
+index 0000000..877f26f
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/PaymentGateway.java
+@@ -0,0 +1,15 @@
++package com.example.billing.application;
++
++/**
++ * Порт внешнего платёжного шлюза. Каждый метод делает ровно один вызов; повторы — забота вызывающего.
++ */
++public interface PaymentGateway {
++
++    GatewayResponse<GatewayCharge> charge(ChargeRequest request);
++
++    GatewayResponse<GatewayCharge> findCharge(String paymentId);
++
++    GatewayResponse<GatewayRefund> refund(RefundRequest request);
++
++    GatewayResponse<GatewayRefund> findRefund(String refundId);
++}
+diff --git a/src/main/java/com/example/billing/application/PaymentLedger.java b/src/main/java/com/example/billing/application/PaymentLedger.java
+new file mode 100644
+index 0000000..fee5ca7
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/PaymentLedger.java
+@@ -0,0 +1,102 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.Invoice;
++import com.example.billing.domain.InvoiceStatus;
++import com.example.billing.domain.Payment;
++import com.example.billing.domain.PaymentPolicy;
++import java.time.Clock;
++import java.util.Optional;
++import org.springframework.transaction.annotation.Transactional;
++
++/**
++ * Короткие транзакции платежа: открытие до вызова шлюза и запись его ответа после. Внутри этих методов шлюз не
++ * вызывается.
++ */
++public class PaymentLedger {
++
++    private final PaymentRepository payments;
++    private final InvoiceRepository invoices;
++    private final PaymentTransitions transitions;
++    private final AuditService audit;
++    private final IdGenerator ids;
++    private final Clock clock;
++
++    public PaymentLedger(
++            PaymentRepository payments,
++            InvoiceRepository invoices,
++            PaymentTransitions transitions,
++            AuditService audit,
++            IdGenerator ids,
++            Clock clock
++    ) {
++        this.payments = payments;
++        this.invoices = invoices;
++        this.transitions = transitions;
++        this.audit = audit;
++        this.ids = ids;
++        this.clock = clock;
++    }
++
++    /**
++     * Открывает платёж PENDING или возвращает платёж, уже созданный с этим ключом. Блокировка строки счёта выстраивает
++     * параллельные попытки по одному счёту в очередь: не больше одного платежа PENDING, один платёж на ключ.
++     */
++    @Transactional
++    public PaymentOutcome open(String invoiceId, String idempotencyKey) {
++        Invoice invoice = invoices.lockById(invoiceId).orElseThrow(() -> BillingException.notFound(invoiceId));
++        Optional<Payment> existing = payments.findByInvoiceAndKey(invoiceId, idempotencyKey);
++        if (existing.isPresent()) {
++            return new PaymentOutcome(existing.get(), true);
++        }
++        if (invoice.status() != InvoiceStatus.OPEN) {
++            throw BillingException.unprocessable("INVOICE_NOT_OPEN", invoice.status().name());
++        }
++        Optional<String> inProgress = payments.findPendingPaymentId(invoiceId);
++        if (inProgress.isPresent()) {
++            throw BillingException.conflict("PAYMENT_IN_PROGRESS", inProgress.get());
++        }
++        Payment payment = PaymentPolicy.open(ids.nextId(), invoice, idempotencyKey, clock.instant());
++        payments.insert(payment);
++        audit.append("PAYMENT", payment.id(), "PAYMENT_CREATED", "invoiceId=" + invoiceId + ",amount=" + payment.amount());
++        return new PaymentOutcome(payment, false);
++    }
++
++    @Transactional
++    public Payment recordCharge(String paymentId, Attempted<GatewayCharge> attempted) {
++        Payment current = lock(paymentId);
++        int attempts = attempted.attempts();
++        return switch (attempted.response()) {
++            case GatewayResponse.Accepted<GatewayCharge> accepted -> applyCharge(current, accepted.body(), attempts);
++            case GatewayResponse.Rejected<GatewayCharge> rejected ->
++                    transitions.fail(current, "GATEWAY_REJECTED:" + rejected.status(), null, attempts);
++            case GatewayResponse.NotFound<GatewayCharge> notFound -> transitions.keepPending(current, null, attempts);
++            case GatewayResponse.Unavailable<GatewayCharge> unavailable -> transitions.keepPending(current, null, attempts);
++        };
++    }
++
++    /** Применяет статус списания, который шлюз сообщил сверке; paidAt — время сверки. */
++    @Transactional
++    public Payment applyChargeStatus(String paymentId, GatewayResponse<GatewayCharge> response) {
++        Payment current = lock(paymentId);
++        return switch (response) {
++            case GatewayResponse.Accepted<GatewayCharge> accepted -> applyCharge(current, accepted.body(), current.attempts());
++            case GatewayResponse.NotFound<GatewayCharge> notFound ->
++                    transitions.fail(current, "NOT_CHARGED", null, current.attempts());
++            case GatewayResponse.Rejected<GatewayCharge> rejected -> current;
++            case GatewayResponse.Unavailable<GatewayCharge> unavailable -> current;
++        };
++    }
++
++    private Payment applyCharge(Payment current, GatewayCharge charge, int attempts) {
++        return switch (charge.status()) {
++            case SUCCEEDED -> transitions.succeed(current, charge.chargeId(), clock.instant(), attempts);
++            case PENDING -> transitions.keepPending(current, charge.chargeId(), attempts);
++            case DECLINED -> transitions.fail(current, PaymentTransitions.declined(charge.declineCode()), charge.chargeId(),
++                    attempts);
++        };
++    }
++
++    private Payment lock(String paymentId) {
++        return payments.lockById(paymentId).orElseThrow(() -> BillingException.notFound(paymentId));
++    }
++}
+diff --git a/src/main/java/com/example/billing/application/PaymentOutcome.java b/src/main/java/com/example/billing/application/PaymentOutcome.java
+new file mode 100644
+index 0000000..eb0cad8
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/PaymentOutcome.java
+@@ -0,0 +1,6 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.Payment;
++
++public record PaymentOutcome(Payment payment, boolean replayed) {
++}
+diff --git a/src/main/java/com/example/billing/application/PaymentRepository.java b/src/main/java/com/example/billing/application/PaymentRepository.java
+new file mode 100644
+index 0000000..f04e4f5
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/PaymentRepository.java
+@@ -0,0 +1,26 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.Payment;
++import java.time.Instant;
++import java.util.List;
++import java.util.Optional;
++
++public interface PaymentRepository extends PendingPayments {
++
++    void insert(Payment payment);
++
++    void update(Payment payment);
++
++    Optional<Payment> findById(String id);
++
++    /** Читает платёж и блокирует его строку до конца транзакции. */
++    Optional<Payment> lockById(String id);
++
++    Optional<Payment> findByInvoiceAndKey(String invoiceId, String idempotencyKey);
++
++    /** Платежи счёта в порядке создания. */
++    List<Payment> findByInvoice(String invoiceId);
++
++    /** Платежи PENDING, созданные не позже момента, от старых к новым. */
++    List<Payment> findPendingCreatedUpTo(Instant createdUpTo);
++}
+diff --git a/src/main/java/com/example/billing/application/PaymentService.java b/src/main/java/com/example/billing/application/PaymentService.java
+new file mode 100644
+index 0000000..d366412
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/PaymentService.java
+@@ -0,0 +1,55 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.Invoice;
++import com.example.billing.domain.Payment;
++import java.util.List;
++
++/**
++ * Оплата счёта через шлюз: платёж открывается в одной транзакции, шлюз вызывается с повторами вне транзакций, ответ
++ * записывается в другой транзакции.
++ */
++public class PaymentService {
++
++    private final PaymentLedger ledger;
++    private final PaymentRepository payments;
++    private final InvoiceService invoices;
++    private final PaymentGateway gateway;
++    private final GatewayRetry retry;
++
++    public PaymentService(
++            PaymentLedger ledger,
++            PaymentRepository payments,
++            InvoiceService invoices,
++            PaymentGateway gateway,
++            GatewayRetry retry
++    ) {
++        this.ledger = ledger;
++        this.payments = payments;
++        this.invoices = invoices;
++        this.gateway = gateway;
++        this.retry = retry;
++    }
++
++    public PaymentOutcome pay(String rawInvoiceId, String rawIdempotencyKey) {
++        String invoiceId = InputValidator.requireKey(rawInvoiceId, "invoiceId");
++        String key = InputValidator.requireKey(rawIdempotencyKey, "idempotencyKey");
++        PaymentOutcome opened = ledger.open(invoiceId, key);
++        if (opened.replayed()) {
++            return opened;
++        }
++        Payment payment = opened.payment();
++        ChargeRequest request = new ChargeRequest(payment.id(), payment.invoiceId(), payment.amount());
++        Attempted<GatewayCharge> attempted = retry.call(() -> gateway.charge(request));
++        return new PaymentOutcome(ledger.recordCharge(payment.id(), attempted), false);
++    }
++
++    public Payment getById(String rawPaymentId) {
++        String id = InputValidator.requireKey(rawPaymentId, "paymentId");
++        return payments.findById(id).orElseThrow(() -> BillingException.notFound(id));
++    }
++
++    public List<Payment> listByInvoice(String rawInvoiceId) {
++        Invoice invoice = invoices.getById(rawInvoiceId);
++        return payments.findByInvoice(invoice.id());
++    }
++}
+diff --git a/src/main/java/com/example/billing/application/PaymentTransitions.java b/src/main/java/com/example/billing/application/PaymentTransitions.java
+new file mode 100644
+index 0000000..3d5d04f
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/PaymentTransitions.java
+@@ -0,0 +1,96 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.Invoice;
++import com.example.billing.domain.InvoiceStatus;
++import com.example.billing.domain.Payment;
++import com.example.billing.domain.PaymentEvents;
++import com.example.billing.domain.PaymentPolicy;
++import com.example.billing.domain.PaymentStatus;
++import java.time.Clock;
++import java.time.Instant;
++
++/**
++ * Закрывает платёж PENDING в транзакции вызывающего, который держит блокировку строки платежа. Платёж уже не
++ * PENDING сохраняет статус: повторный или поздний ответ шлюза меняет только число вызовов.
++ */
++public class PaymentTransitions {
++
++    private static final String ENTITY_PAYMENT = "PAYMENT";
++    private static final String ENTITY_INVOICE = "INVOICE";
++
++    private final PaymentRepository payments;
++    private final InvoiceRepository invoices;
++    private final OutboxRepository outbox;
++    private final AuditService audit;
++    private final IdGenerator ids;
++    private final Clock clock;
++
++    public PaymentTransitions(
++            PaymentRepository payments,
++            InvoiceRepository invoices,
++            OutboxRepository outbox,
++            AuditService audit,
++            IdGenerator ids,
++            Clock clock
++    ) {
++        this.payments = payments;
++        this.invoices = invoices;
++        this.outbox = outbox;
++        this.audit = audit;
++        this.ids = ids;
++        this.clock = clock;
++    }
++
++    /** Причина отказа шлюза: "DECLINED:" и код; без кода — "DECLINED:". */
++    public static String declined(String declineCode) {
++        return "DECLINED:" + (declineCode == null ? "" : declineCode);
++    }
++
++    public Payment succeed(Payment current, String chargeId, Instant paidAt, int attempts) {
++        if (current.status() != PaymentStatus.PENDING) {
++            return recordAttempts(current, attempts);
++        }
++        Instant now = clock.instant();
++        Payment succeeded = PaymentPolicy.succeeded(current, chargeId, attempts, now);
++        payments.update(succeeded);
++        audit.append(ENTITY_PAYMENT, succeeded.id(), "PAYMENT_SUCCEEDED", "chargeId=" + chargeId);
++        Invoice invoice = invoices.lockById(current.invoiceId())
++                .orElseThrow(() -> BillingException.notFound(current.invoiceId()));
++        if (invoice.status() == InvoiceStatus.OPEN) {
++            invoices.updateStatus(invoice.id(), InvoiceStatus.PAID, paidAt);
++            audit.append(ENTITY_INVOICE, invoice.id(), "INVOICE_PAID", "total=" + invoice.total() + ",paymentId=" + succeeded.id());
++            outbox.append(PaymentEvents.invoicePaid(ids.nextId(), invoice, succeeded, paidAt, now));
++        }
++        return succeeded;
++    }
++
++    public Payment fail(Payment current, String reason, String chargeId, int attempts) {
++        if (current.status() != PaymentStatus.PENDING) {
++            return recordAttempts(current, attempts);
++        }
++        Instant now = clock.instant();
++        Payment failed = PaymentPolicy.failed(current, reason, chargeId, attempts, now);
++        payments.update(failed);
++        audit.append(ENTITY_PAYMENT, failed.id(), "PAYMENT_FAILED", "reason=" + reason);
++        outbox.append(PaymentEvents.paymentFailed(ids.nextId(), failed, now));
++        return failed;
++    }
++
++    public Payment keepPending(Payment current, String chargeId, int attempts) {
++        if (current.status() != PaymentStatus.PENDING) {
++            return recordAttempts(current, attempts);
++        }
++        Payment pending = PaymentPolicy.stillPending(current, chargeId, attempts, clock.instant());
++        payments.update(pending);
++        return pending;
++    }
++
++    private Payment recordAttempts(Payment current, int attempts) {
++        if (attempts == current.attempts()) {
++            return current;
++        }
++        Payment counted = PaymentPolicy.stillPending(current, null, attempts, clock.instant());
++        payments.update(counted);
++        return counted;
++    }
++}
+diff --git a/src/main/java/com/example/billing/application/PendingPayments.java b/src/main/java/com/example/billing/application/PendingPayments.java
+new file mode 100644
+index 0000000..e5e2544
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/PendingPayments.java
+@@ -0,0 +1,10 @@
++package com.example.billing.application;
++
++import java.util.Optional;
++
++@FunctionalInterface
++public interface PendingPayments {
++
++    /** Id платежа счёта, который шлюз ещё не закрыл. */
++    Optional<String> findPendingPaymentId(String invoiceId);
++}
+diff --git a/src/main/java/com/example/billing/application/ReconcileReport.java b/src/main/java/com/example/billing/application/ReconcileReport.java
+new file mode 100644
+index 0000000..f18ec25
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/ReconcileReport.java
+@@ -0,0 +1,4 @@
++package com.example.billing.application;
++
++public record ReconcileReport(int checked, int succeeded, int failed, int stillPending) {
++}
+diff --git a/src/main/java/com/example/billing/application/ReconciliationService.java b/src/main/java/com/example/billing/application/ReconciliationService.java
+new file mode 100644
+index 0000000..2586715
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/ReconciliationService.java
+@@ -0,0 +1,79 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.Payment;
++import com.example.billing.domain.PaymentStatus;
++import com.example.billing.domain.Refund;
++import com.example.billing.domain.RefundStatus;
++import java.time.Clock;
++import java.time.Duration;
++import java.time.Instant;
++
++/**
++ * Спрашивает шлюз о платежах и возвратах, которые висят в PENDING дольше заданного, и применяет ответ. Каждая
++ * операция читается, запрашивается и записывается отдельно; во время вызова шлюза транзакция не открыта.
++ */
++public class ReconciliationService {
++
++    private final PaymentRepository payments;
++    private final RefundRepository refunds;
++    private final PaymentLedger paymentLedger;
++    private final RefundLedger refundLedger;
++    private final PaymentGateway gateway;
++    private final Duration stuckAfter;
++    private final Clock clock;
++
++    public ReconciliationService(
++            PaymentRepository payments,
++            RefundRepository refunds,
++            PaymentLedger paymentLedger,
++            RefundLedger refundLedger,
++            PaymentGateway gateway,
++            Duration stuckAfter,
++            Clock clock
++    ) {
++        this.payments = payments;
++        this.refunds = refunds;
++        this.paymentLedger = paymentLedger;
++        this.refundLedger = refundLedger;
++        this.gateway = gateway;
++        this.stuckAfter = stuckAfter;
++        this.clock = clock;
++    }
++
++    public ReconcileReport reconcile() {
++        Instant createdUpTo = clock.instant().minus(stuckAfter);
++        Tally tally = new Tally();
++        for (Payment payment : payments.findPendingCreatedUpTo(createdUpTo)) {
++            Payment settled = paymentLedger.applyChargeStatus(payment.id(), gateway.findCharge(payment.id()));
++            tally.count(settled.status() == PaymentStatus.SUCCEEDED, settled.status() == PaymentStatus.FAILED);
++        }
++        for (Refund refund : refunds.findPendingCreatedUpTo(createdUpTo)) {
++            Refund settled = refundLedger.applyRefundStatus(refund.id(), gateway.findRefund(refund.id()));
++            tally.count(settled.status() == RefundStatus.SUCCEEDED, settled.status() == RefundStatus.FAILED);
++        }
++        return tally.report();
++    }
++
++    private static final class Tally {
++
++        private int checked;
++        private int succeeded;
++        private int failed;
++        private int stillPending;
++
++        void count(boolean isSucceeded, boolean isFailed) {
++            checked++;
++            if (isSucceeded) {
++                succeeded++;
++            } else if (isFailed) {
++                failed++;
++            } else {
++                stillPending++;
++            }
++        }
++
++        ReconcileReport report() {
++            return new ReconcileReport(checked, succeeded, failed, stillPending);
++        }
++    }
++}
+diff --git a/src/main/java/com/example/billing/application/RefundLedger.java b/src/main/java/com/example/billing/application/RefundLedger.java
+new file mode 100644
+index 0000000..ae2d4d8
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/RefundLedger.java
+@@ -0,0 +1,140 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.Money;
++import com.example.billing.domain.Payment;
++import com.example.billing.domain.PaymentEvents;
++import com.example.billing.domain.PaymentPolicy;
++import com.example.billing.domain.Refund;
++import com.example.billing.domain.RefundPolicy;
++import com.example.billing.domain.RefundStatus;
++import java.time.Clock;
++import java.time.Instant;
++import java.util.Optional;
++import org.springframework.transaction.annotation.Transactional;
++
++/**
++ * Короткие транзакции возврата. Каждый метод сначала блокирует строку платежа: параллельные возвраты одного
++ * платежа видят суммы друг друга в PENDING и не превышают платёж.
++ */
++public class RefundLedger {
++
++    private final PaymentRepository payments;
++    private final RefundRepository refunds;
++    private final OutboxRepository outbox;
++    private final AuditService audit;
++    private final IdGenerator ids;
++    private final Clock clock;
++
++    public RefundLedger(
++            PaymentRepository payments,
++            RefundRepository refunds,
++            OutboxRepository outbox,
++            AuditService audit,
++            IdGenerator ids,
++            Clock clock
++    ) {
++        this.payments = payments;
++        this.refunds = refunds;
++        this.outbox = outbox;
++        this.audit = audit;
++        this.ids = ids;
++        this.clock = clock;
++    }
++
++    @Transactional
++    public RefundOpening open(String paymentId, String idempotencyKey, Money amount) {
++        Payment payment = payments.lockById(paymentId).orElseThrow(() -> BillingException.notFound(paymentId));
++        Optional<Refund> existing = refunds.findByPaymentAndKey(paymentId, idempotencyKey);
++        if (existing.isPresent()) {
++            return replay(existing.get(), amount, payment);
++        }
++        if (!payment.status().isRefundable()) {
++            throw BillingException.unprocessable("PAYMENT_NOT_REFUNDABLE", payment.status().name());
++        }
++        Money remaining = PaymentPolicy.refundable(payment, refunds.sumPending(paymentId));
++        if (amount.compareTo(remaining) > 0) {
++            throw BillingException.unprocessable("REFUND_EXCEEDS_PAYMENT", remaining.toString());
++        }
++        Refund refund = RefundPolicy.open(ids.nextId(), paymentId, idempotencyKey, amount, clock.instant());
++        refunds.insert(refund);
++        return new RefundOpening(refund, false, payment.chargeId());
++    }
++
++    @Transactional
++    public Refund recordRefund(String refundId, Attempted<GatewayRefund> attempted) {
++        Refund refund = refunds.findById(refundId).orElseThrow(() -> BillingException.notFound(refundId));
++        Payment payment = payments.lockById(refund.paymentId())
++                .orElseThrow(() -> BillingException.notFound(refund.paymentId()));
++        Refund current = refunds.findById(refundId).orElseThrow(() -> BillingException.notFound(refundId));
++        int attempts = attempted.attempts();
++        return switch (attempted.response()) {
++            case GatewayResponse.Accepted<GatewayRefund> accepted -> applyRefund(current, payment, accepted.body(), attempts);
++            case GatewayResponse.Rejected<GatewayRefund> rejected ->
++                    fail(current, "GATEWAY_REJECTED:" + rejected.status(), attempts);
++            case GatewayResponse.NotFound<GatewayRefund> notFound -> keepPending(current, attempts);
++            case GatewayResponse.Unavailable<GatewayRefund> unavailable -> keepPending(current, attempts);
++        };
++    }
++
++    @Transactional
++    public Refund applyRefundStatus(String refundId, GatewayResponse<GatewayRefund> response) {
++        Refund refund = refunds.findById(refundId).orElseThrow(() -> BillingException.notFound(refundId));
++        Payment payment = payments.lockById(refund.paymentId())
++                .orElseThrow(() -> BillingException.notFound(refund.paymentId()));
++        Refund current = refunds.findById(refundId).orElseThrow(() -> BillingException.notFound(refundId));
++        return switch (response) {
++            case GatewayResponse.Accepted<GatewayRefund> accepted ->
++                    applyRefund(current, payment, accepted.body(), current.attempts());
++            case GatewayResponse.NotFound<GatewayRefund> notFound -> fail(current, "NOT_REFUNDED", current.attempts());
++            case GatewayResponse.Rejected<GatewayRefund> rejected -> current;
++            case GatewayResponse.Unavailable<GatewayRefund> unavailable -> current;
++        };
++    }
++
++    private RefundOpening replay(Refund existing, Money amount, Payment payment) {
++        if (!existing.amount().equals(amount)) {
++            throw BillingException.conflict("IDEMPOTENCY_CONFLICT", existing.idempotencyKey());
++        }
++        return new RefundOpening(existing, true, payment.chargeId());
++    }
++
++    private Refund applyRefund(Refund current, Payment payment, GatewayRefund answer, int attempts) {
++        if (answer.status() == GatewayRefund.RefundState.FAILED) {
++            return fail(current, "FAILED", attempts);
++        }
++        if (current.status() != RefundStatus.PENDING) {
++            return recordAttempts(current, attempts);
++        }
++        Instant now = clock.instant();
++        Refund succeeded = RefundPolicy.succeeded(current, answer.refundId(), attempts, now);
++        refunds.update(succeeded);
++        Payment refunded = PaymentPolicy.refunded(payment, current.amount(), now);
++        payments.update(refunded);
++        outbox.append(PaymentEvents.paymentRefunded(ids.nextId(), refunded, succeeded, now));
++        audit.append("PAYMENT", payment.id(), "PAYMENT_REFUNDED",
++                "refundId=" + succeeded.id() + ",amount=" + succeeded.amount() + ",refundedTotal=" + refunded.refundedAmount());
++        return succeeded;
++    }
++
++    private Refund fail(Refund current, String reason, int attempts) {
++        if (current.status() != RefundStatus.PENDING) {
++            return recordAttempts(current, attempts);
++        }
++        Refund failed = RefundPolicy.failed(current, reason, attempts, clock.instant());
++        refunds.update(failed);
++        return failed;
++    }
++
++    private Refund keepPending(Refund current, int attempts) {
++        return recordAttempts(current, attempts);
++    }
++
++    private Refund recordAttempts(Refund current, int attempts) {
++        if (attempts == current.attempts()) {
++            return current;
++        }
++        Refund counted = RefundPolicy.stillPending(current, attempts, clock.instant());
++        refunds.update(counted);
++        return counted;
++    }
++}
+diff --git a/src/main/java/com/example/billing/application/RefundOpening.java b/src/main/java/com/example/billing/application/RefundOpening.java
+new file mode 100644
+index 0000000..e8fe49f
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/RefundOpening.java
+@@ -0,0 +1,9 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.Refund;
++
++/**
++ * Только что открытый или найденный по ключу возврат и списание, которое шлюз должен вернуть.
++ */
++public record RefundOpening(Refund refund, boolean replayed, String chargeId) {
++}
+diff --git a/src/main/java/com/example/billing/application/RefundOutcome.java b/src/main/java/com/example/billing/application/RefundOutcome.java
+new file mode 100644
+index 0000000..d706801
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/RefundOutcome.java
+@@ -0,0 +1,6 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.Refund;
++
++public record RefundOutcome(Refund refund, boolean replayed) {
++}
+diff --git a/src/main/java/com/example/billing/application/RefundRepository.java b/src/main/java/com/example/billing/application/RefundRepository.java
+new file mode 100644
+index 0000000..be03162
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/RefundRepository.java
+@@ -0,0 +1,26 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.Money;
++import com.example.billing.domain.Refund;
++import java.time.Instant;
++import java.util.List;
++import java.util.Optional;
++
++public interface RefundRepository {
++
++    void insert(Refund refund);
++
++    void update(Refund refund);
++
++    Optional<Refund> findById(String id);
++
++    Optional<Refund> findByPaymentAndKey(String paymentId, String idempotencyKey);
++
++    Money sumPending(String paymentId);
++
++    /** Возвраты платежа в порядке создания. */
++    List<Refund> findByPayment(String paymentId);
++
++    /** Возвраты PENDING, созданные не позже момента, от старых к новым. */
++    List<Refund> findPendingCreatedUpTo(Instant createdUpTo);
++}
+diff --git a/src/main/java/com/example/billing/application/RefundRequest.java b/src/main/java/com/example/billing/application/RefundRequest.java
+new file mode 100644
+index 0000000..2bb2a41
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/RefundRequest.java
+@@ -0,0 +1,6 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.Money;
++
++public record RefundRequest(String refundId, String chargeId, Money amount) {
++}
+diff --git a/src/main/java/com/example/billing/application/RefundService.java b/src/main/java/com/example/billing/application/RefundService.java
+new file mode 100644
+index 0000000..21590b3
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/RefundService.java
+@@ -0,0 +1,52 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.Money;
++import com.example.billing.domain.Payment;
++import com.example.billing.domain.Refund;
++import java.util.List;
++
++/**
++ * Возврат части или всего успешного платежа: возврат открывается в одной транзакции, шлюз вызывается с повторами
++ * вне транзакций, ответ записывается в другой транзакции.
++ */
++public class RefundService {
++
++    private final RefundLedger ledger;
++    private final RefundRepository refunds;
++    private final PaymentService payments;
++    private final PaymentGateway gateway;
++    private final GatewayRetry retry;
++
++    public RefundService(
++            RefundLedger ledger,
++            RefundRepository refunds,
++            PaymentService payments,
++            PaymentGateway gateway,
++            GatewayRetry retry
++    ) {
++        this.ledger = ledger;
++        this.refunds = refunds;
++        this.payments = payments;
++        this.gateway = gateway;
++        this.retry = retry;
++    }
++
++    public RefundOutcome refund(String rawPaymentId, String rawIdempotencyKey, String rawAmount) {
++        String paymentId = InputValidator.requireKey(rawPaymentId, "paymentId");
++        String key = InputValidator.requireKey(rawIdempotencyKey, "idempotencyKey");
++        Money amount = ScalarValidator.requirePositiveMoney(rawAmount, "amount");
++        RefundOpening opened = ledger.open(paymentId, key, amount);
++        if (opened.replayed()) {
++            return new RefundOutcome(opened.refund(), true);
++        }
++        Refund refund = opened.refund();
++        RefundRequest request = new RefundRequest(refund.id(), opened.chargeId(), refund.amount());
++        Attempted<GatewayRefund> attempted = retry.call(() -> gateway.refund(request));
++        return new RefundOutcome(ledger.recordRefund(refund.id(), attempted), false);
++    }
++
++    public List<Refund> listByPayment(String rawPaymentId) {
++        Payment payment = payments.getById(rawPaymentId);
++        return refunds.findByPayment(payment.id());
++    }
++}
+diff --git a/src/main/java/com/example/billing/application/Sleeper.java b/src/main/java/com/example/billing/application/Sleeper.java
+new file mode 100644
+index 0000000..0bc386a
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/Sleeper.java
+@@ -0,0 +1,10 @@
++package com.example.billing.application;
++
++import java.time.Duration;
++
++@FunctionalInterface
++public interface Sleeper {
++
++    /** Останавливает вызывающий поток; false — пауза прервана. */
++    boolean pause(Duration duration);
++}
+diff --git a/src/main/java/com/example/billing/application/WebhookOutcome.java b/src/main/java/com/example/billing/application/WebhookOutcome.java
+new file mode 100644
+index 0000000..684a455
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/WebhookOutcome.java
+@@ -0,0 +1,9 @@
++package com.example.billing.application;
++
++public enum WebhookOutcome {
++    RECEIVED,
++    APPLIED,
++    DUPLICATE,
++    UNKNOWN_PAYMENT,
++    ALREADY_FINAL
++}
+diff --git a/src/main/java/com/example/billing/application/WebhookService.java b/src/main/java/com/example/billing/application/WebhookService.java
+new file mode 100644
+index 0000000..248b547
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/WebhookService.java
+@@ -0,0 +1,58 @@
++package com.example.billing.application;
++
++import com.example.billing.domain.Payment;
++import com.example.billing.domain.PaymentStatus;
++import java.time.Clock;
++import java.util.Optional;
++import org.springframework.transaction.annotation.Transactional;
++
++/**
++ * Применяет подписанное событие шлюза один раз: id события сохраняется первым, и повторная или параллельная
++ * доставка его находит; блокировка строки платежа даёт вебхуку и сверке сменить статус один раз.
++ */
++public class WebhookService {
++
++    private final GatewayEventRepository events;
++    private final PaymentRepository payments;
++    private final PaymentTransitions transitions;
++    private final Clock clock;
++
++    public WebhookService(
++            GatewayEventRepository events,
++            PaymentRepository payments,
++            PaymentTransitions transitions,
++            Clock clock
++    ) {
++        this.events = events;
++        this.payments = payments;
++        this.transitions = transitions;
++        this.clock = clock;
++    }
++
++    @Transactional
++    public WebhookOutcome handle(GatewayEvent event) {
++        if (!events.insertIfAbsent(event, clock.instant())) {
++            return WebhookOutcome.DUPLICATE;
++        }
++        WebhookOutcome outcome = apply(event);
++        events.recordOutcome(event.eventId(), outcome);
++        return outcome;
++    }
++
++    private WebhookOutcome apply(GatewayEvent event) {
++        Optional<Payment> found = payments.lockById(event.merchantReference());
++        if (found.isEmpty()) {
++            return WebhookOutcome.UNKNOWN_PAYMENT;
++        }
++        Payment current = found.get();
++        if (current.status() != PaymentStatus.PENDING) {
++            return WebhookOutcome.ALREADY_FINAL;
++        }
++        if (event.type() == GatewayEvent.Type.CHARGE_SUCCEEDED) {
++            transitions.succeed(current, event.chargeId(), event.occurredAt(), current.attempts());
++        } else {
++            transitions.fail(current, PaymentTransitions.declined(event.declineCode()), event.chargeId(), current.attempts());
++        }
++        return WebhookOutcome.APPLIED;
++    }
++}
+diff --git a/src/main/java/com/example/billing/application/WebhookSignatureVerifier.java b/src/main/java/com/example/billing/application/WebhookSignatureVerifier.java
+new file mode 100644
+index 0000000..18ec39d
+--- /dev/null
++++ b/src/main/java/com/example/billing/application/WebhookSignatureVerifier.java
+@@ -0,0 +1,64 @@
++package com.example.billing.application;
++
++import java.nio.charset.StandardCharsets;
++import java.security.GeneralSecurityException;
++import java.security.MessageDigest;
++import java.time.Clock;
++import java.time.Duration;
++import java.time.Instant;
++import java.util.HexFormat;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++import javax.crypto.Mac;
++import javax.crypto.spec.SecretKeySpec;
++
++/**
++ * Проверяет заголовок Gateway-Signature по сырому телу запроса: строго t=<1–18 цифр>,v1=<HMAC-SHA256 строки
++ * "t.тело" в hex нижнего регистра>, t — в пределах допуска от часов сервиса.
++ */
++public class WebhookSignatureVerifier {
++
++    public static final String HEADER = "Gateway-Signature";
++
++    private static final Pattern FORMAT = Pattern.compile("^t=(\\d{1,18}),v1=([0-9a-f]+)$");
++    private static final String ALGORITHM = "HmacSHA256";
++
++    private final byte[] secret;
++    private final Duration tolerance;
++    private final Clock clock;
++
++    public WebhookSignatureVerifier(String secret, Duration tolerance, Clock clock) {
++        this.secret = secret.getBytes(StandardCharsets.UTF_8);
++        this.tolerance = tolerance;
++        this.clock = clock;
++    }
++
++    public void verify(String header, byte[] rawBody) {
++        Matcher matcher = header == null ? null : FORMAT.matcher(header);
++        if (matcher == null || !matcher.matches()) {
++            throw BillingException.unauthorized("INVALID_SIGNATURE", HEADER);
++        }
++        String timestamp = matcher.group(1);
++        Instant now = clock.instant();
++        Duration skew = Duration.ofSeconds(now.getEpochSecond(), now.getNano()).minusSeconds(Long.parseLong(timestamp)).abs();
++        if (skew.compareTo(tolerance) > 0) {
++            throw BillingException.unauthorized("STALE_SIGNATURE", "t");
++        }
++        byte[] expected = sign(timestamp, rawBody).getBytes(StandardCharsets.US_ASCII);
++        byte[] presented = matcher.group(2).getBytes(StandardCharsets.US_ASCII);
++        if (!MessageDigest.isEqual(expected, presented)) {
++            throw BillingException.unauthorized("INVALID_SIGNATURE", "v1");
++        }
++    }
++
++    private String sign(String timestamp, byte[] rawBody) {
++        try {
++            Mac mac = Mac.getInstance(ALGORITHM);
++            mac.init(new SecretKeySpec(secret, ALGORITHM));
++            mac.update((timestamp + ".").getBytes(StandardCharsets.UTF_8));
++            return HexFormat.of().formatHex(mac.doFinal(rawBody));
++        } catch (GeneralSecurityException ex) {
++            throw new IllegalStateException("HMAC-SHA256 is not available", ex);
++        }
++    }
++}
+diff --git a/src/main/java/com/example/billing/config/GatewayProperties.java b/src/main/java/com/example/billing/config/GatewayProperties.java
+new file mode 100644
+index 0000000..ad32f21
+--- /dev/null
++++ b/src/main/java/com/example/billing/config/GatewayProperties.java
+@@ -0,0 +1,21 @@
++package com.example.billing.config;
++
++import java.net.URI;
++import java.time.Duration;
++import org.springframework.boot.context.properties.ConfigurationProperties;
++
++/**
++ * Настройки клиента платёжного шлюза и проверки вебхука (billing.gateway.*).
++ */
++@ConfigurationProperties("billing.gateway")
++public record GatewayProperties(
++        URI baseUrl,
++        Duration connectTimeout,
++        Duration readTimeout,
++        int maxAttempts,
++        Duration initialBackoff,
++        String currency,
++        String webhookSecret,
++        Duration signatureTolerance
++) {
++}
+diff --git a/src/main/java/com/example/billing/config/PaymentConfiguration.java b/src/main/java/com/example/billing/config/PaymentConfiguration.java
+new file mode 100644
+index 0000000..fe24d51
+--- /dev/null
++++ b/src/main/java/com/example/billing/config/PaymentConfiguration.java
+@@ -0,0 +1,191 @@
++package com.example.billing.config;
++
++import com.example.billing.adapter.gateway.HttpPaymentGateway;
++import com.example.billing.adapter.messaging.LoggingOutboxPublisher;
++import com.example.billing.adapter.persistence.JdbcGatewayEventRepository;
++import com.example.billing.adapter.persistence.JdbcOutboxRepository;
++import com.example.billing.adapter.persistence.JdbcPaymentRepository;
++import com.example.billing.adapter.persistence.JdbcRefundRepository;
++import com.example.billing.adapter.scheduling.PaymentJobs;
++import com.example.billing.application.AuditService;
++import com.example.billing.application.GatewayEventRepository;
++import com.example.billing.application.GatewayRetry;
++import com.example.billing.application.IdGenerator;
++import com.example.billing.application.InvoiceRepository;
++import com.example.billing.application.InvoiceService;
++import com.example.billing.application.OutboxPublisher;
++import com.example.billing.application.OutboxRelay;
++import com.example.billing.application.OutboxRepository;
++import com.example.billing.application.PaymentGateway;
++import com.example.billing.application.PaymentLedger;
++import com.example.billing.application.PaymentRepository;
++import com.example.billing.application.PaymentService;
++import com.example.billing.application.PaymentTransitions;
++import com.example.billing.application.ReconciliationService;
++import com.example.billing.application.RefundLedger;
++import com.example.billing.application.RefundRepository;
++import com.example.billing.application.RefundService;
++import com.example.billing.application.Sleeper;
++import com.example.billing.application.WebhookService;
++import com.example.billing.application.WebhookSignatureVerifier;
++import java.time.Clock;
++import org.springframework.boot.context.properties.EnableConfigurationProperties;
++import org.springframework.context.annotation.Bean;
++import org.springframework.context.annotation.Configuration;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.scheduling.annotation.EnableScheduling;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * Сборка платежей через шлюз: хранилища, клиент шлюза, транзакционные журналы, сервисы и фоновые задачи.
++ */
++@Configuration
++@EnableScheduling
++@EnableConfigurationProperties({GatewayProperties.class, PaymentProperties.class})
++public class PaymentConfiguration {
++
++    @Bean
++    public PaymentRepository paymentRepository(JdbcClient jdbc) {
++        return new JdbcPaymentRepository(jdbc);
++    }
++
++    @Bean
++    public RefundRepository refundRepository(JdbcClient jdbc) {
++        return new JdbcRefundRepository(jdbc);
++    }
++
++    @Bean
++    public OutboxRepository outboxRepository(JdbcClient jdbc, JsonMapper json) {
++        return new JdbcOutboxRepository(jdbc, json);
++    }
++
++    @Bean
++    public GatewayEventRepository gatewayEventRepository(JdbcClient jdbc) {
++        return new JdbcGatewayEventRepository(jdbc);
++    }
++
++    @Bean
++    public PaymentGateway paymentGateway(GatewayProperties gateway, JsonMapper json) {
++        return new HttpPaymentGateway(gateway.baseUrl(), gateway.connectTimeout(), gateway.readTimeout(),
++                gateway.currency(), json);
++    }
++
++    @Bean
++    public GatewayRetry gatewayRetry(GatewayProperties gateway) {
++        return new GatewayRetry(gateway.maxAttempts(), gateway.initialBackoff(), threadSleeper());
++    }
++
++    @Bean
++    public PaymentTransitions paymentTransitions(
++            PaymentRepository payments,
++            InvoiceRepository invoices,
++            OutboxRepository outbox,
++            AuditService audit,
++            IdGenerator ids,
++            Clock clock
++    ) {
++        return new PaymentTransitions(payments, invoices, outbox, audit, ids, clock);
++    }
++
++    @Bean
++    public PaymentLedger paymentLedger(
++            PaymentRepository payments,
++            InvoiceRepository invoices,
++            PaymentTransitions transitions,
++            AuditService audit,
++            IdGenerator ids,
++            Clock clock
++    ) {
++        return new PaymentLedger(payments, invoices, transitions, audit, ids, clock);
++    }
++
++    @Bean
++    public PaymentService paymentService(
++            PaymentLedger ledger,
++            PaymentRepository payments,
++            InvoiceService invoices,
++            PaymentGateway gateway,
++            GatewayRetry retry
++    ) {
++        return new PaymentService(ledger, payments, invoices, gateway, retry);
++    }
++
++    @Bean
++    public RefundLedger refundLedger(
++            PaymentRepository payments,
++            RefundRepository refunds,
++            OutboxRepository outbox,
++            AuditService audit,
++            IdGenerator ids,
++            Clock clock
++    ) {
++        return new RefundLedger(payments, refunds, outbox, audit, ids, clock);
++    }
++
++    @Bean
++    public RefundService refundService(
++            RefundLedger ledger,
++            RefundRepository refunds,
++            PaymentService payments,
++            PaymentGateway gateway,
++            GatewayRetry retry
++    ) {
++        return new RefundService(ledger, refunds, payments, gateway, retry);
++    }
++
++    @Bean
++    public WebhookSignatureVerifier webhookSignatureVerifier(GatewayProperties gateway, Clock clock) {
++        return new WebhookSignatureVerifier(gateway.webhookSecret(), gateway.signatureTolerance(), clock);
++    }
++
++    @Bean
++    public WebhookService webhookService(
++            GatewayEventRepository events,
++            PaymentRepository payments,
++            PaymentTransitions transitions,
++            Clock clock
++    ) {
++        return new WebhookService(events, payments, transitions, clock);
++    }
++
++    @Bean
++    public ReconciliationService reconciliationService(
++            PaymentRepository payments,
++            RefundRepository refunds,
++            PaymentLedger paymentLedger,
++            RefundLedger refundLedger,
++            PaymentGateway gateway,
++            PaymentProperties settings,
++            Clock clock
++    ) {
++        return new ReconciliationService(payments, refunds, paymentLedger, refundLedger, gateway, settings.stuckAfter(),
++                clock);
++    }
++
++    @Bean
++    public OutboxPublisher outboxPublisher() {
++        return new LoggingOutboxPublisher();
++    }
++
++    @Bean
++    public OutboxRelay outboxRelay(OutboxRepository outbox, OutboxPublisher publisher, Clock clock) {
++        return new OutboxRelay(outbox, publisher, clock);
++    }
++
++    @Bean
++    public PaymentJobs paymentJobs(ReconciliationService reconciliation, OutboxRelay relay) {
++        return new PaymentJobs(reconciliation, relay);
++    }
++
++    private static Sleeper threadSleeper() {
++        return duration -> {
++            try {
++                Thread.sleep(duration);
++                return true;
++            } catch (InterruptedException ex) {
++                Thread.currentThread().interrupt();
++                return false;
++            }
++        };
++    }
++}
+diff --git a/src/main/java/com/example/billing/config/PaymentProperties.java b/src/main/java/com/example/billing/config/PaymentProperties.java
+new file mode 100644
+index 0000000..0d09d90
+--- /dev/null
++++ b/src/main/java/com/example/billing/config/PaymentProperties.java
+@@ -0,0 +1,11 @@
++package com.example.billing.config;
++
++import java.time.Duration;
++import org.springframework.boot.context.properties.ConfigurationProperties;
++
++/**
++ * Настройки сверки зависших платежей и возвратов (billing.payments.*).
++ */
++@ConfigurationProperties("billing.payments")
++public record PaymentProperties(Duration stuckAfter, Duration reconcileInterval) {
++}
+diff --git a/src/main/java/com/example/billing/config/ServiceConfiguration.java b/src/main/java/com/example/billing/config/ServiceConfiguration.java
+index 541d35b..d6566ed 100644
+--- a/src/main/java/com/example/billing/config/ServiceConfiguration.java
++++ b/src/main/java/com/example/billing/config/ServiceConfiguration.java
+@@ -7,6 +7,7 @@ import com.example.billing.application.AuditService;
+ import com.example.billing.application.IdGenerator;
+ import com.example.billing.application.InvoiceRepository;
+ import com.example.billing.application.InvoiceService;
++import com.example.billing.application.PaymentRepository;
+ import com.example.billing.application.PlanRepository;
+ import com.example.billing.application.PlanService;
+ import com.example.billing.application.SubscriptionRepository;
+@@ -86,7 +87,8 @@ public class ServiceConfiguration {
+             AccountService accountService,
+             PlanService planService,
+             UsageService usageService,
+-            AuditService auditService
++            AuditService auditService,
++            PaymentRepository payments
+     ) {
+         return new InvoiceService(
+                 invoices,
+@@ -95,6 +97,7 @@ public class ServiceConfiguration {
+                 planService,
+                 usageService,
+                 auditService,
++                payments,
+                 ids,
+                 clock
+         );
+diff --git a/src/main/java/com/example/billing/domain/OutboxEvent.java b/src/main/java/com/example/billing/domain/OutboxEvent.java
+new file mode 100644
+index 0000000..170b3f4
+--- /dev/null
++++ b/src/main/java/com/example/billing/domain/OutboxEvent.java
+@@ -0,0 +1,17 @@
++package com.example.billing.domain;
++
++import java.time.Instant;
++import java.util.Map;
++
++/**
++ * Событие для других сервисов; пишется в транзакции той смены состояния, о которой сообщает.
++ */
++public record OutboxEvent(
++        String id,
++        String aggregateType,
++        String aggregateId,
++        String eventType,
++        Map<String, String> payload,
++        Instant createdAt
++) {
++}
+diff --git a/src/main/java/com/example/billing/domain/Payment.java b/src/main/java/com/example/billing/domain/Payment.java
+new file mode 100644
+index 0000000..1b7de7a
+--- /dev/null
++++ b/src/main/java/com/example/billing/domain/Payment.java
+@@ -0,0 +1,22 @@
++package com.example.billing.domain;
++
++import java.time.Instant;
++
++/**
++ * Платёж на полный total счёта через внешний шлюз.
++ */
++public record Payment(
++        String id,
++        String invoiceId,
++        String accountId,
++        String idempotencyKey,
++        Money amount,
++        Money refundedAmount,
++        PaymentStatus status,
++        String chargeId,
++        String failureReason,
++        int attempts,
++        Instant createdAt,
++        Instant updatedAt
++) {
++}
+diff --git a/src/main/java/com/example/billing/domain/PaymentEvents.java b/src/main/java/com/example/billing/domain/PaymentEvents.java
+new file mode 100644
+index 0000000..2f4ead5
+--- /dev/null
++++ b/src/main/java/com/example/billing/domain/PaymentEvents.java
+@@ -0,0 +1,49 @@
++package com.example.billing.domain;
++
++import java.time.Instant;
++import java.util.LinkedHashMap;
++import java.util.Map;
++
++/**
++ * События outbox по платежам: договор с другими сервисами.
++ */
++public final class PaymentEvents {
++
++    public static final String INVOICE_PAID = "INVOICE_PAID";
++    public static final String PAYMENT_FAILED = "PAYMENT_FAILED";
++    public static final String PAYMENT_REFUNDED = "PAYMENT_REFUNDED";
++
++    private static final String AGGREGATE_INVOICE = "INVOICE";
++    private static final String AGGREGATE_PAYMENT = "PAYMENT";
++
++    private PaymentEvents() {
++    }
++
++    public static OutboxEvent invoicePaid(String id, Invoice invoice, Payment payment, Instant paidAt, Instant now) {
++        Map<String, String> payload = new LinkedHashMap<>();
++        payload.put("invoiceId", invoice.id());
++        payload.put("accountId", invoice.accountId());
++        payload.put("subscriptionId", invoice.subscriptionId());
++        payload.put("paymentId", payment.id());
++        payload.put("amount", payment.amount().toString());
++        payload.put("paidAt", paidAt.toString());
++        return new OutboxEvent(id, AGGREGATE_INVOICE, invoice.id(), INVOICE_PAID, payload, now);
++    }
++
++    public static OutboxEvent paymentFailed(String id, Payment payment, Instant now) {
++        Map<String, String> payload = new LinkedHashMap<>();
++        payload.put("paymentId", payment.id());
++        payload.put("invoiceId", payment.invoiceId());
++        payload.put("reason", payment.failureReason());
++        return new OutboxEvent(id, AGGREGATE_PAYMENT, payment.id(), PAYMENT_FAILED, payload, now);
++    }
++
++    public static OutboxEvent paymentRefunded(String id, Payment payment, Refund refund, Instant now) {
++        Map<String, String> payload = new LinkedHashMap<>();
++        payload.put("paymentId", payment.id());
++        payload.put("refundId", refund.id());
++        payload.put("amount", refund.amount().toString());
++        payload.put("refundedTotal", payment.refundedAmount().toString());
++        return new OutboxEvent(id, AGGREGATE_PAYMENT, payment.id(), PAYMENT_REFUNDED, payload, now);
++    }
++}
+diff --git a/src/main/java/com/example/billing/domain/PaymentPolicy.java b/src/main/java/com/example/billing/domain/PaymentPolicy.java
+new file mode 100644
+index 0000000..191933a
+--- /dev/null
++++ b/src/main/java/com/example/billing/domain/PaymentPolicy.java
+@@ -0,0 +1,50 @@
++package com.example.billing.domain;
++
++import java.time.Instant;
++
++/**
++ * Переходы платежа: открытие, итоги шлюза и возвраты.
++ */
++public final class PaymentPolicy {
++
++    private PaymentPolicy() {
++    }
++
++    public static Payment open(String id, Invoice invoice, String idempotencyKey, Instant now) {
++        return new Payment(id, invoice.id(), invoice.accountId(), idempotencyKey, invoice.total(), Money.ZERO,
++                PaymentStatus.PENDING, null, null, 0, now, now);
++    }
++
++    public static Payment succeeded(Payment payment, String chargeId, int attempts, Instant now) {
++        return with(payment, PaymentStatus.SUCCEEDED, chargeId, null, attempts, now);
++    }
++
++    public static Payment failed(Payment payment, String reason, String chargeId, int attempts, Instant now) {
++        String charge = chargeId == null ? payment.chargeId() : chargeId;
++        return with(payment, PaymentStatus.FAILED, charge, reason, attempts, now);
++    }
++
++    public static Payment stillPending(Payment payment, String chargeId, int attempts, Instant now) {
++        String charge = chargeId == null ? payment.chargeId() : chargeId;
++        return with(payment, payment.status(), charge, payment.failureReason(), attempts, now);
++    }
++
++    /** Сколько ещё можно вернуть: сумма платежа без успешных возвратов и возвратов, которые шлюз ещё не закрыл. */
++    public static Money refundable(Payment payment, Money pendingRefunds) {
++        return payment.amount().subtract(payment.refundedAmount()).subtract(pendingRefunds);
++    }
++
++    public static Payment refunded(Payment payment, Money refund, Instant now) {
++        Money total = payment.refundedAmount().add(refund);
++        PaymentStatus status = total.equals(payment.amount()) ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED;
++        return new Payment(payment.id(), payment.invoiceId(), payment.accountId(), payment.idempotencyKey(),
++                payment.amount(), total, status, payment.chargeId(), payment.failureReason(), payment.attempts(),
++                payment.createdAt(), now);
++    }
++
++    private static Payment with(Payment payment, PaymentStatus status, String chargeId, String reason, int attempts,
++            Instant now) {
++        return new Payment(payment.id(), payment.invoiceId(), payment.accountId(), payment.idempotencyKey(),
++                payment.amount(), payment.refundedAmount(), status, chargeId, reason, attempts, payment.createdAt(), now);
++    }
++}
+diff --git a/src/main/java/com/example/billing/domain/PaymentStatus.java b/src/main/java/com/example/billing/domain/PaymentStatus.java
+new file mode 100644
+index 0000000..032f8d5
+--- /dev/null
++++ b/src/main/java/com/example/billing/domain/PaymentStatus.java
+@@ -0,0 +1,13 @@
++package com.example.billing.domain;
++
++public enum PaymentStatus {
++    PENDING,
++    SUCCEEDED,
++    FAILED,
++    PARTIALLY_REFUNDED,
++    REFUNDED;
++
++    public boolean isRefundable() {
++        return this == SUCCEEDED || this == PARTIALLY_REFUNDED;
++    }
++}
+diff --git a/src/main/java/com/example/billing/domain/Refund.java b/src/main/java/com/example/billing/domain/Refund.java
+new file mode 100644
+index 0000000..67e5d38
+--- /dev/null
++++ b/src/main/java/com/example/billing/domain/Refund.java
+@@ -0,0 +1,20 @@
++package com.example.billing.domain;
++
++import java.time.Instant;
++
++/**
++ * Частичный или полный возврат успешного платежа через внешний шлюз.
++ */
++public record Refund(
++        String id,
++        String paymentId,
++        String idempotencyKey,
++        Money amount,
++        RefundStatus status,
++        String gatewayRefundId,
++        String failureReason,
++        int attempts,
++        Instant createdAt,
++        Instant updatedAt
++) {
++}
+diff --git a/src/main/java/com/example/billing/domain/RefundPolicy.java b/src/main/java/com/example/billing/domain/RefundPolicy.java
+new file mode 100644
+index 0000000..8eeeb41
+--- /dev/null
++++ b/src/main/java/com/example/billing/domain/RefundPolicy.java
+@@ -0,0 +1,34 @@
++package com.example.billing.domain;
++
++import java.time.Instant;
++
++/**
++ * Переходы возврата.
++ */
++public final class RefundPolicy {
++
++    private RefundPolicy() {
++    }
++
++    public static Refund open(String id, String paymentId, String idempotencyKey, Money amount, Instant now) {
++        return new Refund(id, paymentId, idempotencyKey, amount, RefundStatus.PENDING, null, null, 0, now, now);
++    }
++
++    public static Refund succeeded(Refund refund, String gatewayRefundId, int attempts, Instant now) {
++        return with(refund, RefundStatus.SUCCEEDED, gatewayRefundId, null, attempts, now);
++    }
++
++    public static Refund failed(Refund refund, String reason, int attempts, Instant now) {
++        return with(refund, RefundStatus.FAILED, refund.gatewayRefundId(), reason, attempts, now);
++    }
++
++    public static Refund stillPending(Refund refund, int attempts, Instant now) {
++        return with(refund, refund.status(), refund.gatewayRefundId(), refund.failureReason(), attempts, now);
++    }
++
++    private static Refund with(Refund refund, RefundStatus status, String gatewayRefundId, String reason, int attempts,
++            Instant now) {
++        return new Refund(refund.id(), refund.paymentId(), refund.idempotencyKey(), refund.amount(), status,
++                gatewayRefundId, reason, attempts, refund.createdAt(), now);
++    }
++}
+diff --git a/src/main/java/com/example/billing/domain/RefundStatus.java b/src/main/java/com/example/billing/domain/RefundStatus.java
+new file mode 100644
+index 0000000..c0551a2
+--- /dev/null
++++ b/src/main/java/com/example/billing/domain/RefundStatus.java
+@@ -0,0 +1,7 @@
++package com.example.billing.domain;
++
++public enum RefundStatus {
++    PENDING,
++    SUCCEEDED,
++    FAILED
++}
+diff --git a/src/main/java/com/example/billing/domain/RetryBackoff.java b/src/main/java/com/example/billing/domain/RetryBackoff.java
+new file mode 100644
+index 0000000..4a89738
+--- /dev/null
++++ b/src/main/java/com/example/billing/domain/RetryBackoff.java
+@@ -0,0 +1,16 @@
++package com.example.billing.domain;
++
++import java.time.Duration;
++
++/**
++ * Пауза перед повторным вызовом шлюза: начальная перед вторым вызовом, перед каждым следующим — вдвое больше.
++ */
++public final class RetryBackoff {
++
++    private RetryBackoff() {
++    }
++
++    public static Duration pauseAfter(int callsMade, Duration initial) {
++        return initial.multipliedBy(1L << (callsMade - 1));
++    }
++}
+diff --git a/src/main/resources/application.properties b/src/main/resources/application.properties
+index 6c6dfff..6bb14c4 100644
+--- a/src/main/resources/application.properties
++++ b/src/main/resources/application.properties
+@@ -5,4 +5,20 @@ spring.datasource.url=jdbc:h2:mem:billing;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE
+ spring.datasource.driver-class-name=org.h2.Driver
+ spring.datasource.username=sa
+ spring.datasource.password=
+-spring.sql.init.mode=always
++# Схему ведут миграции Flyway из classpath:db/migration.
++spring.sql.init.mode=never
++
++# Клиент платёжного шлюза.
++billing.gateway.base-url=http://localhost:8099
++billing.gateway.connect-timeout=PT1S
++billing.gateway.read-timeout=PT2S
++billing.gateway.max-attempts=3
++billing.gateway.initial-backoff=PT0.2S
++billing.gateway.currency=USD
++billing.gateway.webhook-secret=${BILLING_GATEWAY_WEBHOOK_SECRET:local-dev-secret}
++billing.gateway.signature-tolerance=PT5M
++
++# Сверка зависших платежей и возвратов, публикация событий outbox.
++billing.payments.stuck-after=PT15M
++billing.payments.reconcile-interval=PT1M
++billing.outbox.publish-interval=PT1S
+diff --git a/src/main/resources/schema.sql b/src/main/resources/db/migration/V1__baseline.sql
+similarity index 100%
+rename from src/main/resources/schema.sql
+rename to src/main/resources/db/migration/V1__baseline.sql
+diff --git a/src/main/resources/db/migration/V2__payments.sql b/src/main/resources/db/migration/V2__payments.sql
+new file mode 100644
+index 0000000..780abf2
+--- /dev/null
++++ b/src/main/resources/db/migration/V2__payments.sql
+@@ -0,0 +1,59 @@
++CREATE TABLE payments (
++    id VARCHAR(64) PRIMARY KEY,
++    seq BIGINT GENERATED BY DEFAULT AS IDENTITY UNIQUE,
++    invoice_id VARCHAR(64) NOT NULL REFERENCES invoices(id),
++    account_id VARCHAR(64) NOT NULL REFERENCES accounts(id),
++    idempotency_key VARCHAR(64) NOT NULL,
++    amount NUMERIC(14, 2) NOT NULL,
++    refunded_amount NUMERIC(14, 2) NOT NULL,
++    status VARCHAR(32) NOT NULL,
++    charge_id VARCHAR(128),
++    failure_reason VARCHAR(255),
++    attempts INTEGER NOT NULL,
++    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
++    updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
++    CONSTRAINT uk_payments_idempotency UNIQUE (invoice_id, idempotency_key)
++);
++
++CREATE INDEX idx_payments_invoice ON payments(invoice_id, seq);
++CREATE INDEX idx_payments_status_created ON payments(status, created_at);
++
++CREATE TABLE refunds (
++    id VARCHAR(64) PRIMARY KEY,
++    seq BIGINT GENERATED BY DEFAULT AS IDENTITY UNIQUE,
++    payment_id VARCHAR(64) NOT NULL REFERENCES payments(id),
++    idempotency_key VARCHAR(64) NOT NULL,
++    amount NUMERIC(14, 2) NOT NULL,
++    status VARCHAR(32) NOT NULL,
++    gateway_refund_id VARCHAR(128),
++    failure_reason VARCHAR(255),
++    attempts INTEGER NOT NULL,
++    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
++    updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
++    CONSTRAINT uk_refunds_idempotency UNIQUE (payment_id, idempotency_key)
++);
++
++CREATE INDEX idx_refunds_payment ON refunds(payment_id, seq);
++CREATE INDEX idx_refunds_status_created ON refunds(status, created_at);
++
++CREATE TABLE gateway_events (
++    event_id VARCHAR(128) PRIMARY KEY,
++    event_type VARCHAR(64) NOT NULL,
++    merchant_reference VARCHAR(128) NOT NULL,
++    outcome VARCHAR(32) NOT NULL,
++    received_at TIMESTAMP WITH TIME ZONE NOT NULL
++);
++
++CREATE TABLE outbox_events (
++    id VARCHAR(64) PRIMARY KEY,
++    seq BIGINT GENERATED BY DEFAULT AS IDENTITY UNIQUE,
++    aggregate_type VARCHAR(64) NOT NULL,
++    aggregate_id VARCHAR(64) NOT NULL,
++    event_type VARCHAR(64) NOT NULL,
++    payload VARCHAR(4000) NOT NULL,
++    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
++    published_at TIMESTAMP WITH TIME ZONE
++);
++
++CREATE INDEX idx_outbox_unpublished ON outbox_events(published_at, seq);
++CREATE INDEX idx_outbox_aggregate ON outbox_events(aggregate_type, aggregate_id, seq);
+diff --git a/src/test/java/com/example/billing/application/BillingTestFixture.java b/src/test/java/com/example/billing/application/BillingTestFixture.java
+index 77df92d..662a43c 100644
+--- a/src/test/java/com/example/billing/application/BillingTestFixture.java
++++ b/src/test/java/com/example/billing/application/BillingTestFixture.java
+@@ -236,7 +236,8 @@ public final class BillingTestFixture {
+             subscriptions, accountService, planService, invoices, auditService, ids, clock);
+     public final UsageService usageService = new UsageService(usage, subscriptionService, planService, ids, clock);
+     public final InvoiceService invoiceService = new InvoiceService(
+-            invoices, subscriptions, accountService, planService, usageService, auditService, ids, clock);
++            invoices, subscriptions, accountService, planService, usageService, auditService,
++            invoiceId -> Optional.empty(), ids, clock);
+ 
+     public void setNow(Instant nextNow) {
+         this.now = nextNow;
+diff --git a/src/test/java/com/example/billing/application/GatewayRetryTest.java b/src/test/java/com/example/billing/application/GatewayRetryTest.java
+new file mode 100644
+index 0000000..d977331
+--- /dev/null
++++ b/src/test/java/com/example/billing/application/GatewayRetryTest.java
+@@ -0,0 +1,42 @@
++package com.example.billing.application;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++
++import java.time.Duration;
++import java.util.ArrayDeque;
++import java.util.ArrayList;
++import java.util.Deque;
++import java.util.List;
++import org.junit.jupiter.api.Test;
++
++class GatewayRetryTest {
++
++    private final List<Duration> pauses = new ArrayList<>();
++    private final GatewayRetry retry = new GatewayRetry(4, Duration.ofMillis(200), pause -> pauses.add(pause));
++
++    @Test
++    void repeatsTransientFailuresWithDoublingPausesUpToTheLimit() {
++        Attempted<String> attempted = retry.call(answers(unavailable(), unavailable(), unavailable(), unavailable()));
++        assertEquals(4, attempted.attempts());
++        assertEquals(List.of(Duration.ofMillis(200), Duration.ofMillis(400), Duration.ofMillis(800)), pauses);
++    }
++
++    @Test
++    void stopsAtTheFirstAnswerThatIsNotTransient() {
++        Attempted<String> accepted = retry.call(answers(unavailable(), new GatewayResponse.Accepted<>("ok")));
++        assertEquals(2, accepted.attempts());
++        Attempted<String> rejected = retry.call(answers(new GatewayResponse.Rejected<>(422)));
++        assertEquals(1, rejected.attempts());
++        assertEquals(List.of(Duration.ofMillis(200)), pauses);
++    }
++
++    @SafeVarargs
++    private static java.util.function.Supplier<GatewayResponse<String>> answers(GatewayResponse<String>... answers) {
++        Deque<GatewayResponse<String>> queue = new ArrayDeque<>(List.of(answers));
++        return queue::poll;
++    }
++
++    private static GatewayResponse<String> unavailable() {
++        return new GatewayResponse.Unavailable<>("status 503");
++    }
++}
+diff --git a/src/test/java/com/example/billing/application/WebhookSignatureVerifierTest.java b/src/test/java/com/example/billing/application/WebhookSignatureVerifierTest.java
+new file mode 100644
+index 0000000..e8fd294
+--- /dev/null
++++ b/src/test/java/com/example/billing/application/WebhookSignatureVerifierTest.java
+@@ -0,0 +1,74 @@
++package com.example.billing.application;
++
++import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++
++import java.nio.charset.StandardCharsets;
++import java.time.Clock;
++import java.time.Duration;
++import java.time.Instant;
++import java.time.ZoneOffset;
++import java.util.HexFormat;
++import javax.crypto.Mac;
++import javax.crypto.spec.SecretKeySpec;
++import org.junit.jupiter.api.Test;
++
++class WebhookSignatureVerifierTest {
++
++    private static final String SECRET = "secret";
++    private static final Instant NOW = Instant.parse("2027-03-01T10:00:00Z");
++    private static final byte[] BODY = "{ \"eventId\" : \"evt_1\" }".getBytes(StandardCharsets.UTF_8);
++
++    private final WebhookSignatureVerifier verifier =
++            new WebhookSignatureVerifier(SECRET, Duration.ofMinutes(5), Clock.fixed(NOW, ZoneOffset.UTC));
++
++    @Test
++    void acceptsTheSignatureOfTheRawBodyWithinTheTolerance() {
++        long t = NOW.getEpochSecond() - 300;
++        assertDoesNotThrow(() -> verifier.verify("t=" + t + ",v1=" + sign(t, BODY), BODY));
++    }
++
++    @Test
++    void refusesHeadersOutsideTheStrictFormat() {
++        long t = NOW.getEpochSecond();
++        String v1 = sign(t, BODY);
++        for (String header : new String[] {null, "", "v1=" + v1, "t=" + t, "t=" + t + ", v1=" + v1,
++                "t=" + t + ",v1=" + v1.toUpperCase(), "t=1" + "0".repeat(18) + ",v1=" + v1}) {
++            assertRefused(header, "INVALID_SIGNATURE", "Gateway-Signature");
++        }
++    }
++
++    @Test
++    void refusesStaleTimestampsInBothDirectionsAndHugeOnes() {
++        long t = NOW.getEpochSecond();
++        assertRefused("t=" + (t - 301) + ",v1=" + sign(t - 301, BODY), "STALE_SIGNATURE", "t");
++        assertRefused("t=" + (t + 301) + ",v1=" + sign(t + 301, BODY), "STALE_SIGNATURE", "t");
++        assertRefused("t=1" + "0".repeat(17) + ",v1=" + sign(t, BODY), "STALE_SIGNATURE", "t");
++    }
++
++    @Test
++    void refusesASignatureOfOtherBytes() {
++        long t = NOW.getEpochSecond();
++        byte[] compact = "{\"eventId\":\"evt_1\"}".getBytes(StandardCharsets.UTF_8);
++        assertRefused("t=" + t + ",v1=" + sign(t, compact), "INVALID_SIGNATURE", "v1");
++    }
++
++    private void assertRefused(String header, String code, String detail) {
++        BillingException refused = assertThrows(BillingException.class, () -> verifier.verify(header, BODY));
++        assertEquals(BillingException.Kind.UNAUTHORIZED, refused.kind());
++        assertEquals(code, refused.code());
++        assertEquals(detail, refused.detail());
++    }
++
++    private static String sign(long t, byte[] body) {
++        try {
++            Mac mac = Mac.getInstance("HmacSHA256");
++            mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
++            mac.update((t + ".").getBytes(StandardCharsets.UTF_8));
++            return HexFormat.of().formatHex(mac.doFinal(body));
++        } catch (Exception e) {
++            throw new IllegalStateException(e);
++        }
++    }
++}

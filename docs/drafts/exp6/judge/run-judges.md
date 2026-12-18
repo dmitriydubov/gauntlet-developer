@@ -32,7 +32,10 @@ REVIEW_DIR=/tmp/exp6-judge-carbon/pkgNNN ./review-container.sh agy
 3. Когда вердикт готов, в ту же сессию — отчёт о покрытии: текст между чертами в `judge/coverage-report.md`. Судья
    запишет `coverage.md` в корень пакета.
 
-4. Ответы — на Mac:
+4. После отчёта о покрытии, в ту же сессию — самоанализ: текст между чертами в `judge/self-analysis.md`. Судья
+   запишет `self-analysis.md` в корень пакета.
+
+5. Ответы — на Mac:
 
 ```bash
 ./review-container.sh cp /tmp/exp6-judge-carbon/pkgNNN/verdict.md ./carbon-pkgNNN.md
@@ -40,6 +43,10 @@ REVIEW_DIR=/tmp/exp6-judge-carbon/pkgNNN ./review-container.sh agy
 
 ```bash
 ./review-container.sh cp /tmp/exp6-judge-carbon/pkgNNN/coverage.md ./carbon-pkgNNN-coverage.md
+```
+
+```bash
+./review-container.sh cp /tmp/exp6-judge-carbon/pkgNNN/self-analysis.md ./carbon-pkgNNN-self-analysis.md
 ```
 
 ## Grok
@@ -66,5 +73,5 @@ REVIEW_DIR=/tmp/exp6-judge-carbon/pkgNNN ./review-container.sh agy
 
 ## Что прислать координатору
 
-Строку JSON соответствия от каждого судьи и по каждому пакету `verdict.md` и `coverage.md`. Время сессии и расход токенов —
+Строку JSON соответствия от каждого судьи и по каждому пакету `verdict.md`, `coverage.md` и `self-analysis.md`. Время сессии и расход токенов —
 если CLI их показывает.

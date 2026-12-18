@@ -125,7 +125,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (307629 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (124987 байт)
+- `gauntlet/hooks/stop_gate.py` (124891 байт)
 - `gauntlet/install.sh` (41757 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
@@ -27089,8 +27089,7 @@ def record_gate_stamp(log_path, task, repo_common, module, code, output, tree_be
                       *, log_dir_fd=None, raise_on_error=False, journal=(None, b"", None)):
     sp = stamp_path_for(log_path)
     log_name, stamp_name = os.path.basename(log_path), os.path.basename(sp)
-    clean_task = task.rsplit(":", 1)[-1]
-    green = tree_before and tree_before == tree_after and is_green_gate_output(clean_task, code, output, journal[2])
+    green = tree_before and tree_before == tree_after and is_green_gate_output(task, code, output, journal[2])
     own_fd = log_dir_fd is None
     dfd = log_dir_fd
     try:
@@ -27675,14 +27674,13 @@ def verify_green(task, log_arg=None, module_arg=None):
         if dp != log_abs and check_owned_0700_dir(os.path.dirname(md), uid) is None \
                 and check_owned_0700_dir(md, uid) is None:
             candidates.append((dp, True))
-        cov_clean = covering.rsplit(":", 1)[-1]
         for candidate, nofollow_parent in candidates:
             raw = _read_candidate_log(candidate, uid, nofollow_parent=nofollow_parent)
             if raw is None or hashlib.sha256(raw).hexdigest() != log_sha:
                 continue
             journal, why, jraw = journal_of(stamp.get("journal"), 0, os.path.join(real_top, module))
             if (not why and hashlib.sha256(jraw).hexdigest() == stamp["journal_sha256"]
-                    and is_green_gate_output(cov_clean, 0, raw.decode("utf-8", "replace"), journal)):
+                    and is_green_gate_output(covering, 0, raw.decode("utf-8", "replace"), journal)):
                 print(f"gauntlet: verified green {clean_task} log for {module} ({candidate})")
                 return 0
     print(no_match)

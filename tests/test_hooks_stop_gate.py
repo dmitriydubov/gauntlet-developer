@@ -2672,6 +2672,21 @@ class DefaultLogAndWriteFailure(StampCase):
         self.assertFalse(os.path.exists(ro_log + ".stamp.json"))
         self.assertEqual(self.stamps(p), [], "held stamps must not be restored after a log write failure")
 
+    def test_5_3_1_the_stamp_guards_the_project_of_the_task_path(self):
+        # review of PR #41 (Carbon 4): record_gate_stamp cut the project off the task path (No 25) - the run of
+        # :lib:riskProbes made a green stamp of :api:riskProbes, and --verify-green judged its journal the same way
+        gate = kit.stop_gate()
+        log = os.path.join(self.tmp.name, "api.log")
+        written = "BUILD SUCCESSFUL in 1s\n"
+        kit.write(log, written)
+        records = kit.journal_records(self.tmp.name, [(":lib:riskProbes", "EXECUTED")])
+        journal = (log + ".journal.jsonl", kit.journal_text(records).encode("utf-8"), records)
+        self.assertIsNone(gate.record_gate_stamp(log, ":api:riskProbes", "/repo/.git", ".", 0, written, "t1", "t1", True,
+                                                 journal=journal))
+        self.assertFalse(os.path.exists(log + ".stamp.json"))
+        self.assertIsNotNone(gate.record_gate_stamp(log, ":lib:riskProbes", "/repo/.git", ".", 0, written, "t1", "t1",
+                                                    True, journal=journal))
+
     def test_record_gate_stamp_hashes_written_bytes_and_rejects_mismatched_file_on_disk(self):
         import hashlib
         gate = kit.stop_gate()

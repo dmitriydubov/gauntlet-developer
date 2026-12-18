@@ -60,6 +60,9 @@
   путь не кодируется в локали JVM), не оставляла файла, и причина красного вердикта называла ошибку записи последней —
   после «Gradle ran no task» и «the root build has no kit». Стало: «the kit could not write it (no directory, a path
   the JVM cannot encode)» — первой; ошибка записи посреди прогона, как и раньше, — «нет записи конца» (раздел 3.3).
+- №25 в штампе (ревью PR #41, Carbon, находка 4). Было: `record_gate_stamp()` и повторный суд `--verify-green`
+  отрезали проект от пути задачи, и выполненная `:lib:riskProbes` давала зелёный штамп `:api:riskProbes`. Стало: оба
+  судят полный путь задачи, как `--verify-ran`.
 
 ### Размеры затронутых файлов бандла
 
@@ -81,7 +84,7 @@
 | `gauntlet/gradle/journal.gradle` | — | 8054 |
 | `gauntlet/gradle/pit.gradle` | 29062 | 29212 |
 | `gauntlet/hooks/selftest.py` | 306608 | 307629 |
-| `gauntlet/hooks/stop_gate.py` | 122513 | 124987 |
+| `gauntlet/hooks/stop_gate.py` | 122513 | 124891 |
 | `gauntlet/subagents.md` | 98425 | 98517 |
 | `gauntlet/tools/TestCensus.java` | 76681 | 77280 |
 

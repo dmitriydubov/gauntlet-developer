@@ -745,9 +745,10 @@ class BundleContainer(unittest.TestCase):
     def test_run_py_strips_gauntlet_guard_and_stop_hook_from_environ(self):
         self.assertNotIn("GAUNTLET_GUARD", os.environ)
         self.assertNotIn("GAUNTLET_STOP_HOOK", os.environ)
+        self.assertNotIn("GAUNTLET_TASK_JOURNAL", os.environ)       # 5.3.1 (contract 3.4): a stale journal of the agent
 
     def test_small_repo_fixes_run_py_build_symlink_pmd_and_arch_policy(self):
-        env = dict(os.environ, GAUNTLET_GUARD="off", GAUNTLET_STOP_HOOK="off")
+        env = dict(os.environ, GAUNTLET_GUARD="off", GAUNTLET_STOP_HOOK="off", GAUNTLET_TASK_JOURNAL="/tmp/stale.jsonl")
         r = subprocess.run(
             [sys.executable, os.path.join(kit.REPO, "tests", "run.py"), "--fast",
              "-k", "test_run_py_strips_gauntlet_guard_and_stop_hook_from_environ"],

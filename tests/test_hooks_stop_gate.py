@@ -1462,6 +1462,34 @@ class JournalOfTheRun(StampCase):
         self.assertEqual(p.stop(first=True).returncode, 0)
         self.assertEqual(len(self.calls(p)), before + 2, "the hook took a stamp without a journal for its own run")
 
+    def test_5_3_1_the_journal_of_a_stamp_is_read_as_its_log_is(self):
+        # review of PR #41 (Carbon 3): --verify-green opened the journal of the stamp with open() - through a link, and a
+        # FIFO held it; a directory where the journal goes failed the run with code 126 instead of refusing the log
+        p = self.project()
+        log = os.path.join(self.tmp.name, "gauntletFast-root.log")
+        self.assertEqual(self.logged(p, "gauntletFast").returncode, 0)
+        verify = [sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"), "--verify-green",
+                  "gauntletFast", "--log", log]
+        journal, moved = log + ".journal.jsonl", log + ".moved"
+        os.rename(journal, moved)
+        os.symlink(moved, journal)
+        self.assertEqual(subprocess.run(verify, cwd=p.root, stdout=subprocess.DEVNULL).returncode, 1)
+        os.remove(journal)
+        os.mkfifo(journal)
+        self.assertEqual(subprocess.run(verify, cwd=p.root, stdout=subprocess.DEVNULL, timeout=60).returncode, 1)
+        os.remove(journal)
+        os.rename(moved, journal)
+        self.assertEqual(subprocess.run(verify, cwd=p.root, stdout=subprocess.DEVNULL).returncode, 0)
+        for name in (journal, log + ".quick.journal.jsonl"):
+            with self.subTest(name):
+                if os.path.exists(name):
+                    os.remove(name)
+                os.mkdir(name)
+                r = self.logged(p, "gauntletFast")
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn(f"{name} exists and is no regular file", r.stdout + r.stderr)
+                os.rmdir(name)
+
     def test_the_agent_s_variable_does_not_choose_the_journal(self):
         # contract 3.2 (critic 18): the variable the agent's environment holds names a file of no run of the hook
         p = self.project()

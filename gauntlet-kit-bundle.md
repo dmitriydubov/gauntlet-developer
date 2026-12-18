@@ -120,12 +120,12 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (310200 байт)
+- `gauntlet/hooks/guard.py` (310256 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (307629 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (124891 байт)
+- `gauntlet/hooks/stop_gate.py` (124972 байт)
 - `gauntlet/install.sh` (41757 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
@@ -15050,7 +15050,7 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
             if unresolvable(expand(log, cwd, ctx.project)) or set_on_the_line(log, whole):
                 return (LOGGED_RUN_LOG_REASON.format(with_backticks(as_written(log, neutral, command))) + " "
                         + UNRESOLVED_PATH_HINT)
-            for target in (log, log + ".stamp.json"):
+            for target in (log, log + ".stamp.json", log + ".journal.jsonl", log + ".quick.journal.jsonl"):
                 reason = write_violation(agent, target, cwd, ctx, protected, read_only, scope,
                                          "writing the --run-logged log " + target)
                 if reason:
@@ -16454,8 +16454,8 @@ def as_written(word, neutral, command):
 
 
 def logged_run_logs(words):
-    """The files `python3 .../stop_gate.py --run-logged <task> --log <file>` may write - the Gradle output, and a
-    stamp next to it: a write like a redirection, judged by the protected paths and the role's scope. Every --log
+    """The files `python3 .../stop_gate.py --run-logged <task> --log <file>` may write - the Gradle output, and the
+    files next to it: a write like a redirection, judged by the protected paths and the role's scope. Every --log
     counts: argparse takes the last one, so a first `--log /tmp/ok.log` must not vouch for a second one. argparse
     takes any unambiguous prefix (--lo, --ru); --log of the reading modes (--verify-green, --verify-ran) is no write.
     The script may be the program itself (`gauntlet/hooks/stop_gate.py --run-logged ...`) or an interpreter's."""
@@ -26484,7 +26484,7 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
     log_path = custom_log or log_file(module, shown_task)
     started = clock_ns()
     tree_before = module_tree_fingerprint(module) if (write_stamp and not excluded) else None
-    # every failure below is a red run (attempts count it), never an exception: a hook that dies lets the agent stop
+    # a failure is a red run, not an exception: a dead hook lets the agent stop
     env = gradle_env()
     journal_name = os.path.basename(log_path) + (".quick" if report_task else "") + ".journal.jsonl"
     env[JOURNAL_VAR] = os.path.join(os.path.dirname(os.path.abspath(log_path)), journal_name)
@@ -26509,14 +26509,13 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
         code, output = proc.returncode, proc.stdout.decode("utf-8", "replace")
     except subprocess.TimeoutExpired as e:
         code = 124
-        # the partial output: how far the run got
         partial = e.stdout or b""
         output = partial.decode("utf-8", "replace") if isinstance(partial, bytes) else partial
         output += f"\nTIMEOUT: {' '.join(cmd)} did not finish within {timeout}s"
     except FileNotFoundError:
         code, output = 127, f"Cannot run {gradle}: not found"
     except OSError as e:
-        # gradlew a directory or not executable, build/gauntlet or the module path a file
+        # gradlew, build/gauntlet or the module unusable
         code, output = 126, f"gauntlet: cannot run {gradle} {shown_task} in {module}: {e}"
     own_dfd = None
     dfd = log_dir_fd
@@ -27527,7 +27526,7 @@ def protected_repo_roots():
 
 
 def unusable_log(log_abs):
-    """Why --run-logged must not write its log (and the stamp next to it) there, or None. The log goes to a place of
+    """Why --run-logged must not write its log (and the files next to it) there, or None. The log goes to a place of
     its own: not into a work tree of the repository or its git directory - the hook's state (<session>.start,
     last-red-*, the stamps), a kit file, the code a role must not write -, not into the user's configuration of the
     agent tools that the guard protects outside the repository (USER_CONFIG: the Gradle output over
@@ -27537,7 +27536,8 @@ def unusable_log(log_abs):
     for root in protected_repo_roots():
         if real == root or real.startswith(root.rstrip(os.sep) + os.sep):
             return f"it is inside {root} (the repository or its git directory)"
-    for path in (log_abs, stamp_path_for(log_abs)):
+    paths = (log_abs, stamp_path_for(log_abs), log_abs + ".journal.jsonl", log_abs + ".quick.journal.jsonl")
+    for path in paths:
         place = user_config_holding(os.path.realpath(path))
         if place:
             return (f"{path} lies in {place}, the user's configuration outside the repository that the guard "
@@ -27545,7 +27545,7 @@ def unusable_log(log_abs):
                     f"the hooks off)")
     if not os.path.isdir(os.path.dirname(real)):
         return "its directory does not exist"
-    for path in (log_abs, stamp_path_for(log_abs)):
+    for path in paths:
         if os.path.lexists(path) and (os.path.islink(path) or not os.path.isfile(path)):
             return f"{path} exists and is no regular file"
         if os.path.lexists(path) and os.lstat(path).st_nlink > 1:
@@ -27678,7 +27678,9 @@ def verify_green(task, log_arg=None, module_arg=None):
             raw = _read_candidate_log(candidate, uid, nofollow_parent=nofollow_parent)
             if raw is None or hashlib.sha256(raw).hexdigest() != log_sha:
                 continue
-            journal, why, jraw = journal_of(stamp.get("journal"), 0, os.path.join(real_top, module))
+            jp = candidate + ".journal.jsonl"
+            jraw = _read_candidate_log(jp, uid, nofollow_parent=nofollow_parent) if stamp["journal"] == jp else None
+            journal, why = read_journal(jraw or b"", 0, os.path.join(real_top, module))
             if (not why and hashlib.sha256(jraw).hexdigest() == stamp["journal_sha256"]
                     and is_green_gate_output(covering, 0, raw.decode("utf-8", "replace"), journal)):
                 print(f"gauntlet: verified green {clean_task} log for {module} ({candidate})")

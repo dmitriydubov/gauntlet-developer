@@ -612,6 +612,24 @@ class InlineCodeAndVariableRefusalHints(unittest.TestCase):
                         else:                   # contract 9.4.2: a role with a scope - a refusal whatever the target
                             self.assertIn(self.VAR_HINT, r or "")
 
+    def test_5_3_1_run_logged_writes_the_journals_next_to_its_log(self):
+        # review of PR #41 (Carbon 3): --run-logged writes <log>.journal.jsonl and <log>.quick.journal.jsonl next to the
+        # log and its stamp - the guard judges each of them as a write
+        from unittest import mock
+        judged = []
+        real = self.guard.write_violation
+
+        def spy(agent, target, *rest):
+            judged.append(target)
+            return real(agent, target, *rest)
+        with mock.patch.object(self.guard, "write_violation", spy):
+            self.assertIsNone(self.guard.bash_violation(
+                "main", "python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast --log /tmp/fast.log", self.ctx,
+                self.tmp.name))
+        for target in ("/tmp/fast.log", "/tmp/fast.log.stamp.json", "/tmp/fast.log.journal.jsonl",
+                       "/tmp/fast.log.quick.journal.jsonl"):
+            self.assertIn(target, judged)
+
     def test_834_run_logged_in_shell_background_is_refused_with_run_in_background_hint(self):
         base = "python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast"
         for agent in ("main", "hardener", "specifier", "reviewer", "checker"):

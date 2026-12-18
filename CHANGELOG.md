@@ -63,6 +63,11 @@
 - №25 в штампе (ревью PR #41, Carbon, находка 4). Было: `record_gate_stamp()` и повторный суд `--verify-green`
   отрезали проект от пути задачи, и выполненная `:lib:riskProbes` давала зелёный штамп `:api:riskProbes`. Стало: оба
   судят полный путь задачи, как `--verify-ran`.
+- Журнал штампа читается, как лог (ревью PR #41, Carbon, находка 3). Было: `--verify-green` открывал журнал из
+  штампа обычным `open()` — через ссылку и с зависанием на FIFO; `--run-logged` не проверял места журналов, и каталог
+  на месте `<лог>.journal.jsonl` давал код 126 и «cannot run gradle». Стало: журнал — `<лог>.journal.jsonl` того же
+  лога, читается без перехода по ссылке, только обычный файл владельца; `--run-logged` отказывает до Gradle (код 2),
+  если на месте журнала не обычный файл; guard судит журналы как цели записи `--run-logged`.
 
 ### Размеры затронутых файлов бандла
 
@@ -83,8 +88,9 @@
 | `gauntlet/gradle/gherkin-env.gradle` | 18921 | 19077 |
 | `gauntlet/gradle/journal.gradle` | — | 8054 |
 | `gauntlet/gradle/pit.gradle` | 29062 | 29212 |
+| `gauntlet/hooks/guard.py` | 310200 | 310256 |
 | `gauntlet/hooks/selftest.py` | 306608 | 307629 |
-| `gauntlet/hooks/stop_gate.py` | 122513 | 124891 |
+| `gauntlet/hooks/stop_gate.py` | 122513 | 124972 |
 | `gauntlet/subagents.md` | 98425 | 98517 |
 | `gauntlet/tools/TestCensus.java` | 76681 | 77280 |
 

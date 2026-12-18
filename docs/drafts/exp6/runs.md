@@ -11,7 +11,7 @@
 | K2 | `exp6-k2` | `session_01MHdnErbnHn32T3iFv6hARQ` | 11:44:31 | | | | |
 | T1 | `exp6-t1` | `session_01MHdnEqodtgBt4KmdEtX9HB` | 11:44:33 | | | | |
 | T2 | `exp6-t2` | `session_01MHdnEtn4iPQsQRibbc9mr7` | 11:44:36 | | | | |
-| B1 | `exp6-b1` | `session_01MHdnEq3Y2STmchbrjttXqP` | 11:44:38 | | | | |
+| B1 | `exp6-b1` | `session_01MHdnEq3Y2STmchbrjttXqP` | 11:44:38 | нет | [#1](https://github.com/dmitriydubov/exp6-b1/pull/1), 12:29:08, голова `c49f874` | 12:32:37 | `build` зелёный, 12:30:36 |
 | C1 | `exp6-n1` | agy на Mac, Gemini 4 Carbon `High`, владелец | 11:51 (12:51 по времени владельца, UTC+1) | | | | |
 | N1 | `exp6-c1` | agy на Mac, Gemini 4 Neon `XHigh`, владелец | 11:54 (12:54 по времени владельца) | | | | |
 

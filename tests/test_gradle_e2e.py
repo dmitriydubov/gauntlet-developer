@@ -3768,6 +3768,27 @@ class TaskJournal(GradleCase):
         self.assert_build(r, True)
         self.assertEqual(self.verify_ran("riskAcceptanceTest", path).code, 0)
 
+    def test_5_3_1_one_settings_file_for_the_tree_and_a_task_path_without_the_colon(self):
+        # review of PR #41, Carbon 1: Gradle started in api/ of a build whose one settings.gradle is in the root writes
+        # the root's path - a verdict for api/; Carbon 2: api:integrityCheck is a path from the root project
+        self.project(example=False)
+        self.file("settings.gradle", "rootProject.name = 'lab'\ninclude 'api'\n")
+        self.file("api/build.gradle", BUILD.format(junit=JUNIT, extra="").replace(
+            "apply from: 'gauntlet/gauntlet.gradle'", "apply from: '../gauntlet/gauntlet.gradle'"))
+        self.file("api/" + DOMAIN + "Orders.java", ORDERS)
+        self.commit("one settings file, a subproject with the kit")
+        api = os.path.join(self.lab, "api")
+        r, path = self.journal_run("integrityCheck", cwd=api)
+        self.assert_build(r, True)
+        self.assertEqual(self.records(path)[0]["root"], os.path.realpath(self.lab))
+        self.assertIn(":api:integrityCheck", {t.get("task") for t in self.records(path)})
+        self.assertEqual(self.verify_ran("integrityCheck", path, cwd=api).code, 0)
+        r, path = self.journal_run("api:integrityCheck", name="root.jsonl")
+        self.assert_build(r, True)
+        r = self.verify_ran("api:integrityCheck", path)
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(self.verify_ran(":api:integrityCheck", path).code, 0)
+
     def test_5_3_1_no_25_a_task_path_guards_its_project(self):
         # No 25: the run of a task of the kit in the included build stood for the root's task of the same name
         self.included_lib()

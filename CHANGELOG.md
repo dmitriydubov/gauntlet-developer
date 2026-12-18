@@ -51,13 +51,19 @@
 - Тесты дистрибутива. Модульные тесты `stop_gate.py` и CI судят журналы, а не логи: формы записей стабов сверены с
   журналами настоящего Gradle 8.14.3 и 8.2.1 (`tests/fixtures/journal/`). Тесты консольных шаблонов удалены вместе с
   шаблонами. `kit-tests.yml` ставит JDK 17: сценарии №28 идут на Gradle 8.2.1 (ответ 14.6).
+- Правки по ревью PR #41 (Carbon, находки 1 и 2, major). Было: Gradle, запущенный в подпроекте сборки с одним
+  `settings.gradle` в корне (`module=api`, `cd api`), пишет в журнал корень дерева, и хук отвергал журнал зелёной
+  сборки («it is the journal of <корень>, not of api»); путь задачи без ведущего `:` (`api:gauntletFast`) давал
+  проект `api:`, которого нет в записях журнала (`:api:…`), и все задачи гейта выходили невыполненными. Стало:
+  корень журнала — каталог запуска или каталог выше него; путь без ведущего `:` читается от корневого проекта.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.3.0), байт | Стало (5.3.1), байт |
 |---|---:|---:|
 | `.github/workflows/gauntlet.yml` | 56349 | 57872 |
-| `gauntlet/README.md` | 232604 | 235775 |
+| `gauntlet/PROCESS.md` | 21597 | 21597 |
+| `gauntlet/README.md` | 232604 | 236344 |
 | `gauntlet/REFERENCE.md` | 99706 | 101903 |
 | `gauntlet/adapters/antigravity/README.md` | 66710 | 66688 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 66644 | 66635 |
@@ -71,7 +77,7 @@
 | `gauntlet/gradle/journal.gradle` | — | 7951 |
 | `gauntlet/gradle/pit.gradle` | 29062 | 29212 |
 | `gauntlet/hooks/selftest.py` | 306608 | 307629 |
-| `gauntlet/hooks/stop_gate.py` | 122513 | 124921 |
+| `gauntlet/hooks/stop_gate.py` | 122513 | 124970 |
 | `gauntlet/subagents.md` | 98425 | 98517 |
 | `gauntlet/tools/TestCensus.java` | 76681 | 77280 |
 

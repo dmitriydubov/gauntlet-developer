@@ -71,7 +71,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (45587 байт)
 - `gauntlet/PROCESS.md` (21597 байт)
-- `gauntlet/README.md` (235775 байт)
+- `gauntlet/README.md` (236344 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
 - `gauntlet/REFERENCE.md` (101903 байт)
 - `gauntlet/RULES.md` (9102 байт)
@@ -125,7 +125,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (307629 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (124921 байт)
+- `gauntlet/hooks/stop_gate.py` (124970 байт)
 - `gauntlet/install.sh` (41757 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
@@ -3749,7 +3749,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   Компиляцию (`compileJava`, `compileTestJava`) она не требует: сборка, которая её исключает, локально судит классы
   прошлого прогона, а CI начинает с чистой копии. `-x` задачи гейта в `GAUNTLET_GRADLE_ARGS` — красный: уберите.
   Gradle старше 8.3 не называет задачу включённой сборки в записи пропуска набора: такой пропуск засчитывается только
-  задаче корневой сборки, гейт включённой сборки запускают на Gradle 8.3+ или в ней самой.
+  задаче корневой сборки, гейт включённой сборки запускают на Gradle 8.3+ или в ней самой. Корень журнала — каталог
+  запуска или каталог выше него: Gradle, запущенный в подпроекте, поднимается к `settings.gradle` дерева. Путь задачи
+  без ведущего `:` (`api:gauntletFast`) читается от корневого проекта; при запуске из подпроекта такой путь даёт
+  ложный отказ, не ложный успех: пишите путь от корня (`:api:gauntletFast`) или только имя.
 - Журнал пишет только служба набора. Скрипт сборки (файлы, которые читает `integrityCheck`) или код исходных наборов
   задачи, который называет переменную `GAUNTLET_TASK_JOURNAL` или службу `GauntletTaskJournal`, — находка T9; набор
   убирает переменную из окружения задач `Test` и `JavaExec`. Путь журнала не секрет. Остаточный риск, видимый только в
@@ -26738,7 +26741,8 @@ def read_journal(raw, code, root):
         return None, "another run's records are in it"
     if [r.get("end") for r in records] != [None] * (len(records) - 1) + [True]:
         return None, "the run did not end (a timeout, a dead daemon, a file the kit could not write)"
-    if os.path.realpath(str(records[0].get("root"))) != os.path.realpath(root):
+    top = os.path.realpath(str(records[0].get("root")))
+    if os.path.commonpath([top, os.path.realpath(root)]) != top:
         return None, f"it is the journal of {records[0].get('root')}, not of {root}"
     bad = [r for r in records if "task" in r and r.get("outcome") not in OUTCOMES]
     return (None, f"unknown outcome of {bad[0]['task']}") if bad else (records, None)
@@ -26767,7 +26771,7 @@ def not_run(task, journal, excluded=()):
     counts for the root build only."""
     names = gate_tasks(task)
     kit_skipped = {r["kitSkip"] for r in journal if "kitSkip" in r and (r.get("tree") or r.get("rootBuild"))}
-    own = task[:len(task) - len(names[0])]
+    own = ":" + task[:len(task) - len(names[0])].lstrip(":") if ":" in task else ""
     ran, guarded = ({own: set()}, {own}) if own else ({}, set())
     for r in (r for r in journal if "task" in r):
         path, outcome = r["task"], r["outcome"]
@@ -26818,7 +26822,7 @@ def verify_ran(task, journal_path):
 
 
 def classify_run(task, exit_code, log, journal_path):
-    """CI parity: distinguish 'pass', 'fail' (negative verdict of an executed gate), and 'infra_error'."""
+    """CI: 'pass', 'fail' (an executed gate said no) or 'infra_error'."""
     try:
         with open(log, "rb") as f:
             output = f.read().decode("utf-8", "replace")

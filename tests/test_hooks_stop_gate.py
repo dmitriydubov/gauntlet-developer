@@ -579,6 +579,30 @@ class VerifyRan(unittest.TestCase):
         app = [(f":app:{n}", "EXECUTED") for n in gate.gate_tasks("gauntletFast")]
         self.assertEqual(self.verify(":app:gauntletFast", app).returncode, 0)
 
+    def test_5_3_1_a_task_path_without_the_leading_colon_is_a_path_from_the_root(self):
+        # review of PR #41 (Carbon 2): api:gauntletFast is Gradle's path of :api:gauntletFast from the root project. Its
+        # project came out as "api:", which no record of the journal (":api:...") has: every gate task "not run"
+        gate = kit.stop_gate()
+        api = self.ran(gate.gate_tasks("gauntletFast"), prefix=":api:")
+        self.assertEqual(gate.not_run("api:gauntletFast", self.journal(api)), [])
+        self.assertEqual(self.verify("api:gauntletFast", api).returncode, 0)
+        # No 25 the same way: the project of the path is guarded
+        self.assertEqual(gate.not_run("api:riskProbes", self.journal([(":lib:riskProbes", "EXECUTED")])),
+                         [":api:riskProbes"])
+
+    def test_5_3_1_the_build_of_a_settings_file_above_the_run_s_directory_is_its_build(self):
+        # review of PR #41 (Carbon 1): Gradle started in api/ of a build whose one settings.gradle is above it writes the
+        # root of that build - a verdict for api/. A root beside or below the directory of the run is another build's
+        gate = kit.stop_gate()
+        api = self.ran(gate.gate_tasks("gauntletFast"), prefix=":api:")
+        above = kit.journal_text(kit.journal_records(os.path.dirname(self.root), api))
+        self.assertEqual(self.verify("gauntletFast", text=above).returncode, 0)
+        for root in (self.root + "-beside", os.path.join(self.root, "below")):
+            with self.subTest(root):
+                r = self.verify("gauntletFast", text=kit.journal_text(kit.journal_records(root, api)))
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn(f"it is the journal of {root}, not of", r.stdout)
+
     def test_5_3_1_no_28_a_skip_of_the_kit_without_the_path_in_the_tree_counts_for_the_root_build_only(self):
         # contract section 4 (No 28): before Gradle 8.3 the kit's record names the project's own path (tree false). A task
         # of the root build has that path in the tree too; one of an included build has not, and Gradle does not say
@@ -629,8 +653,9 @@ class VerifyRan(unittest.TestCase):
                                        "another run's records are in it"),
             "no end record": (kit.journal_text(whole[:-1]), "the run did not end"),
             "an end record in the middle": (kit.journal_text(whole[:3] + [whole[-1]] + whole[3:]), "the run did not end"),
-            "another build's root": (kit.journal_text([dict(whole[0], root=os.path.dirname(self.root))] + whole[1:]),
-                                     f"it is the journal of {os.path.dirname(self.root)}, not of"),
+            # review of PR #41 (Carbon 1): a root above the directory of the run is its build - beside it is not
+            "another build's root": (kit.journal_text([dict(whole[0], root=self.root + "-beside")] + whole[1:]),
+                                     f"it is the journal of {self.root}-beside, not of"),
             "a line that does not parse": (kit.journal_text(whole) + "{\n", "a line is no record"),
             "a line that is no record": (kit.journal_text(whole[:2]) + "[1]\n" + kit.journal_text(whole[2:]),
                                          "a line is no record"),

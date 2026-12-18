@@ -38,20 +38,22 @@ Python 3.9 без `tomllib`, Gradle нет, а `/tmp` и `/var` — симлин
 ## Ревью
 
 ```bash
-REVIEW_DIR=/tmp/review-522-r5-carbon ./review-container.sh agy
+REVIEW_DIR=/tmp/review-531-carbon ./review-container.sh agy
 ```
 
-Откроется agy с Gemini 4 Carbon High в этом каталоге. Вставьте промпт раунда; рабочую копию ревьюер клонирует сам внутри
+Каталог раунда берётся из промпта ревью. Скрипт работает на Mac, внутри контейнера его нет. Откроется agy с Gemini 4
+Carbon High в этом каталоге: третья строка баннера — «Gemini 4 Carbon (High)». Простой `agy` в оболочке контейнера
+открывается на модели по умолчанию; в agy 1.6.0 это Gemini 4 Neon (High). Вставьте промпт раунда; рабочую копию ревьюер клонирует сам внутри
 контейнера (`gh repo clone dmitriydubov/gauntlet-developer …`). Самоанализ — в ту же сессию:
 
 ```bash
-REVIEW_DIR=/tmp/review-522-r5-carbon ./review-container.sh agy -c
+REVIEW_DIR=/tmp/review-531-carbon ./review-container.sh agy -c
 ```
 
 Файлы ревью на Mac:
 
 ```bash
-./review-container.sh cp /tmp/review-522-r5-carbon/coverage.md .
+./review-container.sh cp /tmp/review-531-carbon/coverage.md .
 ```
 
 После раунда контейнер удаляется, тома со входами остаются (`reset` удаляет и их):
@@ -77,7 +79,7 @@ export REVIEW_CONTAINER=gauntlet-review-grok
 ```
 
 ```bash
-REVIEW_DIR=/tmp/review-522-r5-grok ./review-container.sh grok
+REVIEW_DIR=/tmp/review-531-grok ./review-container.sh grok
 ```
 
 Grok запускается с `--sandbox disabled --permission-mode bypassPermissions --no-memory`: без вопросов на команды, без
@@ -124,6 +126,10 @@ Grok: `grok 1.0.112` ставится через npm и запускается �
 Облачная среда координатора, linux/amd64, 2026-12-17: слой пакетов с `openjdk-17-jdk-headless` собирается
 (17.0.21.1 рядом с 21.0.13.1 и 25.0.5.1), Java по умолчанию — 21. Загрузка Gradle при сборке образа здесь упирается
 в TLS прокси облачной среды; на Mac образ пересобирает владелец.
+
+На Mac 2026-12-18 (arm64): образ пересобран с JDK 17 (17.0.21.1, Java по умолчанию — 21), Gradle 8.14.3 по sha256,
+agy обновился до 1.6.0, grok 1.0.112; `gh auth status` в контейнере — вход есть. С `--model gemini-4-carbon` баннер
+agy 1.6.0 показывает Gemini 4 Carbon (High).
 
 Не проверено: установка agy (прокси облачной среды не пускает к серверу выпусков agy) и вход в него, сборка на arm64,
 `--gradle` внутри контейнера (в облачной среде Maven Central — только через её прокси). Это покажет первый запуск

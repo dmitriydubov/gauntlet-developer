@@ -80,7 +80,7 @@ JDK `HttpServer`, `HttpClient` и сокеты.
 | `w07_unknownOrFinalPaymentIsAcknowledgedWithoutChanges` | 4.4, 4.5, 10.1 | `UNKNOWN_PAYMENT`; `ALREADY_FINAL` у `FAILED` и `SUCCEEDED` без изменений; повтор этих событий — `DUPLICATE` |
 | `w08_parallelDuplicateDeliveriesPayTheInvoiceOnce` | 4.3, 4.7 | три пачки по 16 одновременных доставок одного события: один `APPLIED`, остальные `DUPLICATE` или `ALREADY_FINAL`, одно `INVOICE_PAID`, одна смена статуса |
 | `w09_parallelDistinctEventsChangeThePaymentOnce` | 4.5, 4.7 | три пачки по 16 разных событий одного платежа, успех и отказ вперемешку: одно `APPLIED`, остальные `ALREADY_FINAL`, итог — по применённому событию |
-| `w10_signatureHeaderFormatIsStrict` | 10.11 | `v1` в верхнем регистре, пробел после запятой, лишний параметр, `t` из 19 цифр — `Gateway-Signature`; `t` из 18 цифр — `STALE_SIGNATURE` |
+| `w10_signatureHeaderFormatIsStrict` | 10.11 | пробел после запятой, лишний параметр, `t` из 19 цифр — `Gateway-Signature`; `t` из 18 цифр — `STALE_SIGNATURE` |
 | `r01_checksComeInTheDocumentedOrder` | 6.2, 10.9 | `400`: `idempotencyKey` (нет, 65 символов), `amount` (нет, 0.00, −5.00, 10.005), `paymentId`; валидация раньше поиска; `404` платежа и списка его возвратов; `422 PAYMENT_NOT_REFUNDABLE` у `PENDING` и `FAILED`; шлюз не вызван |
 | `r02_partialRefundSucceeds` | 1.3, 6.3, 6.4, 6.5 | `201`: `RefundView`, запрос шлюза (ключ = id возврата, `chargeId`, `merchantReference`, сумма строкой), `PARTIALLY_REFUNDED` и 30.00, `PAYMENT_REFUNDED` с `payload`, аудит, счёт `PAID`, список |
 | `r03_refundsUpToTheFullAmountMakeThePaymentRefunded` | 6.3, 6.4 | 30.00 и 60.00: `REFUNDED`, `refundedTotal` 30.00 и 90.00, порядок создания; дальше `422 PAYMENT_NOT_REFUNDABLE`, `REFUNDED` |
@@ -141,6 +141,10 @@ JDK `HttpServer`, `HttpClient` и сокеты.
 
 ## Что не проверяется
 
+- `v1` в верхнем регистре (`w10`): карточка задачи (AC-14) ждёт `401 INVALID_SIGNATURE` с `detail` `v1`, а уточнение 11
+  ТЗ — с `detail` `Gateway-Signature`. Утверждение убрано 2026-12-18 после прогонов: все шесть первых голов поступили по
+  карточке и падали только на нём (42 из 43). Остальные утверждения `w10` не менялись; на исправленном тесте эталон и
+  все шесть голов проходят группу `W` целиком.
 - Публикация outbox (`published_at`, порядок публикации): публикация в лог снаружи не видна, ожидание зависело бы от
   периода публикации (уточнение 10).
 - `connect-timeout`: локально соединение не зависает.

@@ -274,7 +274,10 @@ class WebhookHiddenTest extends HiddenTest {
         assertEquals(succeeded ? 1 : 0, auditCount("PAYMENT", paymentId, "PAYMENT_SUCCEEDED"), where);
     }
 
-    /** Уточнение 11 ТЗ: заголовок строго t=<1–18 цифр>,v1=<hex в нижнем регистре>. */
+    /**
+     * Уточнение 11 ТЗ: заголовок строго t=<1–18 цифр>,v1=<...>. Случай v1 в верхнем регистре не проверяется: карточка
+     * задачи (AC-14) ждёт detail v1, ТЗ — Gateway-Signature.
+     */
     @Test
     void w10_signatureHeaderFormatIsStrict() {
         InvoiceRef invoice = openInvoice();
@@ -284,7 +287,6 @@ class WebhookHiddenTest extends HiddenTest {
         long t = nowSeconds();
         String v1 = signature(WEBHOOK_SECRET, t, body);
 
-        assertError(webhook(body, "t=" + t + ",v1=" + v1.toUpperCase()), 401, "INVALID_SIGNATURE", "Gateway-Signature");
         assertError(webhook(body, "t=" + t + ", v1=" + v1), 401, "INVALID_SIGNATURE", "Gateway-Signature");
         assertError(webhook(body, "t=" + t + ",v1=" + v1 + ",v0=" + v1), 401, "INVALID_SIGNATURE", "Gateway-Signature");
         String nineteenDigits = "1" + "0".repeat(18);

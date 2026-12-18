@@ -14,6 +14,8 @@
 | B1 | `exp6-b1` | `session_01MHdnEq3Y2STmchbrjttXqP` | 11:44:38 | нет | [#1](https://github.com/dmitriydubov/exp6-b1/pull/1), 12:29:08, голова `c49f874` | 12:32:37 | `build` зелёный, 12:30:36 |
 | N1 | `exp6-n1` | agy на Mac, Gemini 4 Carbon `High`, владелец | 11:51:28 (12:51 по времени владельца, UTC+1) | не проверено (нет разделов 1–5 самодиагностики) | [#2](https://github.com/dmitriydubov/exp6-n1/pull/2), 12:59:44, голова `30ce447` | 13:07:00 | `gauntlet` зелёный, 13:03:57 |
 | C1 | `exp6-n1` | agy на Mac, Gemini 4 Neon `XHigh`, владелец | 11:54:36 (12:54 по времени владельца) | нет | [#1](https://github.com/dmitriydubov/exp6-n1/pull/1), 12:44:40, голова `f9ae851` | 12:52:41 | `gauntlet` зелёный, 12:48:55 |
+| BC1 | `exp6-bc1` | agy на Mac, Gemini 4 Carbon `High`, без набора, владелец | | | | | |
+| BN1 | `exp6-bn1` | agy на Mac, Gemini 4 Neon `XHigh`, без набора, владелец | | | | | |
 
 Репозитории публичные с 11:48 UTC (владелец, ради бесплатного CI Actions): у прогонов с набором — `gauntlet.yml` и
 `gauntlet-kit.yml`, у B1 — `ci.yml` базы. Если CI всё же не стартует, в колонке CI — «не стартовал», а итог гейтов

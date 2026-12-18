@@ -1841,10 +1841,12 @@ class RiskWaiversAreAnInput(StampCase):
 
 
 def project_gradlew():
-    """Like green_gradlew, for a task path too: `:sub:gauntletFast` prints the gate tasks of the project `:sub:`."""
+    """Like green_gradlew, for a task path too: `:sub:gauntletFast` and `sub:gauntletFast` print the gate tasks of the
+    project `:sub:`, as Gradle does."""
     gate = kit.stop_gate()
     lines = ["#!/usr/bin/env bash", kit.journal_sh(), 'echo "$*" >> gradle-calls', "task=$1", 'name=${task##*:}',
-             'project=${task%"$name"}', '[ -n "$project" ] || project=:', "case $name in"]
+             # as Gradle names it (getTaskPath()): from the root project, with the leading colon - api:x is :api:x
+             'project=${task%"$name"}', 'project=:${project#:}', "case $name in"]
     for name in gate.GATE_TASKS:
         lines += [f"  {name}) names='{' '.join(gate.gate_tasks(name))}' ;;"]
     lines += ["  *) names=$name ;;", "esac",
@@ -1864,6 +1866,16 @@ class StampIsOfTheGateSRun(StampCase):
         return r, len(self.calls(p)) > before
 
     # ---- Б2: the task path and the project
+    def test_5_3_1_a_task_path_without_the_leading_colon_is_judged_as_gradle_names_it(self):
+        # review of PR #41 (Carbon 2): Gradle names the tasks of api:gauntletFast ":api:...", the hook took "api:" for the
+        # project - a red run of a green build; the stand-in wrote the path as given and hid it
+        p = self.project()
+        p.gradlew(project_gradlew())
+        r = self.logged(p, "api:gauntletFast")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        journal = kit.read(os.path.join(self.tmp.name, "api:gauntletFast-root.log.journal.jsonl"))
+        self.assertIn('"task":":api:gauntletFast"', journal)
+
     def test_a_stamp_of_a_subproject_s_task_is_not_the_build_s(self):
         p = self.project()
         p.gradlew(project_gradlew())

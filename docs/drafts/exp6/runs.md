@@ -13,7 +13,7 @@
 | T2 | `exp6-t2` | `session_01MHdnEtn4iPQsQRibbc9mr7` | 11:44:36 | | | | |
 | B1 | `exp6-b1` | `session_01MHdnEq3Y2STmchbrjttXqP` | 11:44:38 | | | | |
 | C1 | `exp6-n1` | agy на Mac, Gemini 4 Carbon `High`, владелец | 11:51 (12:51 по времени владельца, UTC+1) | | | | |
-| N1 | `exp6-c1` | agy на Mac, Gemini 4 Neon `XHigh`, владелец | | | | | |
+| N1 | `exp6-c1` | agy на Mac, Gemini 4 Neon `XHigh`, владелец | 11:54 (12:54 по времени владельца) | | | | |
 
 Репозитории публичные с 11:48 UTC (владелец, ради бесплатного CI Actions): у прогонов с набором — `gauntlet.yml` и
 `gauntlet-kit.yml`, у B1 — `ci.yml` базы. Если CI всё же не стартует, в колонке CI — «не стартовал», а итог гейтов

@@ -56,6 +56,10 @@
   сборки («it is the journal of <корень>, not of api»); путь задачи без ведущего `:` (`api:gauntletFast`) давал
   проект `api:`, которого нет в записях журнала (`:api:…`), и все задачи гейта выходили невыполненными. Стало:
   корень журнала — каталог запуска или каталог выше него; путь без ведущего `:` читается от корневого проекта.
+- Причина «файла нет» (ревью PR #41, Grok, находка 1). Было: служба, которая не открыла файл журнала (каталога нет,
+  путь не кодируется в локали JVM), не оставляла файла, и причина красного вердикта называла ошибку записи последней —
+  после «Gradle ran no task» и «the root build has no kit». Стало: «the kit could not write it (no directory, a path
+  the JVM cannot encode)» — первой; ошибка записи посреди прогона, как и раньше, — «нет записи конца» (раздел 3.3).
 
 ### Размеры затронутых файлов бандла
 
@@ -63,7 +67,7 @@
 |---|---:|---:|
 | `.github/workflows/gauntlet.yml` | 56349 | 57872 |
 | `gauntlet/PROCESS.md` | 21597 | 21597 |
-| `gauntlet/README.md` | 232604 | 236344 |
+| `gauntlet/README.md` | 232604 | 236527 |
 | `gauntlet/REFERENCE.md` | 99706 | 101903 |
 | `gauntlet/adapters/antigravity/README.md` | 66710 | 66688 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 66644 | 66635 |
@@ -74,10 +78,10 @@
 | `gauntlet/adapters/antigravity/refactor.md` | 23994 | 23962 |
 | `gauntlet/gauntlet.gradle` | 26396 | 27121 |
 | `gauntlet/gradle/gherkin-env.gradle` | 18921 | 19077 |
-| `gauntlet/gradle/journal.gradle` | — | 7951 |
+| `gauntlet/gradle/journal.gradle` | — | 8054 |
 | `gauntlet/gradle/pit.gradle` | 29062 | 29212 |
 | `gauntlet/hooks/selftest.py` | 306608 | 307629 |
-| `gauntlet/hooks/stop_gate.py` | 122513 | 124970 |
+| `gauntlet/hooks/stop_gate.py` | 122513 | 124987 |
 | `gauntlet/subagents.md` | 98425 | 98517 |
 | `gauntlet/tools/TestCensus.java` | 76681 | 77280 |
 

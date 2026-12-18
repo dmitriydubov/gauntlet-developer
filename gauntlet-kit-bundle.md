@@ -71,7 +71,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (45587 байт)
 - `gauntlet/PROCESS.md` (21597 байт)
-- `gauntlet/README.md` (236344 байт)
+- `gauntlet/README.md` (236527 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
 - `gauntlet/REFERENCE.md` (101903 байт)
 - `gauntlet/RULES.md` (9102 байт)
@@ -110,7 +110,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/checks.gradle` (17145 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (19077 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
-- `gauntlet/gradle/journal.gradle` (7951 байт)
+- `gauntlet/gradle/journal.gradle` (8054 байт)
 - `gauntlet/gradle/jvm.gradle` (26270 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
@@ -125,7 +125,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (307629 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (124970 байт)
+- `gauntlet/hooks/stop_gate.py` (124987 байт)
 - `gauntlet/install.sh` (41757 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
@@ -3743,9 +3743,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `--run-logged` — рядом с логом (у Stop-хука это `build/gauntlet/` модуля), CI — в `$RUNNER_TEMP`. Уровень лога
   (`-q`, `org.gradle.logging.level=quiet` или `warn`) вердикт не меняет. Журнал — вердикт, только если в нём одна запись
   начала и одна запись конца одного запуска и корень — каталог запуска; иначе прогон красный с причиной
-  (`gauntlet: cannot judge …`): файла нет (ни одной задачи, `--dry-run`, набора нет в корневой сборке, сборка упала до
-  первой задачи), два запуска в одном файле (дочерний процесс Gradle с той же переменной), нет записи конца (таймаут,
-  упавший демон). Исход `test`, `archTest` и `jacocoTestReport` проверка не судит: их судят перепись тестов и CRAP-гейт.
+  (`gauntlet: cannot judge …`): файла нет (служба не открыла файл: каталога нет, путь не кодируется в локали JVM; ни
+  одной задачи, `--dry-run`, набора нет в корневой сборке, сборка упала до первой задачи), два запуска в одном файле
+  (дочерний процесс Gradle с той же переменной), нет записи конца (таймаут, упавший демон, ошибка записи посреди
+  прогона). Исход `test`, `archTest` и `jacocoTestReport` проверка не судит: их судят перепись тестов и CRAP-гейт.
   Компиляцию (`compileJava`, `compileTestJava`) она не требует: сборка, которая её исключает, локально судит классы
   прошлого прогона, а CI начинает с чистой копии. `-x` задачи гейта в `GAUNTLET_GRADLE_ARGS` — красный: уберите.
   Gradle старше 8.3 не называет задачу включённой сборки в записи пропуска набора: такой пропуск засчитывается только
@@ -10816,7 +10817,8 @@ abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.P
     // of the configuration would throw the configuration cache entry away. The file stays open until close(): records of
     // a build the client gave up on (a timeout of the Stop hook) stay in its own file, whatever the next run puts under
     // the same path. A write that fails ends the journal without an exception - a stale variable in the agent's
-    // environment must not fail the build; the missing end record says it to the hook.
+    // environment must not fail the build. The hook still sees it: a file that did not open is no file ("the kit could
+    // not write it"), a write that failed later leaves no end record.
     private void write(Map record) {
         if (!opened) {
             opened = true
@@ -26502,7 +26504,7 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
         finally:
             if log_dir_fd is None:
                 os.close(pre_fd)
-        # bytes, decoded with replacement: a byte that is not UTF-8 must not kill the hook
+        # a byte not in UTF-8 must not kill the hook
         proc = subprocess.run(cmd, cwd=module, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
         code, output = proc.returncode, proc.stdout.decode("utf-8", "replace")
     except subprocess.TimeoutExpired as e:
@@ -26732,9 +26734,9 @@ def read_journal(raw, code, root):
     except (ValueError, TypeError) as e:
         return None, f"a line is no record ({e})"
     if not records:
-        return None, ("Gradle stopped before its first task" if code else
-                      "Gradle ran no task (all left out: gradle.startParameter.excludedTaskNames, -x; --dry-run), "
-                      "the root build has no kit, or it could not write")
+        return None, ("Gradle stopped before its first task" if code else "the kit could not write it (no directory, a "
+                      "path the JVM cannot encode), Gradle ran no task (all left out: gradle.startParameter."
+                      "excludedTaskNames, -x; --dry-run) or the root build has no kit")
     if [r.get("journal") for r in records] != [1] + [None] * (len(records) - 1):
         return None, "it is no journal of one run, format 1 (two runs wrote it: a child Gradle, gauntletInfo)"
     if {r.get("run") for r in records} != {records[0].get("run")}:

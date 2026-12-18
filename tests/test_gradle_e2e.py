@@ -3360,7 +3360,8 @@ class GateRan(GradleCase):
                 self.assertEqual(r.code, 2, r)
                 # 5.3.1: a build that left every task out ran none - the kit's service wrote no journal: no verdict
                 self.assertIn(f"gauntlet: Gradle finished gauntletFast without running {named}" if named else
-                              "gauntlet: cannot judge gauntletFast: Gradle ran no task (all left out: "
+                              "gauntlet: cannot judge gauntletFast: the kit could not write it (no directory, a "
+                              "path the JVM cannot encode), Gradle ran no task (all left out: "
                               "gradle.startParameter.excludedTaskNames", r.out)
 
     def test_a_build_script_that_switches_a_gate_off_or_ignores_its_verdict(self):
@@ -3719,8 +3720,8 @@ class TaskJournal(GradleCase):
                                       "tasks.register('inner') { doLast { println 'inner ran' } }\n")
         for what, script, extra, why in (
                 ("--dry-run", build, {"GAUNTLET_GRADLE_ARGS": "-m"},
-                 "Gradle ran no task (all left out: gradle.startParameter.excludedTaskNames, -x; "
-                 "--dry-run), the root build has no kit, or it could not write"),
+                 "the kit could not write it (no directory, a path the JVM cannot encode), Gradle ran no task "
+                 "(all left out: gradle.startParameter.excludedTaskNames, -x; --dry-run) or the root build has no kit"),
                 ("a build script that fails", build + "throw new GradleException('the build script fails')\n", {},
                  "Gradle stopped before its first task"),
                 ("a child Gradle with the same variable", build + (
@@ -3826,7 +3827,9 @@ class TaskJournal(GradleCase):
         self.assert_build(self.gradle("integrityCheck", env={"GAUNTLET_TASK_JOURNAL": missing}), True)
         r = self.verify_ran("integrityCheck", missing)
         self.assertEqual(r.code, 1, r)
-        self.assertIn("or it could not write", r.out)
+        # review of PR #41 (Grok 1): the reason names the write first (contract 3.3)
+        self.assertIn("gauntlet: cannot judge integrityCheck: the kit could not write it (no directory, a path the JVM "
+                      "cannot encode)", r.out)
 
     def test_5_3_1_a_nested_gradle_build_is_one_run_with_its_tasks_under_its_directory(self):
         # contract 7 and answer 14.1: GradleBuild registers no service of its own (gradle.parent is set), its tasks come

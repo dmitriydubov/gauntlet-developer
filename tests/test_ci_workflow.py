@@ -451,8 +451,8 @@ class RunStep(unittest.TestCase):
         r = ws.step(RUN, GAUNTLET_BASE_REF="origin/main")
         self.assertEqual(r.code, 1, r)
         # 5.3.1: no task ran - the kit's service wrote no journal: no verdict, with the reason
-        self.assertIn("gauntlet: cannot judge gauntlet: Gradle ran no task (all left out: "
-                      "gradle.startParameter.excludedTaskNames", r.out)
+        self.assertIn("gauntlet: cannot judge gauntlet: the kit could not write it (no directory, a path the JVM "
+                      "cannot encode), Gradle ran no task (all left out: gradle.startParameter.excludedTaskNames", r.out)
         self.assertIn("::error::gauntlet in 'core': Gradle did not run every gate task", r.out)
         self.assertNotIn("in 'adapter'", r.out)
         self.assertEqual([c.split("|")[0] for c in ws.called()], ["core"] * 3 + ["adapter"] * 3)

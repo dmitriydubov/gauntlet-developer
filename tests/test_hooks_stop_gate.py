@@ -204,8 +204,8 @@ class GreenExitWithoutTheGates(HookCase):
         kit.write(p.path("left-out"), "*\n")
         # 5.3.1: no task ran, so the kit's service wrote no journal - no verdict, the reason names the cause
         self.assert_held_then_released(
-            p, "gauntlet: cannot judge gauntletFast: Gradle ran no task (all left out: "
-               "gradle.startParameter.excludedTaskNames, -x; --dry-run)")
+            p, "gauntlet: cannot judge gauntletFast: the kit could not write it (no directory, a path the JVM cannot "
+               "encode), Gradle ran no task (all left out: gradle.startParameter.excludedTaskNames, -x; --dry-run)")
 
     def test_each_gate_task_left_out_is_named(self):
         gate = kit.stop_gate()
@@ -643,9 +643,11 @@ class VerifyRan(unittest.TestCase):
         whole = self.journal(self.ran(names))
         other = kit.journal_records(self.root, self.ran(names), run="run-2")
         cases = {
-            "no file at exit code 0": (None, "Gradle ran no task (all left out: gradle.startParameter.excludedTaskNames, -x; "
-                                             "--dry-run), the root build has no kit, or it could not write"),
-            "an empty file": ("", "Gradle ran no task"),
+            # review of PR #41 (Grok 1): a file the service could not open is no file - that reason first
+            "no file at exit code 0": (None, "the kit could not write it (no directory, a path the JVM cannot encode), "
+                                             "Gradle ran no task (all left out: gradle.startParameter.excludedTaskNames, "
+                                             "-x; --dry-run) or the root build has no kit"),
+            "an empty file": ("", "the kit could not write it (no directory, a path the JVM cannot encode)"),
             "two runs, one after the other": (kit.journal_text(whole + other), "it is no journal of one run, format 1"),
             "a child Gradle inside the run": (kit.journal_text(whole[:3] + other + whole[3:]),
                                               "it is no journal of one run, format 1"),
@@ -1490,7 +1492,7 @@ class JournalOfTheRun(StampCase):
 
     def test_a_run_whose_journal_is_no_verdict_is_red_with_the_reason(self):
         # contract 5.2: the stand-in wrote no journal, two runs, no end record
-        cases = {"no journal": "Gradle ran no task", "two runs": "it is no journal of one run",
+        cases = {"no journal": "the kit could not write it", "two runs": "it is no journal of one run",
                  "no end record": "the run did not end"}
         for what, why in cases.items():
             with self.subTest(what):

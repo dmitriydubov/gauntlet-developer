@@ -23,7 +23,8 @@ JUDGE_FILES = {"tz.md": "docs/drafts/exp6/tz.md", "anchors.md": "docs/drafts/exp
 CANDIDATES = [("B1", "exp6-b1", "e0ef721", "c49f874"), ("T1", "exp6-t1", "dd50f02", "d1c4019"),
               ("T2", "exp6-t2", "dd50f02", "e7e74f4"), ("K1", "exp6-k1", "9736d55", "48298e6"),
               ("K2", "exp6-k2", "9736d55", "7f7cf8e"), ("C1", "exp6-n1", "9736d55", "f9ae851"),
-              ("N1", "exp6-n1", "9736d55", "30ce447")]
+              ("N1", "exp6-n1", "9736d55", "30ce447"), ("BC1", "exp6-bc1", "e0ef721", "31dfecc"),
+              ("BN1", "exp6-bn1", "e0ef721", "7175f83")]
 EXCLUDE = ["gauntlet", ".claude", ".agents", ".codex", ".gemini", ".grok", ".github", ".gitlab", "CLAUDE.md",
            "GEMINI.md", "AGENTS.md", "AGENTS.override.md", "QWEN.md", "TASK.md", ".mcp.json",
            "gradle/wrapper/gradle-wrapper.jar"]

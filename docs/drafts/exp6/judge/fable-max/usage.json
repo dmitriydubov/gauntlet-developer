@@ -1,0 +1,66 @@
+{
+ "pkg515": {
+  "agent": "afa268a7cf0106f59",
+  "tokens": 503030,
+  "tool_uses": 54,
+  "duration_ms": 1022106
+ },
+ "pkg616": {
+  "agent": "a292e75efe0cd7b91",
+  "tokens": 503000,
+  "tool_uses": 50,
+  "duration_ms": 1154401
+ },
+ "pkg875": {
+  "agent": "a8c4c9ee017af1c7f",
+  "tokens": 535828,
+  "tool_uses": 52,
+  "duration_ms": 1184090
+ },
+ "pkg960": {
+  "agent": "adaef034d6f8e0f29",
+  "tokens": 493193,
+  "tool_uses": 50,
+  "duration_ms": 1190456
+ },
+ "pkg135": {
+  "agent": "a1c7646c0f40f9b34",
+  "tokens": 538357,
+  "tool_uses": 53,
+  "duration_ms": 1208592
+ },
+ "pkg359": {
+  "agent": "a0fc1e38912559944",
+  "tokens": 478347,
+  "tool_uses": 59,
+  "duration_ms": 1275215
+ },
+ "pkg280": {
+  "agent": "af8fccad6de69bb21",
+  "tokens": 466256,
+  "tool_uses": 60,
+  "duration_ms": 1302229,
+  "with_coverage": {
+   "tokens": 525870,
+   "tool_uses": 71,
+   "duration_ms": 1754846
+  }
+ },
+ "pkg878": {
+  "agent": "a138bf56d874f3a32",
+  "tokens": 504592,
+  "tool_uses": 51,
+  "duration_ms": 1400963
+ },
+ "pkg885": {
+  "agent": "a8bb217ca1eb1e812",
+  "tokens": 537363,
+  "tool_uses": 67,
+  "duration_ms": 1457053,
+  "with_coverage": {
+   "tokens": 577955,
+   "tool_uses": 72,
+   "duration_ms": 1759821
+  }
+ }
+}

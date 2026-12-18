@@ -2,8 +2,10 @@
 
 python3 -I judge_coverage.py <transcript.jsonl> <package_dir> <letter>
 
-Per file of <letter>.diff: full (whole content shown: cat, diff, Read without limit), partial (grep, sed -n, head,
-tail, Read with limit, or a persisted output the judge never opened in full), none. Prints one JSON line.
+Per file of <letter>.diff: full (whole content shown: cat, diff, Read, or line ranges of the file or of its diff
+section whose union covers it), partial (grep, sed -n, head, tail, Read with limit, or a persisted output the judge
+never opened in full), none. Read ranges come from the line numbers in the result, not from offset/limit, so failed and
+truncated reads count only for what was shown. Prints one JSON line.
 """
 import glob
 import json
@@ -63,6 +65,30 @@ def file_lines(path):
             return sum(1 for _ in fh)
     except OSError:
         return 0
+
+
+def shown_lines(text):
+    """(first, last) line numbers of a Read result in cat -n form; None for an error or an empty result."""
+    numbers = [int(m.group(1)) for m in re.finditer(r"^\s*(\d+)[\t\u2192]", text, flags=re.M)]
+    return (min(numbers), max(numbers)) if numbers else None
+
+
+def merged(ranges):
+    out = []
+    for a, b in sorted(ranges):
+        if out and a <= out[-1][1] + 1:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return out
+
+
+def covers(ranges, a, b):
+    """'full' when [a, b] lies inside the union of ranges, 'partial' when it meets it, None otherwise."""
+    union = merged(ranges)
+    if any(x <= a and b <= y for x, y in union):
+        return "full"
+    return "partial" if any(not (y < a or x > b) for x, y in union) else None
 
 
 def tool_calls(transcript):
@@ -192,14 +218,25 @@ def classify(pkg, letter, transcript):
         if rel in seen and (seen[rel] != "full"):
             seen[rel] = mode if seen[rel] == "none" or mode == "full" else seen[rel]
 
+    file_ranges, diff_ranges = {}, []
+
+    def add_range(path, rng):
+        real = os.path.realpath(path)
+        if real.startswith(root + os.sep):
+            file_ranges.setdefault(real, []).append(rng)
+
     result_chars = 0
     for cid, name, inp in calls:
         text = results.get(cid, "")
         result_chars += len(text)
         if name == "Read":
-            fp = inp.get("file_path", "")
-            if os.path.realpath(fp).startswith(root):
-                mark(fp, "partial" if inp.get("limit") else "full")
+            real = os.path.realpath(inp.get("file_path", ""))
+            rng = shown_lines(text)
+            if real == diff_path:
+                if rng:
+                    diff_ranges.append(rng)
+            elif rng:
+                add_range(real, rng)
             continue
         command = expand_loops(inp.get("command", ""))
         persisted = "<persisted-output>" in text or "Output too large" in text
@@ -238,18 +275,19 @@ def classify(pkg, letter, transcript):
                     if not os.path.isfile(path):
                         continue
                     if os.path.realpath(path) == diff_path:
-                        if not content_verb or limited_later or not fully_seen:
-                            continue
-                        first, last = shown or (1, 10 ** 9)
-                        for f, (a, b) in spans.items():
-                            if b < first or a > last:
-                                continue
-                            mark(os.path.join(root, f), "full" if first <= a and b <= last else "partial")
+                        if content_verb and fully_seen and not limited_later:
+                            diff_ranges.append(shown or (1, 10 ** 9))
                         continue
                     full = content_verb and fully_seen and not limited_later
                     if full and shown:
-                        full = shown[0] <= 1 and shown[1] >= file_lines(path)
-                    mark(path, "full" if full else "partial")
+                        add_range(path, shown)
+                    mark(path, "full" if full and not shown else "partial")
+    for real, rngs in file_ranges.items():
+        mark(real, covers(rngs, 1, max(file_lines(real), 1)) or "partial")
+    for f, (a, b) in spans.items():
+        mode = covers(diff_ranges, a, b)
+        if mode:
+            mark(os.path.join(root, f), mode)
     added = sum(files.values())
     share = {m: sum(n for f, n in files.items() if seen[f] == m) for m in ("full", "partial", "none")}
     groups = {}

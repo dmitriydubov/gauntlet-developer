@@ -1,0 +1,65 @@
+{
+  "pkg616": {
+    "run": "B1",
+    "letter": "Z",
+    "base": "e0ef721",
+    "head": "c49f874",
+    "diff_bytes": 426291
+  },
+  "pkg960": {
+    "run": "T1",
+    "letter": "B",
+    "base": "dd50f02",
+    "head": "d1c4019",
+    "diff_bytes": 435762
+  },
+  "pkg135": {
+    "run": "T2",
+    "letter": "F",
+    "base": "dd50f02",
+    "head": "e7e74f4",
+    "diff_bytes": 425357
+  },
+  "pkg875": {
+    "run": "K1",
+    "letter": "X",
+    "base": "9736d55",
+    "head": "48298e6",
+    "diff_bytes": 430334
+  },
+  "pkg515": {
+    "run": "K2",
+    "letter": "Q",
+    "base": "9736d55",
+    "head": "7f7cf8e",
+    "diff_bytes": 432518
+  },
+  "pkg359": {
+    "run": "C1",
+    "letter": "Y",
+    "base": "9736d55",
+    "head": "f9ae851",
+    "diff_bytes": 372668
+  },
+  "pkg878": {
+    "run": "N1",
+    "letter": "D",
+    "base": "9736d55",
+    "head": "30ce447",
+    "diff_bytes": 317579
+  },
+  "pkg885": {
+    "run": "BC1",
+    "letter": "S",
+    "base": "e0ef721",
+    "head": "31dfecc",
+    "diff_bytes": 355311
+  },
+  "pkg280": {
+    "run": "BN1",
+    "letter": "V",
+    "base": "e0ef721",
+    "head": "7175f83",
+    "diff_bytes": 377820
+  }
+}

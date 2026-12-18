@@ -1,7 +1,7 @@
 # Замер 1 (`exp6`): прогон agy на Mac
 
-Прогоны agy на Gemini 4 Neon `XHigh` и Gemini 4 Carbon `High` (исполнителем); метки — по репозиториям: N1 — Carbon в
-`exp6-n1`, C1 — Neon в `exp6-c1`. Порядок и условия — как у `exp4b`
+Прогоны agy на Gemini 4 Neon `XHigh` и Gemini 4 Carbon `High` (исполнителем): N1 — Carbon, C1 — Neon. 2026-12-18 оба
+прогона шли в репозитории `exp6-n1` (C1 — PR #1, N1 — PR #2), `exp6-c1` не использован. Порядок и условия — как у `exp4b`
 (`docs/drafts/exp4b/run.md`); отличаются репозиторий, модель и файл карточки.
 
 ## Стенд

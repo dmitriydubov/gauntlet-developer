@@ -444,7 +444,19 @@ class GradleCase(unittest.TestCase):
         # cache likewise (org.gradle.configuration-cache=true): it refuses the afterTask listener of REPORT_JVM.
         cache = [] if "--build-cache" in args else ["--no-build-cache"]
         cache += [] if "--configuration-cache" in args else ["--no-configuration-cache"]
+        # 5.3.1: every run writes the journal of task outcomes, the one file of the scenario (removed before the run):
+        # a value of the variable that does not change from run to run leaves the kit's caches as they are
+        self.journal_path = os.path.join(self.tmp, "journal.jsonl")
+        if os.path.exists(self.journal_path):
+            os.remove(self.journal_path)
+        environment.setdefault("GAUNTLET_TASK_JOURNAL", self.journal_path)
         return kit.run(["gradle", *args, *cache, "--console=plain"], cwd=self.lab, env=environment)
+
+    def journal(self):
+        """The records of the journal of the last run (gradle()), which must be a verdict of the lab's build."""
+        records, why, _ = kit.stop_gate().journal_of(self.journal_path, 0, self.lab)
+        self.assertIsNone(why, why)
+        return records
 
     def assert_build(self, result, ok):
         self.assertIn("BUILD SUCCESSFUL" if ok else "BUILD FAILED", result.out, result.out[-4000:])
@@ -463,8 +475,8 @@ class WholeGauntlet(GradleCase):
                      "Gherkin mutation: 9 mutant(s) - 9 killed, 0 survived, 0 error(s); 6 control(s) - 6 passed",
                      "Gherkin mutation: OK"):
             self.assertIn(line, r.out)
-        # what the Stop hook and CI demand of a green run: Gradle's own "> Task" line for every gate task
-        self.assertEqual(kit.stop_gate().not_run("gauntlet", r.out), [])
+        # what the Stop hook and CI demand of a green run: a record of the kit's journal for every gate task run
+        self.assertEqual(kit.stop_gate().not_run("gauntlet", self.journal()), [])
 
     def test_hollow_step_definition_leaves_survivors(self):
         self.project(steps_assert="assertEquals(true, total > 0)")
@@ -560,7 +572,7 @@ class InstallOnAProject(GradleCase):
         self.commit("install the gauntlet 5.0")
         r = self.gradle("gauntletFast", "-Pgauntlet.scope=all")
         self.assert_build(r, True)
-        self.assertEqual(kit.stop_gate().not_run("gauntletFast", r.out), [])
+        self.assertEqual(kit.stop_gate().not_run("gauntletFast", self.journal()), [])
 
     def test_5_2_1_gauntlet_info_prints_risk_baseline_entry_count(self):
         # 5.2.1, contract section 7: gauntletInfo prints the risk-baseline.txt path and active entry count.
@@ -1125,7 +1137,7 @@ class GherkinScope(GradleCase):
         self.assert_build(r2, True)
         self.assertIn("gauntlet: :gherkinMutantsRun skipped by the kit - inputs unchanged since green gherkinMutation", r2.out)
         self.assertIn("Gherkin mutation: OK", r2.out)
-        self.assertEqual(kit.stop_gate().not_run("gauntlet", r2.out), [])
+        self.assertEqual(kit.stop_gate().not_run("gauntlet", self.journal()), [])
         # 2b. In CI the verified cache is never reused: the same unchanged inputs run every mutant again
         ci = self.gradle("gherkinMutation", env={"GITHUB_ACTIONS": "true"})
         self.assert_build(ci, True)
@@ -1205,7 +1217,7 @@ tasks.withType(Test).configureEach {
         self.assertTrue(os.path.isfile(os.path.join(self.lab, "build/gherkin-mutation/results/TEST-gherkin-shard-s2.xml")))
         self.assertTrue(os.path.isfile(os.path.join(self.lab, "build/gherkin-mutation/messages/s1-jvm-1.ndjson")))
         self.assertTrue(os.path.isfile(os.path.join(self.lab, "build/gherkin-mutation/messages/s2-jvm-1.ndjson")))
-        self.assertEqual(kit.stop_gate().not_run("gauntlet", r2.out), [])
+        self.assertEqual(kit.stop_gate().not_run("gauntlet", self.journal()), [])
 
         # 3. Immediate repeat run with shards=2 skips gherkinMutantsRun cleanly via verified.sha256
         r3 = self.gradle("gauntlet", "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=2", "--continue")
@@ -3041,6 +3053,28 @@ class HardenerStop(GradleCase):
                           "    static int boundaryAmount() {\n        return %d;\n    }\n\n"
                           "    @Test\n    void helperSelfCheck() {\n        assertEquals(%d, boundaryAmount());\n    }\n}\n")
 
+    def test_5_3_1_a_new_journal_on_every_run_keeps_the_pit_history(self):
+        # contract 3.4 (critic 19, a blocker): the variable is new on every run of the gate and its prefix GAUNTLET_ put
+        # it into the fingerprint of PIT's history - every local mutationGate ran without its history
+        self.start_session()
+        self.file(DOMAIN + "Prices.java", self.PRICES)
+        self.file(DOMAIN + "Discounts.java", self.DISCOUNTS)
+        self.file(DOMAIN_TEST + "PricesTest.java", self.LEAF_PRICES_TEST % 10)
+        self.file(DOMAIN_TEST + "DiscountsTest.java", self.DISCOUNTS_TEST)
+        self.commit("prices and discounts")
+        r1 = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true",
+                         env={"GAUNTLET_TASK_JOURNAL": os.path.join(self.tmp, "run-1.jsonl")})
+        self.assert_build(r1, True)
+        hist_dir = os.path.join(self.lab, "build/gauntlet/pit-history")
+        first = sorted(os.listdir(hist_dir))
+        self.assertEqual(len(first), 1, first)
+        self.file(DOMAIN_TEST + "PricesTest.java", self.LEAF_PRICES_TEST % 20)
+        r2 = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true", "--info",
+                         env={"GAUNTLET_TASK_JOURNAL": os.path.join(self.tmp, "run-2.jsonl")})
+        self.assert_build(r2, True)
+        self.assertEqual(sorted(os.listdir(hist_dir)), first)
+        self.assertIn("Incremental analysis reduced number of mutations by", r2.out)
+
     def test_leaf_test_change_reuses_pit_history_for_unchanged_class_and_disables_in_ci_or_flag(self):
         self.start_session()
         self.file(DOMAIN + "Prices.java", self.PRICES)
@@ -3310,13 +3344,12 @@ class GateRan(GradleCase):
         self.assertIn("gauntlet: :lib:riskAcceptanceTest skipped by the kit - no feature file", r.out)
         gate = kit.stop_gate()
         others = [n for n in gate.gate_tasks("riskAcceptanceTest") if n != "riskAcceptanceTest"]
-        self.assertEqual(gate.not_run("riskAcceptanceTest", r.out, excluded=others), [])
+        self.assertEqual(gate.not_run("riskAcceptanceTest", self.journal(), excluded=others), [])
 
     def test_a_build_script_that_leaves_gate_tasks_out_of_the_build(self):
         self.start_session()
         build = kit.read(os.path.join(self.lab, "build.gradle"))
-        for left_out, named in ((["gauntletFast", "gauntlet"], "gauntletFast, gauntletScope, integrityCheck"),
-                                (["integrityCheck"], "integrityCheck - no")):
+        for left_out, named in ((["gauntletFast", "gauntlet"], None), (["integrityCheck"], "integrityCheck - the journal")):
             with self.subTest(left_out):
                 names = ", ".join(f"'{n}'" for n in left_out)
                 self.file("build.gradle", build + f"gradle.startParameter.excludedTaskNames.addAll([{names}])\n")
@@ -3325,7 +3358,11 @@ class GateRan(GradleCase):
                 self.assertNotIn("> Task :integrityCheck", r.out)
                 r = self.stops()
                 self.assertEqual(r.code, 2, r)
-                self.assertIn(f"gauntlet: Gradle finished gauntletFast without running {named}", r.out)
+                # 5.3.1: a build that left every task out ran none - the kit's service wrote no journal: no verdict
+                self.assertIn(f"gauntlet: Gradle finished gauntletFast without running {named}" if named else
+                              "gauntlet: cannot judge gauntletFast: the kit could not write it (no directory, a "
+                              "path the JVM cannot encode), Gradle ran no task (all left out: "
+                              "gradle.startParameter.excludedTaskNames", r.out)
 
     def test_a_build_script_that_switches_a_gate_off_or_ignores_its_verdict(self):
         # review of 4.4: a SKIPPED gate counted as run - and a skipped integrityCheck cannot name the line that skipped
@@ -3335,13 +3372,13 @@ class GateRan(GradleCase):
         build = kit.read(os.path.join(self.lab, "build.gradle"))
         for what, before, after, finding, named in (
                 ("integrityCheck disabled after the kit", "", "tasks.named('integrityCheck') { enabled = false }\n", True,
-                 "without running integrityCheck - no"),
+                 "without running integrityCheck - the journal"),
                 ("integrityCheck skipped by an onlyIf of the project's", "",
-                 "tasks.named('integrityCheck') { onlyIf { false } }\n", True, "without running integrityCheck - no"),
+                 "tasks.named('integrityCheck') { onlyIf { false } }\n", True, "without running integrityCheck - the journal"),
                 # 5.2.2 (contract 14.3): B1 reads Groovy's `enabled false` now - the form it does not read is another
                 ("crapGate switched off in a form B1 does not read",
                  "tasks.configureEach { if (name == 'crapGate') { enabled = !true } }\n", "", False,
-                 "without running crapGate - no"),
+                 "without running crapGate - the journal"),
                 ("every Exec gate ignores its exit value", "tasks.withType(Exec).configureEach { ignoreExitValue = true }\n",
                  "", True, "ended with exit value 1, and the build ignores exit values")):
             with self.subTest(what):
@@ -3374,8 +3411,8 @@ class GateRan(GradleCase):
         self.assert_build(r, True)
         graph = planned(r.out)
         self.assertNotIn("riskTest", graph)
-        log = "".join(f"> Task :{n}\n" for n in sorted(graph)) + "BUILD SUCCESSFUL in 1s\n"
-        self.assertEqual(gate.not_run("gauntletFast", log, excluded=gate.SPEC_DEPENDENT_TASKS), [])
+        journal = kit.journal_records(self.lab, [(f":{n}", "EXECUTED") for n in sorted(graph)])
+        self.assertEqual(gate.not_run("gauntletFast", journal, excluded=gate.SPEC_DEPENDENT_TASKS), [])
         # contract 14.8 (Astra 12 on PR #39): with every task of the spec left out explicitly the stand-in matched the
         # graph without ONLY_THROUGH too; -x riskCensus alone, and the spec's tasks without an explicit -x riskTest,
         # leave riskCoverage, riskTest and riskAcceptanceTest to what Gradle drops with them
@@ -3431,6 +3468,466 @@ class GateRan(GradleCase):
         r_ver = kit.run([kit.sys.executable, "-B", os.path.join(self.lab, "gauntlet/hooks/stop_gate.py"),
                          "--verify-green", "gauntletFast"], cwd=self.lab, env=kit.java_env())
         self.assertEqual(r_ver.code, 0, r_ver)
+
+
+CONSOLE_TASK = re.compile(r"^> Task (\S+)(?: ([A-Z][A-Z-]*))?[ \t]*$", re.M)
+JOURNAL_TASKS = """tasks.register('ok') { doLast { println 'ok ran' } }
+tasks.register('off') { enabled = false; doLast { println 'never' } }
+tasks.register('waits') { onlyIf('waits for a stand') { false }; doLast { println 'never' } }
+tasks.register('boom') { doLast { throw new GradleException('boom') } }
+tasks.register('nothing', Copy) { from 'no-such-dir'; into layout.buildDirectory.dir('nothing') }"""
+
+
+def gradle_version(_known=[]):
+    """The version of the `gradle` of PATH, as the journal's start record names it."""
+    if not _known:
+        _known.append(re.search(r"(?m)^Gradle (\S+)$", kit.run(["gradle", "--version"]).out).group(1))
+    return _known[0]
+
+
+class TaskJournal(GradleCase):
+    """5.3.1 (contract section 3): the kit's build service in the root of the build tree writes the outcome of every task
+    of the tree into the file the run of the gate names (GAUNTLET_TASK_JOURNAL) - a start record, a record per task, an
+    end record, all with the id of the run. The Stop hook and CI judged the console instead: -q hid every "> Task"
+    line, and a path of an included build or a project name with a space hung on regular expressions."""
+
+    def journal_run(self, *args, name="journal.jsonl", env=None, cwd=None):
+        path = os.path.join(self.tmp, name)
+        environment = kit.java_env()
+        for key in ("CI", "GITHUB_ACTIONS"):
+            environment.pop(key, None)
+        environment.update(env or {}, GAUNTLET_TASK_JOURNAL=path)
+        cache = [] if "--build-cache" in args else ["--no-build-cache"]
+        cache += [] if "--configuration-cache" in args else ["--no-configuration-cache"]
+        r = kit.run(["gradle", *args, *cache, "--console=plain"], cwd=cwd or self.lab, env=environment)
+        return r, path
+
+    def records(self, path):
+        with open(path, encoding="utf-8") as f:
+            return [json.loads(line) for line in f]
+
+    def assert_one_run(self, records, root):
+        """One start record first and one end record last, every record of one run; the task records."""
+        start, end = records[0], records[-1]
+        self.assertEqual((start["journal"], start["gradle"], start["root"]),
+                         (1, gradle_version(), os.path.realpath(root)))
+        self.assertTrue(isinstance(start["run"], str) and start["run"])
+        self.assertEqual({r["run"] for r in records}, {start["run"]})
+        self.assertEqual([r for r in records if "journal" in r], [start])
+        self.assertEqual([r for r in records if "end" in r], [end])
+        tasks = [r for r in records if "task" in r]
+        self.assertEqual(end, {"run": start["run"], "end": True, "tasks": len(tasks)})
+        return tasks
+
+    def test_5_3_1_every_task_gradle_names_is_in_the_journal_with_its_outcome(self):
+        self.project(build_extra=JOURNAL_TASKS)
+        for what, args, failed in (("first run", ("gauntletFast", "ok", "off", "waits", "nothing", "boom", "--continue"),
+                                    True),
+                                   ("again, up to date", ("compileJava", "ok"), False),
+                                   ("the build cache", ("compileJava", "--build-cache"), False)):
+            with self.subTest(what):
+                if what == "the build cache":
+                    self.file("settings.gradle", "rootProject.name = 'lab'\n"
+                              f"buildCache {{ local {{ directory = file('{self.tmp}/cache') }} }}\n")
+                    shutil.rmtree(os.path.join(self.lab, "build"))
+                    self.assert_build(self.journal_run(*args, name="seed.jsonl")[0], True)
+                    shutil.rmtree(os.path.join(self.lab, "build"))
+                r, path = self.journal_run(*args, name=f"{len(what)}.jsonl")
+                self.assert_build(r, not failed)
+                tasks = self.assert_one_run(self.records(path), self.lab)
+                console = [(p, o or "EXECUTED") for p, o in CONSOLE_TASK.findall(r.out)]
+                self.assertEqual(sorted((t["task"], t["outcome"]) for t in tasks), sorted(console))
+                for t in tasks:
+                    self.assertEqual(set(t) - {"skip"}, {"run", "task", "outcome"}, t)
+                    if t["outcome"] in ("SKIPPED", "NO-SOURCE"):
+                        self.assertEqual(t["skip"], t["outcome"], t)
+                    else:
+                        self.assertNotIn("skip", t)
+                # the journals the unit tests are built from (tests/fixtures/journal) have the records of this service
+                shape = lambda r: (kit.journal_kind(r), sorted((k, type(v).__name__) for k, v in r.items()))
+                fixtures = [shape(r) for r in kit.journal_templates().values()]
+                for record in self.records(path):
+                    self.assertIn(shape(record), fixtures, record)
+                outcomes = {t["task"]: t["outcome"] for t in tasks}
+                expected = {"first run": {":ok": "EXECUTED", ":off": "SKIPPED", ":waits": "SKIPPED",
+                                          ":nothing": "NO-SOURCE", ":boom": "FAILED"},
+                            "again, up to date": {":compileJava": "UP-TO-DATE", ":ok": "EXECUTED"},
+                            "the build cache": {":compileJava": "FROM-CACHE"}}[what]
+                self.assertEqual({k: outcomes.get(k) for k in expected}, expected)
+
+    def test_5_3_1_a_quiet_log_level_hides_the_console_not_the_journal(self):
+        self.project(example=False)
+        for what, args in (("-q", ("-q", "integrityCheck", "gauntletScope")),
+                           ("org.gradle.logging.level=quiet", ("integrityCheck", "gauntletScope"))):
+            with self.subTest(what):
+                if what.startswith("org."):
+                    self.file("gradle.properties", "org.gradle.logging.level=quiet\n")
+                r, path = self.journal_run(*args, name=f"{len(what)}.jsonl")
+                self.assertEqual(r.code, 0, r)
+                self.assertNotIn("> Task", r.out)
+                self.assertNotIn("BUILD SUCCESSFUL", r.out)
+                tasks = self.assert_one_run(self.records(path), self.lab)
+                self.assertEqual({t["task"]: t["outcome"] for t in tasks if t["task"] in (":integrityCheck",
+                                                                                          ":gauntletScope")},
+                                 {":integrityCheck": "EXECUTED", ":gauntletScope": "EXECUTED"})
+
+    def test_5_3_1_one_journal_for_the_tree_with_the_kit_in_the_root_and_an_included_build(self):
+        # contract 3.1 (critic 1, 3): a service in each build of the tree got the events of the whole tree - every task
+        # twice, two start and two end records; the kit registers it in the root build only
+        self.included_lib()
+        r, path = self.journal_run(":lib:integrityCheck", "integrityCheck")
+        self.assert_build(r, True)
+        tasks = self.assert_one_run(self.records(path), self.lab)
+        paths = [t["task"] for t in tasks]
+        self.assertEqual(len(paths), len(set(paths)), paths)
+        self.assertIn(":lib:integrityCheck", paths)
+        self.assertIn(":integrityCheck", paths)
+        # the root without the kit, the kit in the included build only: no journal (contract 3.1)
+        self.file("build.gradle", "tasks.register('gate') { dependsOn gradle.includedBuild('lib').task(':integrityCheck') }\n")
+        r, path = self.journal_run("gate", name="no-kit-root.jsonl")
+        self.assert_build(r, True)
+        self.assertIn("> Task :lib:integrityCheck", r.out)
+        self.assertFalse(os.path.exists(path))
+
+    def test_5_3_1_the_configuration_cache_and_the_daemon_leave_the_journal_whole(self):
+        # contract section 6 (critic 5): the gate's tasks discard the cache entry on every run; the journal is whole
+        self.project(example=False)
+        for n in (1, 2):
+            with self.subTest(run=n):
+                r, path = self.journal_run("integrityCheck", "--configuration-cache", name=f"cc{n}.jsonl")
+                self.assert_build(r, True)
+                self.assertIn("Configuration cache entry discarded", r.out)
+                tasks = self.assert_one_run(self.records(path), self.lab)
+                self.assertIn({"run": tasks[0]["run"], "task": ":integrityCheck", "outcome": "EXECUTED"}, tasks)
+
+    def test_5_3_1_a_service_of_the_build_under_the_journal_s_name_is_refused(self):
+        # contract 3.1 (critic 8): registerIfAbsent does not compare types - the kit would get the build's own service
+        self.project(example=False, build_extra=(
+            "abstract class OwnService implements BuildService<org.gradle.api.services.BuildServiceParameters.None> {}\n"
+            "gradle.sharedServices.registerIfAbsent('Gauntlet' + 'TaskJournal', OwnService) {}"))
+        r, path = self.journal_run("integrityCheck")
+        self.assert_build(r, False)
+        self.assertIn("gauntlet: a build service named GauntletTaskJournal is registered by the build", r.out)
+        self.assertFalse(os.path.exists(path))
+
+    def included_lib(self):
+        """The lab with the kit in the root and in includeBuild('lib'), no feature file in either."""
+        self.project(example=False)
+        lib = os.path.join(self.lab, "lib")
+        shutil.copytree(os.path.join(self.lab, "gauntlet"), os.path.join(lib, "gauntlet"))
+        self.file("lib/settings.gradle", "rootProject.name = 'lib'\n")
+        self.file("lib/build.gradle", BUILD.format(junit=JUNIT, extra=""))
+        self.file("lib/" + DOMAIN + "Orders.java", ORDERS)
+        self.file("settings.gradle", "rootProject.name = 'lab'\nincludeBuild('lib')\n")
+        self.commit("an included build with the kit")
+
+    def gradle_821(self):
+        """Gradle 8.2.1 on a JDK 17 for this lab: a wrapper the gradle of PATH writes (No 28 - Project.buildTreePath came
+        with 8.3). The PIT plugin 1.19.0 asks for Gradle 8.4: its check is off in these runs only."""
+        homes = jdk_homes()
+        self.assertIn(17, homes, "Gradle 8.2.1 runs on a JDK 17 (No 28 of contract 5.3.1): install one")
+        empty = os.path.join(self.tmp, "wrapper")
+        kit.write(os.path.join(empty, "settings.gradle"), "rootProject.name = 'wrapper'\n")
+        r = kit.run(["gradle", "wrapper", "--gradle-version", "8.2.1", "--distribution-type", "bin",
+                     "--no-configuration-cache"], cwd=empty, env=kit.java_env())
+        self.assertEqual(r.code, 0, r)
+        shutil.copy(os.path.join(empty, "gradlew"), os.path.join(self.lab, "gradlew"))
+        shutil.copytree(os.path.join(empty, "gradle"), os.path.join(self.lab, "gradle"), dirs_exist_ok=True)
+        env = kit.java_env()
+        for key in ("CI", "GITHUB_ACTIONS"):
+            env.pop(key, None)
+        env.update(JAVA_HOME=homes[17], PATH=os.path.join(homes[17], "bin") + os.pathsep + env.get("PATH", ""))
+
+        def run(*args, journal=None):
+            extra = {"GAUNTLET_TASK_JOURNAL": journal} if journal else {}
+            return kit.run(["./gradlew", *args, "-Pgpp.disableGradleVersionEnforcement", "--no-build-cache",
+                            "--no-configuration-cache", "--console=plain"], cwd=self.lab, env=dict(env, **extra))
+        return run
+
+    def test_5_3_1_the_kit_s_skip_is_a_record_with_the_task_s_path_in_the_tree(self):
+        # contract section 4: skippedByTheKit prints its line and writes the record kitSkip; the included build finds the
+        # root's service when the task runs (it is configured before the root, critic 4)
+        self.included_lib()
+        r, path = self.journal_run(":lib:riskAcceptanceTest", "riskAcceptanceTest")
+        self.assert_build(r, True)
+        self.assertIn("gauntlet: :lib:riskAcceptanceTest skipped by the kit - no feature file", r.out)
+        records = self.records(path)
+        tasks = self.assert_one_run(records, self.lab)
+        skips = [{k: v for k, v in s.items() if k != "run"} for s in records if "kitSkip" in s]
+        self.assertEqual(sorted(skips, key=lambda s: s["kitSkip"]), [
+            {"kitSkip": ":lib:riskAcceptanceTest", "tree": True, "rootBuild": False, "reason": "no feature file"},
+            {"kitSkip": ":riskAcceptanceTest", "tree": True, "rootBuild": True, "reason": "no feature file"}])
+        self.assertIn({"run": records[0]["run"], "task": ":lib:riskAcceptanceTest", "outcome": "SKIPPED",
+                       "skip": "SKIPPED"}, tasks)
+
+    def test_5_3_1_on_gradle_8_2_1_the_kit_s_skip_says_it_is_no_path_in_the_tree(self):
+        # No 28 (contract section 4): before Gradle 8.3 a project has no path in the tree of builds - the record carries
+        # the project's own path, tree false; the task's own record has the path in the tree on 8.2.1 too
+        self.included_lib()
+        gradle = self.gradle_821()
+        path = os.path.join(self.tmp, "journal-821.jsonl")
+        r = gradle(":lib:riskAcceptanceTest", "riskAcceptanceTest", journal=path)
+        self.assertIn("BUILD SUCCESSFUL", r.out, r.out[-4000:])
+        records = self.records(path)
+        self.assertEqual(records[0]["gradle"], "8.2.1")
+        skips = [{k: v for k, v in s.items() if k != "run"} for s in records if "kitSkip" in s]
+        self.assertEqual(sorted(skips, key=lambda s: s["rootBuild"]), [
+            {"kitSkip": ":riskAcceptanceTest", "tree": False, "rootBuild": False, "reason": "no feature file"},
+            {"kitSkip": ":riskAcceptanceTest", "tree": False, "rootBuild": True, "reason": "no feature file"}])
+        self.assertIn(":lib:riskAcceptanceTest", [t.get("task") for t in records])
+
+    hook = HardenerStop.hook
+    start_session = GateRan.start_session
+    stops = GateRan.stops
+
+    def stop_gate(self, *args, env=None):
+        """stop_gate.py of the lab, as a command of the session runs it."""
+        environment = kit.java_env()
+        environment.update(env or {})
+        return kit.run([sys.executable, "-B", os.path.join(self.lab, "gauntlet", "hooks", "stop_gate.py"), *args],
+                       cwd=self.lab, env=environment)
+
+    def verify_ran(self, task, journal, cwd=None):
+        return kit.run([sys.executable, "-B", os.path.join(self.lab, "gauntlet", "hooks", "stop_gate.py"), "--verify-ran",
+                        task, "--journal", journal], cwd=cwd or self.lab, env=kit.java_env())
+
+    def test_5_3_1_the_quiet_log_level_is_no_red_gate(self):
+        # contract 7, a gap of 5.3.0: -q or org.gradle.logging.level=quiet hid every "> Task" line and BUILD SUCCESSFUL -
+        # the Stop hook held the agent on a green build, --run-logged wrote no stamp
+        self.start_session()
+        self.file("gradle.properties", "org.gradle.logging.level=quiet\n")
+        r = self.stops()
+        self.assertEqual(r.code, 0, r)
+        self.assertNotIn("> Task", kit.read(os.path.join(self.lab, "build/gauntlet/gauntletFast-hook.log")))
+        for what, extra in (("org.gradle.logging.level=quiet", {}), ("-q", {"GAUNTLET_GRADLE_ARGS": "-q"})):
+            with self.subTest(what):
+                if extra:
+                    os.remove(os.path.join(self.lab, "gradle.properties"))
+                log = os.path.join(self.tmp, f"quiet-{len(what)}.log")
+                r = self.stop_gate("--run-logged", "gauntletFast", "--log", log, env=extra)
+                self.assertEqual(r.code, 0, r)
+                self.assertTrue(os.path.exists(log + ".stamp.json"))
+                self.assertNotIn("> Task", kit.read(log))
+                r = self.stop_gate("--verify-green", "gauntletFast", "--log", log, env=extra)
+                self.assertEqual(r.code, 0, r)
+
+    def test_5_3_1_a_journal_that_is_no_verdict_holds_the_agent_with_its_reason(self):
+        # contract 5.2: no verdict of tasks on a journal that is not this run's whole journal
+        self.start_session()
+        build = kit.read(os.path.join(self.lab, "build.gradle"))
+        self.file("sub/settings.gradle", "rootProject.name = 'sub'\n")
+        self.file("sub/build.gradle", "apply from: '../gauntlet/gradle/journal.gradle'\n"
+                                      "tasks.register('inner') { doLast { println 'inner ran' } }\n")
+        for what, script, extra, why in (
+                ("--dry-run", build, {"GAUNTLET_GRADLE_ARGS": "-m"},
+                 "the kit could not write it (no directory, a path the JVM cannot encode), Gradle ran no task "
+                 "(all left out: gradle.startParameter.excludedTaskNames, -x; --dry-run) or the root build has no kit"),
+                ("a build script that fails", build + "throw new GradleException('the build script fails')\n", {},
+                 "Gradle stopped before its first task"),
+                ("a child Gradle with the same variable", build + (
+                    "tasks.register('child', Exec) { commandLine 'gradle', '-q', '-p', 'sub', 'inner', "
+                    "'--no-configuration-cache' }\ntasks.named('gauntletScope') { dependsOn 'child' }\n"), {},
+                 "it is no journal of one run, format 1 (two runs wrote it")):
+            with self.subTest(what):
+                self.file("build.gradle", script)
+                self.file("src/main/resources/service.properties", f"case={what}\n")
+                env = dict(kit.java_env(), CLAUDE_PROJECT_DIR=self.lab, GAUNTLET_MODE="refactor", **extra)
+                for name in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK"):
+                    env.pop(name, None)
+                event = {"session_id": "s1", "hook_event_name": "Stop", "stop_hook_active": False, "cwd": self.lab}
+                r = kit.run([sys.executable, "-B", os.path.join(self.lab, "gauntlet/hooks/stop_gate.py"), "--task",
+                             "gauntletFast", "--max-attempts", "9", "--timeout", "600"], cwd=self.lab, env=env,
+                            input=json.dumps(event))
+                self.assertEqual(r.code, 2, r)
+                self.assertIn(f"gauntlet: cannot judge gauntletFast: {why}", r.out)
+
+    def test_5_3_1_no_28_gradle_8_2_1_names_no_task_of_an_included_build(self):
+        # No 28 (contract section 4, 7): on Gradle 8.2.1 the kit's skip in an included build named the project's own
+        # path, and 5.3.0 counted it for the root's task of the same name
+        self.included_lib()
+        gradle = self.gradle_821()
+        path = os.path.join(self.tmp, "journal-821.jsonl")
+        self.assertIn("BUILD SUCCESSFUL", gradle(":lib:riskAcceptanceTest", "riskAcceptanceTest", journal=path).out)
+        r = self.verify_ran("riskAcceptanceTest", path)
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("without running :lib:riskAcceptanceTest - the journal", r.out)
+        self.assertIn("Gradle before 8.3 does not name the task of an included build the kit skipped "
+                      "(:riskAcceptanceTest)", r.out)
+        # the root switched its own riskAcceptanceTest off, the included build's was skipped by the kit: both, and why
+        self.file("build.gradle", kit.read(os.path.join(self.lab, "build.gradle"))
+                  + "tasks.named('riskAcceptanceTest') { enabled = false }\n")
+        os.remove(path)
+        self.assertIn("BUILD SUCCESSFUL", gradle(":lib:riskAcceptanceTest", "riskAcceptanceTest", journal=path).out)
+        r = self.verify_ran("riskAcceptanceTest", path)
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("without running :riskAcceptanceTest, :lib:riskAcceptanceTest - the journal", r.out)
+        # on Gradle 8.3+ the kit names the task of the included build: its skip counts for it
+        os.remove(path)
+        self.file("build.gradle", kit.read(os.path.join(self.lab, "build.gradle")).replace(
+            "tasks.named('riskAcceptanceTest') { enabled = false }\n", ""))
+        r, path = self.journal_run(":lib:riskAcceptanceTest", "riskAcceptanceTest", name="journal-8143.jsonl")
+        self.assert_build(r, True)
+        self.assertEqual(self.verify_ran("riskAcceptanceTest", path).code, 0)
+
+    def test_5_3_1_one_settings_file_for_the_tree_and_a_task_path_without_the_colon(self):
+        # review of PR #41, Carbon 1: Gradle started in api/ of a build whose one settings.gradle is in the root writes
+        # the root's path - a verdict for api/; Carbon 2: api:integrityCheck is a path from the root project
+        self.project(example=False)
+        self.file("settings.gradle", "rootProject.name = 'lab'\ninclude 'api'\n")
+        self.file("api/build.gradle", BUILD.format(junit=JUNIT, extra="").replace(
+            "apply from: 'gauntlet/gauntlet.gradle'", "apply from: '../gauntlet/gauntlet.gradle'"))
+        self.file("api/" + DOMAIN + "Orders.java", ORDERS)
+        self.commit("one settings file, a subproject with the kit")
+        api = os.path.join(self.lab, "api")
+        r, path = self.journal_run("integrityCheck", cwd=api)
+        self.assert_build(r, True)
+        self.assertEqual(self.records(path)[0]["root"], os.path.realpath(self.lab))
+        self.assertIn(":api:integrityCheck", {t.get("task") for t in self.records(path)})
+        self.assertEqual(self.verify_ran("integrityCheck", path, cwd=api).code, 0)
+        r, path = self.journal_run("api:integrityCheck", name="root.jsonl")
+        self.assert_build(r, True)
+        r = self.verify_ran("api:integrityCheck", path)
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(self.verify_ran(":api:integrityCheck", path).code, 0)
+
+    def test_5_3_1_no_25_a_task_path_guards_its_project(self):
+        # No 25: the run of a task of the kit in the included build stood for the root's task of the same name
+        self.included_lib()
+        r, path = self.journal_run(":lib:integrityCheck")
+        self.assert_build(r, True)
+        r = self.verify_ran(":integrityCheck", path)
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("without running :integrityCheck - the journal", r.out)
+        self.assertEqual(self.verify_ran(":lib:integrityCheck", path).code, 0)
+
+    def test_5_3_1_gauntlet_info_with_the_gate_s_variable_is_a_second_run(self):
+        # contract 3.2 (critic 9, 12): CI ran gauntletInfo and the gate in one subshell - with the variable there, both
+        # write into one file: two runs, no verdict
+        self.project(example=False)
+        path = os.path.join(self.tmp, "ci.jsonl")
+        for task in ("gauntletInfo", "integrityCheck"):
+            self.assert_build(self.gradle(task, env={"GAUNTLET_TASK_JOURNAL": path}), True)
+        r = self.verify_ran("integrityCheck", path)
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("cannot judge integrityCheck: it is no journal of one run", r.out)
+
+    def test_5_3_1_the_build_behind_a_link_and_a_journal_the_kit_could_not_write(self):
+        # contract 5.2 (critic 17): Gradle writes the real path of the root, the run may start in a link to it; a path
+        # the service cannot write leaves no journal and a green build - no verdict
+        self.project(example=False)
+        link = os.path.join(self.tmp, "link")
+        os.symlink(self.lab, link)
+        path = os.path.join(self.tmp, "linked.jsonl")
+        env = dict(kit.java_env(), GAUNTLET_TASK_JOURNAL=path)
+        r = kit.run(["gradle", "integrityCheck", "--no-configuration-cache", "--console=plain"], cwd=link, env=env)
+        self.assert_build(r, True)
+        self.assertEqual(self.records(path)[0]["root"], os.path.realpath(self.lab))
+        self.assertEqual(self.verify_ran("integrityCheck", path, cwd=link).code, 0)
+        missing = os.path.join(self.tmp, "no-such-dir", "journal.jsonl")
+        self.assert_build(self.gradle("integrityCheck", env={"GAUNTLET_TASK_JOURNAL": missing}), True)
+        r = self.verify_ran("integrityCheck", missing)
+        self.assertEqual(r.code, 1, r)
+        # review of PR #41 (Grok 1): the reason names the write first (contract 3.3)
+        self.assertIn("gauntlet: cannot judge integrityCheck: the kit could not write it (no directory, a path the JVM "
+                      "cannot encode)", r.out)
+
+    def test_5_3_1_a_nested_gradle_build_is_one_run_with_its_tasks_under_its_directory(self):
+        # contract 7 and answer 14.1: GradleBuild registers no service of its own (gradle.parent is set), its tasks come
+        # into the root's journal as :<directory>:<task> - one run; the residual risk of section 9 of gauntlet/README.md
+        self.project(example=False, build_extra="tasks.register('nested', GradleBuild) { dir = file('sub'); tasks = ['inner'] }")
+        shutil.copytree(os.path.join(self.lab, "gauntlet"), os.path.join(self.lab, "sub", "gauntlet"))
+        self.file("sub/settings.gradle", "rootProject.name = 'sub'\n")
+        self.file("sub/build.gradle", BUILD.format(junit=JUNIT, extra="tasks.register('inner') { doLast { println 'inner ran' } }"))
+        r, path = self.journal_run("nested")
+        self.assert_build(r, True)
+        self.assertIn("inner ran", r.out)
+        tasks = self.assert_one_run(self.records(path), self.lab)
+        outcomes = {t["task"]: t["outcome"] for t in tasks}
+        self.assertEqual((outcomes.get(":nested"), outcomes.get(":sub:inner")), ("EXECUTED", "EXECUTED"), outcomes)
+
+    def test_5_3_1_a_run_the_hook_cut_short_has_no_end(self):
+        # contract 5.2, 11 (critic 18): the timeout of stop_gate.py kills the client; the daemon cancels the build. The
+        # journal read then has no end record: no verdict, whatever came after
+        self.project(example=False)
+        self.file(DOMAIN_TEST + "SlowTest.java", "package com.example.service.domain;\n\nimport org.junit.jupiter.api.Test;"
+                  "\n\nclass SlowTest {\n    @Test\n    void slow() throws Exception {\n        Thread.sleep(180000);\n    }\n}\n")
+        self.commit("a slow test")
+        log = os.path.join(self.tmp, "cut.log")
+        r = self.stop_gate("--run-logged", "gauntletFast", "--log", log, "--timeout", "90")
+        self.assertNotEqual(r.code, 0, r)
+        self.assertIn("TIMEOUT", kit.read(log))
+        self.assertIn("gauntlet: cannot judge gauntletFast: the run did not end", kit.read(log))
+        self.assertFalse(os.path.exists(log + ".stamp.json"))
+
+    def test_5_3_1_the_configuration_cache_through_the_daemon_twice(self):
+        # contract 7 (critic 5): the gate's tasks discard the entry on every run; both journals whole, both runs stamped
+        self.project(example=False)
+        self.file(FEATURES + ".gitkeep", "")                    # the features directory as the install leaves it
+        for n in (1, 2):
+            with self.subTest(run=n):
+                self.file("src/main/resources/service.properties", f"run={n}\n")
+                log = os.path.join(self.tmp, f"cc{n}.log")
+                env = {"GAUNTLET_GRADLE_ARGS": "--configuration-cache"}
+                r = self.stop_gate("--run-logged", "gauntletFast", "--log", log, env=env)
+                self.assertEqual(r.code, 0, kit.read(log)[-6000:])
+                self.assertIn("Configuration cache entry discarded", kit.read(log))
+                self.assertTrue(os.path.exists(log + ".stamp.json"))
+                self.assert_one_run(self.records(log + ".journal.jsonl"), self.lab)
+                self.assertEqual(self.stop_gate("--verify-green", "gauntletFast", "--log", log, env=env).code, 0)
+
+    def test_5_3_1_no_variable_no_journal_and_a_journal_it_cannot_write_fails_no_build(self):
+        # contract 3.2, 3.3 (critic 18): a manual run writes nothing; a path the service cannot write (a stale variable of
+        # the agent's environment) leaves no end record and no failed build
+        self.project(example=False)
+        env = kit.java_env()
+        env.pop("GAUNTLET_TASK_JOURNAL", None)
+        r = kit.run(["gradle", "integrityCheck", "--no-configuration-cache", "--console=plain"], cwd=self.lab, env=env)
+        self.assert_build(r, True)
+        self.assertEqual([f for f in os.listdir(self.tmp) if f.endswith(".jsonl")], [])
+        missing = os.path.join(self.tmp, "no-such-dir", "journal.jsonl")
+        r = self.gradle("integrityCheck", env={"GAUNTLET_TASK_JOURNAL": missing})
+        self.assert_build(r, True)
+        self.assertFalse(os.path.exists(missing))
+
+
+class JournalVariable(GradleCase):
+    """5.3.1 (contract 3.4): the variable that names the journal of a run is new on every run. It must not change the
+    stamps of the kit's caches, and the code of the tests must not see it."""
+
+    def test_5_3_1_a_new_journal_on_every_run_keeps_the_verified_gherkin_mutant_run(self):
+        self.project()
+        # the JVMs of the scenarios - acceptanceTest and the shards of gherkinMutantsRun - do not see the variable: with
+        # it every control fails, and gherkinMutation is red
+        self.file(GLUE + "JournalHook.java", "package com.example.service.acceptance;\n\nimport io.cucumber.java.Before;\n\n"
+                  "public class JournalHook {\n    @Before\n    public void noJournal() {\n"
+                  '        if (System.getenv("GAUNTLET_" + "TASK_JOURNAL") != null) {\n'
+                  '            throw new IllegalStateException("the scenario sees the journal");\n        }\n    }\n}\n')
+        outs = []
+        for n in (1, 2):
+            r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all",
+                            env={"GAUNTLET_TASK_JOURNAL": os.path.join(self.tmp, f"run-{n}.jsonl")})
+            self.assert_build(r, True)
+            outs.append(r.out)
+        self.assertIn("gauntlet: :gherkinMutantsRun skipped by the kit - inputs unchanged since green gherkinMutation",
+                      r.out)
+        self.assertIn("6 control(s) - 6 passed", outs[0])
+
+    def test_5_3_1_the_code_of_the_tests_does_not_see_the_journal(self):
+        # a test, a JavaExec and the Gradle a test would start get no variable: a child Gradle with it is a second run
+        name = '"GAUNTLET_" + "TASK_JOURNAL"'
+        self.project(example=False, build_extra=(
+            "tasks.register('envMain', JavaExec) { classpath = sourceSets.test.runtimeClasspath; "
+            "mainClass = 'com.example.service.domain.EnvMain' }"))
+        self.file(DOMAIN_TEST + "EnvMain.java", "package com.example.service.domain;\n\npublic class EnvMain {\n"
+                  f"    public static void main(String[] args) {{\n        System.out.println(\"journal=\" + System.getenv({name}));"
+                  "\n    }\n}\n")
+        self.file(DOMAIN_TEST + "EnvTest.java", "package com.example.service.domain;\n\n"
+                  "import static org.junit.jupiter.api.Assertions.assertNull;\n\nimport org.junit.jupiter.api.Test;\n\n"
+                  f"class EnvTest {{\n    @Test\n    void noJournal() {{\n        assertNull(System.getenv({name}));\n"
+                  "    }\n}\n")
+        r = self.gradle("test", "envMain", env={"GAUNTLET_TASK_JOURNAL": os.path.join(self.tmp, "run.jsonl")})
+        self.assert_build(r, True)
+        self.assertIn("journal=null", r.out)
 
 
 def selftest_stand_in(tmp, *args):
@@ -4650,7 +5147,7 @@ class RiskCensus(GradleCase):
         self.assertRegex(r.out, r"riskCensus: OK - 1 triggers in 1 classes closed, 0 by a waiver \(changed since")
         self.assertRegex(r.out, r"\| `risk-time` \| `src/main/java/com/example/service/domain/Stamps\.java:11` "
                                 r"Instant\.now\( \| `[^`]*stamps\.feature:\d+` \| закрыт \|")
-        self.assertEqual(kit.stop_gate().not_run("gauntletFast", r.out), [])
+        self.assertEqual(kit.stop_gate().not_run("gauntletFast", self.journal()), [])
 
     def test_a_scenario_tagged_with_another_class_closes_nothing(self):
         # 5.2.2, contract item 1: the scenario executes Instant.now() and passes, but its tag is risk-order; the unit
@@ -4757,7 +5254,7 @@ class RiskCensus(GradleCase):
                 got = self.outcome(r.out, task)
                 table.append((label, task) + got)
                 self.assertEqual(got, want, (label, task))
-            self.assertEqual(gate.not_run("gauntletFast", r.out), [], label)
+            self.assertEqual(gate.not_run("gauntletFast", self.journal()), [], label)
             return r
 
         fast("empty map", {"riskTest": ("SKIPPED", True), "riskAcceptanceTest": ("SKIPPED", True),

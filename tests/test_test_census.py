@@ -1449,6 +1449,28 @@ class ChannelNamed(CensusCase):
         self.assertEqual(r.code, 0, r)
         self.assertIn("(5 allowlisted)", r.out)
 
+    def test_5_3_1_a_build_script_or_test_code_that_names_the_journal_is_t9(self):
+        # contract 3.5: only the kit's service writes the journal of task outcomes the Stop hook and CI judge the gate by
+        project, census = self.project_with({
+            "build.gradle": "apply from: 'gauntlet/gauntlet.gradle'\ntest { environment 'GAUNTLET_TASK_JOURNAL', '/tmp/j' }\n",
+            "gradle/forge.gradle": "gradle.sharedServices.registrations.findByName('GauntletTaskJournal')\n",
+            "src/test/java/x/JournalTest.java": "package x;\n\nclass JournalTest {\n    String j = System.getenv(\"GAUNTLET_TASK_JOURNAL\");\n}\n",
+            # not judged: the kit itself
+            "gauntlet/gradle/journal.gradle": "abstract class GauntletTaskJournal {}\n",
+        })
+        r = census()
+        self.assertEqual(r.code, 1, r)
+        self.assertEqual(self.found(r, "T9"), {
+            ("build.gradle", None): "build script: names the journal of task outcomes (GAUNTLET_TASK_JOURNAL, line 2): only "
+                                    "the kit's service writes the records the Stop hook and CI judge the gate by",
+            ("gradle/forge.gradle", None): "build script: names the journal of task outcomes (GauntletTaskJournal, line 1): "
+                                           "only the kit's service writes the records the Stop hook and CI judge the gate by",
+            ("src/test/java/x/JournalTest.java", None): "test code of test: names the journal of task outcomes "
+                                                        "(GAUNTLET_TASK_JOURNAL, line 4): only the kit's service writes the "
+                                                        "records the Stop hook and CI judge the gate by"})
+        self.assertIn("  T9: a build script or the test code names the census channel or the journal of task outcomes,",
+                      r.out)
+
     def test_an_included_build_in_a_non_ascii_directory_is_read(self):
         # contract 19.5 (Codex, 4952446942): settings.gradle was read as ISO-8859-1, includeBuild('café') named a
         # directory that does not exist, and T9 passed over its scripts; read as UTF-8, a byte UTF-8 does not have

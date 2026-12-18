@@ -1,0 +1,22 @@
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","journal":1,"gradle":"8.2.1","root":"/work/inc"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":compileJava","outcome":"EXECUTED"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":lib:compileJava","outcome":"EXECUTED"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":processResources","outcome":"NO-SOURCE","skip":"NO-SOURCE"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":classes","outcome":"EXECUTED"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":lib:processResources","outcome":"NO-SOURCE","skip":"NO-SOURCE"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":lib:classes","outcome":"EXECUTED"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":compileAcceptanceTestJava","outcome":"NO-SOURCE","skip":"NO-SOURCE"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":lib:compileAcceptanceTestJava","outcome":"NO-SOURCE","skip":"NO-SOURCE"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":lib:processAcceptanceTestResources","outcome":"NO-SOURCE","skip":"NO-SOURCE"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":lib:acceptanceTestClasses","outcome":"EXECUTED"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":processAcceptanceTestResources","outcome":"EXECUTED"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":acceptanceTestClasses","outcome":"EXECUTED"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":gauntletScope","outcome":"EXECUTED"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":lib:gauntletScope","outcome":"EXECUTED"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":lib:riskListener","outcome":"EXECUTED"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","kitSkip":":riskAcceptanceTest","tree":false,"rootBuild":false,"reason":"no feature file"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":lib:riskAcceptanceTest","outcome":"SKIPPED","skip":"SKIPPED"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":riskListener","outcome":"EXECUTED"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","kitSkip":":riskAcceptanceTest","tree":false,"rootBuild":true,"reason":"no feature file"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","task":":riskAcceptanceTest","outcome":"SKIPPED","skip":"SKIPPED"}
+{"run":"6c4e14e6-1bf4-4cd2-aee1-7cadc05d712d","end":true,"tasks":18}

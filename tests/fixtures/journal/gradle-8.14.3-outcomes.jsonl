@@ -1,0 +1,46 @@
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","journal":1,"gradle":"8.14.3","root":"/work/lab"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":integrityCheck","outcome":"FAILED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":gauntletScope","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","kitSkip":":checkstyleGate","tree":true,"rootBuild":true,"reason":"no Java source in scope"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":checkstyleGate","outcome":"SKIPPED","skip":"SKIPPED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":compileJava","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":processResources","outcome":"NO-SOURCE","skip":"NO-SOURCE"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":classes","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","kitSkip":":pmdGate","tree":true,"rootBuild":true,"reason":"no Java source in scope"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":pmdGate","outcome":"SKIPPED","skip":"SKIPPED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":censusListener","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":compileTestJava","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":processTestResources","outcome":"NO-SOURCE","skip":"NO-SOURCE"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":testClasses","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":test","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":compileArchTestJava","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":processArchTestResources","outcome":"NO-SOURCE","skip":"NO-SOURCE"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":archTestClasses","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":archTest","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":compileAcceptanceTestJava","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":processAcceptanceTestResources","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":acceptanceTestClasses","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":acceptanceTest","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":acceptanceCheck","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":jacocoTestReport","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":cpdReport","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":crapGate","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":dryGate","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":riskListener","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","kitSkip":":riskTest","tree":true,"rootBuild":true,"reason":"the risk map of the change is empty"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":riskTest","outcome":"SKIPPED","skip":"SKIPPED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","kitSkip":":riskAcceptanceTest","tree":true,"rootBuild":true,"reason":"the risk map of the change is empty"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":riskAcceptanceTest","outcome":"SKIPPED","skip":"SKIPPED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","kitSkip":":riskCoverage","tree":true,"rootBuild":true,"reason":"no risk-* test ran"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":riskCoverage","outcome":"SKIPPED","skip":"SKIPPED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":riskCensus","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":riskProbeClasses","outcome":"SKIPPED","skip":"SKIPPED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","kitSkip":":riskProbes","tree":true,"rootBuild":true,"reason":"no @SpringBootApplication class in src/main/java"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":riskProbes","outcome":"SKIPPED","skip":"SKIPPED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":testCensus","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":ok","outcome":"EXECUTED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":off","outcome":"SKIPPED","skip":"SKIPPED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":waits","outcome":"SKIPPED","skip":"SKIPPED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":nothing","outcome":"NO-SOURCE","skip":"NO-SOURCE"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","task":":boom","outcome":"FAILED"}
+{"run":"4482148a-1dfe-4f41-bfcc-394c92dff43a","end":true,"tasks":38}

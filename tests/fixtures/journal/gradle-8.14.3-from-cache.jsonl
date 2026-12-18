@@ -1,0 +1,3 @@
+{"run":"68e001ee-e73c-4eca-8dd2-2ea3b6f3418a","journal":1,"gradle":"8.14.3","root":"/work/lab"}
+{"run":"68e001ee-e73c-4eca-8dd2-2ea3b6f3418a","task":":compileJava","outcome":"FROM-CACHE"}
+{"run":"68e001ee-e73c-4eca-8dd2-2ea3b6f3418a","end":true,"tasks":1}

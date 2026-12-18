@@ -31,11 +31,13 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      # JDK 25 for the gate JVM scenarios; JDK 21, listed last, is the default the suite compiles and runs with
+      # JDK 25 for the gate JVM scenarios, JDK 17 for Gradle 8.2.1 of No 28 (contract 5.3.1, answer 14.6); JDK 21,
+      # listed last, is the default the suite compiles and runs with
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: |
+            17
             25
             21
       # the scenarios call `gradle` from PATH (8.14+), as a user without a wrapper would

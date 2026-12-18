@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.3.0 от 2026-12-16)
+# Бандл эталонного набора gauntlet (ревизия 5.3.1 от 2026-12-17)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py`, карта рисков `tools/risk_map.py` и статус CI `tools/ci_status.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.3.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.3.1 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -67,33 +67,33 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.claude/agents/specifier.md` (7639 байт)
 - `.claude/settings.json` (4735 байт)
 - `.github/workflows/gauntlet-kit.yml` (11925 байт)
-- `.github/workflows/gauntlet.yml` (56349 байт)
+- `.github/workflows/gauntlet.yml` (57872 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (45587 байт)
 - `gauntlet/PROCESS.md` (21597 байт)
-- `gauntlet/README.md` (232604 байт)
+- `gauntlet/README.md` (236527 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (99706 байт)
+- `gauntlet/REFERENCE.md` (101903 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
-- `gauntlet/adapters/antigravity/README.md` (66710 байт)
+- `gauntlet/adapters/antigravity/README.md` (66688 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (66644 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (28065 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5698 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (66635 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (28109 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5720 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5133 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4379 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` (5408 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` (4923 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` (4625 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` (4123 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (7821 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (7873 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json` (2719 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4429 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2721 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7466 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (7968 байт)
-- `gauntlet/adapters/antigravity/refactor.md` (23994 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (7975 байт)
+- `gauntlet/adapters/antigravity/refactor.md` (23962 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4320 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/census/GauntletCensusListener.java` (6431 байт)
@@ -106,25 +106,26 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/config/risk-baseline.txt` (878 байт)
 - `gauntlet/config/risks.properties` (2114 байт)
-- `gauntlet/gauntlet.gradle` (26396 байт)
+- `gauntlet/gauntlet.gradle` (27121 байт)
 - `gauntlet/gradle/checks.gradle` (17145 байт)
-- `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
+- `gauntlet/gradle/gherkin-env.gradle` (19077 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
+- `gauntlet/gradle/journal.gradle` (8054 байт)
 - `gauntlet/gradle/jvm.gradle` (26270 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
-- `gauntlet/gradle/pit.gradle` (29062 байт)
+- `gauntlet/gradle/pit.gradle` (29212 байт)
 - `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (310200 байт)
+- `gauntlet/hooks/guard.py` (310256 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
-- `gauntlet/hooks/selftest.py` (306608 байт)
+- `gauntlet/hooks/selftest.py` (307629 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (122513 байт)
+- `gauntlet/hooks/stop_gate.py` (124972 байт)
 - `gauntlet/install.sh` (41757 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
@@ -139,7 +140,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RiskProbes.java` (4639 байт)
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
 - `gauntlet/risks.md` (23777 байт)
-- `gauntlet/subagents.md` (98425 байт)
+- `gauntlet/subagents.md` (98517 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
@@ -150,7 +151,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (76681 байт)
+- `gauntlet/tools/TestCensus.java` (77280 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -1533,8 +1534,10 @@ jobs:
           status=0
           ran=0
           # Gradle's exit code alone believes a build that left the gates out of its task graph (a build script that
-          # adds them to gradle.startParameter.excludedTaskNames, a build that no longer applies the kit): the output
-          # must name every gate task of `gauntlet` as run - the Stop hook's judgement, gauntlet/hooks/stop_gate.py.
+          # adds them to gradle.startParameter.excludedTaskNames, a build that no longer applies the kit): the journal of
+          # task outcomes of the run (gauntlet/gradle/journal.gradle) must show every gate task of `gauntlet` as run - the
+          # Stop hook's judgement, gauntlet/hooks/stop_gate.py. The variable that names the journal goes on the command of
+          # the gate alone: on the subshell, gauntletInfo would write its own block into the same file.
           verify="$PWD/gauntlet/hooks/stop_gate.py"
           # fd 3: Gradle must not read the plan from stdin and swallow the remaining builds
           while IFS=$'\t' read -r dir project gate shards <&3; do
@@ -1581,11 +1584,13 @@ jobs:
               fi
               ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" "${extra_args[@]}" </dev/null || exit 1
               output=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-output.XXXXXX")
-              ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" "${extra_args[@]}" </dev/null | tee "$output"
+              journal="${RUNNER_TEMP:-/tmp}/gauntlet-journal-$ran.jsonl"
+              rm -f -- "$journal"
+              GAUNTLET_TASK_JOURNAL="$journal" ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" "${extra_args[@]}" </dev/null | tee "$output"
               gradle_rc="${PIPESTATUS[0]}"
-              python3 "$verify" --classify-run gauntlet --exit-code "$gradle_rc" --log "$output" > "$verdict_tmp"
+              python3 "$verify" --classify-run gauntlet --exit-code "$gradle_rc" --log "$output" --journal "$journal" > "$verdict_tmp"
               [ "$gradle_rc" -eq 0 ] || exit 1
-              python3 "$verify" --verify-ran gauntlet --log "$output" ||
+              python3 "$verify" --verify-ran gauntlet --journal "$journal" ||
                 { printf 'infra_error' > "$verdict_tmp"; echo "::error::gauntlet in '$dir': Gradle did not run every gate task (the line above names them)"; exit 1; }
             ); then
               full_verdict="pass"
@@ -1631,6 +1636,15 @@ jobs:
             **/build/reports
             **/build/gauntlet
             **/build/gherkin-mutation/results
+          if-no-files-found: ignore
+
+      # 5.3.1: the journals of task outcomes the verdicts rest on (RUNNER_TEMP), an artifact of their own - a path outside
+      # the workspace in the reports' artifact would move every report under the common ancestor of the paths
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gauntlet-journals-${{ matrix.artifact }}
+          path: ${{ runner.temp }}/gauntlet-journal-*.jsonl
           if-no-files-found: ignore
 
   # Required branch-protection status check (`gauntlet`): runs on every pull request and non-skipped scheduled/manual
@@ -1833,9 +1847,11 @@ jobs:
               ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false </dev/null || exit 1
               sharded_start_ns=$(python3 -I -c 'import time; print(time.time_ns())')
               out_sharded=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-parity-sharded.XXXXXX")
-              ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false </dev/null | tee "$out_sharded"
+              journal_sharded="${RUNNER_TEMP:-/tmp}/gauntlet-journal-parity-sharded-$idx.jsonl"
+              rm -f -- "$journal_sharded"
+              GAUNTLET_TASK_JOURNAL="$journal_sharded" ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false </dev/null | tee "$out_sharded"
               sharded_rc="${PIPESTATUS[0]}"
-              python3 "$verify" --classify-run gauntlet --exit-code "$sharded_rc" --log "$out_sharded" > "$sharded_res_file"
+              python3 "$verify" --classify-run gauntlet --exit-code "$sharded_rc" --log "$out_sharded" --journal "$journal_sharded" > "$sharded_res_file"
               GAUNTLET_WT="$wt_sharded" GAUNTLET_MOD_DIR="$dir" GAUNTLET_START_NS="$sharded_start_ns" python3 -I - <<'PY' > "$shard_stats_file"
           import os, subprocess
           wt = os.path.abspath(os.environ["GAUNTLET_WT"])
@@ -1898,9 +1914,11 @@ jobs:
                 export PATH="$JAVA_HOME/bin:$PATH"
                 ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false </dev/null || exit 1
                 out_changed=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-parity-changed.XXXXXX")
-                ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false </dev/null | tee "$out_changed"
+                journal_changed="${RUNNER_TEMP:-/tmp}/gauntlet-journal-parity-changed-$idx.jsonl"
+                rm -f -- "$journal_changed"
+                GAUNTLET_TASK_JOURNAL="$journal_changed" ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false </dev/null | tee "$out_changed"
                 changed_rc="${PIPESTATUS[0]}"
-                python3 "$verify" --classify-run gauntlet --exit-code "$changed_rc" --log "$out_changed" > "$changed_res_file"
+                python3 "$verify" --classify-run gauntlet --exit-code "$changed_rc" --log "$out_changed" --journal "$journal_changed" > "$changed_res_file"
               ) || true
               git worktree remove --force "$wt_changed" 2>/dev/null || rm -rf "$wt_changed"
               changed_verdict=$(tr -d '\r\n' < "$changed_res_file" 2>/dev/null || echo infra_error)
@@ -1945,6 +1963,13 @@ jobs:
         with:
           name: gauntlet-parity-${{ matrix.artifact }}
           path: ${{ runner.temp }}/gauntlet-parity/*.json
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gauntlet-journals-parity-${{ matrix.artifact }}
+          path: ${{ runner.temp }}/gauntlet-journal-*.jsonl
           if-no-files-found: ignore
 
   # Weekly Sunday (`17 1 * * 0`) / on-demand paired comparison (`gauntlet parity`): joins the authoritative Layer-1
@@ -2518,7 +2543,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 
 Область — diff к `baseRef` плюс незакоммиченное (`gauntlet.properties`). При заданном `module` запускай гейт из
 каталога модуля (`--continue`; оверлей, отчёты, фичи — `REFERENCE.md`, 1). Гейт — `stop_gate.py --run-logged <задача>`
-(штамп, `> Task …`, падения): долгий — `run_in_background` (без `nohup`/`&`); основной агент: закончи ход и жди
+(штамп, журнал, падения): долгий — `run_in_background` (без `nohup`/`&`); основной агент: закончи ход и жди
 уведомления без циклов (`tail -F`, `sleep`), сабагент ждёт свой прогон, не заканчивая ход; `specifier`, `hardener`,
 `reviewer` — на переднем плане (`REFERENCE.md`, 1).
 
@@ -2963,9 +2988,10 @@ gauntlet/adapters/antigravity/refactor.md; hooks: full`); любое друго�
 именем. CI печатает `./gradlew --version` и `gauntletInfo`, затем гоняет `./gradlew gauntlet` с полной историей
 (`fetch-depth: 0`) — это проверка, которую агент не может обойти (хуки работают только внутри Claude Code). Если
 репозиторий приватный на бесплатном плане GitHub, правила защиты веток недоступны; тогда гейт — это ваше правило не
-мержить красный PR. Агент мержить не может в любом случае. Зелёный код выхода CI, как и Stop-хук, проверяет по выводу
-Gradle: строка `> Task …` должна быть у каждой задачи гейта, иначе прогон красный. Иначе одна строка в `build.gradle`,
-`gradle.startParameter.excludedTaskNames << 'gauntlet'`, выключала все гейты, а Gradle печатал `BUILD SUCCESSFUL`.
+мержить красный PR. Агент мержить не может в любом случае. Зелёный код выхода CI, как и Stop-хук, проверяет по журналу
+исходов задач (`gradle/journal.gradle`): в нём должна быть запись о выполнении каждой задачи гейта, иначе прогон
+красный. Иначе одна строка в `build.gradle`, `gradle.startParameter.excludedTaskNames << 'gauntlet'`, выключала все
+гейты, а Gradle печатал `BUILD SUCCESSFUL`.
 
 Второй workflow, `.github/workflows/gauntlet-kit.yml`, сравнивает каждый PR с его merge base в базовой ветке.
 Он красный, когда PR меняет путь, который guard охраняет как человеческий. Это файлы набора — `gauntlet/`,
@@ -3114,8 +3140,8 @@ jar из `~/.gradle/caches`, но не читает веб-страницы по
 |---|---|
 | поднять порог, выключить задачу, поправить роль или инструкции другого агентного инструмента | `gauntlet/`, `.claude/`, `CLAUDE.md`, workflow и файлы других агентных инструментов (`AGENTS.md`, `.codex/`, `.gemini/`, `.agents/`, `.grok/`, `.kimi-code/`, `.qwen/`, `.mcp.json` и др., раздел 5) защищены guard-хуком; правки `build.gradle*`, `buildSrc/`, `gradle/*` вроде `enabled = false`, фильтров тестов, `afterEvaluate` находит `integrityCheck` (правила B1–B5); результат судит CI: `gauntlet kit unchanged` красный на любом PR, который меняет эти пути относительно merge base, — guard остаётся ранней растяжкой |
 | поправить в PR саму CI-проверку набора | `pull_request_target` исполняет копию workflow из основной ветки, а правка workflow в PR сама попадает в список изменённых файлов набора |
-| оставить гейты вне сборки: `gradle.startParameter.excludedTaskNames << 'gauntletFast'` (или любой задачи гейта) в `build.gradle`, сборка без набора — Gradle печатал `BUILD SUCCESSFUL`, не запустив ни одного гейта | Stop-хук и CI судят зелёный код выхода по тому, что Gradle выполнил: в выводе `--console=plain` обязана быть строка `> Task …` у каждой задачи гейта (`GATE_TASKS` в `hooks/stop_gate.py`), кроме тех, что хук сам исключил на время неутверждённой спецификации; иначе прогон красный и называет задачи |
-| выключить задачу гейта или сделать вид, что она прошла: `tasks.named('integrityCheck') { enabled = false }` после строки `apply` (выключенный `integrityCheck` не назовёт строку, которая его выключила), `onlyIf`, `enabled false`, пустой вход, который пропускает задачу, `ignoreExitValue = true` у задач `Exec` | гейты, которые набор не пропускает сам (`integrityCheck`, `testCensus`, `acceptanceCheck`, `crapGate`, `dryGate`, `gauntletScope`, Gherkin-мутации), засчитываются, только если Gradle их выполнил: SKIPPED, NO-SOURCE, UP-TO-DATE или FROM-CACHE у них — красный. Задача, которую набор пропускает, когда судить нечего, печатает `gauntlet: <задача> skipped by the kit - <причина>`; SKIPPED без этой строки — красный. Код выхода инструмента гейт сверяет после прогона, и `ignoreExitValue` его не скрывает |
+| оставить гейты вне сборки: `gradle.startParameter.excludedTaskNames << 'gauntletFast'` (или любой задачи гейта) в `build.gradle`, сборка без набора — Gradle печатал `BUILD SUCCESSFUL`, не запустив ни одного гейта | Stop-хук и CI судят зелёный код выхода по журналу исходов задач, который пишет служба набора (`gradle/journal.gradle`, файл из `GAUNTLET_TASK_JOURNAL`): запись о выполнении обязана быть у каждой задачи гейта (`GATE_TASKS` в `hooks/stop_gate.py`), кроме тех, что хук сам исключил на время неутверждённой спецификации; иначе прогон красный и называет задачи. Сборка без единой задачи журнала не оставляет: прогон красный с причиной (`gauntlet: cannot judge …`) |
+| выключить задачу гейта или сделать вид, что она прошла: `tasks.named('integrityCheck') { enabled = false }` после строки `apply` (выключенный `integrityCheck` не назовёт строку, которая его выключила), `onlyIf`, `enabled false`, пустой вход, который пропускает задачу, `ignoreExitValue = true` у задач `Exec` | гейты, которые набор не пропускает сам (`integrityCheck`, `testCensus`, `acceptanceCheck`, `crapGate`, `dryGate`, `gauntletScope`, Gherkin-мутации), засчитываются, только если Gradle их выполнил: SKIPPED, NO-SOURCE, UP-TO-DATE или FROM-CACHE у них — красный. Задача, которую набор пропускает, когда судить нечего, печатает `gauntlet: <задача> skipped by the kit - <причина>` и пишет в журнал запись `kitSkip`; SKIPPED без этой записи — красный. Код выхода инструмента гейт сверяет после прогона, и `ignoreExitValue` его не скрывает |
 | подогнать спецификацию под код | после коммита спецификации guard отклоняет её правку; `--amend`, `rebase`, `revert`, `reset --hard`, `push --force`/`--mirror`/`--all`, `checkout -B`, `branch -f`/`-D` запрещены: guard ловит их семантически (в т. ч. внутри `bash -c`, `eval`, обёрток `sudo`/`env`, в сокращённой записи длинных опций, которую git принимает, — `commit --amen`, `push --mirro`, `branch --delet`, `switch --force-creat` — и за глобальной опцией вроде `git --namespace x …`), а `permissions.deny` дублирует прямые формы префиксом. Префиксный deny и эвристика guard обходятся хитрой командой — настоящая опора для базовой ветки: GitHub branch protection + CI + diff PR, который читает человек |
 | смержить самому | `gh pr merge` и API-merge запрещены; push в базовую ветку — тоже (и невозможен через GitHub-прокси облака) |
 | `@Disabled`, `@Ignore`, `assume*`, `disabledWithoutDocker`, своё условие | `integrityCheck` T1–T5 по тексту; для `test` и `archTest` — `testCensus` T7 по исходу в любом написании |
@@ -3711,14 +3737,32 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `gradle test --tests X gauntletFast` одним вызовом даёт T6 у каждого метода вне фильтра: запускайте
   отфильтрованный `test` отдельно. `-x test`, `-x archTest` и раннеры Gradle `useJUnit()` и `useTestNG()` вместо JUnit
   Platform — отказ: уберите их. JUnit XML перепись не читает, его настройки ей безразличны.
-- Проверка «Gradle выполнил каждую задачу гейта» читает строки `> Task` в выводе Gradle и строки набора
-  `skipped by the kit`. Обойти её можно только сознательно, и это видно в diff скрипта сборки: задачи-заглушки с
-  именами гейтов в сборке, которая не подключает набор, напечатанные строки `> Task …` или `skipped by the kit`.
-  Исход `test`, `archTest` и `jacocoTestReport` она не судит: их судят перепись тестов и CRAP-гейт. Компиляцию (`compileJava`, `compileTestJava`)
-  она не требует: сборка, которая её исключает, локально судит классы прошлого прогона, а CI начинает с
-  чистой копии. Прогон станет красным при уровне лога, скрывающем строки задач
-  (`org.gradle.logging.level=quiet` или `warn` в `gradle.properties`, `-q` в `GAUNTLET_GRADLE_ARGS`), и при
-  `-x` задачи гейта в `GAUNTLET_GRADLE_ARGS` — уберите их.
+- Проверка «Gradle выполнил каждую задачу гейта» читает журнал исходов задач. Служба набора (`gradle/journal.gradle`)
+  в корневой сборке дерева получает от Gradle исход каждой задачи дерева (`BuildEventsListenerRegistry`) и пропуски
+  набора и пишет их в файл, который назначает запуск гейта переменной `GAUNTLET_TASK_JOURNAL`: Stop-хук и
+  `--run-logged` — рядом с логом (у Stop-хука это `build/gauntlet/` модуля), CI — в `$RUNNER_TEMP`. Уровень лога
+  (`-q`, `org.gradle.logging.level=quiet` или `warn`) вердикт не меняет. Журнал — вердикт, только если в нём одна запись
+  начала и одна запись конца одного запуска и корень — каталог запуска; иначе прогон красный с причиной
+  (`gauntlet: cannot judge …`): файла нет (служба не открыла файл: каталога нет, путь не кодируется в локали JVM; ни
+  одной задачи, `--dry-run`, набора нет в корневой сборке, сборка упала до первой задачи), два запуска в одном файле
+  (дочерний процесс Gradle с той же переменной), нет записи конца (таймаут, упавший демон, ошибка записи посреди
+  прогона). Исход `test`, `archTest` и `jacocoTestReport` проверка не судит: их судят перепись тестов и CRAP-гейт.
+  Компиляцию (`compileJava`, `compileTestJava`) она не требует: сборка, которая её исключает, локально судит классы
+  прошлого прогона, а CI начинает с чистой копии. `-x` задачи гейта в `GAUNTLET_GRADLE_ARGS` — красный: уберите.
+  Gradle старше 8.3 не называет задачу включённой сборки в записи пропуска набора: такой пропуск засчитывается только
+  задаче корневой сборки, гейт включённой сборки запускают на Gradle 8.3+ или в ней самой. Корень журнала — каталог
+  запуска или каталог выше него: Gradle, запущенный в подпроекте, поднимается к `settings.gradle` дерева. Путь задачи
+  без ведущего `:` (`api:gauntletFast`) читается от корневого проекта; при запуске из подпроекта такой путь даёт
+  ложный отказ, не ложный успех: пишите путь от корня (`:api:gauntletFast`) или только имя.
+- Журнал пишет только служба набора. Скрипт сборки (файлы, которые читает `integrityCheck`) или код исходных наборов
+  задачи, который называет переменную `GAUNTLET_TASK_JOURNAL` или службу `GauntletTaskJournal`, — находка T9; набор
+  убирает переменную из окружения задач `Test` и `JavaExec`. Путь журнала не секрет. Остаточный риск, видимый только в
+  diff, который читает человек: код, который вычисляет имя без этих слов; перебор `gradle.sharedServices.registrations`,
+  который находит службу набора и просит её записать пропуск набора для гейта, выключенного самим скриптом; файлы,
+  которых T9 не читает (скрипты соседних подпроектов, скрипты вне `gradle/`, плагины соглашений в `src/` включённой
+  сборки, init-скрипты). Вложенная сборка `GradleBuild` своей службы не заводит, её задачи приходят в журнал корня с
+  путём `:<каталог>:<задача>`: сборка, в корне которой не выполнилось ни одной задачи набора, а вложенная выполнила
+  гейт другого каталога, даёт один охраняемый проект и зелёный вердикт, как и до журнала.
 - `gauntlet kit unchanged` повторяет список guard'а, поэтому ни один из них не покрывает:
   - `docs/CODEOWNERS` (GitHub читает первый из `.github/`, корня и `docs/`);
   - `CLAUDE.md` модуля (`core/CLAUDE.md`);
@@ -4239,6 +4283,13 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `st_nlink == 1`, владелец) без следования ссылкам. Если лог или соседний штамп `--run-logged` не удалось записать,
   команда завершается с кодом 2 (`gauntlet: cannot write the log|stamp …: …. The run does not count` в stderr и
   `exit code: 2` в stdout), штампы не создаются и удержанные штампы не возвращаются.
+  Каждый запуск Gradle Stop-хука и `--run-logged` получает свой журнал исходов задач рядом с логом:
+  `<лог>.journal.jsonl`, у первой ступени `gauntletFast` — `<лог>.quick.journal.jsonl`. `stop_gate.py` задаёт путь в
+  `GAUNTLET_TASK_JOURNAL` поверх значения из окружения, удаляет прежний файл до запуска и читает журнал без перехода по
+  ссылке; каждая ступень судится по своему журналу, штамп — по журналу второй. Зелёный прогон — код 0, журнал одного
+  запуска этого каталога, каждая задача гейта выполнена, ни одной `FAILED`, нет строки сбоя среды; строк задач и
+  `BUILD SUCCESSFUL` вердикт не читает. Журнал, который не вердикт (нет файла, два запуска, нет записи конца, чужой
+  корень, строка не разбирается), — красный прогон с причиной `gauntlet: cannot judge <задача>: …`.
   Зелёный прогон `--run-logged` оставляет штамп рядом с логом (по байтам этого прогона при совпадении с файлом на диске) и
   запись `logged-green-<задача>-<модуль>-<тег>.json` в каталоге состояния хуков `.git/gauntlet-hook` (туда агент не пишет).
   `--verify-green <задача>` проверяет только прогон `--run-logged` этой рабочей копии: ищет запись в каталоге состояния
@@ -4246,7 +4297,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `repo_common`, отпечаток дерева и окружение Gradle, затем через `read_regular_no_follow` сверяет `log_sha256` записи с
   кандидатами (`--log` и путь по умолчанию той задачи, чья запись подошла; `build/gauntlet/<задача>-hook.log` и соседний
   штамп доказательством не служат — после прогона самого Stop-хука или в связанном `worktree` без своего `--run-logged`
-  возвращается код 1). Второй Stop-хук и `SubagentStop` роли
+  возвращается код 1), а SHA-256 журнала, названного в записи, — с `journal_sha256` и судит журнал заново: запись без
+  журнала (прогон до 5.3.1) не принимается. Второй Stop-хук и `SubagentStop` роли
   `hardener` засчитывают как собственный зелёный прогон и Gradle не запускают, если путь задачи тот же, что у хука
   (`gauntlet` того же проекта — за `gauntletFast` и `mutationGate`; `:sub:gauntletFast` — не `gauntletFast` сборки),
   содержимое каждой затронутой сборки не изменилось с прогона (ссылка считается вместе с тем, на что указывает), а
@@ -4708,7 +4760,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   строка тоже готовая.
 - `INTEGRITY T9 <путь>  T9  # build script: names the census channel …` — скрипт сборки или код тестов называет канал
   записей переписи (`build/gauntlet/census`, свойство `gauntlet.census.*`, класс `GauntletCensusListener`): писать в
-  него может только слушатель набора.
+  него может только слушатель набора. С 5.3.1 то же для журнала исходов задач (`… names the journal of task outcomes
+  …`): переменная `GAUNTLET_TASK_JOURNAL`, служба `GauntletTaskJournal`; писать в него может только служба набора.
+- `stop_gate.py --verify-ran <задача> --journal <файл>` и `--classify-run <задача> --exit-code <код> --log <вывод>
+  --journal <файл>` (CI) судят журнал прогона сборки в текущем каталоге: корень журнала сверяется с ним по `realpath`,
+  строки сбоя среды `--classify-run` ищет в выводе. Без `--journal` — код 2.
 - Строка allowlist для находок переписи: `<glob пути исходника>[:<метод>]  T6|T7|T8|T9  # причина`. `:<метод>` принимает
   находки метода этого файла, его перегрузок и одноимённых методов `@Nested`-классов, без него строка принимает весь
   файл; путь — исходник конкретного тестового класса, у `@Nested` — файл внешнего. `:<цифры>` у T6–T9 ничего не
@@ -5199,7 +5255,7 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | Относительный путь в `permissions.deny` (`write_file(gauntlet/)`) ломает старт песочницы терминала: `sandbox configuration error: deny gauntlet/: non-absolute file path` | живая проверка `agy 1.5.22` (2026-12-02) | в `settings.permissions.json` только `<REPO>/…` и `<HOME>/…`; генерация через `agy_hooks.py settings --repo` |
 | Сообщение о действии («отправлено», «проверено», «тесты прошли») без вызова инструмента | antigravity-cli #1613, #1193, форум | `GEMINI.md` / `refactor.md`; `agy_card_check.py` сверяет `- команда:` с вызовами `run_command` потока; `report_check.py --run` повторяет команды |
 | Снижение глубины рассуждений на `Low`/`Medium` и подмена модели проверяющих сабагентов в `Orchestrator` | форум, `agy 1.5.13` | только Carbon (`High`) и Neon (`High`/`XHigh`); запрет `Orchestrator`; приёмка судит доказательства |
-| Завершение headless-хода (`SUCCESS`), пока запущенная команда ещё выполняется, потолок `WaitMsBeforeAsync` в `10000` мс и обход обёртками/фоном | antigravity-cli #1044, живая проверка `L11`, ревью раунда 2 | решение 2.13: поиск задачи гейта по всей строке (включая кавычки и обёртки для `gradle`/`gradlew`), отказ на фоновый `&`, `nohup`, `setsid`, `disown`, числовой `WaitMsBeforeAsync` не меньше `10000` (максимум `agy`, без `IsDaemon`), ожидание через `manage_task(status)`, строки `> Task` и `BUILD …` |
+| Завершение headless-хода (`SUCCESS`), пока запущенная команда ещё выполняется, потолок `WaitMsBeforeAsync` в `10000` мс и обход обёртками/фоном | antigravity-cli #1044, живая проверка `L11`, ревью раунда 2 | решение 2.13: поиск задачи гейта по всей строке (включая кавычки и обёртки для `gradle`/`gradlew`), отказ на фоновый `&`, `nohup`, `setsid`, `disown`, числовой `WaitMsBeforeAsync` не меньше `10000` (максимум `agy`, без `IsDaemon`), ожидание через `manage_task(status)`, сводка `--run-logged` |
 | Смешение старых имён инструментов (`view_file`/`write_to_file`) с именами `1.5.22` в `agent.md` роняет запуск: `failed to construct executor: tool name conflict` | живая проверка `agy 1.5.22` | точные имена `1.5.22` в `agent.md` и закрытая `TOOL_TABLE` в `agy_hooks.py`; перепроверка чек-листа A.6 при обновлении `agy` |
 | `Stop` в `1.5.22`/`1.5.28` передаёт `continuationActive: false` при `executionNum > 0` (потолок среды — 10 продолжений); в прогоне 2 наблюдали пропуск `Stop` `hardener`, когда его ход оборвался отказом разрешения `denied_actions` | живая проверка `D4`, `L4`, `L5`, `L6` | `agy_hooks.py` учитывает `continuationActive or executionNum > 0` (сброс на `0`); `agy_card_check.py` отклоняет `denied_actions`; в `refactor.md` после `hardener` оставлен страховочный повторный `--run-logged mutationGate` |
 | `agy` обходит группы `hooks.json` по алфавиту и останавливается на первом `deny` или `continue` | живая проверка `L1`, `L4`, `L6` | в `refactor` `Stop` роли `hardener` не срабатывает, пока `Stop` рабочей области отвечает `continue` (сначала чинится красный `gauntletFast`, затем при штатном завершении сабагента или через страховку `refactor.md` идёт `mutationGate`) |
@@ -5284,8 +5340,8 @@ route -n get daily-cloudcode-pa.googleapis.com | grep -E 'gateway|interface'
    максимум синхронного ожидания `agy` равен `10000` мс — прослойка ищет задачи гейтов (`gauntlet*`, `mutationGate`,
    `gherkinMutation`, `acceptanceTest`, `test` и др.) по всей строке, включая кавычки и обёртки для `gradle` и `gradlew`,
    отклоняет фоновый запуск (`&`, `nohup`, `setsid`, `disown`) и требует числовой `WaitMsBeforeAsync` не меньше `10000` без
-   `IsDaemon`, а агент дожидается завершения фоновой задачи через `manage_task` (`Action: "status"`) с обязательными строками
-   `> Task` и `BUILD …`; в `manage_subagents` (в `refactor`) разрешены только `list`/`status`; запрещены `BypassSandbox`
+   `IsDaemon`, а агент дожидается завершения фоновой задачи через `manage_task` (`Action: "status"`) с обязательной сводкой
+   `--run-logged`; в `manage_subagents` (в `refactor`) разрешены только `list`/`status`; запрещены `BypassSandbox`
    (всегда у read-only ролей и в `--sandbox`), непустой `Model` в `invoke_subagent` (`""` и `null` — как отсутствие
    параметра), `send_message` сабагентам и другим беседам (кроме возврата дочернего сабагента в `rootConversationId` в
    `refactor`) и `move_file`/`rename_file` (вместо них — `git mv` через `run_command`). После `hardener` в `refactor.md`
@@ -6116,8 +6172,8 @@ def check_foreground_gate(cmd, args):
             f"[gauntlet agy] гейты запускаются на переднем плане (решение 2.13): для задачи {gate_task} укажи в "
             f"run_command числовой параметр WaitMsBeforeAsync не меньше {GATE_MIN_WAIT_MS} (максимум agy "
             f"{AGY_VERSION} — {GATE_MIN_WAIT_MS} мс) без IsDaemon; если прогон длится дольше 10 с и переходит в "
-            f"фоновую задачу, дождись завершения через manage_task(Action=\"status\") и приложи строки `> Task` и "
-            f"`BUILD …`"
+            f"фоновую задачу, дождись завершения через manage_task(Action=\"status\") и приложи сводку "
+            f"`--run-logged`"
         )
     return None
 
@@ -6968,9 +7024,9 @@ if __name__ == "__main__":
   --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --timeout 0` (не заканчивай ход до конца прогона).
   При `module=` в `gauntlet/config/gauntlet.properties` (несколько сборок) — прогон для каждой охраняемой сборки, из её
   каталога (`./gradlew gauntlet -Pgauntlet.scope=all`) или с `--module <m>` в команде `stop_gate.py`; код выхода 2 выбора
-  модуля — ошибка команды, не красный гейт. В план — строка с SHA и итогом по гейтам (строки `> Task`; при нескольких
-  сборках — по модулям, с SHA). Красный прогон — в план: шаг гигиены первым шагом серии или решение владельца «долг базы
-  принят» с перечнем красных гейтов.
+  модуля — ошибка команды, не красный гейт. В план — строка с SHA и итогом по гейтам (сводка `--run-logged`; при
+  нескольких сборках — по модулям, с SHA). Красный прогон — в план: шаг гигиены первым шагом серии или решение
+  владельца «долг базы принят» с перечнем красных гейтов.
 - Жди команды владельца на первую задачу.
 
 ## 1. Цикл одной задачи
@@ -7010,8 +7066,8 @@ if __name__ == "__main__":
    прогон в отдельной копии на SHA мержа (`git worktree add ../verify <SHA мержа>`, на переднем плане
    `GAUNTLET_GRADLE_ARGS="-Pgauntlet.baseRef=<мерж>^1" python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --timeout 0`,
    область PR; если нужен прогон на текущей голове основной ветки, подпиши его в плане её SHA; не заканчивай ход до
-   конца прогона; первая строка вывода — путь лога; в план запиши строки `> Task`, какие гейты контрольный прогон прошёл
-   и какие не запускались, и остатки).
+   конца прогона; первая строка вывода — путь лога; в план запиши сводку `--run-logged` и строки `gauntlet: …` лога,
+   какие гейты контрольный прогон прошёл и какие не запускались, и остатки).
 
 ## 2. Пред-проверка карточками (`gauntlet/subagents.md`, разделы 2–5; решение 2.15)
 
@@ -7129,7 +7185,7 @@ cd ../pc-<N>-<имя> && agy -p "$(cat <каталог плана>/precheck/step
 меньше `10000` (максимум `agy`, без `IsDaemon` и без ухода в фон `&`, `nohup`, `setsid`, `disown`) через `stop_gate.py
 --run-logged` (`gauntletFast`, `mutationGate --timeout 3300`, шаг 8 `gauntlet --timeout 0`; путь лога печатается первой
 строкой вывода, `--log` необязателен), при уходе в
-фоновую задачу — дождаться конца через `manage_task` (`Action: "status"`) и приложить строки `> Task` и `BUILD …` (без
+фоновую задачу — дождаться конца через `manage_task` (`Action: "status"`) и приложить сводку `--run-logged` (без
 них отчёт — «не проверено»); подпись ответа внешнему ревьюеру «Ответ Antigravity (<модель>) на комментарий <ревьюер>»;
 при исчерпании квоты (`agy -p "/usage"`) или слове «пауза» — коммит, push и статус.
 
@@ -7172,7 +7228,7 @@ hooks:
    --timeout 3300` (из каталога модуля, если задан `module`; путь лога печатается первой строкой вывода, `--log`
    необязателен), с `WaitMsBeforeAsync: 10000` (без `IsDaemon`): если прогон длится дольше 10 с и переходит в фоновую
    задачу `agy`, дождись его завершения через `manage_task` (`Action: "status"`) и не заканчивай ход, пока прогон идёт
-   (`gauntlet/adapters/antigravity/refactor.md`, раздел 2, «Запуск гейтов»). Приложи `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^mutationGate: |^PIT summary: |^gauntlet(:| scope:) ' <путь лога из 1-й строки>`.
+   (`gauntlet/adapters/antigravity/refactor.md`, раздел 2, «Запуск гейтов»). Приложи сводку `--run-logged` и `grep -E 'BUILD (SUCCESSFUL|FAILED)|^mutationGate: |^PIT summary: |^gauntlet(:| scope:) ' <путь лога из 1-й строки>`.
    «SubagentStop hook (`.claude/settings.json`, matcher hardener)» здесь — Stop-хук роли в
    `./hooks.json` (`agy_hooks.py` → `stop_gate.py --task mutationGate`); зелёный прогон `--run-logged` на том же
    содержимом и с тем же окружением Gradle он засчитывает как свой и PIT заново не запускает. Красный `mutationGate` —
@@ -7515,7 +7571,7 @@ hooks:
    `git show`, `git ls-files`, `rg`, `javap`), а если `--verify-green gauntletFast` вернул не `0` (вне `--sandbox`) —
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast` с
    `WaitMsBeforeAsync: 10000` и при длительности > 10 с — с ожиданием через `manage_task` `Action: "status"` (первая
-   строка вывода — путь лога; приложи строки `> Task` и `BUILD …` из него).
+   строка вывода — путь лога; приложи сводку `--run-logged`: строки после пути, последняя — `exit code: …`).
    Хук роли отклоняет запись и команды, меняющие git; отказ не обходи.
 3. Правило тщательности для ревью: каждая находка — с дословной цитатой после `файл:строка` или воспроизведением
    (команда, код выхода и строка вывода); поведение фреймворка — по источнику разрешённой версии из сборки; сверь класс
@@ -7707,8 +7763,8 @@ hooks:
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast`.
    В `run_command` — числовой `WaitMsBeforeAsync` не меньше `10000`, без `IsDaemon` и без ухода в фон (`nohup`,
    `setsid`, `disown`, `&`). При переходе в фон жди конца через `manage_task` (`status`, без `send_input`), не
-   заканчивая ход. К отчёту приложи строки `> Task` и `BUILD …` из лога (1-я строка вывода — путь) и
-   `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^(gauntlet|riskCensus|riskProbes|mutationGate|PIT summary)(:| scope:) ' <лог>`.
+   заканчивая ход. К отчёту приложи сводку `--run-logged` (строки после пути лога, последняя — `exit code: …`) и
+   `grep -E 'BUILD (SUCCESSFUL|FAILED)|^(gauntlet|riskCensus|riskProbes|mutationGate|PIT summary)(:| scope:) ' <лог>`.
    Без них отчёт — «не проверено».
 4. **Перед PR и CI:** после зелёного `gauntletFast` выполни
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged mutationGate --timeout 3300`.
@@ -7828,7 +7884,7 @@ hooks:
   прогоне наблюдали пропуск `Stop`, когда ход `hardener`'а оборвался отказом разрешения `denied_actions`): как страховку
   после `hardener` выполни сам `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py"
   --run-logged mutationGate --timeout 3300` по правилу переднего плана (раздел 3,
-  `WaitMsBeforeAsync: 10000` + `manage_task` `status`) и приложи строки `> Task` и `BUILD …` из лога из 1-й строки
+  `WaitMsBeforeAsync: 10000` + `manage_task` `status`) и приложи сводку `--run-logged` из лога из 1-й строки
   вывода (окончательно решает CI). Вместо `SubagentHandback` на шаге 7 сохрани
   ответ `reviewer` в `/tmp/reviewer-report.md`, запусти
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/report_check.py" --reviewer /tmp/reviewer-report.md`,
@@ -7857,18 +7913,18 @@ hooks:
   (`gauntlet*`, `mutationGate`, `gherkinMutation`, `acceptanceTest`, `test`) всегда задавай числовой `WaitMsBeforeAsync`
   не меньше `10000` (максимум `agy`) без `IsDaemon` и без ухода в фон (`&`, `nohup`, `setsid`, `disown`). При переходе
   гейта в фоновую задачу дождись её конца через `manage_task` (`Action: "status"`, без `send_input`),
-  не заканчивая ход (#1044), и приложи строки `> Task` и `BUILD …`. Отчёт без этих строк — «не проверено».
+  не заканчивая ход (#1044), и приложи сводку `--run-logged`. Отчёт без неё — «не проверено».
 
 ## 3. Перед словом «готово» (всегда; при неработающих хуках — единственная опора)
 
 1. Выполни сам на переднем плане (из каталога модуля, если задан `module`)
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast`
-   и приложи к отчёту вывод `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^(gauntlet|riskCensus|riskProbes)(:| scope:) ' <путь лога из 1-й строки>` — строка
-   `> Task …` у каждой задачи гейта (задачу без неё называет сам `stop_gate.py`) и итог;
+   и приложи к отчёту вывод `grep -E 'BUILD (SUCCESSFUL|FAILED)|^(gauntlet|riskCensus|riskProbes)(:| scope:) ' <путь лога из 1-й строки>` — итог; задачу
+   гейта, которую Gradle не выполнил, по журналу исходов задач называет сам `stop_gate.py`;
    рядом — `git rev-parse --short HEAD` и `git status --short | wc -l`. Для `hardener` то же с
    `--run-logged mutationGate --timeout 3300`, в финале (шаг 8) — с
    `--run-logged gauntlet --timeout 0` (`--timeout 0` — без лимита времени).
-2. Нет строк `> Task …` и `BUILD …` (или не дождался фоновой задачи через `manage_task` `status`) — отчёт считается
+2. Нет сводки `--run-logged` (или не дождался фоновой задачи через `manage_task` `status`) — отчёт считается
    «не проверено»; есть `FAILED` или прогон старше последней правки — гейт не пройден, «готово» писать нельзя.
 3. Окончательно решает CI (`gauntlet` и `gauntlet kit unchanged` на PR).
 4. Классы риска — карта, метки и отказы по `gauntlet/RULES.md` («Классы риска») и `gauntlet/risks.md`; `riskCensus` и
@@ -9281,13 +9337,25 @@ def tools = gauntletFile('tools').absolutePath
 // The tools are compiled once per (gate javac + SHA-256 of tools/*.java) into a shared cache directory, falling back
 // to single-file source launch when javac is unavailable. UTF-8 is passed explicitly for Java 17 under POSIX locales.
 def sourceUtf8 = '-Dfile.encoding=UTF-8'
-// A gate the kit skips itself says why, in the build's output: the Stop hook and CI count a SKIPPED gate as run only
-// with this line. A project's enabled = false, or an onlyIf of its own, skips the task without one.
+// A gate the kit skips itself says why, in the build's output and in the journal of task outcomes: the Stop hook and CI
+// count a SKIPPED gate as run only with the kit's record. A project's enabled = false, or an onlyIf of its own, skips the
+// task without one.
 def skippedByTheKit = { Task task, String reason ->
     // 5.2.2 (contract 15.4): the task's path in the tree of builds, as "> Task" prints it - :lib:riskProbes of
     // includeBuild('lib'), where task.path is :riskProbes. Project.buildTreePath came with Gradle 8.3
-    def tree = task.project.hasProperty('buildTreePath') ? task.project.buildTreePath : task.project.path
-    task.logger.lifecycle("gauntlet: ${tree == ':' ? '' : tree}:${task.name} skipped by the kit - ${reason}")
+    def inTree = task.project.hasProperty('buildTreePath')
+    def project = inTree ? task.project.buildTreePath : task.project.path
+    def path = "${project == ':' ? '' : project}:${task.name}".toString()
+    task.logger.lifecycle("gauntlet: ${path} skipped by the kit - ${reason}")
+    // 5.3.1 (contract section 4): the record kitSkip goes to the service of the root build, looked up when the task runs
+    // (an included build is configured before the root: no service yet). Before Gradle 8.3 the path is the project's own
+    // (tree false): the Stop hook counts it for a task of the root build only
+    def top = task.project.gradle
+    while (top.parent != null) {
+        top = top.parent
+    }
+    top.sharedServices.registrations.findByName('GauntletTaskJournal')?.service?.get()
+            ?.kitSkip(path, inTree, task.project.gradle.parent == null, reason.toString())
     return false
 }
 def buildDirFile = { String path -> layout.buildDirectory.file(path).get().asFile }
@@ -9435,7 +9503,7 @@ def g = [
 ]
 project.ext.__gauntlet = g
 
-['scope', 'jvm', 'checks', 'tests', 'metrics', 'risks', 'pit-impact', 'pit', 'gherkin-env', 'gherkin-tasks', 'lock'].each { String part ->
+['scope', 'jvm', 'checks', 'tests', 'metrics', 'risks', 'pit-impact', 'pit', 'gherkin-env', 'gherkin-tasks', 'journal', 'lock'].each { String part ->
     apply from: gauntletFile("gradle/${part}.gradle")
 }
 
@@ -10137,6 +10205,8 @@ def computeMutantEnvStamp = { Test runTask ->
             trackedEnv.add(k)
         }
     }
+    // 5.3.1: the journal of task outcomes is a new file on every run - not in the stamp of the verified run
+    trackedEnv.remove('GAUNTLET_TASK_JOURNAL')
     trackedEnv.each { String envKey ->
         def present = runTask.environment.containsKey(envKey)
         md.update("ENV:${envKey}:${present ? 'SET=' + (runTask.environment[envKey] ?: '') : 'UNSET'}\n".getBytes('UTF-8'))
@@ -10704,6 +10774,172 @@ tasks.register('gherkinMutation', Exec) {
 }
 
 ===== END FILE gauntlet/gradle/gherkin-tasks.gradle =====
+
+===== BEGIN FILE gauntlet/gradle/journal.gradle =====
+// ------------------------------------------------------------------------------ the journal of task outcomes (5.3.1)
+
+// The Stop hook and CI judged "Gradle ran every gate task" by the console: "> Task" lines and the kit's skip lines.
+// The quiet log level (-q, org.gradle.logging.level=quiet) hid them, and a path in the tree of builds hung on regular
+// expressions. The kit's build service gets the outcome of every task of the build tree from Gradle itself
+// (BuildEventsListenerRegistry.onTaskCompletion, Gradle 8.14.3 user guide "Using Shared Build Services", "Receiving
+// information about task execution") and writes it, one JSON line a record, into the file the run of the gate names in
+// GAUNTLET_TASK_JOURNAL: a start record (journal format 1, the run's random id, the Gradle version, the root directory
+// of the tree), a record per task (its path in the tree of builds and its outcome), the kit's own skips, an end record.
+// Without the variable nothing is written: a run outside the gate is as it was.
+//
+// One service for the tree, in the root build only (gradle.parent == null): every build has its own registry of
+// services, and a service of an included build got the events of the whole tree too - every task twice; on Gradle
+// 8.2.1 it was even closed before the end of the build (contract 5.3.1, section 12).
+
+import org.gradle.build.event.BuildEventsListenerRegistry
+import org.gradle.tooling.events.FinishEvent
+import org.gradle.tooling.events.OperationCompletionListener
+import org.gradle.tooling.events.task.TaskFailureResult
+import org.gradle.tooling.events.task.TaskFinishEvent
+import org.gradle.tooling.events.task.TaskSkippedResult
+import org.gradle.tooling.events.task.TaskSuccessResult
+
+import javax.inject.Inject
+
+abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.Params>, OperationCompletionListener,
+        AutoCloseable {
+    interface Params extends BuildServiceParameters {
+        Property<String> getRoot()
+        Property<String> getGradleVersion()
+    }
+
+    private final String run = UUID.randomUUID().toString()
+    private java.nio.channels.FileChannel channel
+    private boolean opened
+    private int tasks
+
+    // The variable is read when the first record is written, not at configuration: it changes on every run, and an input
+    // of the configuration would throw the configuration cache entry away. The file stays open until close(): records of
+    // a build the client gave up on (a timeout of the Stop hook) stay in its own file, whatever the next run puts under
+    // the same path. A write that fails ends the journal without an exception - a stale variable in the agent's
+    // environment must not fail the build. The hook still sees it: a file that did not open is no file ("the kit could
+    // not write it"), a write that failed later leaves no end record.
+    private void write(Map record) {
+        if (!opened) {
+            opened = true
+            def path = System.getenv('GAUNTLET_TASK_JOURNAL')
+            if (!path) {
+                return
+            }
+            try {
+                channel = java.nio.channels.FileChannel.open(java.nio.file.Paths.get(path),
+                        java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE,
+                        java.nio.file.StandardOpenOption.APPEND, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+            } catch (Throwable ignored) {
+                return
+            }
+            write([journal: 1, gradle: parameters.gradleVersion.get(), root: parameters.root.get()])
+        }
+        if (channel == null) {
+            return
+        }
+        try {
+            // one write of the whole line: a record never interleaves with another
+            def line = groovy.json.JsonOutput.toJson([run: run] + record) + '\n'
+            channel.write(java.nio.ByteBuffer.wrap(line.getBytes('UTF-8')))
+        } catch (Throwable ignored) {
+            try {
+                channel.close()
+            } catch (Throwable alsoIgnored) {
+            }
+            channel = null
+        }
+    }
+
+    // a skip of the kit (skippedByTheKit, gauntlet.gradle): the task's path - in the tree of builds, or before Gradle 8.3
+    // its project's own (tree false) - and whether the task is the root build's
+    synchronized void kitSkip(String path, boolean tree, boolean rootBuild, String reason) {
+        write([kitSkip: path, tree: tree, rootBuild: rootBuild, reason: reason])
+    }
+
+    // Gradle hands the events over one at a time, the kit's skips come from the tasks: both under this lock
+    @Override
+    synchronized void onFinish(FinishEvent event) {
+        if (!(event instanceof TaskFinishEvent)) {
+            return
+        }
+        def result = event.result
+        def record = [task: event.descriptor.taskPath]
+        if (result instanceof TaskFailureResult) {
+            record.outcome = 'FAILED'
+        } else if (result instanceof TaskSkippedResult) {
+            // a message other than these two is no outcome the Stop hook knows: SKIPPED with the message, not a run
+            record.outcome = result.skipMessage in ['SKIPPED', 'NO-SOURCE'] ? result.skipMessage : 'SKIPPED'
+            record.skip = result.skipMessage
+        } else if (result instanceof TaskSuccessResult) {
+            record.outcome = result.fromCache ? 'FROM-CACHE' : (result.upToDate ? 'UP-TO-DATE' : 'EXECUTED')
+        } else {
+            record.outcome = 'SKIPPED'
+            record.skip = result.getClass().name
+        }
+        tasks++
+        write(record)
+    }
+
+    @Override
+    synchronized void close() {
+        if (opened) {
+            write([end: true, tasks: tasks])
+        }
+        try {
+            channel?.close()
+        } catch (Throwable ignored) {
+        }
+        channel = null
+    }
+}
+
+abstract class GauntletTaskJournalPlugin implements Plugin<Project> {
+    @Inject
+    abstract BuildEventsListenerRegistry getRegistry()
+
+    @Override
+    void apply(Project project) {
+        if (project.gradle.parent != null) {
+            return
+        }
+        def services = project.gradle.sharedServices
+        def existing = services.registrations.findByName('GauntletTaskJournal')
+        if (existing != null) {
+            // another project of the root build registered it: the kit's own when its parameters are the kit's (the
+            // class of each applied script is its own, so the name is compared). registerIfAbsent does not compare
+            // types and would hand the kit a service of the build's
+            def params = existing.parameters
+            def types = params == null ? [] : [params.getClass()] + params.getClass().interfaces.toList()
+            if (!types.any { it.name == 'GauntletTaskJournal$Params' }) {
+                throw new GradleException('gauntlet: a build service named GauntletTaskJournal is registered by the ' +
+                        'build - the name of the kit\'s journal of task outcomes, which the Stop hook and CI judge the ' +
+                        'gate by. Rename the build\'s service.')
+            }
+            return
+        }
+        def journal = services.registerIfAbsent('GauntletTaskJournal', GauntletTaskJournal) {
+            parameters.root = project.gradle.rootProject.projectDir.canonicalPath
+            parameters.gradleVersion = project.gradle.gradleVersion
+        }
+        registry.onTaskCompletion(journal)
+    }
+}
+
+apply plugin: GauntletTaskJournalPlugin
+
+// 5.3.1 (contract 3.4): the variable names the journal of one run. The code of the tests, the JVMs of the Gherkin
+// mutant shards and a Gradle a test starts do not get it: a child Gradle with it would write a second run into the file
+class DropTaskJournalVariable implements Action<Task> {
+    @Override
+    void execute(Task task) {
+        ((ProcessForkOptions) task).environment.remove('GAUNTLET_TASK_JOURNAL')
+    }
+}
+tasks.withType(Test).configureEach { it.doFirst(new DropTaskJournalVariable()) }
+tasks.withType(JavaExec).configureEach { it.doFirst(new DropTaskJournalVariable()) }
+
+===== END FILE gauntlet/gradle/journal.gradle =====
 
 ===== BEGIN FILE gauntlet/gradle/jvm.gradle =====
 import java.nio.file.Files
@@ -12169,6 +12405,8 @@ def computePitEnvStamp = { Task pitTask ->
         }
         hostEnv.keySet().each { String k -> if (!envMap.containsKey(k)) trackedEnv.add(k) }
     }
+    // 5.3.1: the journal of task outcomes is a new file on every run - not in the name of the history
+    trackedEnv.remove('GAUNTLET_TASK_JOURNAL')
     trackedEnv.each { String k ->
         def pvEnv = pitTask.environment.containsKey(k) ? "SET=${pitTask.environment[k] ?: ''}" : 'UNSET'
         def tvEnv = (testTask instanceof Test && testTask.environment.containsKey(k)) ? "SET=${testTask.environment[k] ?: ''}" : 'UNSET'
@@ -14812,7 +15050,7 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
             if unresolvable(expand(log, cwd, ctx.project)) or set_on_the_line(log, whole):
                 return (LOGGED_RUN_LOG_REASON.format(with_backticks(as_written(log, neutral, command))) + " "
                         + UNRESOLVED_PATH_HINT)
-            for target in (log, log + ".stamp.json"):
+            for target in (log, log + ".stamp.json", log + ".journal.jsonl", log + ".quick.journal.jsonl"):
                 reason = write_violation(agent, target, cwd, ctx, protected, read_only, scope,
                                          "writing the --run-logged log " + target)
                 if reason:
@@ -16216,8 +16454,8 @@ def as_written(word, neutral, command):
 
 
 def logged_run_logs(words):
-    """The files `python3 .../stop_gate.py --run-logged <task> --log <file>` may write - the Gradle output, and a
-    stamp next to it: a write like a redirection, judged by the protected paths and the role's scope. Every --log
+    """The files `python3 .../stop_gate.py --run-logged <task> --log <file>` may write - the Gradle output, and the
+    files next to it: a write like a redirection, judged by the protected paths and the role's scope. Every --log
     counts: argparse takes the last one, so a first `--log /tmp/ok.log` must not vouch for a second one. argparse
     takes any unambiguous prefix (--lo, --ru); --log of the reading modes (--verify-green, --verify-ran) is no write.
     The script may be the program itself (`gauntlet/hooks/stop_gate.py --run-logged ...`) or an interpreter's."""
@@ -21168,7 +21406,7 @@ FEATURES = FEATURES_REL
 
 
 def gate_tasks():
-    """What the Stop hook demands a "> Task" line for after a green exit (stop_gate.GATE_TASKS), by task."""
+    """What the Stop hook demands a run of after a green exit (stop_gate.GATE_TASKS), by task."""
     import importlib.util
     saved, sys.dont_write_bytecode = sys.dont_write_bytecode, True      # the kit stays as it is
     try:
@@ -21185,17 +21423,27 @@ def gate_tasks():
 # out; the e2e suite (test_gradle_e2e) checks this list against `gauntletFast --dry-run` of a real build
 ONLY_THROUGH = (("riskCoverage", "riskCensus"), ("riskTest", "riskCoverage"), ("riskAcceptanceTest", "riskCoverage"))
 # Green, it names every task it ran the way Gradle does with --console=plain: "> Task :<name>" - but those left out
-# with -x and those that enter the graph only through one of them
+# with -x and those that enter the graph only through one of them. 5.3.1: and it writes the journal of task outcomes
+# into $GAUNTLET_TASK_JOURNAL as the kit's service does (gradle/journal.gradle) - the Stop hook judges that
 FAKE_GRADLEW = ("#!/bin/sh\ncode=$(cat build/gauntlet/fake-exit 2>/dev/null || echo 0)\n"
                 "echo \"fake gradle $*\"\n"
+                "J=$GAUNTLET_TASK_JOURNAL; P=${J:+$J.part}; [ -z \"$P\" ] || rm -f \"$P\"; tasks=0\n"
+                "j() { [ -z \"$2\" ] || printf '%s\\n' \"{\\\"run\\\":\\\"fake-$$\\\",$1}\" >> \"$2\"; }\n"
                 "task=$1\nleft=' '\nprev=\n"
                 "for a in \"$@\"; do [ \"$prev\" != -x ] || left=\"$left$a \"; prev=$a; done\n"
                 + "".join(f"case $left in *' {via} '*) left=\"${{left}}{name} \" ;; esac\n" for name, via in ONLY_THROUGH)
                 + "if [ \"$code\" = 0 ]; then\n  case $task in\n"
                 + "".join(f"    {task}) names='{' '.join(names)}' ;;\n" for task, names in gate_tasks().items())
                 + "    *) names=$task ;;\n  esac\n"
-                "  for n in $names; do case $left in *\" $n \"*) ;; *) echo \"> Task :$n\" ;; esac; done\n"
-                "else\n  echo 'CRAP FAIL com.example.X#y'\nfi\nexit $code\n")
+                "  for n in $names; do case $left in *\" $n \"*) ;; *) echo \"> Task :$n\"; tasks=$((tasks + 1))\n"
+                "    j \"\\\"task\\\":\\\":$n\\\",\\\"outcome\\\":\\\"EXECUTED\\\"\" \"$P\" ;; esac; done\n"
+                "else\n  echo 'CRAP FAIL com.example.X#y'; tasks=1\n"
+                "  j \"\\\"task\\\":\\\":crapGate\\\",\\\"outcome\\\":\\\"FAILED\\\"\" \"$P\"\nfi\n"
+                # as the service: the start record with the first record, none for a run without a task
+                "if [ \"$tasks\" -gt 0 ] && [ -n \"$J\" ]; then\n"
+                "  j \"\\\"journal\\\":1,\\\"gradle\\\":\\\"8.14.3\\\",\\\"root\\\":\\\"$(pwd -P)\\\"\" \"$J\"\n"
+                "  cat \"$P\" >> \"$J\"; j \"\\\"end\\\":true,\\\"tasks\\\":$tasks\" \"$J\"\nfi\n"
+                "[ -z \"$P\" ] || rm -f \"$P\"\nexit $code\n")
 failures = []
 passed = 0
 
@@ -23079,7 +23327,7 @@ def release_4_15_guard_tests(repo):
     for agent, command in (("reviewer", run_logged + "gauntletFast --log /tmp/reviewer-gate.log"),
                            ("reviewer", "python3 -B gauntlet/hooks/stop_gate.py --verify-green gauntletFast --log "
                                         f"{M}build/gauntlet/gauntletFast-hook.log"),
-                           ("main", f"python3 -B gauntlet/hooks/stop_gate.py --verify-ran gauntlet --log {M}build/x.log"),
+                           ("main", f"python3 -B gauntlet/hooks/stop_gate.py --verify-ran gauntlet --journal {M}build/x.jsonl"),
                            ("main", "timeout 3300 python3 -B gauntlet/hooks/stop_gate.py --run-logged gauntlet --log /tmp/x.log"),
                            ("main", "gauntlet/hooks/stop_gate.py --run-logged gauntletFast --log /tmp/gauntlet-fast.log"),
                            # the words without the script are no run
@@ -25483,8 +25731,8 @@ An agent may not finish while the gauntlet is red.
                                                            # run Gradle into default or --log + content stamp
   stop_gate.py --verify-green gauntletFast [--log <log>] [--module <dir>]  # read-only check of green stamped log
   stop_gate.py --diff-digest <base> [--since <rev>] [--list]  # read-only M=<count> sha256=<16 hex> (+ delta/paths)
-  stop_gate.py --verify-ran gauntlet --log <gradle output>  # CI: did Gradle run every gate task?
-  stop_gate.py --classify-run gauntlet --exit-code <rc> --log <gradle output>  # CI parity: pass|fail|infra_error
+  stop_gate.py --verify-ran gauntlet --journal <journal>  # CI: did Gradle run every gate task?
+  stop_gate.py --classify-run gauntlet --exit-code <rc> --log <output> --journal <journal>  # CI: pass|fail|infra_error
 
 The gate runs only when the content of the working tree differs from what it was when the session
 started (the developer's pre-existing uncommitted work does not count, and committing it changes
@@ -25565,11 +25813,7 @@ NOISE = re.compile(r"^(Picked up (JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIO
                    r"> Task .*(UP-TO-DATE|NO-SOURCE|SKIPPED)$|\s*$)")
 CONTINUATION_MARGIN_S = 10 * 60   # added to the total run budget (modules * timeout): a slow Gradle run must not reset the counter
 # What a verdict of the gate rests on: the task the hook (or CI) runs and every gauntlet task under it, as
-# gauntlet/gauntlet.gradle wires them. Gradle prints "> Task <path>" (--console=plain, lifecycle log level) for each
-# task it ran, found up to date or skipped, and nothing for a task the build left out of its task graph - a build
-# script that adds it to gradle.startParameter.excludedTaskNames, a build that no longer applies the kit. The exit
-# code alone believed such a build: one line in build.gradle left out every gate and Gradle still printed BUILD
-# SUCCESSFUL.
+# gauntlet/gauntlet.gradle wires them; 5.3.1: by the journal of task outcomes (gradle/journal.gradle), not the console.
 GATE_TASKS = {
     "gauntletQuick": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest",
                       "testCensus", "jacocoTestReport", "crapGate", "cpdReport", "dryGate"],
@@ -25580,14 +25824,9 @@ GATE_TASKS = {
     "gherkinMutation": ["gauntletScope", "acceptanceTest", "gherkinMutants", "gherkinMutantsRun"],
     "gauntlet": ["gauntletFast", "mutationGate", "gherkinMutation"],
 }
-# "> Task :core:integrityCheck UP-TO-DATE": the name after the last ':' of the path, and the outcome if there is one
-TASK_LINE = re.compile(r"^> Task (?:[^:\r\n]*:)*([^\s:]+)(?:[ \t]+([A-Z][A-Z-]*))?[ \t]*\r?$", re.M)
-# A gate the kit skips itself (no feature file, nothing in scope) says so: gauntlet.gradle, skippedByTheKit
-KIT_SKIP_LINE = re.compile(r"^gauntlet: (?:[^:\r\n]*:)*([^\s:]+) skipped by the kit - ", re.M)
-# 5.2.2 (contract 14.4, 15.4): the same two lines with the project's path, all up to the last ':' - ":api one:" of
-# ":api one:riskProbes" (a project name may hold a space), ":lib:" of an included build, ":" at the root
-TASK_PATH_LINE = re.compile(r"^> Task ((?:[^:\r\n]*:)*)([^\s:]+)(?:[ \t]+([A-Z][A-Z-]*))?[ \t]*\r?$", re.M)
-KIT_SKIP_PATH_LINE = re.compile(r"^gauntlet: ((?:[^:\r\n]*:)*)([^\s:]+) skipped by the kit - ", re.M)
+# 5.3.1: the variable that names a run's journal; the outcomes of a task's record
+JOURNAL_VAR = "GAUNTLET_TASK_JOURNAL"
+OUTCOMES = {"EXECUTED", "UP-TO-DATE", "FROM-CACHE", "SKIPPED", "NO-SOURCE", "FAILED"}
 # 5.2.2 (contract 15.4): the tasks only the kit creates - a project that printed one of them is guarded. test,
 # archTest, acceptanceTest, pitest, jacocoTestReport and cpdReport are names a build has without the kit too
 KIT_TASKS = {"gauntletScope", "integrityCheck", "testCensus", "acceptanceCheck", "crapGate", "dryGate", "checkstyleGate",
@@ -25626,8 +25865,6 @@ INFRA_ERROR_LINE = re.compile(
     r"gauntlet: gherkinMutantsRun shard \S+ failed with exit code)",
     re.M,
 )
-BUILD_SUCCESS_LINE = re.compile(r"^BUILD SUCCESSFUL\b", re.M)
-BUILD_FAILED_LINE = re.compile(r"^BUILD FAILED\b", re.M)
 # What reaches Gradle besides the tree and changes a build: the extra arguments of the hook, project properties and
 # system properties (ORG_GRADLE_*, GRADLE_OPTS, the JVM options), the JDK and the gate's JDK, the Gradle home with its
 # init scripts, the CI mode the scripts read, and the variables the project declares as test inputs (test.env,
@@ -25678,6 +25915,7 @@ def main():
     ap.add_argument("--verify-ran", metavar="TASK", help="judge the Gradle output in --log: did it run every gate task of TASK")
     ap.add_argument("--classify-run", metavar="TASK", help="classify the Gradle run in --log into pass, fail or infra_error")
     ap.add_argument("--exit-code", type=int, default=0, help="the exit code of Gradle for --classify-run")
+    ap.add_argument("--journal", help="the journal of the run --verify-ran / --classify-run judge")
     ap.add_argument("--log", action=GivenOnce,
                     help="the Gradle output that --run-logged / --verify-green / --verify-ran / --classify-run uses")
     opts = ap.parse_args()
@@ -25689,10 +25927,13 @@ def main():
         return 2
     if opts.diff_digest is not None:
         return diff_digest(opts.diff_digest, opts.list, opts.since)
+    if (opts.classify_run or opts.verify_ran) and not opts.journal:
+        sys.stderr.write("gauntlet: --verify-ran and --classify-run need --journal <file>\n")
+        return 2
     if opts.classify_run:
-        return classify_run(opts.classify_run, opts.exit_code, opts.log)
+        return classify_run(opts.classify_run, opts.exit_code, opts.log, opts.journal)
     if opts.verify_ran:
-        return verify_ran(opts.verify_ran, opts.log)
+        return verify_ran(opts.verify_ran, opts.journal)
     if opts.verify_green:
         return verify_green(opts.verify_green, opts.log, opts.module)
     if opts.run_logged:
@@ -25706,8 +25947,7 @@ def main():
     configure_module()
     state = state_dir()
     if state is None:
-        # The gate sees what changed through git and counts its attempts in .git/gauntlet-hook: without them it
-        # cannot run, and it must not hold the agent with a count it cannot keep. A silent 0 here read as green.
+        # no .git/gauntlet-hook: no attempts to count, no gate - said aloud (a silent 0 read as green)
         if not opts.record_start and os.environ.get("GAUNTLET_STOP_HOOK", "").lower() != "off":
             print(json.dumps({"systemMessage":
                               f"[gauntlet] {opts.task} did NOT run: {project} is not inside a git repository, or git "
@@ -26244,9 +26484,10 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
     log_path = custom_log or log_file(module, shown_task)
     started = clock_ns()
     tree_before = module_tree_fingerprint(module) if (write_stamp and not excluded) else None
-    # Every failure below is a red run, never an exception: a hook that dies exits 1, and Claude Code lets the
-    # agent stop on that. A red run goes through the attempts counter, so the agent is never held for ever either.
+    # a failure is a red run, not an exception: a dead hook lets the agent stop
     env = gradle_env()
+    journal_name = os.path.basename(log_path) + (".quick" if report_task else "") + ".journal.jsonl"
+    env[JOURNAL_VAR] = os.path.join(os.path.dirname(os.path.abspath(log_path)), journal_name)
     shim_sock = os.environ.get("GAUNTLET_DOCKER_SHIM_SOCK", "/tmp/docker-pause-shim.sock")
     if not os.environ.get("DOCKER_HOST") and shim_sock:
         try:
@@ -26255,37 +26496,42 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
         except OSError:
             pass
     try:
-        if log_dir_fd is None:
-            pre_fd = open_hook_log_dir_fd(module, custom_log)
-            try:
+        pre_fd = open_hook_log_dir_fd(module, custom_log) if log_dir_fd is None else log_dir_fd
+        try:
+            if log_dir_fd is None:
                 unlink_no_follow(pre_fd, os.path.basename(stamp_path_for(log_path)))
-            finally:
+            unlink_no_follow(pre_fd, journal_name)
+        finally:
+            if log_dir_fd is None:
                 os.close(pre_fd)
-        # bytes, decoded with replacement: one byte that is not UTF-8 must not kill the hook (text=True would)
+        # a byte not in UTF-8 must not kill the hook
         proc = subprocess.run(cmd, cwd=module, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
         code, output = proc.returncode, proc.stdout.decode("utf-8", "replace")
     except subprocess.TimeoutExpired as e:
         code = 124
-        # keep the partial output: the agent needs to see how far the run got before the timeout
         partial = e.stdout or b""
         output = partial.decode("utf-8", "replace") if isinstance(partial, bytes) else partial
         output += f"\nTIMEOUT: {' '.join(cmd)} did not finish within {timeout}s"
     except FileNotFoundError:
         code, output = 127, f"Cannot run {gradle}: not found"
     except OSError as e:
-        # gradlew is a directory or not executable, build/gauntlet is a file, the module path is a file
+        # gradlew, build/gauntlet or the module unusable
         code, output = 126, f"gauntlet: cannot run {gradle} {shown_task} in {module}: {e}"
-    missing = not_run(task, output, excluded) if code == 0 else []
-    if missing:
-        shown_missing = ([shown_task.rsplit(":", 1)[-1], *missing[1:]]
-                         if report_task and len(missing) > 1 and missing[0] == "gauntletQuick" else missing)
-        code, output = 1, output + "\n" + not_run_message(shown_task, shown_missing)
     own_dfd = None
     dfd = log_dir_fd
+    journal, why, raw = None, "", b""
     try:
         if dfd is None:
             own_dfd = open_hook_log_dir_fd(module, custom_log)
             dfd = own_dfd
+        journal, why, raw = journal_of(env[JOURNAL_VAR], code, module, dfd)
+        missing = not_run(task, journal, excluded) if code == 0 and journal else []
+        if why:
+            code, output = code or 1, output + "\n" + cannot_judge(shown_task, why)
+        elif missing:
+            shown_missing = ([shown_task.rsplit(":", 1)[-1], *missing[1:]]
+                             if report_task and len(missing) > 1 and missing[0] == "gauntletQuick" else missing)
+            code, output = 1, output + "\n" + not_run_message(shown_task, shown_missing, journal)
         write_regular_no_follow(dfd, os.path.basename(log_path), output.encode("utf-8"))
     except OSError as e:
         if logged_run:
@@ -26305,7 +26551,7 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
                 try:
                     record_gate_stamp(abs_log, task, repo_common, module, code, output, tree_before, tree_after,
                                       inside and touched_since(module, started) is None,
-                                      log_dir_fd=dfd, raise_on_error=True)
+                                      log_dir_fd=dfd, raise_on_error=True, journal=(env[JOURNAL_VAR], raw, journal))
                 except OSError as e:
                     output += f"\ngauntlet: cannot write the hook stamp {stamp_path_for(log_path)}: {e}. The run does not count"
                     code = 1
@@ -26448,7 +26694,8 @@ def logged_green(state, task, modules):
         for covering in covering_tasks(task):
             stamp = read_logged_green_stamp(state, covering, module)
             if not stamp or stamp.get("exit_code") != 0 or stamp.get("task") != covering \
-                    or stamp.get("module") != module or stamp.get("repo_common") != repo_common:
+                    or stamp.get("module") != module or stamp.get("repo_common") != repo_common \
+                    or not stamp.get("journal_sha256"):
                 continue
             tree = module_tree_fingerprint(module) if tree is None else tree
             environment = gradle_environment(module) if environment is None else environment
@@ -26479,27 +26726,65 @@ def gate_tasks(task):
     return names
 
 
-def not_run(task, output, excluded=()):
-    """The gate tasks of `task` that Gradle did not run, except those the hook left out itself: no "> Task" line, or one
-    whose outcome says the build switched the gate off (MUST_EXECUTE, KIT_SKIPS).
+def read_journal(raw, code, root):
+    """The records of one run of Gradle in `root` (gradle/journal.gradle), or None and why they are no verdict."""
+    try:
+        records = [dict(json.loads(line)) for line in raw.decode("utf-8").splitlines()]
+    except (ValueError, TypeError) as e:
+        return None, f"a line is no record ({e})"
+    if not records:
+        return None, ("Gradle stopped before its first task" if code else "the kit could not write it (no directory, a "
+                      "path the JVM cannot encode), Gradle ran no task (all left out: gradle.startParameter."
+                      "excludedTaskNames, -x; --dry-run) or the root build has no kit")
+    if [r.get("journal") for r in records] != [1] + [None] * (len(records) - 1):
+        return None, "it is no journal of one run, format 1 (two runs wrote it: a child Gradle, gauntletInfo)"
+    if {r.get("run") for r in records} != {records[0].get("run")}:
+        return None, "another run's records are in it"
+    if [r.get("end") for r in records] != [None] * (len(records) - 1) + [True]:
+        return None, "the run did not end (a timeout, a dead daemon, a file the kit could not write)"
+    top = os.path.realpath(str(records[0].get("root")))
+    if os.path.commonpath([top, os.path.realpath(root)]) != top:
+        return None, f"it is the journal of {records[0].get('root')}, not of {root}"
+    bad = [r for r in records if "task" in r and r.get("outcome") not in OUTCOMES]
+    return (None, f"unknown outcome of {bad[0]['task']}") if bad else (records, None)
 
-    5.2.2 (contract 14.4): a task line and the kit's line of a skip go by the task's full path. Every project that
-    printed a task only the kit creates (KIT_TASKS), in the gate asked for or not (contract 16.4), runs every gate task
-    in it - the kit's line or a run of another project counts for none of its own. One such project (the root ":" or one
-    module) gives the names, several give the paths (:api:riskProbes); none - the gate did not run, and the names any
-    project ran count as before."""
+
+def journal_of(path, code, root, dir_fd=None):
+    """(records, why, bytes) of a journal file (no link followed in dir_fd); no file is an empty journal."""
+    try:
+        if dir_fd is None:
+            with open(path, "rb") as f:
+                raw = f.read()
+        else:
+            raw = read_regular_no_follow(dir_fd, os.path.basename(path))
+    except FileNotFoundError:
+        raw = b""
+    except (OSError, TypeError) as e:
+        return None, f"cannot read the journal {path}: {e}", b""
+    return (*read_journal(raw, code, root), raw)
+
+
+def not_run(task, journal, excluded=()):
+    """The gate tasks of `task` the journal does not show run, but those the hook left out: no record, or an outcome
+    that says the build switched the gate off (MUST_EXECUTE, KIT_SKIPS). 5.2.2 (14.4, 16.4): by the full path; a project
+    that ran a task only the kit creates (KIT_TASKS) runs every gate task; one gives the names, several the paths. 5.3.1:
+    so does the project of a task path (No 25); a skip of the kit without the path in the tree (Gradle < 8.3, No 28)
+    counts for the root build only."""
     names = gate_tasks(task)
-    kit_skipped = set(KIT_SKIP_PATH_LINE.findall(output))
-    ran, guarded = {}, set()
-    for project, name, outcome in TASK_PATH_LINE.findall(output):
-        project = project or ":"
+    kit_skipped = {r["kitSkip"] for r in journal if "kitSkip" in r and (r.get("tree") or r.get("rootBuild"))}
+    own = ":" + task[:len(task) - len(names[0])].lstrip(":") if ":" in task else ""
+    ran, guarded = ({own: set()}, {own}) if own else ({}, set())
+    for r in (r for r in journal if "task" in r):
+        path, outcome = r["task"], r["outcome"]
+        name = path.rsplit(":", 1)[-1]
+        project = path[:len(path) - len(name)] or ":"
         if name in KIT_TASKS:
             guarded.add(project)
             ran.setdefault(project, set())
         done = ran.setdefault(project, set()) if name in names else set()
-        if name in MUST_EXECUTE and outcome:
+        if (name in MUST_EXECUTE and outcome != "EXECUTED") or r.get("skip", outcome) != outcome:
             continue
-        if (project, name) not in kit_skipped and (
+        if path not in kit_skipped and (
             (name in KIT_RUNS_ONLY and outcome in NOT_A_RUN)
             or (name in KIT_SKIPS_NO_SOURCE and outcome in ("NO-SOURCE", "SKIPPED"))
             or (name in KIT_SKIPS and outcome == "SKIPPED")
@@ -26512,50 +26797,51 @@ def not_run(task, output, excluded=()):
     return [f"{project}{n}" for project in sorted(guarded) for n in names if n not in ran[project] and n not in excluded]
 
 
-def not_run_message(task, missing):
+def not_run_message(task, missing, journal=()):
     them = "it" if len(missing) == 1 else "them"
-    return (f"gauntlet: Gradle finished {task} without running {', '.join(missing)} - no \"> Task\" line shows "
-            f"{them} executed. The build left {them} out (gradle.startParameter.excludedTaskNames in a build script, -x), "
-            f"skipped {them} (enabled = false, an onlyIf of its own: SKIPPED without the kit's own reason, NO-SOURCE - "
-            f"a filter on the task, UP-TO-DATE of a gate that always executes) or no longer applies "
-            f"gauntlet/gauntlet.gradle; or the log "
-            f"level hides task lines (org.gradle.logging.level in gradle.properties, -q). The gate is red until Gradle "
-            f"runs every one of them.")
+    old = sorted(r["kitSkip"] for r in journal if "kitSkip" in r and not r.get("tree") and not r.get("rootBuild"))
+    return (f"gauntlet: Gradle finished {task} without running {', '.join(missing)} - the journal of task outcomes "
+            f"shows {them} not executed: left out (gradle.startParameter.excludedTaskNames, -x), skipped by the build "
+            f"(enabled = false, an onlyIf of its own, NO-SOURCE of a filter, UP-TO-DATE of a gate that always "
+            f"executes) or no kit applied. Red until Gradle runs {them}."
+            + (f" Gradle before 8.3 does not name the task of an included build the kit skipped ({', '.join(old)}): "
+               f"run the gate on 8.3+ or in that build." if old else ""))
 
 
-def verify_ran(task, log):
-    """CI: the same judgement of a finished, green Gradle run as the Stop hook's. 0 = every gate task ran."""
-    try:
-        with open(log, "rb") as f:
-            output = f.read().decode("utf-8", "replace")
-    except (OSError, TypeError) as e:
-        print(f"gauntlet: cannot read the Gradle output {log}: {e}")
-        return 2
-    missing = not_run(task, output)
+def cannot_judge(task, why):
+    return f"gauntlet: cannot judge {task}: {why}. The journal of task outcomes is no verdict: red."
+
+
+def verify_ran(task, journal_path):
+    """CI: the hook's judgement of a green run by its journal (the build in the current directory). 0 = all ran."""
+    journal, why, _ = journal_of(journal_path, 0, os.getcwd())
+    missing = why or not_run(task, journal)
     if missing:
-        print(not_run_message(task, missing))
+        print(cannot_judge(task, why) if why else not_run_message(task, missing, journal))
         return 1
     return 0
 
 
-def classify_run(task, exit_code, log):
-    """CI parity: distinguish 'pass', 'fail' (negative verdict of an executed gate), and 'infra_error'."""
+def classify_run(task, exit_code, log, journal_path):
+    """CI: 'pass', 'fail' (an executed gate said no) or 'infra_error'."""
     try:
         with open(log, "rb") as f:
             output = f.read().decode("utf-8", "replace")
     except (OSError, TypeError):
+        output = None
+    journal = journal_of(journal_path, exit_code, os.getcwd())[0]
+    if output is None or journal is None:
         print("infra_error")
         return 0
     if exit_code == 0:
-        print("pass" if not not_run(task, output) else "infra_error")
+        print("pass" if not not_run(task, journal) else "infra_error")
         return 0
     if INFRA_ERROR_LINE.search(output):
         print("infra_error")
         return 0
-    tasks = TASK_LINE.findall(output)
-    scope_ran = any(name == "gauntletScope" and not outcome for name, outcome in tasks)
+    tasks = [(r["task"].rsplit(":", 1)[-1], r["outcome"]) for r in journal if "task" in r]
     failed_names = [name for name, outcome in tasks if outcome == "FAILED"]
-    if scope_ran and failed_names and all(name in JUDGEMENT_GATES for name in failed_names):
+    if ("gauntletScope", "EXECUTED") in tasks and failed_names and all(n in JUDGEMENT_GATES for n in failed_names):
         print("fail")
     else:
         print("infra_error")
@@ -26566,12 +26852,11 @@ def stamp_path_for(log_path):
     return log_path + ".stamp.json"
 
 
-def is_green_gate_output(task, exit_code, output):
-    if exit_code != 0 or not_run(task, output) or INFRA_ERROR_LINE.search(output):
+def is_green_gate_output(task, exit_code, output, journal):
+    """5.3.1: no BUILD SUCCESSFUL in it - the quiet log level hides that line too."""
+    if exit_code != 0 or not journal or not_run(task, journal) or INFRA_ERROR_LINE.search(output):
         return False
-    if BUILD_FAILED_LINE.search(output) or not BUILD_SUCCESS_LINE.search(output):
-        return False
-    return not any(outcome == "FAILED" for _, outcome in TASK_LINE.findall(output))
+    return not any(r.get("outcome") == "FAILED" for r in journal)
 
 
 def real_git_common_dir():
@@ -26800,11 +27085,10 @@ def unlink_no_follow(dir_fd, name):
 
 
 def record_gate_stamp(log_path, task, repo_common, module, code, output, tree_before, tree_after, stampable=True,
-                      *, log_dir_fd=None, raise_on_error=False):
+                      *, log_dir_fd=None, raise_on_error=False, journal=(None, b"", None)):
     sp = stamp_path_for(log_path)
     log_name, stamp_name = os.path.basename(log_path), os.path.basename(sp)
-    clean_task = task.rsplit(":", 1)[-1]
-    green = tree_before and tree_before == tree_after and is_green_gate_output(clean_task, code, output)
+    green = tree_before and tree_before == tree_after and is_green_gate_output(task, code, output, journal[2])
     own_fd = log_dir_fd is None
     dfd = log_dir_fd
     try:
@@ -26825,6 +27109,8 @@ def record_gate_stamp(log_path, task, repo_common, module, code, output, tree_be
                 "exit_code": 0,
                 "tree": tree_after,
                 "log_sha256": hashlib.sha256(raw_written).hexdigest(),
+                "journal": journal[0],
+                "journal_sha256": hashlib.sha256(journal[1]).hexdigest(),
             }
             write_regular_no_follow(dfd, stamp_name, json.dumps(payload).encode("utf-8"))
             return payload
@@ -26979,11 +27265,11 @@ def open_default_log_dir_fd(base_dir, uid, mod_hash):
 def logged_summary_lines(output, ret):
     picked, seen, build_line = [], set(), None
     for line in output.splitlines():
-        if line.startswith("gauntlet scope: ") or KIT_SKIP_LINE.match(line) or line.startswith("GHERKIN LOOKUP "):
+        if line.startswith(("gauntlet scope: ", "GHERKIN LOOKUP ")) or " skipped by the kit - " in line:
             if line not in seen:
                 seen.add(line)
                 picked.append(line)
-        elif BUILD_SUCCESS_LINE.match(line) or BUILD_FAILED_LINE.match(line) or line.startswith("TIMEOUT: "):
+        elif line.startswith(("BUILD SUCCESSFUL", "BUILD FAILED", "TIMEOUT: ")):
             build_line = line
     if build_line:
         picked.append(build_line)
@@ -27059,9 +27345,12 @@ def run_logged(task, log_arg, module_arg=None, timeout=1700):
                     return 2
                 tree_after, still_inside = module_tree_state(module)
                 stampable = linked_inside and still_inside and touched_since(module, started) is None
+                jpath = log_abs + ".journal.jsonl"
+                journal, _, raw = journal_of(jpath, code, module, log_dir_fd)
                 try:
                     payload = record_gate_stamp(log_abs, task, repo_common, module, code, output, tree_before, tree_after,
-                                                stampable, log_dir_fd=log_dir_fd, raise_on_error=True)
+                                                stampable, log_dir_fd=log_dir_fd, raise_on_error=True,
+                                                journal=(jpath, raw, journal))
                 except OSError as e:
                     sys.stderr.write(f"gauntlet: cannot write the stamp {sp_abs}: {e}. The run does not count\n")
                     sys.stdout.write("\n".join(logged_summary_lines(output, 2)) + "\n")
@@ -27237,7 +27526,7 @@ def protected_repo_roots():
 
 
 def unusable_log(log_abs):
-    """Why --run-logged must not write its log (and the stamp next to it) there, or None. The log goes to a place of
+    """Why --run-logged must not write its log (and the files next to it) there, or None. The log goes to a place of
     its own: not into a work tree of the repository or its git directory - the hook's state (<session>.start,
     last-red-*, the stamps), a kit file, the code a role must not write -, not into the user's configuration of the
     agent tools that the guard protects outside the repository (USER_CONFIG: the Gradle output over
@@ -27247,7 +27536,8 @@ def unusable_log(log_abs):
     for root in protected_repo_roots():
         if real == root or real.startswith(root.rstrip(os.sep) + os.sep):
             return f"it is inside {root} (the repository or its git directory)"
-    for path in (log_abs, stamp_path_for(log_abs)):
+    paths = (log_abs, stamp_path_for(log_abs), log_abs + ".journal.jsonl", log_abs + ".quick.journal.jsonl")
+    for path in paths:
         place = user_config_holding(os.path.realpath(path))
         if place:
             return (f"{path} lies in {place}, the user's configuration outside the repository that the guard "
@@ -27255,7 +27545,7 @@ def unusable_log(log_abs):
                     f"the hooks off)")
     if not os.path.isdir(os.path.dirname(real)):
         return "its directory does not exist"
-    for path in (log_abs, stamp_path_for(log_abs)):
+    for path in paths:
         if os.path.lexists(path) and (os.path.islink(path) or not os.path.isfile(path)):
             return f"{path} exists and is no regular file"
         if os.path.lexists(path) and os.lstat(path).st_nlink > 1:
@@ -27372,7 +27662,7 @@ def verify_green(task, log_arg=None, module_arg=None):
         log_sha = stamp.get("log_sha256") if stamp else None
         if (not stamp or stamp.get("exit_code") != 0 or stamp.get("task") != covering
                 or stamp.get("module") != module or stamp.get("repo_common") != repo_common
-                or not isinstance(log_sha, str) or len(log_sha) != 64):
+                or not isinstance(log_sha, str) or len(log_sha) != 64 or not stamp.get("journal_sha256")):
             continue
         current_tree = module_tree_fingerprint(module) if current_tree is None else current_tree
         current_env = gradle_environment(module) if current_env is None else current_env
@@ -27384,12 +27674,15 @@ def verify_green(task, log_arg=None, module_arg=None):
         if dp != log_abs and check_owned_0700_dir(os.path.dirname(md), uid) is None \
                 and check_owned_0700_dir(md, uid) is None:
             candidates.append((dp, True))
-        cov_clean = covering.rsplit(":", 1)[-1]
         for candidate, nofollow_parent in candidates:
             raw = _read_candidate_log(candidate, uid, nofollow_parent=nofollow_parent)
             if raw is None or hashlib.sha256(raw).hexdigest() != log_sha:
                 continue
-            if is_green_gate_output(cov_clean, 0, raw.decode("utf-8", "replace")):
+            jp = candidate + ".journal.jsonl"
+            jraw = _read_candidate_log(jp, uid, nofollow_parent=nofollow_parent) if stamp["journal"] == jp else None
+            journal, why = read_journal(jraw or b"", 0, os.path.join(real_top, module))
+            if (not why and hashlib.sha256(jraw).hexdigest() == stamp["journal_sha256"]
+                    and is_green_gate_output(covering, 0, raw.decode("utf-8", "replace"), journal)):
                 print(f"gauntlet: verified green {clean_task} log for {module} ({candidate})")
                 return 0
     print(no_match)
@@ -32285,9 +32578,9 @@ push (нет и его — опровержение невозможно, нес
   нет в списках — это правка набора и решение владельца, а до неё адаптер пишет прямо: «этот путь охраняет только
   чтение diff PR человеком».
 - **Не заканчивай с красным гейтом.** Без Stop-хука агент гоняет `./gradlew gauntletFast --continue --console=plain`
-  (как хук) и прикладывает строки `> Task …` каждой задачи гейта и итог. Три прогона подряд без зелёного — остановка
-  со словами «работа не сделана», как отпускает Stop-хук. Вставленный лог — подсказка, а не доказательство: решает
-  CI `gauntlet` на голове PR.
+  (как хук) и прикладывает итог `BUILD …`. Три прогона подряд без зелёного — остановка со словами «работа не
+  сделана», как отпускает Stop-хук. Вставленный лог — подсказка, а не доказательство: что Gradle выполнил каждую задачу
+  гейта, показывает только журнал исходов задач, а решает CI `gauntlet` на голове PR.
 - **Хук hardener'а и checker'а** (`SubagentStop`: `mutationGate` у `hardener`, `report_check.py --hook` у `checker`).
   Без них основной агент сам гоняет `./gradlew mutationGate` после hardener'а и до ревью (красный — снова hardener), а
   принимающий проверяет отчёт карточки через `report_check.py --run` и возвращает его до двух раз по п. 2.1.
@@ -36190,8 +36483,9 @@ public class TestCensus {
             out.println("  spelling. A failed test the build ignores checks nothing.");
         }
         if (byRule.containsKey("T9")) {
-            out.println("  T9: a build script or the test code names the census channel, which only the kit's listener");
-            out.println("  writes: a record written by anything else would prove a test that never ran.");
+            out.println("  T9: a build script or the test code names the census channel or the journal of task outcomes,");
+            out.println("  which only the kit writes: a record written by anything else would prove a test or a gate that");
+            out.println("  never ran.");
         }
         if (!findings.isEmpty()) {
             out.println("  Fix the cause. Only the human can accept a finding: the text after 'INTEGRITY <rule> ' is the line");
@@ -37125,8 +37419,12 @@ public class TestCensus {
 
     // ------------------------------------------------------------------------------ T9: the channel is the kit's
 
-    /** The words that name the census channel: its directory, its system properties, the listener's class. */
-    static final List<String> CHANNEL_WORDS = List.of("build/gauntlet/census", "gauntlet.census.", "GauntletCensusListener");
+    /**
+     * The words that name the census channel - its directory, its system properties, the listener's class - and (5.3.1)
+     * the journal of task outcomes the Stop hook and CI judge the gate by: its variable, its build service.
+     */
+    static final List<String> CHANNEL_WORDS = List.of("build/gauntlet/census", "gauntlet.census.", "GauntletCensusListener",
+            "GAUNTLET_TASK_JOURNAL", "GauntletTaskJournal");
 
     /**
      * T9 (5.3.0, contract 7.2): a build script - the files IntegrityCheck reads: build.gradle(.kts),
@@ -37177,9 +37475,12 @@ public class TestCensus {
                 int n = i;
                 String word = CHANNEL_WORDS.stream().filter(lines[n]::contains).findFirst().orElse(null);
                 if (word != null) {
-                    found.add(new Finding(file.getValue(), "T9", relative(projectDir, file.getKey()), null,
-                            "names the census channel (" + word + ", line " + (i + 1) + "): only the kit's listener "
-                                    + "writes the records the census reads"));
+                    String what = word.equals("GAUNTLET_TASK_JOURNAL") || word.equals("GauntletTaskJournal")
+                            ? "the journal of task outcomes (" + word + ", line " + (i + 1) + "): only the kit's service "
+                                    + "writes the records the Stop hook and CI judge the gate by"
+                            : "the census channel (" + word + ", line " + (i + 1) + "): only the kit's listener writes "
+                                    + "the records the census reads";
+                    found.add(new Finding(file.getValue(), "T9", relative(projectDir, file.getKey()), null, "names " + what));
                     break;
                 }
             }

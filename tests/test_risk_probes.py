@@ -900,6 +900,7 @@ class ProbesOfAService(GradleCase):
         """The tasks, and once more without a change: the census gives the same verdict (contract 18.1). ok None: the
         build's outcome is not the census's alone (gauntletFast of a lab red on other gates by design)."""
         r = self.gradle(*tasks)
+        self.first_journal = self.journal()     # 5.3.1: the journal of task outcomes of the first run (gradle())
         again = self.gradle(*tasks)
         if ok is not None:
             self.assert_build(r, ok)
@@ -939,7 +940,7 @@ class ProbesOfAService(GradleCase):
         r = self.twice(None, "gauntletFast", "--continue")
         self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\), \d+ request\(s\), none 5xx")
         self.assertNotIn(f"risk-storage {CREDITS_PATH}", r.out)
-        self.assertNotIn("riskProbes", kit.stop_gate().not_run("gauntletFast", r.out))
+        self.assertNotIn("riskProbes", kit.stop_gate().not_run("gauntletFast", self.first_journal))
         self.assertNotIn("/api/plans", r.out)
         # the old plans endpoint has the same defect: only the run over all the code probes it
         r = self.probes(False, "-Pgauntlet.scope=all")
@@ -958,7 +959,7 @@ class ProbesOfAService(GradleCase):
         self.assert_build(r, True)
         self.assertIn("> Task :riskProbes NO-SOURCE", r.out)
         self.assertNotIn("riskProbes: OK", r.out)
-        self.assertIn("riskProbes", kit.stop_gate().not_run("gauntletFast", r.out))
+        self.assertIn("riskProbes", kit.stop_gate().not_run("gauntletFast", self.journal()))
         r = self.gradle("integrityCheck")
         self.assert_build(r, False)
         self.assertRegex(r.out, r"INTEGRITY B4 build\.gradle:\d+")

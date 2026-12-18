@@ -19,18 +19,24 @@ NON_PATH_ACTIONS = frozenset({"command", "mcp", "read_url"})
 
 
 def green_gradlew(prefix=":"):
+    """Prints "> Task" and, like the kit's service, writes the journal of task outcomes ($GAUNTLET_TASK_JOURNAL,
+    kit.journal_sh) - the Stop hook judges that (5.3.1)."""
     gate = kit.stop_gate()
-    lines = ["#!/usr/bin/env bash", 'echo "$*" >> gradle-calls', "task=$1", "declare -A excluded", "prev="]
+    lines = ["#!/usr/bin/env bash", kit.journal_sh(), 'echo "$*" >> gradle-calls', "task=$1", "declare -A excluded",
+             "prev="]
     lines += ['for a in "$@"; do [ "$prev" != -x ] || excluded[$a]=1; prev=$a; done']
     lines += ["case $task in"]
     for name in gate.GATE_TASKS:
         lines += [f"  {name}) names='{' '.join(gate.gate_tasks(name))}' ;;"]
     lines += ["  *) names=$task ;;", "esac"]
     lines += [
+        "j_start",
         "for n in $names; do",
         '  [ -z "${excluded[$n]}" ] || continue',
         f'  echo "> Task {prefix}$n"',
+        f'  j_task "{prefix}$n"',
         "done",
+        "j_end",
         "echo 'BUILD SUCCESSFUL in 1s'",
         "exit 0",
         "",
@@ -1046,7 +1052,11 @@ class AgyHooksTests(unittest.TestCase):
             self.assertIn(needle, flat_reference)
         flat_ready = " ".join(ready.split())
         self.assertIn("^(gauntlet|riskCensus|riskProbes)(:| scope:) ", flat_ready)
-        self.assertIn("задачу без неё называет сам `stop_gate.py`", flat_ready)
+        # 5.3.1, contract item 7: the task the gate did not run is named by stop_gate.py from the journal, not by a
+        # missing "> Task" line
+        self.assertIn("задачу гейта, которую Gradle не выполнил, по журналу исходов задач называет сам `stop_gate.py`",
+                      flat_ready)
+        self.assertNotIn("> Task", ready)
         gemini = " ".join(kit.read(os.path.join(adapter, "project", "GEMINI.md")).split())
         for needle in ("`gauntlet/RULES.md`", "«Классы риска»", "`gauntlet/risks.md`", "`riskCensus`", "`riskProbes`",
                        "`gauntletFast`"):

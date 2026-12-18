@@ -48,6 +48,33 @@ def unpacked_files(root):
     return found
 
 
+class JournalIsTheProof(unittest.TestCase):
+    """5.3.1, contract item 7: the documents of the kit name the journal of task outcomes as what says a gate ran.
+    "> Task" lines of the console prove nothing - the quiet log level hides them, and the hook does not read them."""
+
+    DOCS = ("gauntlet/README.md", "gauntlet/REFERENCE.md", "gauntlet/PROCESS.md", "gauntlet/subagents.md",
+            "gauntlet/adapters/antigravity/README.md", "gauntlet/adapters/antigravity/coordinator.md",
+            "gauntlet/adapters/antigravity/refactor.md", "gauntlet/adapters/antigravity/project/GEMINI.md",
+            "gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md",
+            "gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md",
+            "gauntlet/adapters/antigravity/agy_hooks.py")
+
+    def test_no_document_takes_task_lines_for_a_run(self):
+        for rel in self.DOCS:
+            with self.subTest(rel):
+                self.assertNotIn("> Task", kit.read(os.path.join(kit.kit(), rel)))
+
+    def test_the_readme_and_the_reference_name_the_journal(self):
+        readme = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
+        for needle in ("по журналу\nисходов задач (`gradle/journal.gradle`)", "`GAUNTLET_TASK_JOURNAL`", "`GauntletTaskJournal`",
+                       "Вложенная сборка `GradleBuild`", "Gradle старше 8.3 не называет задачу включённой сборки"):
+            self.assertIn(needle, readme)
+        reference = kit.read(os.path.join(kit.kit(), "gauntlet", "REFERENCE.md"))
+        for needle in ("`<лог>.journal.jsonl`", "`journal_sha256`", "`stop_gate.py --verify-ran <задача> --journal <файл>`",
+                       "`gauntlet: cannot judge <задача>: …`"):
+            self.assertIn(needle, reference)
+
+
 class BundleContainer(unittest.TestCase):
 
     @classmethod
@@ -58,7 +85,7 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 115)
+        self.assertEqual(len(self.manifest), 116)        # 5.3.1: gauntlet/gradle/journal.gradle
         self.assertIn("gauntlet/tools/ci_status.py", self.manifest)
         self.assertIn("gauntlet/RULES.md", self.manifest)
         # 5.1.0: the risk contour - the catalogue, the map, the Gradle part, the census listener and the probe engine;
@@ -712,13 +739,16 @@ class BundleContainer(unittest.TestCase):
                             if p.startswith("gauntlet/") and p.endswith(".gradle") and sz >= 30_000}
         self.assertEqual(java_oversized, {})
         self.assertEqual(gradle_oversized, {})
+        # 5.3.1 (contract section 8): the hook lost the console's verdict and gained the journal's - no larger than this
+        self.assertLessEqual(self.manifest["gauntlet/hooks/stop_gate.py"], 125_000)
 
     def test_run_py_strips_gauntlet_guard_and_stop_hook_from_environ(self):
         self.assertNotIn("GAUNTLET_GUARD", os.environ)
         self.assertNotIn("GAUNTLET_STOP_HOOK", os.environ)
+        self.assertNotIn("GAUNTLET_TASK_JOURNAL", os.environ)       # 5.3.1 (contract 3.4): a stale journal of the agent
 
     def test_small_repo_fixes_run_py_build_symlink_pmd_and_arch_policy(self):
-        env = dict(os.environ, GAUNTLET_GUARD="off", GAUNTLET_STOP_HOOK="off")
+        env = dict(os.environ, GAUNTLET_GUARD="off", GAUNTLET_STOP_HOOK="off", GAUNTLET_TASK_JOURNAL="/tmp/stale.jsonl")
         r = subprocess.run(
             [sys.executable, os.path.join(kit.REPO, "tests", "run.py"), "--fast",
              "-k", "test_run_py_strips_gauntlet_guard_and_stop_hook_from_environ"],

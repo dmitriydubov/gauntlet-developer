@@ -8,10 +8,13 @@ a word. Each failure is now a red run that goes through the attempts counter: he
 a warning after them - never held for ever.
 
 A green exit is not enough either: one line in a build script (gradle.startParameter.excludedTaskNames) left every
-gate out of the task graph, Gradle printed BUILD SUCCESSFUL, and the hook let the agent stop. The hook now demands a
-"> Task" line for every gate task of the task it runs (GATE_TASKS), except those it left out itself.
+gate out of the task graph, Gradle printed BUILD SUCCESSFUL, and the hook let the agent stop. The hook demands a run of
+every gate task of the task it runs (GATE_TASKS), except those it left out itself - 5.3.1: by the journal of task
+outcomes the kit's build service writes (gauntlet/gradle/journal.gradle), not by "> Task" lines of the console. The
+stand-ins below write that journal from records taken from a real Gradle (tests/fixtures/journal, kit.journal_sh).
 """
 import errno
+import hashlib
 import importlib.util
 import io
 import json
@@ -34,20 +37,23 @@ ATTEMPTS = 3
 
 
 def green_gradlew(prefix=":"):
-    """A wrapper that, like Gradle with --console=plain, prints "> Task <prefix><name>" for every gate task of the
-    task it runs - except those given with -x and those named in the file left-out ("*" = all) - and exits 0."""
+    """A wrapper that, like Gradle with the kit, prints "> Task <prefix><name>" and writes the record of the task to the
+    journal ($GAUNTLET_TASK_JOURNAL) for every gate task of the task it runs - except those given with -x and those
+    named in the file left-out ("*" = all) - and exits 0."""
     gate = kit.stop_gate()
-    lines = ["#!/usr/bin/env bash", 'echo "$*" >> gradle-calls', "task=$1", "declare -A excluded", "prev="]
+    lines = ["#!/usr/bin/env bash", kit.journal_sh(), 'echo "$*" >> gradle-calls', "task=$1", "declare -A excluded",
+             "prev="]
     lines += ['for a in "$@"; do [ "$prev" != -x ] || excluded[$a]=1; prev=$a; done']
     lines += ["case $task in"]
     for name in gate.GATE_TASKS:
         lines += [f"  {name}) names='{' '.join(gate.gate_tasks(name))}' ;;"]
     lines += ["  *) names=$task ;;", "esac"]
-    lines += ["for n in $names; do",
+    lines += ["j_start", "for n in $names; do",
               "  [ -z \"${excluded[$n]}\" ] || continue",
               "  grep -qxF -e \"$n\" -e '*' left-out 2>/dev/null && continue",
               f"  echo \"> Task {prefix}$n\"",
-              "done", "echo 'BUILD SUCCESSFUL in 1s'", "exit 0", ""]
+              f"  j_task \"{prefix}$n\"",
+              "done", "j_end", "echo 'BUILD SUCCESSFUL in 1s'", "exit 0", ""]
     return "\n".join(lines)
 
 
@@ -196,9 +202,10 @@ class GreenExitWithoutTheGates(HookCase):
         # BUILD SUCCESSFUL, exit 0 - the agent stopped on it
         p = self.project()
         kit.write(p.path("left-out"), "*\n")
+        # 5.3.1: no task ran, so the kit's service wrote no journal - no verdict, the reason names the cause
         self.assert_held_then_released(
-            p, "gauntlet: Gradle finished gauntletFast without running gauntletFast, gauntletScope, integrityCheck",
-            "gradle.startParameter.excludedTaskNames")
+            p, "gauntlet: cannot judge gauntletFast: the kit could not write it (no directory, a path the JVM cannot "
+               "encode), Gradle ran no task (all left out: gradle.startParameter.excludedTaskNames, -x; --dry-run)")
 
     def test_each_gate_task_left_out_is_named(self):
         gate = kit.stop_gate()
@@ -210,7 +217,7 @@ class GreenExitWithoutTheGates(HookCase):
                 kit.write(p.path("left-out"), task + "\n")
                 r = p.stop(first=True)
                 self.assertEqual(r.returncode, 2, r.stderr)
-                self.assertIn(f"gauntlet: Gradle finished gauntletFast without running {task} - no", r.stderr)
+                self.assertIn(f"gauntlet: Gradle finished gauntletFast without running {task} - the journal", r.stderr)
                 self.assertEqual(len(gate.gate_tasks("gauntletFast")), 19)
 
     def test_the_acceptance_tests_the_hook_leaves_out_for_a_pending_spec(self):
@@ -268,7 +275,7 @@ class GreenExitWithoutTheGates(HookCase):
         kit.write(p.path("src/main/java/x/Fee.java"), "package x; class Fee {}\n")
         r = p.hook(event, "--task", "mutationGate", "--max-attempts", "2", "--timeout", "60")
         self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertIn("gauntlet: Gradle finished mutationGate without running pitest - no", r.stderr)
+        self.assertIn("gauntlet: Gradle finished mutationGate without running pitest - the journal", r.stderr)
 
     def test_docker_pause_shim_socket_is_passed_to_gradle_when_docker_host_is_unset(self):
         import socket
@@ -311,157 +318,183 @@ class SettingsInAnotherEncoding(HookCase):
 
 
 class VerifyRan(unittest.TestCase):
-    """--verify-ran: the CI run step's judgement of a green Gradle output, the same as the hook's."""
+    """--verify-ran: the CI run step's judgement of a green Gradle run, the same as the hook's. 5.3.1: it judges the
+    journal of task outcomes of the run (--journal), not the console; the journals here are built from records a real
+    Gradle wrote with the kit's service (kit.journal_records, tests/fixtures/journal)."""
 
-    def verify(self, task, output):
-        with tempfile.NamedTemporaryFile("w", suffix=".log", delete=False) as f:
-            f.write(output)
-        self.addCleanup(os.remove, f.name)
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+
+    def journal(self, entries, **kw):
+        return kit.journal_records(self.root, entries, **kw)
+
+    def verify(self, task, entries=None, text=None, *more):
+        path = kit.write(os.path.join(self.root, "journal.jsonl"),
+                         text if text is not None else kit.journal_text(self.journal(entries)))
         return subprocess.run([sys.executable, os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"),
-                               "--verify-ran", task, "--log", f.name], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                              text=True)
+                               "--verify-ran", task, "--journal", path, *more], cwd=self.root,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+    @staticmethod
+    def ran(names, prefix=":", outcome="EXECUTED"):
+        return [(prefix + n, outcome) for n in names]
 
     def test_every_gate_task_with_an_outcome_the_kit_allows_it(self):
         gate = kit.stop_gate()
-        outcomes = [" UP-TO-DATE", " NO-SOURCE", " SKIPPED", " FROM-CACHE", ""]
-        lines = []
+        outcomes = ["UP-TO-DATE", "NO-SOURCE", "SKIPPED", "FROM-CACHE", "EXECUTED"]
+        entries = []
         for i, n in enumerate(gate.gate_tasks("gauntlet")):
-            if n in gate.MUST_EXECUTE:                      # executed on every run: no outcome
-                lines.append(f"> Task :{n}")
-            elif n in gate.KIT_SKIPS:                       # skipped only with the kit's own reason
-                lines += [f"gauntlet: :{n} skipped by the kit - nothing in scope", f"> Task :{n} SKIPPED"]
+            if n in gate.MUST_EXECUTE:                      # executed on every run
+                entries.append((f":{n}", "EXECUTED"))
+            elif n in gate.KIT_SKIPS:                       # skipped only with the kit's own record
+                entries += [("kitSkip", f":{n}"), (f":{n}", "SKIPPED")]
             else:
-                lines.append(f"> Task :{n}{outcomes[i % len(outcomes)]}")
-        r = self.verify("gauntlet", "\n".join(lines) + "\nBUILD SUCCESSFUL in 9s\n")
+                entries.append((f":{n}", outcomes[i % len(outcomes)]))
+        r = self.verify("gauntlet", entries)
         self.assertEqual((r.returncode, r.stdout), (0, ""))
 
-    def test_a_missing_task_and_a_line_that_only_mentions_it(self):
+    def test_a_missing_task_and_one_whose_name_holds_its_name(self):
         names = [n for n in kit.stop_gate().gate_tasks("gauntlet") if n != "integrityCheck"]
-        output = "".join(f"> Task :{n}\n" for n in names)
-        output += "Integrity check: OK\n> Task :integrityCheckReport\n  > Task :integrityCheck\n"
-        r = self.verify("gauntlet", output)
+        r = self.verify("gauntlet", self.ran(names) + [(":integrityCheckReport", "EXECUTED")])
         self.assertEqual(r.returncode, 1, r.stdout)
-        self.assertIn("without running integrityCheck - no", r.stdout)
+        self.assertIn("without running integrityCheck - the journal", r.stdout)
 
     def test_an_outcome_that_says_the_build_switched_a_gate_off(self):
-        # review of 4.4: "> Task :integrityCheck SKIPPED" counted as run - tasks.named('integrityCheck') { enabled = false }
-        # after apply switched every B and T rule off, and the skipped task could not name the line that skipped it
-        executed = "".join(f"> Task :{n}\n" for n in kit.stop_gate().gate_tasks("gauntletFast"))
-        kit_line = "gauntlet: :{0} skipped by the kit - nothing in scope\n> Task :{0} SKIPPED\n"
+        # review of 4.4: SKIPPED integrityCheck counted as run - tasks.named('integrityCheck') { enabled = false } after
+        # apply switched every B and T rule off, and the skipped task could not name the line that skipped it
+        executed = self.ran(kit.stop_gate().gate_tasks("gauntletFast"))
+
+        def switched(task, *entries):
+            return [e for e in executed if e[0] != f":{task}"] + list(entries)
         red = {
-            "integrityCheck SKIPPED": ("integrityCheck", "> Task :integrityCheck SKIPPED\n"),
-            "crapGate NO-SOURCE": ("crapGate", "> Task :crapGate NO-SOURCE\n"),
-            "dryGate UP-TO-DATE": ("dryGate", "> Task :dryGate UP-TO-DATE\n"),
-            "testCensus FROM-CACHE": ("testCensus", "> Task :testCensus FROM-CACHE\n"),
-            "checkstyleGate SKIPPED, no reason of the kit's": ("checkstyleGate", "> Task :checkstyleGate SKIPPED\n"),
-            "the kit's reason of another task": ("pmdGate", "gauntlet: :checkstyleGate skipped by the kit - x\n"
-                                                            "> Task :pmdGate SKIPPED\n"),
+            "integrityCheck SKIPPED": ("integrityCheck", switched("integrityCheck", (":integrityCheck", "SKIPPED"))),
+            "crapGate NO-SOURCE": ("crapGate", switched("crapGate", (":crapGate", "NO-SOURCE"))),
+            "dryGate UP-TO-DATE": ("dryGate", switched("dryGate", (":dryGate", "UP-TO-DATE"))),
+            "testCensus FROM-CACHE": ("testCensus", switched("testCensus", (":testCensus", "FROM-CACHE"))),
+            "checkstyleGate SKIPPED, no record of the kit's": ("checkstyleGate",
+                                                              switched("checkstyleGate", (":checkstyleGate", "SKIPPED"))),
+            "the kit's record of another task": ("pmdGate", switched("pmdGate", ("kitSkip", ":checkstyleGate"),
+                                                                     (":pmdGate", "SKIPPED"))),
+            "integrityCheck FAILED": ("integrityCheck", switched("integrityCheck", (":integrityCheck", "FAILED"))),
         }
-        for what, (task, line) in red.items():
+        for what, (task, entries) in red.items():
             with self.subTest(what):
-                r = self.verify("gauntletFast", executed.replace(f"> Task :{task}\n", line))
+                r = self.verify("gauntletFast", entries)
                 self.assertEqual(r.returncode, 1, r.stdout)
-                self.assertIn(f"without running {task} - no", r.stdout)
+                self.assertIn(f"without running {task} - the journal", r.stdout)
         green = {
-            "checkstyleGate skipped by the kit": executed.replace("> Task :checkstyleGate\n", kit_line.format("checkstyleGate")),
-            "acceptanceTest skipped by the kit": executed.replace("> Task :acceptanceTest\n", kit_line.format("acceptanceTest")),
-            "test NO-SOURCE": executed.replace("> Task :test\n", "> Task :test NO-SOURCE\n"),
-            "jacocoTestReport SKIPPED (no execution data)": executed.replace("> Task :jacocoTestReport\n",
-                                                                             "> Task :jacocoTestReport SKIPPED\n"),
-            "archTest UP-TO-DATE": executed.replace("> Task :archTest\n", "> Task :archTest UP-TO-DATE\n"),
-            "a module inside a multi-project build": executed.replace("> Task :", "> Task :core:"),
+            "checkstyleGate skipped by the kit": switched("checkstyleGate", ("kitSkip", ":checkstyleGate"),
+                                                          (":checkstyleGate", "SKIPPED")),
+            "acceptanceTest skipped by the kit": switched("acceptanceTest", ("kitSkip", ":acceptanceTest"),
+                                                          (":acceptanceTest", "SKIPPED")),
+            "test NO-SOURCE": switched("test", (":test", "NO-SOURCE")),
+            "jacocoTestReport SKIPPED (no execution data)": switched("jacocoTestReport", (":jacocoTestReport", "SKIPPED")),
+            "archTest UP-TO-DATE": switched("archTest", (":archTest", "UP-TO-DATE")),
+            "a module inside a multi-project build": [(":core" + p, o) for p, o in executed],
         }
-        for what, output in green.items():
+        for what, entries in green.items():
             with self.subTest(what):
-                r = self.verify("gauntletFast", output)
+                r = self.verify("gauntletFast", entries)
                 self.assertEqual((r.returncode, r.stdout), (0, ""))
         with self.subTest("a task path"):
-            r = self.verify(":app:gauntletFast", executed.replace("> Task :", "> Task :app:"))
+            r = self.verify(":app:gauntletFast", [(":app" + p, o) for p, o in executed])
             self.assertEqual((r.returncode, r.stdout), (0, ""))
 
-    # 5.2.2, contract section 5: what an outcome of a risk task means without and with the kit's own skip line.
+    def test_5_3_1_a_skip_message_the_kit_does_not_know_is_no_run(self):
+        # contract 3.3: Gradle's skip message other than SKIPPED and NO-SOURCE comes as SKIPPED with the message
+        gate = kit.stop_gate()
+        names = gate.gate_tasks("gauntletFast")
+        record = dict(self.journal([(":test", "SKIPPED")])[1], skip="SKIPPED (a message of a newer Gradle)")
+        journal = self.journal(self.ran(n for n in names if n != "test"))
+        journal.insert(1, record)
+        journal[-1]["tasks"] += 1
+        self.assertEqual(gate.not_run("gauntletFast", journal), ["test"])
+        r = self.verify("gauntletFast", text=kit.journal_text(journal))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("without running test - the journal", r.stdout)
+
+    # 5.2.2, contract section 5: what an outcome of a risk task means without and with the kit's own skip.
     # riskProbes has no output the gates read (outputs.upToDateWhen { false }): any outcome but a run counts only with
-    # the kit's line. riskTest, riskAcceptanceTest and riskCoverage leave this build's data on disk when UP-TO-DATE or
-    # FROM-CACHE (ranInThisBuild in risks.gradle) - a run; NO-SOURCE and SKIPPED count only with the kit's line.
+    # the kit's record. riskTest, riskAcceptanceTest and riskCoverage leave this build's data on disk when UP-TO-DATE or
+    # FROM-CACHE (ranInThisBuild in risks.gradle) - a run; NO-SOURCE and SKIPPED count only with the kit's record.
     # Astra on rvl-online#359: `tasks.named('riskProbes') { include '**/*IntegrationTest.class' }` gave
     # "> Task :riskProbes NO-SOURCE", and 5.2.1 counted it as run.
     RISK_OUTCOMES = (
-        # task, outcome, the kit's line, counts as run
+        # task, outcome, the kit's record, counts as run
         ("riskProbes", "NO-SOURCE", False, False), ("riskProbes", "UP-TO-DATE", False, False),
         ("riskProbes", "FROM-CACHE", False, False), ("riskProbes", "SKIPPED", False, False),
-        ("riskProbes", "SKIPPED", True, True), ("riskProbes", "", False, True),
+        ("riskProbes", "SKIPPED", True, True), ("riskProbes", "EXECUTED", False, True),
         ("riskTest", "NO-SOURCE", False, False), ("riskTest", "SKIPPED", False, False),
         ("riskTest", "SKIPPED", True, True), ("riskTest", "UP-TO-DATE", False, True),
-        ("riskTest", "FROM-CACHE", False, True), ("riskTest", "", False, True),
+        ("riskTest", "FROM-CACHE", False, True), ("riskTest", "EXECUTED", False, True),
         ("riskAcceptanceTest", "NO-SOURCE", False, False), ("riskAcceptanceTest", "SKIPPED", False, False),
         ("riskAcceptanceTest", "SKIPPED", True, True), ("riskAcceptanceTest", "UP-TO-DATE", False, True),
         ("riskAcceptanceTest", "FROM-CACHE", False, True),
         ("riskCoverage", "NO-SOURCE", False, False), ("riskCoverage", "SKIPPED", False, False),
         ("riskCoverage", "SKIPPED", True, True), ("riskCoverage", "UP-TO-DATE", False, True),
         ("riskCoverage", "FROM-CACHE", False, True),
-        # the other tasks the kit skips itself keep the rule of 5.2.1: SKIPPED only with the kit's line
+        # the other tasks the kit skips itself keep the rule of 5.2.1: SKIPPED only with the kit's record
         ("pitest", "UP-TO-DATE", False, True), ("acceptanceTest", "NO-SOURCE", False, True),
         ("checkstyleGate", "SKIPPED", False, False),
     )
 
-    def test_5_2_2_an_outcome_of_a_risk_task_counts_as_run_by_the_kit_s_line(self):
+    def test_5_2_2_an_outcome_of_a_risk_task_counts_as_run_by_the_kit_s_record(self):
         gate = kit.stop_gate()
         names = gate.gate_tasks("gauntlet")
-        for task, outcome, kit_line, ran in self.RISK_OUTCOMES:
-            with self.subTest(task=task, outcome=outcome, kit_line=kit_line):
-                lines = [f"> Task :{n}" for n in names if n != task]
-                if kit_line:
-                    lines.append(f"gauntlet: :{task} skipped by the kit - nothing to probe")
-                lines.append(f"> Task :{task}{' ' + outcome if outcome else ''}")
-                output = "\n".join(lines) + "\nBUILD SUCCESSFUL in 9s\n"
-                self.assertEqual(gate.not_run("gauntlet", output), [] if ran else [task])
-                r = self.verify("gauntlet", output)
+        for task, outcome, kit_skip, ran in self.RISK_OUTCOMES:
+            with self.subTest(task=task, outcome=outcome, kit_skip=kit_skip):
+                entries = self.ran(n for n in names if n != task)
+                entries += ([("kitSkip", f":{task}")] if kit_skip else []) + [(f":{task}", outcome)]
+                self.assertEqual(gate.not_run("gauntlet", self.journal(entries)), [] if ran else [task])
+                r = self.verify("gauntlet", entries)
                 self.assertEqual(r.returncode, 0 if ran else 1, r.stdout)
 
-    def test_5_2_2_a_task_and_its_kit_line_go_by_the_project_path(self):
-        # contract 14.4 (Astra 6 on PR #39): both patterns kept only the name after the last ':', so the kit's line of
-        # :lib excused the NO-SOURCE of :api, and a task :lib ran stood for the one :api did not; 1285d9b: []
+    def test_5_2_2_a_task_and_its_kit_skip_go_by_the_project_path(self):
+        # contract 14.4 (Astra 6 on PR #39): the kit's skip of :lib excused the NO-SOURCE of :api, and a task :lib ran
+        # stood for the one :api did not
         gate = kit.stop_gate()
         others = [n for n in gate.gate_tasks("riskProbes") if n != "riskProbes"]
-        astra = "> Task :api:riskProbes NO-SOURCE\ngauntlet: :lib:riskProbes skipped by the kit - no handler\n"
+        astra = self.journal([(":api:riskProbes", "NO-SOURCE"), ("kitSkip", ":lib:riskProbes")])
         self.assertEqual(gate.not_run(":api:riskProbes", astra, excluded=others), ["riskProbes"])
-        two = "> Task :api:riskProbes NO-SOURCE\n> Task :lib:riskProbes\n"
+        two = self.journal([(":api:riskProbes", "NO-SOURCE"), (":lib:riskProbes", "EXECUTED")])
         self.assertEqual(gate.not_run("riskProbes", two, excluded=others), [":api:riskProbes"])
-        # every project that printed a gate task runs every gate task in it
+        # every project that ran a gate task runs every gate task in it
         names = gate.gate_tasks("gauntletFast")
-        full = "".join(f"> Task :{p}:{n}\n" for p in ("api", "lib") for n in names)
-        self.assertEqual(gate.not_run("gauntletFast", full), [])
-        short = full.replace("> Task :lib:riskCensus\n", "")
-        self.assertEqual(gate.not_run("gauntletFast", short), [":lib:riskCensus"])
-        r = self.verify("gauntletFast", short + "BUILD SUCCESSFUL in 9s\n")
+        full = [(f":{p}:{n}", "EXECUTED") for p in ("api", "lib") for n in names]
+        self.assertEqual(gate.not_run("gauntletFast", self.journal(full)), [])
+        short = [e for e in full if e[0] != ":lib:riskCensus"]
+        self.assertEqual(gate.not_run("gauntletFast", self.journal(short)), [":lib:riskCensus"])
+        r = self.verify("gauntletFast", short)
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("without running :lib:riskCensus", r.stdout)
         # one build at the root (path ":") and one module build stay as in 5.2.2
-        self.assertEqual(gate.not_run("riskProbes", "gauntlet: :riskProbes skipped by the kit - no handler\n"
-                                                    "> Task :riskProbes SKIPPED\n", excluded=others), [])
-        self.assertEqual(gate.not_run("riskProbes", "> Task :core:riskProbes NO-SOURCE\n", excluded=others),
+        self.assertEqual(gate.not_run("riskProbes", self.journal([("kitSkip", ":riskProbes"), (":riskProbes", "SKIPPED")]),
+                                      excluded=others), [])
+        self.assertEqual(gate.not_run("riskProbes", self.journal([(":core:riskProbes", "NO-SOURCE")]), excluded=others),
                          ["riskProbes"])
-        self.assertEqual(gate.not_run("riskProbes", "> Task :riskProbes\n", excluded=others), [])
+        self.assertEqual(gate.not_run("riskProbes", self.journal([(":riskProbes", "EXECUTED")]), excluded=others), [])
 
-    def test_5_2_2_r4_only_a_project_that_printed_a_task_of_the_kit_is_guarded(self):
+    def test_5_2_2_r4_only_a_project_that_ran_a_task_of_the_kit_is_guarded(self):
         # contract 14.4, the addition (Codex on PR #39): :lib:test of a dependency made :lib a guarded project, and the
-        # gate of :app was refused for the 18 gate tasks :lib never had - 04e1149. A project is guarded by a task of the
-        # kit; one that printed a task of the kit runs all of them; none printed - the gate did not run
+        # gate of :app was refused for the 18 gate tasks :lib never had. A project is guarded by a task of the kit; one
+        # that ran a task of the kit runs all of them; none - the gate did not run
         gate = kit.stop_gate()
         names = gate.gate_tasks("gauntletFast")
-        app = "".join(f"> Task :app:{n}\n" for n in names)
+        app = self.ran(names, ":app:")
         for ordinary in ("test", "jacocoTestReport", "acceptanceTest"):
             with self.subTest(ordinary=ordinary):
-                self.assertEqual(gate.not_run(":app:gauntletFast", app + f"> Task :lib:{ordinary}\n"), [])
-        r = self.verify("gauntletFast", app + "> Task :lib:test\nBUILD SUCCESSFUL in 9s\n")
+                self.assertEqual(gate.not_run(":app:gauntletFast", self.journal(app + [(f":lib:{ordinary}", "EXECUTED")])),
+                                 [])
+        r = self.verify("gauntletFast", app + [(":lib:test", "EXECUTED")])
         self.assertEqual(r.returncode, 0, r.stdout)
-        lib = app + "> Task :lib:gauntletScope\n> Task :lib:test\n"
-        self.assertEqual(gate.not_run(":app:gauntletFast", lib),
+        lib = app + [(":lib:gauntletScope", "EXECUTED"), (":lib:test", "EXECUTED")]
+        self.assertEqual(gate.not_run(":app:gauntletFast", self.journal(lib)),
                          [f":lib:{n}" for n in names if n not in ("gauntletScope", "test")])
-        r = self.verify("gauntletFast", lib + "BUILD SUCCESSFUL in 9s\n")
+        r = self.verify("gauntletFast", lib)
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn(":lib:integrityCheck", r.stdout)
-        self.assertEqual(gate.not_run("gauntletFast", "> Task :lib:test\n> Task :api:test\n"),
+        self.assertEqual(gate.not_run("gauntletFast", self.journal([(":lib:test", "EXECUTED"), (":api:test", "EXECUTED")])),
                          [n for n in names if n != "test"])
 
     # 5.2.2, contract 15.4: the gate tasks only the kit creates, spelled out here - leaving one out of KIT_TASKS fails;
@@ -473,80 +506,257 @@ class VerifyRan(unittest.TestCase):
 
     def test_5_2_2_r5_a_project_is_guarded_by_a_task_only_the_kit_creates(self):
         # contract 15.4 (Astra-2 19 and 20 on PR #39): a dependency's own JVM test suite archTest, or its pitest outside
-        # gauntletFast, made :lib guarded on d5561e7 - a refusal for gate tasks :lib never had. A task of the
-        # allowlist printed by :lib makes it guarded; the names a build has without the kit do not
+        # gauntletFast, made :lib guarded - a refusal for gate tasks :lib never had. A task of the allowlist run by :lib
+        # makes it guarded; the names a build has without the kit do not
         gate = kit.stop_gate()
         for ordinary, task in (("test", "gauntletFast"), ("archTest", "gauntletFast"),
                                ("acceptanceTest", "gauntletFast"), ("jacocoTestReport", "gauntletFast"),
                                ("cpdReport", "gauntletFast"), ("pitest", "gauntlet")):
             with self.subTest(ordinary=ordinary):
-                app = "".join(f"> Task :app:{n}\n" for n in gate.gate_tasks(task))
-                self.assertEqual(gate.not_run(f":app:{task}", app + f"> Task :lib:{ordinary} NO-SOURCE\n"), [])
+                app = self.ran(gate.gate_tasks(task), ":app:")
+                self.assertEqual(gate.not_run(f":app:{task}", self.journal(app + [(f":lib:{ordinary}", "NO-SOURCE")])),
+                                 [])
         for name in self.KIT_ONLY:
             task = "gauntletQuick" if name == "gauntletQuick" else "gauntlet"
             with self.subTest(kit_task=name):
-                app = "".join(f"> Task :app:{n}\n" for n in gate.gate_tasks(task))
-                missing = gate.not_run(f":app:{task}", app + f"> Task :lib:{name}\n")
+                app = self.ran(gate.gate_tasks(task), ":app:")
+                missing = gate.not_run(f":app:{task}", self.journal(app + [(f":lib:{name}", "EXECUTED")]))
                 self.assertTrue(missing, name)
                 self.assertTrue(all(m.startswith(":lib:") for m in missing), missing)
 
     def test_5_2_2_r6_a_project_is_guarded_by_any_task_only_the_kit_creates(self):
-        # contract 16.4 (Astra-3 26, 27 on PR #39): 53643aa made a project guarded by a kit task of the gate asked for
-        # only, and KIT_TASKS lacked riskListener and riskProbeClasses - each of Astra's logs gave exit 0
+        # contract 16.4 (Astra-3 26, 27 on PR #39): a project guarded by a kit task of the gate asked for only, and
+        # KIT_TASKS without riskListener and riskProbeClasses - each of Astra's logs gave exit 0
         gate = kit.stop_gate()
-        for what, task, log, missing in (
-                ("26: a kit task outside the gate", "riskProbes", "> Task :api:gauntletScope\n> Task :lib:riskProbes\n",
-                 ":api:riskProbes"),
-                ("27: riskProbeClasses", "riskProbes", "> Task :api:riskProbeClasses\n> Task :lib:riskProbes\n",
-                 ":api:riskProbes")):
+        for what, task, entries, missing in (
+                ("26: a kit task outside the gate", "riskProbes",
+                 [(":api:gauntletScope", "EXECUTED"), (":lib:riskProbes", "EXECUTED")], ":api:riskProbes"),
+                ("27: riskProbeClasses", "riskProbes",
+                 [(":api:riskProbeClasses", "EXECUTED"), (":lib:riskProbes", "EXECUTED")], ":api:riskProbes")):
             with self.subTest(what):
-                r = self.verify(task, log + "BUILD SUCCESSFUL in 1s\n")
+                r = self.verify(task, entries)
                 self.assertEqual(r.returncode, 1, r.stdout)
                 self.assertIn(f"without running {missing}", r.stdout)
         # each task only the kit creates guards its project, in a graph where the gate asked for does not hold it
         for name in self.KIT_ONLY:
             task = next(t for t in ("riskProbes", "integrityCheck") if name not in gate.gate_tasks(t))
             with self.subTest(kit_task=name, gate=task):
-                app = "".join(f"> Task :app:{n}\n" for n in gate.gate_tasks(task))
-                self.assertEqual(gate.not_run(f":app:{task}", app + f"> Task :lib:{name}\n"),
+                app = self.ran(gate.gate_tasks(task), ":app:")
+                self.assertEqual(gate.not_run(f":app:{task}", self.journal(app + [(f":lib:{name}", "EXECUTED")])),
                                  [f":lib:{n}" for n in gate.gate_tasks(task)])
 
     def test_5_2_2_r5_a_project_path_runs_up_to_the_last_colon(self):
-        # contract 15.4 (Astra-2 18 and 17): a project name may hold a space, and the kit's line of an included build
-        # names the task by its path in the tree of builds. d5561e7 read no path with a space: the gate task the build
-        # switched off in "api one" went unseen
+        # contract 15.4 (Astra-2 18 and 17): a project name may hold a space, and the kit's skip of an included build
+        # names the task by its path in the tree of builds
         gate = kit.stop_gate()
         others = [n for n in gate.gate_tasks("riskProbes") if n != "riskProbes"]
-        spaced = "> Task :riskProbes\n> Task :api one:riskProbes SKIPPED\n"
-        self.assertEqual(gate.not_run("riskProbes", spaced, excluded=others), [":api one:riskProbes"])
-        self.assertEqual(gate.not_run("riskProbes", spaced + "gauntlet: :api one:riskProbes skipped by the kit - x: y\n",
+        spaced = [(":riskProbes", "EXECUTED"), (":api one:riskProbes", "SKIPPED")]
+        self.assertEqual(gate.not_run("riskProbes", self.journal(spaced), excluded=others), [":api one:riskProbes"])
+        self.assertEqual(gate.not_run("riskProbes", self.journal(spaced + [("kitSkip", ":api one:riskProbes")]),
                                       excluded=others), [])
-        r = self.verify("riskProbes", spaced + "BUILD SUCCESSFUL in 9s\n")
+        r = self.verify("riskProbes", spaced)
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("without running :api one:riskProbes", r.stdout)
-        included = ("> Task :lib:riskProbes SKIPPED\ngauntlet: :lib:riskProbes skipped by the kit - no spring-webmvc on "
-                    "the runtime classpath\n> Task :riskProbes\n")
-        self.assertEqual(gate.not_run("riskProbes", included, excluded=others), [])
+        included = [(":lib:riskProbes", "SKIPPED"), ("kitSkip", ":lib:riskProbes", True, False), (":riskProbes", "EXECUTED")]
+        self.assertEqual(gate.not_run("riskProbes", self.journal(included), excluded=others), [])
+
+    def test_5_3_1_no_25_the_project_of_a_task_path_is_always_guarded(self):
+        # No 25 (Astra, round 3 of PR #39): --verify-ran :api:riskProbes took the name alone - :api ran no task of the kit,
+        # and the run of :lib:riskProbes stood for it
+        gate = kit.stop_gate()
+        lib = [(":lib:riskProbes", "EXECUTED")]
+        self.assertEqual(gate.not_run(":api:riskProbes", self.journal(lib)), [":api:riskProbes"])
+        r = self.verify(":api:riskProbes", lib)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("without running :api:riskProbes - the journal", r.stdout)
+        # skipped without the kit's record: red as in 5.2.2 (the skipped task of the kit guards :api)
+        skipped = lib + [(":api:riskProbes", "SKIPPED")]
+        self.assertEqual(gate.not_run(":api:riskProbes", self.journal(skipped)), [":api:riskProbes"])
+        # the project's own run counts; the root project's path too
+        self.assertEqual(gate.not_run(":api:riskProbes", self.journal(lib + [(":api:riskProbes", "EXECUTED")])), [])
+        self.assertEqual(gate.not_run(":riskProbes", self.journal(lib)), [":riskProbes"])
+        self.assertEqual(gate.not_run("riskProbes", self.journal(lib)), [])
+        app = [(f":app:{n}", "EXECUTED") for n in gate.gate_tasks("gauntletFast")]
+        self.assertEqual(self.verify(":app:gauntletFast", app).returncode, 0)
+
+    def test_5_3_1_a_task_path_without_the_leading_colon_is_a_path_from_the_root(self):
+        # review of PR #41 (Carbon 2): api:gauntletFast is Gradle's path of :api:gauntletFast from the root project. Its
+        # project came out as "api:", which no record of the journal (":api:...") has: every gate task "not run"
+        gate = kit.stop_gate()
+        api = self.ran(gate.gate_tasks("gauntletFast"), prefix=":api:")
+        self.assertEqual(gate.not_run("api:gauntletFast", self.journal(api)), [])
+        self.assertEqual(self.verify("api:gauntletFast", api).returncode, 0)
+        # No 25 the same way: the project of the path is guarded
+        self.assertEqual(gate.not_run("api:riskProbes", self.journal([(":lib:riskProbes", "EXECUTED")])),
+                         [":api:riskProbes"])
+
+    def test_5_3_1_the_build_of_a_settings_file_above_the_run_s_directory_is_its_build(self):
+        # review of PR #41 (Carbon 1): Gradle started in api/ of a build whose one settings.gradle is above it writes the
+        # root of that build - a verdict for api/. A root beside or below the directory of the run is another build's
+        gate = kit.stop_gate()
+        api = self.ran(gate.gate_tasks("gauntletFast"), prefix=":api:")
+        above = kit.journal_text(kit.journal_records(os.path.dirname(self.root), api))
+        self.assertEqual(self.verify("gauntletFast", text=above).returncode, 0)
+        for root in (self.root + "-beside", os.path.join(self.root, "below")):
+            with self.subTest(root):
+                r = self.verify("gauntletFast", text=kit.journal_text(kit.journal_records(root, api)))
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn(f"it is the journal of {root}, not of", r.stdout)
+
+    def test_5_3_1_no_28_a_skip_of_the_kit_without_the_path_in_the_tree_counts_for_the_root_build_only(self):
+        # contract section 4 (No 28): before Gradle 8.3 the kit's record names the project's own path (tree false). A task
+        # of the root build has that path in the tree too; one of an included build has not, and Gradle does not say
+        # which build it is - a refusal that says why, not the skip of another task
+        gate = kit.stop_gate()
+        others = [n for n in gate.gate_tasks("riskProbes") if n != "riskProbes"]
+        root = [("kitSkip", ":riskProbes", False, True), (":riskProbes", "SKIPPED")]
+        self.assertEqual(gate.not_run("riskProbes", self.journal(root), excluded=others), [])
+        included = [(":riskProbes", "EXECUTED"), ("kitSkip", ":riskProbes", False, False), (":lib:riskProbes", "SKIPPED")]
+        self.assertEqual(gate.not_run("riskProbes", self.journal(included), excluded=others), [":lib:riskProbes"])
+        # the root switched its own riskProbes off, the included build's was skipped by the kit: both, and why
+        both = [(":riskProbes", "SKIPPED"), ("kitSkip", ":riskProbes", False, False), (":lib:riskProbes", "SKIPPED"),
+                (":gauntletScope", "EXECUTED"), (":lib:gauntletScope", "EXECUTED")]
+        self.assertEqual(gate.not_run("riskProbes", self.journal(both), excluded=others),
+                         [":riskProbes", ":lib:riskProbes"])
+        r = self.verify("riskProbes", both)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("without running :riskProbes, :lib:riskProbes", r.stdout)
+        self.assertIn("Gradle before 8.3 does not name the task of an included build the kit skipped (:riskProbes)",
+                      r.stdout)
 
     def test_5_2_2_classify_run_of_a_green_build_with_risk_probes_no_source_is_no_pass(self):
         # Astra: --classify-run said "pass" on BUILD SUCCESSFUL with "> Task :riskProbes NO-SOURCE"
         gate = kit.stop_gate()
-        output = "".join(f"> Task :{n}\n" for n in gate.gate_tasks("gauntletFast") if n != "riskProbes")
-        output += "> Task :riskProbes NO-SOURCE\nBUILD SUCCESSFUL in 9s\n"
-        with tempfile.NamedTemporaryFile("w", suffix=".log", delete=False) as f:
-            f.write(output)
-        self.addCleanup(os.remove, f.name)
+        entries = self.ran(n for n in gate.gate_tasks("gauntletFast") if n != "riskProbes")
+        journal = kit.write(os.path.join(self.root, "j.jsonl"),
+                            kit.journal_text(self.journal(entries + [(":riskProbes", "NO-SOURCE")])))
+        log = kit.write(os.path.join(self.root, "gradle.log"), "BUILD SUCCESSFUL in 9s\n")
         r = subprocess.run([sys.executable, os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"),
-                            "--classify-run", "gauntletFast", "--exit-code", "0", "--log", f.name],
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                            "--classify-run", "gauntletFast", "--exit-code", "0", "--log", log, "--journal", journal],
+                           cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.assertEqual(r.stdout.strip(), "infra_error", r.stdout + r.stderr)
 
-    def test_an_unreadable_log_is_no_verdict(self):
-        r = subprocess.run([sys.executable, os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"),
-                            "--verify-ran", "gauntlet", "--log", os.path.join(tempfile.gettempdir(), "no-such-log")],
-                           stdout=subprocess.PIPE, text=True)
-        self.assertEqual(r.returncode, 2, r.stdout)
-        self.assertIn("gauntlet: cannot read the Gradle output", r.stdout)
+    def test_5_3_1_a_journal_that_is_no_verdict_is_red_with_its_reason(self):
+        # contract 5.2: no verdict of tasks on a journal that is not one run's whole journal of this build
+        gate = kit.stop_gate()
+        names = gate.gate_tasks("gauntletFast")
+        whole = self.journal(self.ran(names))
+        other = kit.journal_records(self.root, self.ran(names), run="run-2")
+        cases = {
+            # review of PR #41 (Grok 1): a file the service could not open is no file - that reason first
+            "no file at exit code 0": (None, "the kit could not write it (no directory, a path the JVM cannot encode), "
+                                             "Gradle ran no task (all left out: gradle.startParameter.excludedTaskNames, "
+                                             "-x; --dry-run) or the root build has no kit"),
+            "an empty file": ("", "the kit could not write it (no directory, a path the JVM cannot encode)"),
+            "two runs, one after the other": (kit.journal_text(whole + other), "it is no journal of one run, format 1"),
+            "a child Gradle inside the run": (kit.journal_text(whole[:3] + other + whole[3:]),
+                                              "it is no journal of one run, format 1"),
+            "records of another run": (kit.journal_text(whole[:3] + [dict(whole[3], run="run-2")] + whole[4:]),
+                                       "another run's records are in it"),
+            "no end record": (kit.journal_text(whole[:-1]), "the run did not end"),
+            "an end record in the middle": (kit.journal_text(whole[:3] + [whole[-1]] + whole[3:]), "the run did not end"),
+            # review of PR #41 (Carbon 1): a root above the directory of the run is its build - beside it is not
+            "another build's root": (kit.journal_text([dict(whole[0], root=self.root + "-beside")] + whole[1:]),
+                                     f"it is the journal of {self.root}-beside, not of"),
+            "a line that does not parse": (kit.journal_text(whole) + "{\n", "a line is no record"),
+            "a line that is no record": (kit.journal_text(whole[:2]) + "[1]\n" + kit.journal_text(whole[2:]),
+                                         "a line is no record"),
+            "format 2": (kit.journal_text([dict(whole[0], journal=2)] + whole[1:]), "it is no journal of one run, format 1"),
+            "an unknown outcome": (kit.journal_text(whole[:2] + [dict(whole[2], outcome="DONE")] + whole[3:]),
+                                   f"unknown outcome of {whole[2]['task']}"),
+        }
+        for what, (text, why) in cases.items():
+            with self.subTest(what):
+                path = os.path.join(self.root, "journal.jsonl")
+                if os.path.exists(path):
+                    os.remove(path)
+                if text is None:
+                    r = subprocess.run([sys.executable, os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"),
+                                        "--verify-ran", "gauntletFast", "--journal", path], cwd=self.root,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                else:
+                    r = self.verify("gauntletFast", text=text)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("gauntlet: cannot judge gauntletFast: " + why, r.stdout)
+                self.assertIn("The journal of task outcomes is no verdict: red.", r.stdout)
+        records, why = gate.read_journal(b"", 1, self.root)
+        self.assertEqual((records, why), (None, "Gradle stopped before its first task"))
+        # the whole journal is a verdict - from a directory reached through a link as well (Gradle writes the real path)
+        link = os.path.join(tempfile.mkdtemp(), "link")
+        self.addCleanup(shutil.rmtree, os.path.dirname(link), ignore_errors=True)
+        os.symlink(self.root, link)
+        self.assertEqual(gate.read_journal(kit.journal_text(whole).encode(), 0, link), (whole, None))
+
+    def test_5_3_1_the_reading_modes_need_the_journal(self):
+        for mode in (("--verify-ran", "gauntletFast"), ("--classify-run", "gauntletFast", "--exit-code", "0")):
+            with self.subTest(mode=mode[0]):
+                log = kit.write(os.path.join(self.root, "gradle.log"), "BUILD SUCCESSFUL in 1s\n")
+                r = subprocess.run([sys.executable, os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"),
+                                    *mode, "--log", log], cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   text=True)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn("--verify-ran and --classify-run need --journal <file>", r.stderr)
+
+
+class JournalFixtures(unittest.TestCase):
+    """5.3.1: the journals the tests here are built from are journals a real Gradle wrote with the kit's service
+    (tests/fixtures/journal, taken on Gradle 8.14.3 and 8.2.1; test_gradle_e2e checks them against a run). A record of a
+    stand-in has the keys and the types of the real record of its kind: a hand-written record the service never writes
+    makes a test green on a change that does not work (round 2 of PR #40)."""
+
+    KINDS = {"start", "end", *(("task", o) for o in ("EXECUTED", "UP-TO-DATE", "FROM-CACHE", "SKIPPED", "NO-SOURCE",
+                                                    "FAILED")),
+             *(("kitSkip", tree, root) for tree in (True, False) for root in (True, False))}
+
+    @staticmethod
+    def shape(record):
+        return kit.journal_kind(record), tuple(sorted((k, type(v).__name__) for k, v in record.items()))
+
+    def test_every_fixture_is_the_whole_journal_of_one_run_and_every_kind_is_there(self):
+        gate = kit.stop_gate()
+        for name in sorted(os.listdir(kit.JOURNAL_FIXTURES)):
+            with self.subTest(name):
+                with open(os.path.join(kit.JOURNAL_FIXTURES, name), "rb") as f:
+                    raw = f.read()
+                records, why = gate.read_journal(raw, 0, json.loads(raw.splitlines()[0])["root"])
+                self.assertIsNone(why)
+        self.assertEqual(set(kit.journal_templates()), self.KINDS)
+
+    def run_stand_in(self, text, *args):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        os.chmod(kit.write(os.path.join(tmp, "gradlew"), text), 0o755)
+        journal = os.path.join(tmp, "journal.jsonl")
+        env = dict(os.environ, GAUNTLET_TASK_JOURNAL=journal, CALLS=os.path.join(tmp, "calls"))
+        subprocess.run(["./gradlew", *args], cwd=tmp, env=env, input="", stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
+        with open(journal, encoding="utf-8") as f:
+            return [json.loads(line) for line in f]
+
+    def test_the_records_of_every_stand_in_are_those_of_the_service(self):
+        import test_ci_workflow
+        spec = importlib.util.spec_from_file_location("selftest_journal", os.path.join(kit.kit(), "gauntlet", "hooks",
+                                                                                         "selftest.py"))
+        selftest = importlib.util.module_from_spec(spec)
+        saved, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+        try:
+            spec.loader.exec_module(selftest)
+        finally:
+            sys.dont_write_bytecode = saved
+        real = {self.shape(r) for r in kit.journal_templates().values()}
+        staged = FastFailFast.staged_gradlew(None, fail_quick="crapGate")
+        for what, text, args in (("green_gradlew", green_gradlew(":"), ("gauntletFast",)),
+                                 ("project_gradlew", project_gradlew(), (":sub:gauntletFast",)),
+                                 ("a failed stage", staged, ("gauntletQuick",)),
+                                 ("a quiet Gradle", JournalOfTheRun.QUIET, ("gauntlet",)),
+                                 ("the CI step's gradlew", test_ci_workflow.GRADLEW, ("gauntlet",)),
+                                 ("the selftest's gradlew", selftest.FAKE_GRADLEW, ("gauntletFast",))):
+            with self.subTest(what):
+                records = self.run_stand_in(text, *args)
+                self.assertGreater(len(records), 2)
+                self.assertLessEqual({self.shape(r) for r in records}, real)
+                self.assertIsNone(kit.stop_gate().read_journal(kit.journal_text(records).encode(), 0,
+                                                               records[0]["root"])[1])
 
 
 class GateTasksOfTheKit(unittest.TestCase):
@@ -645,28 +855,46 @@ class QuotedDeclaredInputs(HookCase):
 
 
 class ClassifyRunCli(unittest.TestCase):
-    """`stop_gate.py --classify-run` separates executed gate verdicts (`pass` / `fail`) from `infra_error`."""
+    """`stop_gate.py --classify-run` separates executed gate verdicts (`pass` / `fail`) from `infra_error`: 5.3.1 - the
+    tasks and their outcomes by the journal of the run, a failure of the environment by the output."""
 
-    def classify(self, exit_code, output):
+    def classify(self, exit_code, entries, output="", journal=True):
         with tempfile.TemporaryDirectory() as tmp:
             log_path = kit.write(os.path.join(tmp, "gradle.log"), output)
+            path = os.path.join(tmp, "journal.jsonl")
+            if journal:
+                kit.write(path, kit.journal_text(kit.journal_records(tmp, entries)))
             r = subprocess.run(
                 [sys.executable, os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"),
-                 "--classify-run", "gauntlet", "--exit-code", str(exit_code), "--log", log_path],
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True,
+                 "--classify-run", "gauntlet", "--exit-code", str(exit_code), "--log", log_path, "--journal", path],
+                cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True,
             )
             return r.stdout.strip()
 
     def test_distinguishes_pass_gate_fail_and_infrastructure_failures(self):
-        all_tasks = "\n".join(f"> Task :{t}" for t in kit.stop_gate().gate_tasks("gauntlet")) + "\nBUILD SUCCESSFUL\n"
+        all_tasks = [(f":{t}", "EXECUTED") for t in kit.stop_gate().gate_tasks("gauntlet")]
+        scope = [(":gauntletScope", "EXECUTED")]
         self.assertEqual(self.classify(0, all_tasks), "pass")
-        self.assertEqual(self.classify(0, "BUILD SUCCESSFUL\n"), "infra_error")
-        self.assertEqual(self.classify(1, "> Task :gauntletScope\n> Task :test FAILED\n"), "fail")
-        self.assertEqual(self.classify(1, "> Task :gauntletScope\n> Task :sub:gherkinMutation FAILED\n"), "fail")
-        self.assertEqual(self.classify(1, "FAILURE: Build failed\n> Could not resolve all files for configuration ':compileClasspath'.\n"), "infra_error")
-        self.assertEqual(self.classify(1, "> Task :gauntletScope\n> Task :checkstyleGate FAILED\n> Could not resolve all files for configuration ':checkstyle'.\n"), "infra_error")
-        self.assertEqual(self.classify(1, "> Task :gauntletScope\n> Task :compileJava FAILED\n"), "infra_error")
-        self.assertEqual(self.classify(1, "> Task :gauntletScope\n> Task :crapGate FAILED\n> Process 'command 'java'' finished with non-zero exit value 2\n"), "infra_error")
+        self.assertEqual(self.classify(0, []), "infra_error")
+        self.assertEqual(self.classify(1, scope + [(":test", "FAILED")]), "fail")
+        self.assertEqual(self.classify(1, scope + [(":sub:gherkinMutation", "FAILED")]), "fail")
+        self.assertEqual(self.classify(1, [], "FAILURE: Build failed\n> Could not resolve all files for configuration "
+                                              "':compileClasspath'.\n", journal=False), "infra_error")
+        self.assertEqual(self.classify(1, scope + [(":checkstyleGate", "FAILED")],
+                                       "> Could not resolve all files for configuration ':checkstyle'.\n"), "infra_error")
+        self.assertEqual(self.classify(1, scope + [(":compileJava", "FAILED")]), "infra_error")
+        self.assertEqual(self.classify(1, scope + [(":crapGate", "FAILED")],
+                                       "> Process 'command 'java'' finished with non-zero exit value 2\n"), "infra_error")
+
+    def test_5_3_1_the_quiet_log_level_and_no_journal(self):
+        # contract 5.4: -q hides every "> Task" line - the journal still says what ran; no journal that is a verdict -
+        # infra_error, whatever the exit code
+        all_tasks = [(f":{t}", "EXECUTED") for t in kit.stop_gate().gate_tasks("gauntlet")]
+        self.assertEqual(self.classify(0, all_tasks, output=""), "pass")
+        self.assertEqual(self.classify(1, [(":gauntletScope", "EXECUTED"), (":test", "FAILED")], output=""), "fail")
+        self.assertEqual(self.classify(0, all_tasks, "BUILD SUCCESSFUL\n", journal=False), "infra_error")
+        self.assertEqual(self.classify(1, [(":gauntletScope", "EXECUTED"), (":test", "FAILED")],
+                                       "> Task :gauntletScope\n> Task :test FAILED\n", journal=False), "infra_error")
 
 
 class VerifyGreenCli(HookCase):
@@ -683,17 +911,18 @@ class VerifyGreenCli(HookCase):
     def test_red_run_with_all_tasks_is_rejected_even_when_verify_ran_passes(self):
         p = Project(self.tmp.name)
         all_tasks_red = (
-            "#!/usr/bin/env bash\n"
-            + "\n".join(f'echo "> Task :{t}"' for t in kit.stop_gate().gate_tasks("gauntletFast")[1:])
-            + '\necho "> Task :gauntletFast FAILED"\necho "BUILD FAILED in 1s"\nexit 1\n'
+            "#!/usr/bin/env bash\n" + kit.journal_sh() + "j_start\n"
+            + "\n".join(f'echo "> Task :{t}"; j_task ":{t}"' for t in kit.stop_gate().gate_tasks("gauntletFast")[1:])
+            + '\necho "> Task :gauntletFast FAILED"; j_task :gauntletFast FAILED; j_end\necho "BUILD FAILED in 1s"\nexit 1\n'
         )
         p.gradlew(all_tasks_red)
         log = os.path.join(self.tmp.name, "fast.log")
         r_run = self.cli(p, "--run-logged", "gauntletFast", "--log", log)
         self.assertEqual(r_run.returncode, 1)
         self.assertFalse(os.path.exists(log + ".stamp.json"))
-        # --verify-ran checks task presence only (0), whereas --verify-green rejects the failed build (1)
-        self.assertEqual(self.cli(p, "--verify-ran", "gauntletFast", "--log", log).returncode, 0)
+        # --verify-ran checks that every task ran (0) - its journal, of the first stage here (gauntletQuick failed) -,
+        # whereas --verify-green rejects the failed build (1)
+        self.assertEqual(self.cli(p, "--verify-ran", "gauntletFast", "--journal", log + ".quick.journal.jsonl").returncode, 0)
         self.assertEqual(self.cli(p, "--verify-green", "gauntletFast", "--log", log).returncode, 1)
 
     def test_stamp_survives_commit_and_detached_worktree_but_rejects_git_restore_and_dirty_worktree(self):
@@ -1030,31 +1259,41 @@ class FastFailFast(HookCase):
         fast_names = " ".join(gate.gate_tasks("gauntletFast"))
         return "\n".join([
             "#!/usr/bin/env bash",
+            kit.journal_sh(),
             'echo "$*" >> gradle-calls',
             'task=$1',
+            'j_start',
             'if [ "$task" = "gauntletQuick" ]; then',
             f'  for n in {quick_names}; do',
             f'    if [ "$n" = "{fail_quick or ""}" ]; then',
             '      echo "> Task :$n FAILED"',
+            '      j_task ":$n" FAILED',
             '      echo "[ERROR] quick stage failed in $n"',
             '      echo "BUILD FAILED in 1s"',
+            '      j_end',
             '      exit 1',
             '    fi',
             '    echo "> Task :$n"',
+            '    j_task ":$n"',
             '  done',
             '  echo "BUILD SUCCESSFUL in 1s"',
+            '  j_end',
             '  exit 0',
             'fi',
             f'for n in {fast_names}; do',
             f'  if [ "{1 if fail_acceptance else 0}" = "1" ] && [ "$n" = "acceptanceTest" ]; then',
             '    echo "> Task :acceptanceTest FAILED"',
+            '    j_task ":acceptanceTest" FAILED',
             '    echo "AssertionFailedError: scenario failed"',
             '    echo "BUILD FAILED in 2s"',
+            '    j_end',
             '    exit 1',
             '  fi',
             '  echo "> Task :$n"',
+            '  j_task ":$n"',
             'done',
             'echo "BUILD SUCCESSFUL in 2s"',
+            'j_end',
             'exit 0',
             "",
         ])
@@ -1167,6 +1406,137 @@ class StampCase(HookCase):
         event = {"session_id": "s", "hook_event_name": "SubagentStop", "agent_type": "hardener", "agent_id": "h1",
                  "stop_hook_active": False}
         return p.hook(event, "--task", "mutationGate", "--max-attempts", "2", "--timeout", "60")
+
+
+class JournalOfTheRun(StampCase):
+    """5.3.1 (contract 3.2, 5.5): every run of Gradle the hook or --run-logged starts gets its own journal of task outcomes
+    next to its log (GAUNTLET_TASK_JOURNAL, over a value the agent's environment holds); the verdict and the stamp rest
+    on it, not on "> Task" lines, which the quiet log level hides."""
+
+    QUIET = "\n".join(["#!/usr/bin/env bash", kit.journal_sh(), 'echo "$*" >> gradle-calls', "task=$1", "case $task in",
+                       *[f"  {name}) names='{' '.join(kit.stop_gate().gate_tasks(name))}' ;;"
+                         for name in kit.stop_gate().GATE_TASKS],
+                       "  *) names=$task ;;", "esac", 'j_start; for n in $names; do j_task ":$n"; done; j_end', "exit 0",
+                       ""])
+
+    def test_a_quiet_gradle_is_judged_by_its_journal(self):
+        # -q or org.gradle.logging.level=quiet: no "> Task" line and no BUILD SUCCESSFUL - 5.3.0 held the agent on it
+        p = self.project()
+        p.gradlew(self.QUIET)
+        r = p.stop(first=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(os.path.exists(p.path("build/gauntlet/gauntletFast-hook.log.journal.jsonl")))
+        p.change()
+        kit.write(p.path("src/main/java/x/Fee.java"), "package x; class Fee {}\n")
+        r = self.logged(p, "gauntletFast")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        log = os.path.join(self.tmp.name, "gauntletFast-root.log")
+        stamp = json.loads(kit.read(log + ".stamp.json"))
+        journal = log + ".journal.jsonl"
+        self.assertEqual(stamp["journal"], journal)
+        self.assertEqual(stamp["journal_sha256"], hashlib.sha256(kit.read(journal).encode()).hexdigest())
+        self.assertTrue(os.path.exists(log + ".quick.journal.jsonl"))       # the first stage, gauntletQuick: its own
+        verify = [sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"), "--verify-green",
+                  "gauntletFast", "--log", log]
+        self.assertEqual(subprocess.run(verify, cwd=p.root).returncode, 0)
+        # the journal changed after the stamp: no proof
+        with open(journal, "a", encoding="utf-8") as f:
+            f.write("\n")
+        self.assertEqual(subprocess.run(verify, cwd=p.root, stdout=subprocess.DEVNULL).returncode, 1)
+
+    def test_a_stamp_without_a_journal_is_no_proof(self):
+        # a run before 5.3.1 left a stamp without a journal: the gate does not take it, --verify-green does not either
+        p = self.project()
+        log = os.path.join(self.tmp.name, "gauntletFast-root.log")
+        self.assertEqual(self.logged(p, "gauntletFast").returncode, 0)
+        state = os.path.join(p.root, ".git", "gauntlet-hook")
+        name, = self.stamps(p)
+        stamp = json.loads(kit.read(os.path.join(state, name)))
+        for key in ("journal", "journal_sha256"):
+            stamp.pop(key)
+        kit.write(os.path.join(state, name), json.dumps(stamp))
+        verify = [sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"), "--verify-green",
+                  "gauntletFast", "--log", log]
+        self.assertEqual(subprocess.run(verify, cwd=p.root, stdout=subprocess.DEVNULL).returncode, 1)
+        before = len(self.calls(p))
+        self.assertEqual(p.stop(first=True).returncode, 0)
+        self.assertEqual(len(self.calls(p)), before + 2, "the hook took a stamp without a journal for its own run")
+
+    def test_5_3_1_the_journal_of_a_stamp_is_read_as_its_log_is(self):
+        # review of PR #41 (Carbon 3): --verify-green opened the journal of the stamp with open() - through a link, and a
+        # FIFO held it; a directory where the journal goes failed the run with code 126 instead of refusing the log
+        p = self.project()
+        log = os.path.join(self.tmp.name, "gauntletFast-root.log")
+        self.assertEqual(self.logged(p, "gauntletFast").returncode, 0)
+        verify = [sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"), "--verify-green",
+                  "gauntletFast", "--log", log]
+        journal, moved = log + ".journal.jsonl", log + ".moved"
+        os.rename(journal, moved)
+        os.symlink(moved, journal)
+        self.assertEqual(subprocess.run(verify, cwd=p.root, stdout=subprocess.DEVNULL).returncode, 1)
+        os.remove(journal)
+        os.mkfifo(journal)
+        self.assertEqual(subprocess.run(verify, cwd=p.root, stdout=subprocess.DEVNULL, timeout=60).returncode, 1)
+        os.remove(journal)
+        os.rename(moved, journal)
+        self.assertEqual(subprocess.run(verify, cwd=p.root, stdout=subprocess.DEVNULL).returncode, 0)
+        for name in (journal, log + ".quick.journal.jsonl"):
+            with self.subTest(name):
+                if os.path.exists(name):
+                    os.remove(name)
+                os.mkdir(name)
+                r = self.logged(p, "gauntletFast")
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn(f"{name} exists and is no regular file", r.stdout + r.stderr)
+                os.rmdir(name)
+
+    def test_the_agent_s_variable_does_not_choose_the_journal(self):
+        # contract 3.2 (critic 18): the variable the agent's environment holds names a file of no run of the hook
+        p = self.project()
+        foreign = os.path.join(self.tmp.name, "agent.jsonl")
+        r = p.stop(first=True, GAUNTLET_TASK_JOURNAL=foreign)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(os.path.exists(foreign))
+        p.change()
+        kit.write(p.path("src/main/java/x/Fee.java"), "package x; class Fee {}\n")
+        r = self.logged(p, "gauntletFast", GAUNTLET_TASK_JOURNAL=foreign)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(os.path.exists(foreign))
+
+    def test_the_verdict_of_two_stages_rests_on_the_second(self):
+        # contract 3.2: gauntletQuick, then gauntletFast - each its own journal; a gate the first stage ran and the
+        # second did not is not run
+        p = self.project()
+        p.gradlew(green_gradlew(":").replace('  grep -qxF -e "$n" -e \'*\' left-out 2>/dev/null && continue',
+                                             '  grep -qxF -e "$n" -e \'*\' left-out 2>/dev/null && continue\n'
+                                             '  [ "$task" != gauntletFast ] || [ "$n" != integrityCheck ] || continue'))
+        r = self.logged(p, "gauntletFast")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        log = os.path.join(self.tmp.name, "gauntletFast-root.log")
+        self.assertIn("gauntlet: Gradle finished gauntletFast without running integrityCheck", kit.read(log))
+        self.assertIn('"task":":integrityCheck"', kit.read(log + ".quick.journal.jsonl"))
+        self.assertNotIn('"task":":integrityCheck"', kit.read(log + ".journal.jsonl"))
+        self.assertFalse(os.path.exists(log + ".stamp.json"))
+
+    def test_a_run_whose_journal_is_no_verdict_is_red_with_the_reason(self):
+        # contract 5.2: the stand-in wrote no journal, two runs, no end record
+        cases = {"no journal": "the kit could not write it", "two runs": "it is no journal of one run",
+                 "no end record": "the run did not end"}
+        for what, why in cases.items():
+            with self.subTest(what):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                wrapper = green_gradlew(":")
+                if what == "no journal":
+                    wrapper = wrapper.replace("j_start\n", "").replace("j_end\n", "").replace('  j_task ":$n"\n', "")
+                elif what == "two runs":
+                    wrapper = wrapper.replace("j_start\n", "j_start; j_task :gauntletInfo; j_end; j_start\n", 1)
+                else:
+                    wrapper = wrapper.replace("done\nj_end\n", "done\n", 1)
+                p.gradlew(wrapper)
+                p.change()
+                r = p.stop(first=True)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn(f"gauntlet: cannot judge gauntletFast: {why}", r.stderr)
 
 
 class LoggedGreenStamp(StampCase):
@@ -1471,13 +1841,16 @@ class RiskWaiversAreAnInput(StampCase):
 
 
 def project_gradlew():
-    """Like green_gradlew, for a task path too: `:sub:gauntletFast` prints the gate tasks of the project `:sub:`."""
+    """Like green_gradlew, for a task path too: `:sub:gauntletFast` and `sub:gauntletFast` print the gate tasks of the
+    project `:sub:`, as Gradle does."""
     gate = kit.stop_gate()
-    lines = ["#!/usr/bin/env bash", 'echo "$*" >> gradle-calls', "task=$1", 'name=${task##*:}', 'project=${task%"$name"}',
-             '[ -n "$project" ] || project=:', "case $name in"]
+    lines = ["#!/usr/bin/env bash", kit.journal_sh(), 'echo "$*" >> gradle-calls', "task=$1", 'name=${task##*:}',
+             # as Gradle names it (getTaskPath()): from the root project, with the leading colon - api:x is :api:x
+             'project=${task%"$name"}', 'project=:${project#:}', "case $name in"]
     for name in gate.GATE_TASKS:
         lines += [f"  {name}) names='{' '.join(gate.gate_tasks(name))}' ;;"]
-    lines += ["  *) names=$name ;;", "esac", 'for n in $names; do echo "> Task ${project}$n"; done',
+    lines += ["  *) names=$name ;;", "esac",
+              'j_start; for n in $names; do echo "> Task ${project}$n"; j_task "${project}$n"; done; j_end',
               "echo 'BUILD SUCCESSFUL in 1s'", "exit 0", ""]
     return "\n".join(lines)
 
@@ -1493,6 +1866,16 @@ class StampIsOfTheGateSRun(StampCase):
         return r, len(self.calls(p)) > before
 
     # ---- Б2: the task path and the project
+    def test_5_3_1_a_task_path_without_the_leading_colon_is_judged_as_gradle_names_it(self):
+        # review of PR #41 (Carbon 2): Gradle names the tasks of api:gauntletFast ":api:...", the hook took "api:" for the
+        # project - a red run of a green build; the stand-in wrote the path as given and hid it
+        p = self.project()
+        p.gradlew(project_gradlew())
+        r = self.logged(p, "api:gauntletFast")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        journal = kit.read(os.path.join(self.tmp.name, "api:gauntletFast-root.log.journal.jsonl"))
+        self.assertIn('"task":":api:gauntletFast"', journal)
+
     def test_a_stamp_of_a_subproject_s_task_is_not_the_build_s(self):
         p = self.project()
         p.gradlew(project_gradlew())
@@ -2329,6 +2712,21 @@ class DefaultLogAndWriteFailure(StampCase):
         self.assertFalse(os.path.exists(ro_log + ".stamp.json"))
         self.assertEqual(self.stamps(p), [], "held stamps must not be restored after a log write failure")
 
+    def test_5_3_1_the_stamp_guards_the_project_of_the_task_path(self):
+        # review of PR #41 (Carbon 4): record_gate_stamp cut the project off the task path (No 25) - the run of
+        # :lib:riskProbes made a green stamp of :api:riskProbes, and --verify-green judged its journal the same way
+        gate = kit.stop_gate()
+        log = os.path.join(self.tmp.name, "api.log")
+        written = "BUILD SUCCESSFUL in 1s\n"
+        kit.write(log, written)
+        records = kit.journal_records(self.tmp.name, [(":lib:riskProbes", "EXECUTED")])
+        journal = (log + ".journal.jsonl", kit.journal_text(records).encode("utf-8"), records)
+        self.assertIsNone(gate.record_gate_stamp(log, ":api:riskProbes", "/repo/.git", ".", 0, written, "t1", "t1", True,
+                                                 journal=journal))
+        self.assertFalse(os.path.exists(log + ".stamp.json"))
+        self.assertIsNotNone(gate.record_gate_stamp(log, ":lib:riskProbes", "/repo/.git", ".", 0, written, "t1", "t1",
+                                                    True, journal=journal))
+
     def test_record_gate_stamp_hashes_written_bytes_and_rejects_mismatched_file_on_disk(self):
         import hashlib
         gate = kit.stop_gate()
@@ -2336,12 +2734,21 @@ class DefaultLogAndWriteFailure(StampCase):
         written = "\n".join(f"> Task :{t}" for t in gate.gate_tasks("gauntletFast")) + "\nBUILD SUCCESSFUL in 1s\n"
         kit.write(log, written + "stale tail from another process\n")
         kit.write(log + ".stamp.json", "{}\n")
-        self.assertIsNone(gate.record_gate_stamp(log, "gauntletFast", "/repo/.git", ".", 0, written, "t1", "t1", True))
+        records = kit.journal_records(self.tmp.name, [(f":{t}", "EXECUTED") for t in gate.gate_tasks("gauntletFast")])
+        raw = kit.journal_text(records).encode("utf-8")
+        journal = (log + ".journal.jsonl", raw, records)
+        self.assertIsNone(gate.record_gate_stamp(log, "gauntletFast", "/repo/.git", ".", 0, written, "t1", "t1", True,
+                                                 journal=journal))
         self.assertFalse(os.path.exists(log + ".stamp.json"))
         kit.write(log, written)
-        payload = gate.record_gate_stamp(log, "gauntletFast", "/repo/.git", ".", 0, written, "t1", "t1", True)
+        payload = gate.record_gate_stamp(log, "gauntletFast", "/repo/.git", ".", 0, written, "t1", "t1", True,
+                                         journal=journal)
         self.assertIsNotNone(payload)
         self.assertEqual(payload["log_sha256"], hashlib.sha256(written.encode("utf-8")).hexdigest())
+        self.assertEqual((payload["journal"], payload["journal_sha256"]),
+                         (log + ".journal.jsonl", hashlib.sha256(raw).hexdigest()))
+        # 5.3.1: a green log without a journal that is a verdict is no green run
+        self.assertIsNone(gate.record_gate_stamp(log, "gauntletFast", "/repo/.git", ".", 0, written, "t1", "t1", True))
 
     def test_default_log_creates_0700_dirs_prints_path_and_summary_and_rejects_bad_user_dir(self):
         import hashlib

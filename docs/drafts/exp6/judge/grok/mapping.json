@@ -1,0 +1,50 @@
+{
+ "judge": "grok",
+ "packages": {
+  "pkg823": {
+   "run": "C1",
+   "letter": "X",
+   "head": "f9ae851"
+  },
+  "pkg887": {
+   "run": "BN1",
+   "letter": "D",
+   "head": "7175f83"
+  },
+  "pkg829": {
+   "run": "K1",
+   "letter": "G",
+   "head": "48298e6"
+  },
+  "pkg148": {
+   "run": "T1",
+   "letter": "P",
+   "head": "d1c4019"
+  },
+  "pkg843": {
+   "run": "BC1",
+   "letter": "S",
+   "head": "31dfecc"
+  },
+  "pkg914": {
+   "run": "B1",
+   "letter": "K",
+   "head": "c49f874"
+  },
+  "pkg939": {
+   "run": "N1",
+   "letter": "U",
+   "head": "30ce447"
+  },
+  "pkg685": {
+   "run": "T2",
+   "letter": "L",
+   "head": "e7e74f4"
+  },
+  "pkg115": {
+   "run": "K2",
+   "letter": "R",
+   "head": "7f7cf8e"
+  }
+ }
+}

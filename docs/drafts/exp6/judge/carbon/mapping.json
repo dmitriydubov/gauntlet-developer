@@ -1,0 +1,50 @@
+{
+ "judge": "carbon",
+ "packages": {
+  "pkg341": {
+   "run": "T1",
+   "letter": "U",
+   "head": "d1c4019"
+  },
+  "pkg640": {
+   "run": "T2",
+   "letter": "J",
+   "head": "e7e74f4"
+  },
+  "pkg788": {
+   "run": "K1",
+   "letter": "D",
+   "head": "48298e6"
+  },
+  "pkg302": {
+   "run": "BC1",
+   "letter": "R",
+   "head": "31dfecc"
+  },
+  "pkg980": {
+   "run": "B1",
+   "letter": "G",
+   "head": "c49f874"
+  },
+  "pkg124": {
+   "run": "K2",
+   "letter": "Y",
+   "head": "7f7cf8e"
+  },
+  "pkg460": {
+   "run": "BN1",
+   "letter": "Z",
+   "head": "7175f83"
+  },
+  "pkg250": {
+   "run": "N1",
+   "letter": "K",
+   "head": "30ce447"
+  },
+  "pkg617": {
+   "run": "C1",
+   "letter": "L",
+   "head": "f9ae851"
+  }
+ }
+}

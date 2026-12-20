@@ -18,6 +18,7 @@
 - Набор 5.3.1 — ветка `origin/main`: бандл `gauntlet-kit-bundle.md` и инструкция `gauntlet-method-universal.md`.
   Распакуй бандл во временный каталог вне рабочей копии скриптом из его раздела «Как распаковать»:
   `git show origin/main:gauntlet-kit-bundle.md > /tmp/kit-531.md`, затем скрипт в каталоге `/tmp/kit-531`.
+  Бандл и инструкция в рабочем дереве этой ветки старые, ревизии 4.14.2: их не используй.
 - План — `gh api repos/dmitriydubov/gauntlet-developer/issues/37 --jq .body`, разделы 2.5 и 2.6.
 
 Сборку и тесты набора запускать можно, если это нужно для доказательства: `python3 tests/run.py` на `origin/main` в

@@ -67,11 +67,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.claude/agents/specifier.md` (7639 байт)
 - `.claude/settings.json` (4735 байт)
 - `.github/workflows/gauntlet-kit.yml` (11925 байт)
-- `.github/workflows/gauntlet.yml` (62087 байт)
+- `.github/workflows/gauntlet.yml` (61359 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (45576 байт)
 - `gauntlet/PROCESS.md` (21577 байт)
-- `gauntlet/README.md` (236513 байт)
+- `gauntlet/README.md` (236748 байт)
 - `gauntlet/REFACTOR.md` (7475 байт)
 - `gauntlet/REFERENCE.md` (101903 байт)
 - `gauntlet/RULES.md` (9090 байт)
@@ -119,13 +119,15 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
+- `gauntlet/hooks/check_profile.py` (6098 байт)
+- `gauntlet/hooks/diff_digest.py` (9285 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (310256 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (310430 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (129607 байт)
+- `gauntlet/hooks/stop_gate.py` (119562 байт)
 - `gauntlet/install.sh` (41757 байт)
 - `gauntlet/prompts/review.md` (6338 байт)
 - `gauntlet/prompts/task-card.md` (4530 байт)
@@ -1284,41 +1286,24 @@ jobs:
           # without the kit or the key is strict. Other events go by their own tree. The module's key replaces the common
           # one, an empty value is no key (unlike scope: an empty module key leaves the common one), none - strict. A
           # value that is not a check profile stops the job, in the head of a pull request too.
-          import subprocess, tempfile
-          def base_file_props(path):
-              shown = subprocess.run(["git", "show", f"{os.environ.get('GAUNTLET_BASE_REF', '')}:{path}"],
-                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+          # The reader is the hook's own, gauntlet/hooks/check_profile.py: on the working tree, and with --ref on the files
+          # of the base branch.
+          import subprocess
+          def check_profile_of(d, ref, where):
+              shown = subprocess.run([sys.executable, "gauntlet/hooks/check_profile.py", "--module", norm_mod(d),
+                                      "--where", where] + (["--ref", ref] if ref else []),
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
               if shown.returncode != 0:
-                  return {}
-              with tempfile.NamedTemporaryFile("wb", suffix=".properties", delete=False) as tmp:
-                  tmp.write(shown.stdout)
-              try:
-                  return parse_java_props(tmp.name)
-              finally:
-                  os.remove(tmp.name)
-
-          def check_profile_of(d, read, where):
-              nd = norm_mod(d)
-              for path in ([f"gauntlet/config/{nd}/gauntlet.properties"] if nd != "." else []) + [props_path]:
-                  props = read(path)
-                  if props is None:
-                      print(f"::error::Cannot parse {path}{where} as Java Properties")
-                      sys.exit(1)
-                  value = props.get("profile", "").strip()
-                  if value:
-                      if value not in ("light", "strict"):
-                          print(f"::error::profile '{value}' in {path}{where} is not a check profile: write profile=light "
-                                f"or profile=strict (no key or an empty one is strict)")
-                          sys.exit(1)
-                      return value
-              return "strict"
+                  print(f"::error::{shown.stdout.strip() or 'gauntlet/hooks/check_profile.py failed'}")
+                  sys.exit(1)
+              return shown.stdout.strip()
 
           pull_request = os.environ.get("GAUNTLET_EVENT_NAME", "") == "pull_request"
+          base_ref = os.environ.get("GAUNTLET_BASE_REF", "")
           profiles = {}
           for d in dirs:
-              own = check_profile_of(d, parse_java_props, " of the head" if pull_request else "")
-              profiles[d] = (check_profile_of(d, base_file_props, f" of the base {os.environ.get('GAUNTLET_BASE_REF', '')}")
-                             if pull_request else own)
+              own = check_profile_of(d, "", " of the head" if pull_request else "")
+              profiles[d] = check_profile_of(d, base_ref, f" of the base {base_ref}") if pull_request else own
 
           jdks, asked = [], []
           one_version = re.compile(r"^[0-9][^\s|]*$")
@@ -2836,6 +2821,8 @@ gauntlet/
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
+                          check_profile.py (5.4.0: профиль проверок сборки для stop_gate.py, хука agy и workflow),
+                          diff_digest.py (5.4.0: расчёт stop_gate.py --diff-digest),
                           selftest.py (3753 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py),
                           mode.sh (5.0: в daily хуки выходят до запуска Python)
   templates/              task-card.md, pr-body.md, CODEOWNERS; acceptanceTest/ — конфигурация Cucumber+Spring и
@@ -14181,6 +14168,332 @@ g.putAll([
 ])
 
 ===== END FILE gauntlet/gradle/tests.gradle =====
+
+===== BEGIN FILE gauntlet/hooks/check_profile.py =====
+#!/usr/bin/env python3
+"""The check profile of a build (5.4.0, contract section 5): the key `profile` of gauntlet.properties, light or strict.
+
+light leaves the risk census out of gauntletFast, and with it the tasks that enter Gradle's graph only through it;
+strict is the process of 5.3.1. This module is the one reader of the profile on the Python side: the Stop hook
+(stop_gate.py), the agy hook and the workflow (gauntlet.yml, on the files of the base branch of a pull request) read
+it here. gauntlet.gradle reads it with its own code by the same rules:
+
+- the profile given to the build first: -Pgauntlet.profile of the build, --profile of stop_gate.py;
+- then the key of the module's overlay, gauntlet/config/<module>/gauntlet.properties;
+- then the key of the common file, gauntlet/config/gauntlet.properties;
+- an empty value is no key, so an empty key of the overlay leaves the common one (unlike scope); no key is strict;
+- any other value is refused with the value and the file.
+
+It is not the guard's profile of a hook event (`profile`: daily).
+
+    check_profile.py [--module DIR] [--ref REF] [--where TEXT] [--profile P]
+
+prints the check profile of the build DIR (default: the build at the repository root) from the working tree under the
+current directory, or from the commit REF (git show; a file the commit lacks has no key). A value that is no check
+profile: the reason on stdout, TEXT after the file's path, exit code 1.
+"""
+import argparse
+import os
+import re
+import subprocess
+import sys
+
+PROFILES = ("light", "strict")
+COMMON = "gauntlet/config/gauntlet.properties"
+GIVEN = ""          # the profile given to this process (stop_gate.py --profile): it wins over the files
+# java.util.Properties: lines end at \n, \r or \r\n; the key runs to the first unescaped `=`, `:` or blank (space, tab,
+# form feed); then blanks, one `=` or `:` and blanks again. String.trim() of gauntlet.gradle drops every char up to space
+LINES = re.compile(r"\r\n|\r|\n")
+PAIR = re.compile(r"((?:[^=: \t\f\\]|\\.)*)[ \t\f]*[=:]?[ \t\f]*(.*)", re.S)
+ESCAPE = re.compile(r"\\(u[0-9A-Fa-f]{4}|.)", re.S)
+ESCAPES = {"t": "\t", "n": "\n", "r": "\r", "f": "\f"}
+TRIM = "".join(map(chr, range(33)))
+
+
+class ProfileError(ValueError):
+    """A value of `profile` that is no check profile; the message names the value and the file."""
+
+
+def unescape(text):
+    return ESCAPE.sub(lambda m: chr(int(m.group(1)[1:], 16)) if len(m.group(1)) == 5
+                      else ESCAPES.get(m.group(1), m.group(1)), text)
+
+
+def value_of(text):
+    """The value of the key `profile` in the text of a properties file as java.util.Properties reads it, stripped as
+    gauntlet.gradle strips it; None without the key. `#` and `!` start a comment line, a line that ends in an odd
+    number of backslashes goes on in the next one, the last key wins."""
+    value, lines = None, iter(LINES.split(text or ""))
+    for line in lines:
+        line = line.lstrip(" \t\f")
+        if not line or line[0] in "#!":
+            continue
+        while (len(line) - len(line.rstrip("\\"))) % 2:
+            line = line[:-1] + next(lines, "").lstrip(" \t\f")
+        key, raw = PAIR.match(line).groups()
+        if unescape(key) == "profile":
+            value = unescape(raw).strip(TRIM)
+    return value
+
+
+def resolve(read, module=".", given="", where=""):
+    """The check profile of the build `module` (a directory relative to the repository root, "." for the root):
+    `given` if not empty, else the key of the module's overlay, else the key of the common file. read(path) gives the
+    text of a file relative to the repository root, None if there is none. `where` follows the file in the message of
+    ProfileError."""
+    paths = ([] if module in ("", ".") else [f"gauntlet/config/{module}/gauntlet.properties"]) + [COMMON]
+    if (given or "").strip(TRIM):
+        value, path = given.strip(TRIM), "the profile given to the build"
+    else:
+        value, path = next(((v, p) for p in paths for v in [value_of(read(p))] if v), ("strict", None))
+    if value not in PROFILES:
+        raise ProfileError(f"profile '{value}' in {path}{where} is not a check profile: write profile=light or "
+                           f"profile=strict (no key or an empty one is strict)")
+    return value
+
+
+def tree(root="."):
+    """read() of the working tree under `root`."""
+    def read(path):
+        try:
+            with open(os.path.join(root, path), encoding="utf-8") as f:
+                return f.read()
+        except (OSError, UnicodeDecodeError):
+            return None
+    return read
+
+
+def commit(ref):
+    """read() of the commit `ref` (git show in the current directory)."""
+    def read(path):
+        r = subprocess.run(["git", "show", f"{ref}:{path}"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
+    return read
+
+
+def of(module=".", root="."):
+    """The check profile of the build `module` in the working tree under `root`, GIVEN first."""
+    return resolve(tree(root), module, GIVEN)
+
+
+def known(module=".", root="."):
+    """of(), None for a value that is no check profile."""
+    try:
+        return of(module, root)
+    except ProfileError:
+        return None
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="The check profile of a build (gauntlet.properties, light or strict).")
+    ap.add_argument("--module", default=".", help="the build's directory from the repository root")
+    ap.add_argument("--ref", default="", help="read the commit REF instead of the working tree")
+    ap.add_argument("--where", default="", help="text after the file's path in the message of a wrong value")
+    ap.add_argument("--profile", default="", help="the profile given to the build: it wins over the files")
+    opts = ap.parse_args(argv)
+    try:
+        print(resolve(commit(opts.ref) if opts.ref else tree(), opts.module.strip("/") or ".", opts.profile,
+                      opts.where))
+    except ProfileError as e:
+        print(e)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+===== END FILE gauntlet/hooks/check_profile.py =====
+
+===== BEGIN FILE gauntlet/hooks/diff_digest.py =====
+#!/usr/bin/env python3
+"""stop_gate.py --diff-digest <base> [--since <rev>] [--list]: the changed files of the working tree against the base,
+read-only - M=<count> sha256=<16 hex>, with --since the delta after a commit, with --list the paths. The reviewer and
+report_check.py compare the «Осмотрено» of a report with it; guard.py lets the reviewer run it.
+
+5.4.0 (contract section 18): the code moved here from stop_gate.py unchanged, so that the hook stays within its size
+limit; stop_gate.py keeps the command and hands full_base_ref, its rule of the base's full ref name, in.
+"""
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+def diff_digest(base_ref, list_paths=False, since_ref=None, full_base_ref=None):
+    """Read-only canonical changed-file count and 16-hex SHA-256 digest against base_ref (no octal path escaping)."""
+    base = (base_ref or "").strip()
+    if not base or base.startswith("-"):
+        sys.stderr.write(f"gauntlet: invalid base ref for --diff-digest: {base_ref!r}\n")
+        return 2
+    since = None
+    if since_ref is not None:
+        since = since_ref.strip()
+        if not re.fullmatch(r"[0-9a-fA-F]{7,40}", since):
+            sys.stderr.write(
+                f"gauntlet: --since must be a commit hex SHA (7..40 hex chars, not symbolic ref): {since_ref!r}\n"
+            )
+            return 2
+    cwd = os.getcwd()
+    base_env = dict(os.environ)
+    base_env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_PAGER="cat", PAGER="cat", GIT_NO_LAZY_FETCH="1")
+    git_prefix = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false"]
+    def run_digest_git(cwd_dir, env_map, *git_args, capture_err=False):
+        return subprocess.run(
+            [*git_prefix, *git_args],
+            cwd=cwd_dir,
+            env=env_map,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE if capture_err else subprocess.DEVNULL,
+        )
+
+    try:
+        top_proc = run_digest_git(cwd, base_env, "rev-parse", "--show-toplevel")
+    except OSError as e:
+        sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
+        return 2
+    top = top_proc.stdout.decode("utf-8", "replace").strip() if top_proc.returncode == 0 else ""
+    if not top:
+        sys.stderr.write(f"gauntlet: {cwd} is not inside a git work tree\n")
+        return 2
+    real_top = os.path.realpath(top)
+    try:
+        base = full_base_ref(base, lambda *a: run_digest_git(real_top, base_env, *a))
+        mb_proc = run_digest_git(real_top, base_env, "merge-base", base, "HEAD", capture_err=True)
+    except OSError as e:
+        sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
+        return 2
+    mb = mb_proc.stdout.decode("utf-8", "replace").strip() if mb_proc.returncode == 0 else ""
+    if not mb:
+        err = mb_proc.stderr.decode("utf-8", "replace").strip()
+        sys.stderr.write(f"gauntlet: cannot find merge-base of {base} and HEAD" + (f": {err}" if err else "") + "\n")
+        return 2
+    rev_sha = None
+    head_sha = None
+    if since is not None:
+        try:
+            head_proc = run_digest_git(real_top, base_env, "rev-parse", "--verify", "HEAD^{commit}", capture_err=True)
+            rev_proc = run_digest_git(real_top, base_env, "rev-parse", "--verify", f"{since}^{{commit}}", capture_err=True)
+        except OSError as e:
+            sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
+            return 2
+        head_sha = head_proc.stdout.decode("utf-8", "replace").strip() if head_proc.returncode == 0 else ""
+        rev_sha = rev_proc.stdout.decode("utf-8", "replace").strip() if rev_proc.returncode == 0 else ""
+        if not rev_sha:
+            err = rev_proc.stderr.decode("utf-8", "replace").strip()
+            sys.stderr.write(f"gauntlet: cannot resolve --since commit {since!r}" + (f": {err}" if err else "") + "\n")
+            return 2
+        try:
+            anc_mb = run_digest_git(real_top, base_env, "merge-base", "--is-ancestor", mb, rev_sha)
+            anc_head = run_digest_git(real_top, base_env, "merge-base", "--is-ancestor", rev_sha, "HEAD")
+        except OSError as e:
+            sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
+            return 2
+        if anc_mb.returncode != 0 or anc_head.returncode != 0:
+            sys.stderr.write(
+                f"gauntlet: --since {since} ({rev_sha[:12]}) is not on this branch between merge-base {mb[:12]} and HEAD\n"
+            )
+            return 2
+    try:
+        idx_proc = run_digest_git(real_top, base_env, "rev-parse", "--git-path", "index")
+    except OSError as e:
+        sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
+        return 2
+    idx_rel = idx_proc.stdout.decode("utf-8", "replace").strip() if idx_proc.returncode == 0 else ""
+    idx_src = os.path.join(real_top, idx_rel) if idx_rel else ""
+    tmp_dir_path = None
+    diff_env = dict(base_env)
+    try:
+        if idx_src and os.path.isfile(idx_src):
+            try:
+                tmp_dir_path = tempfile.mkdtemp(prefix="gauntlet-digest-idx-")
+                tmp_idx = os.path.join(tmp_dir_path, "index")
+                # copy2 keeps the index's own timestamps: git re-reads the content of a file whose mtime is not older
+                # than the index (a "racily clean" entry). A copy stamped now (copyfile) lost that, and an edit of the
+                # same size made in the second of the last index write read as unchanged a second later
+                shutil.copy2(idx_src, tmp_idx)
+                diff_env["GIT_INDEX_FILE"] = tmp_idx
+            except OSError:
+                if tmp_dir_path:
+                    shutil.rmtree(tmp_dir_path, ignore_errors=True)
+                    tmp_dir_path = None
+        try:
+            diff_proc = run_digest_git(
+                real_top, diff_env,
+                "-c", "diff.external=", "-c", "diff.noprefix=false",
+                "diff", "-z", "--name-only", "--no-renames", "--ignore-submodules=none", mb,
+                capture_err=True,
+            )
+            ls_proc = run_digest_git(
+                real_top, diff_env,
+                "ls-files", "-z", "--others", "--exclude-standard",
+                capture_err=True,
+            )
+            since_diff_proc = None
+            if rev_sha is not None:
+                since_diff_proc = run_digest_git(
+                    real_top, diff_env,
+                    "-c", "diff.external=", "-c", "diff.noprefix=false",
+                    "diff", "-z", "--name-only", "--no-renames", "--ignore-submodules=none", rev_sha,
+                    capture_err=True,
+                )
+        except OSError as e:
+            sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
+            return 2
+    finally:
+        if tmp_dir_path:
+            shutil.rmtree(tmp_dir_path, ignore_errors=True)
+    if diff_proc.returncode != 0 or ls_proc.returncode != 0 or (since_diff_proc is not None and since_diff_proc.returncode != 0):
+        sys.stderr.write("gauntlet: git diff / ls-files failed during --diff-digest\n")
+        return 2
+    if rev_sha is not None and head_sha and rev_sha == head_sha and not since_diff_proc.stdout and not ls_proc.stdout:
+        sys.stderr.write(
+            f"gauntlet: --since {since} ({rev_sha[:12]}) points to unchanged HEAD; "
+            f"pass the previous review round's commit (strictly older than the current state)\n"
+        )
+        return 2
+    raw_paths = set()
+    for chunk in (diff_proc.stdout + b"\0" + ls_proc.stdout).split(b"\0"):
+        if chunk:
+            raw_paths.add(chunk.decode("utf-8", "surrogateescape"))
+    paths = sorted(raw_paths)
+    h = hashlib.sha256()
+    for p in paths:
+        h.update(p.encode("utf-8", "surrogateescape") + b"\0")
+    digest16 = h.hexdigest()[:16]
+    if rev_sha is not None:
+        since_changed_raw = set()
+        for chunk in (since_diff_proc.stdout + b"\0" + ls_proc.stdout).split(b"\0"):
+            if chunk:
+                since_changed_raw.add(chunk.decode("utf-8", "surrogateescape"))
+        changed_set = {p for p in paths if p in since_changed_raw}
+        changed_n = len(changed_set)
+        if changed_n == 0:
+            sys.stderr.write(
+                f"gauntlet: --since {since} ({rev_sha[:12]}) has 0 changed PR diff files; "
+                f"delta mode is only valid in round 2+ after edits since the previous review commit\n"
+            )
+            return 2
+        unchanged_n = len(paths) - changed_n
+        header = (f"M={len(paths)} sha256={digest16} changed_since={changed_n} "
+                  f"unchanged_since={unchanged_n} since={rev_sha[:12]}\n")
+        sys.stdout.buffer.write(header.encode("utf-8"))
+        if list_paths:
+            for p in paths:
+                tag = b"CHANGED\t" if p in changed_set else b"UNCHANGED\t"
+                sys.stdout.buffer.write(tag + p.encode("utf-8", "surrogateescape") + b"\n")
+    else:
+        sys.stdout.buffer.write(f"M={len(paths)} sha256={digest16}\n".encode("utf-8"))
+        if list_paths:
+            for p in paths:
+                sys.stdout.buffer.write(p.encode("utf-8", "surrogateescape") + b"\n")
+    sys.stdout.buffer.flush()
+    return 0
+
+===== END FILE gauntlet/hooks/diff_digest.py =====
 
 ===== BEGIN FILE gauntlet/hooks/docker_pause_shim.py =====
 #!/usr/bin/env python3
@@ -25879,12 +26192,10 @@ An agent may not finish while the gauntlet is red.
   stop_gate.py --classify-run gauntlet --exit-code <rc> --log <output> --journal <journal>  # CI: pass|fail|infra_error
   ... [--profile light|strict]                             # the check profile of the build (else its settings)
 
-5.4.0: the check profile of a build (`profile` of gauntlet.properties, contract section 5) decides what gauntletFast
-runs: light leaves out the risk census and the tasks that enter Gradle's graph only through it (LIGHT_LEFT_OUT),
-strict is the process of 5.3.1. --profile first, then the module's key, then the common key; an empty value is no key
-(an empty key of the module leaves the common one); no key - strict. The hook hands the profile it judges by to Gradle
-(-Pgauntlet.profile), and a green --run-logged stamp carries it: a run in light is no run of a build in strict. It is
-not the guard's profile of the hook event (`profile`: daily).
+5.4.0: the check profile of a build (gauntlet/hooks/check_profile.py, contract section 5) decides what gauntletFast
+runs: light leaves out the risk census and the tasks that enter Gradle's graph only through it (LIGHT_LEFT_OUT). The
+hook hands the profile it judges by to Gradle (-Pgauntlet.profile), and a green --run-logged stamp carries it: a run in
+light is no run of a build in strict. The computation of --diff-digest lives in gauntlet/hooks/diff_digest.py.
 
 The gate runs only when the content of the working tree differs from what it was when the session
 started (the developer's pre-existing uncommitted work does not count, and committing it changes
@@ -25932,6 +26243,31 @@ except ImportError:                 # no flock: the stamps of related tasks are 
     fcntl = None
 
 sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+
+class HookModule:
+    """5.4.0: a part of the hook in a module of its own next to this file, loaded at its first use: --diff-digest needs
+    diff_digest.py alone. Without the module the hook refuses, naming it."""
+
+    def __init__(self, name):
+        self.__dict__["name"] = name
+
+    def module(self):
+        try:
+            return importlib.import_module(self.name)
+        except ImportError:
+            sys.stderr.write(f"gauntlet: no gauntlet/hooks/{self.name}.py: reinstall the kit\n")
+            sys.exit(2)
+
+    def __getattr__(self, attr):
+        return getattr(self.module(), attr)
+
+    def __setattr__(self, attr, value):
+        setattr(self.module(), attr, value)
+
+
+CP, DD = HookModule("check_profile"), HookModule("diff_digest")
 
 # buildSrc is build logic too: IntegrityCheck scans it, so a change there must reach the gate, not only CI
 BUILD_FILES = ["src", "gradle", "buildSrc", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
@@ -25976,11 +26312,7 @@ GATE_TASKS = {
     "gherkinMutation": ["gauntletScope", "acceptanceTest", "gherkinMutants", "gherkinMutantsRun"],
     "gauntlet": ["gauntletFast", "mutationGate", "gherkinMutation"],
 }
-# 5.4.0, contract section 5: the check profiles. light leaves out of gauntletFast the risk census and the tasks that
-# exist only for it - Gradle drops riskCoverage, riskTest and riskAcceptanceTest with riskCensus (gauntlet.gradle)
-CHECK_PROFILES = ("light", "strict")
-LIGHT_LEFT_OUT = ("riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus")
-PROFILE_ARG = None      # --profile of this call: the check profile of every build it runs or judges
+LIGHT_LEFT_OUT = ("riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus")     # 5.4.0: not in light
 # 5.3.1: the variable that names a run's journal; the outcomes of a task's record
 JOURNAL_VAR = "GAUNTLET_TASK_JOURNAL"
 OUTCOMES = {"EXECUTED", "UP-TO-DATE", "FROM-CACHE", "SKIPPED", "NO-SOURCE", "FAILED"}
@@ -26073,16 +26405,15 @@ def main():
     ap.add_argument("--classify-run", metavar="TASK", help="classify the Gradle run in --log into pass, fail or infra_error")
     ap.add_argument("--exit-code", type=int, default=0, help="the exit code of Gradle for --classify-run")
     ap.add_argument("--journal", help="the journal of the run --verify-ran / --classify-run judge")
-    ap.add_argument("--profile", default="",
-                    help="the check profile of the build, light or strict (5.4.0); empty - the build's settings")
+    ap.add_argument("--profile", default="", help="the check profile of the build")
     ap.add_argument("--log", action=GivenOnce,
                     help="the Gradle output that --run-logged / --verify-green / --verify-ran / --classify-run uses")
     opts = ap.parse_args()
-    global PROFILE_ARG
-    PROFILE_ARG = opts.profile.strip() or None
-    if PROFILE_ARG and PROFILE_ARG not in CHECK_PROFILES:
-        sys.stderr.write(f"gauntlet: --profile '{PROFILE_ARG}' is not a check profile: light or strict\n")
-        return 2
+    if opts.profile.strip():
+        CP.GIVEN = opts.profile.strip()
+        if CP.GIVEN not in CP.PROFILES:
+            sys.stderr.write(f"gauntlet: --profile '{CP.GIVEN}' is not a check profile: light or strict\n")
+            return 2
     if opts.list and opts.diff_digest is None:
         sys.stderr.write("gauntlet: --list requires --diff-digest <base>\n")
         return 2
@@ -26090,7 +26421,7 @@ def main():
         sys.stderr.write("gauntlet: --since requires --diff-digest <base>\n")
         return 2
     if opts.diff_digest is not None:
-        return diff_digest(opts.diff_digest, opts.list, opts.since)
+        return DD.diff_digest(opts.diff_digest, opts.list, opts.since, full_base_ref)
     if (opts.classify_run or opts.verify_ran) and not opts.journal:
         sys.stderr.write("gauntlet: --verify-ran and --classify-run need --journal <file>\n")
         return 2
@@ -26641,15 +26972,14 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
     gradle = gradle_program(module)
     lock_wait = LOCK_WAIT_S if timeout is None else max(1, min(LOCK_WAIT_S, timeout // 2))
     try:
-        profile = check_profile(module)
-    except ProfileError as e:
-        # a value that is no check profile: red with the key and the file, before Gradle - as gauntlet.gradle refuses it
-        return 2, custom_log or log_file(module, report_task or task), str(e)
+        profile = CP.of(module)
+    except CP.ProfileError as e:
+        return 2, custom_log or log_file(module, report_task or task), f"gauntlet: {e}"
     cmd = [gradle, task, "--continue", "--console=plain", f"-Pgauntlet.lockWaitSeconds={lock_wait}"]
     for name in excluded:
         cmd += ["-x", name]
     cmd += os.environ.get("GAUNTLET_GRADLE_ARGS", "").split()
-    cmd += [f"-Pgauntlet.profile={profile}"]       # 5.4.0: Gradle runs the composition the hook judges by
+    cmd += [f"-Pgauntlet.profile={profile}"]
     shown_task = report_task or task
     log_path = custom_log or log_file(module, shown_task)
     started = clock_ns()
@@ -26763,8 +27093,7 @@ def gradle_environment(module):
     project declares as test inputs, the program that runs (the wrapper of the module or the gradle of PATH, by its
     real path), the java it starts with (JAVA_HOME, else PATH: real path and what `java -version` says), the java of
     GAUNTLET_GATE_JAVA_HOME the same way, and the host profiles gauntlet.gradle reads (host.properties of the user and
-    of the repository). DOCKER_HOST is not part of it: the hook sets it itself for the pause shim. 5.4.0: and the check
-    profile the run goes by - a green run in light is no run of the build in strict."""
+    of the repository). DOCKER_HOST is not part of it: the hook sets it itself for the pause shim."""
     env = gradle_env()
     program = gradle_program(module)
     if program == "gradle":
@@ -26776,11 +27105,7 @@ def gradle_environment(module):
     shown = sorted((k, v) for k, v in env.items() if GRADLE_ENVIRONMENT.match(k) or k in declared)
     gate_home = env.get("GAUNTLET_GATE_JAVA_HOME", "").strip()
     gate_java = java_identity(dict(env, JAVA_HOME=gate_home)) if gate_home else []     # the JVM of the gate's forks
-    try:
-        profile = check_profile(module)
-    except ProfileError as e:
-        profile = str(e)
-    parts = [os.path.realpath(program), shown, java_identity(env), gate_java, host_profiles(env), profile]
+    parts = [os.path.realpath(program), shown, java_identity(env), gate_java, host_profiles(env), CP.known(module)]
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
@@ -26894,8 +27219,7 @@ def summarize(output, limit=12000):
 
 
 def gate_tasks(task, profile="strict"):
-    """The task and every gauntlet task under it (GATE_TASKS), each once. A task path (:app:gauntletFast) is its name.
-    5.4.0: in the check profile light without LIGHT_LEFT_OUT, as gauntlet.gradle wires gauntletFast there."""
+    """The task and every gauntlet task under it (GATE_TASKS), each once. A task path (:app:gauntletFast) is its name."""
     names = [task.rsplit(":", 1)[-1]]
     for name in names:                      # the list grows while it is read: a breadth-first walk
         names += [n for n in GATE_TASKS.get(name, []) if n not in names]
@@ -26904,36 +27228,15 @@ def gate_tasks(task, profile="strict"):
     return names
 
 
-class ProfileError(Exception):
-    """A value of `profile` that is not a check profile: the message names the key and the file."""
-
-
-def check_profile(module=".", root="."):
-    """The check profile of the build `module` (5.4.0, contract section 5): --profile of this call, else the key
-    `profile` of the module's overlay, else of the common file (`root`/gauntlet/config). An empty value is no key: an
-    empty key of the overlay leaves the common one, unlike scope. No key - strict. ProfileError for any other value."""
-    if PROFILE_ARG:
-        return PROFILE_ARG
-    overlay = [os.path.join("gauntlet", "config", module, "gauntlet.properties")] if module not in ("", ".") else []
-    for rel in overlay + [PROPERTIES]:
-        value = parse_properties(read(os.path.join(root, rel))).get("profile", "").strip()
-        if value:
-            if value not in CHECK_PROFILES:
-                raise ProfileError(f"gauntlet: profile '{value}' in {rel} is not a check profile: write profile=light or "
-                                   f"profile=strict (no key or an empty one is strict)")
-            return value
-    return "strict"
-
-
 def profile_here():
-    """The check profile of the build in the current directory, for --verify-ran and --classify-run: --profile, else
-    its settings by the repository's top level; outside git, strict. The current directory is kept."""
-    if PROFILE_ARG:
-        return PROFILE_ARG
+    """The check profile for --verify-ran and --classify-run (5.4.0): --profile, else the settings of the build in the
+    current directory by the repository's top level; outside git, strict. The current directory is kept."""
+    if CP.GIVEN:
+        return CP.GIVEN
     here = os.getcwd()
     try:
         ctx = resolve_cli_context()
-        return check_profile(ctx[2]) if ctx else "strict"
+        return CP.of(ctx[2]) if ctx else "strict"
     finally:
         os.chdir(here)
 
@@ -27028,8 +27331,8 @@ def verify_ran(task, journal_path):
     """CI: the hook's judgement of a green run by its journal (the build in the current directory). 0 = all ran."""
     try:
         profile = profile_here()
-    except ProfileError as e:
-        print(str(e))
+    except CP.ProfileError as e:
+        print(f"gauntlet: {e}")
         return 1
     journal, why, _ = journal_of(journal_path, 0, os.getcwd())
     missing = why or not_run(task, journal, profile=profile)
@@ -27049,7 +27352,7 @@ def classify_run(task, exit_code, log, journal_path):
     journal = journal_of(journal_path, exit_code, os.getcwd())[0]
     try:
         profile = profile_here()
-    except ProfileError:
+    except CP.ProfileError:
         profile = None
     if output is None or journal is None or profile is None:
         print("infra_error")
@@ -27309,10 +27612,7 @@ def record_gate_stamp(log_path, task, repo_common, module, code, output, tree_be
                       *, log_dir_fd=None, raise_on_error=False, journal=(None, b"", None)):
     sp = stamp_path_for(log_path)
     log_name, stamp_name = os.path.basename(log_path), os.path.basename(sp)
-    try:
-        profile = check_profile(module)
-    except ProfileError:
-        profile = None
+    profile = CP.known(module)
     green = (profile is not None and tree_before and tree_before == tree_after
              and is_green_gate_output(task, code, output, journal[2], profile))
     own_fd = log_dir_fd is None
@@ -27909,7 +28209,7 @@ def verify_green(task, log_arg=None, module_arg=None):
             jraw = _read_candidate_log(jp, uid, nofollow_parent=nofollow_parent) if stamp["journal"] == jp else None
             journal, why = read_journal(jraw or b"", 0, os.path.join(real_top, module))
             if (not why and hashlib.sha256(jraw).hexdigest() == stamp["journal_sha256"]
-                    and stamp.get("profile") in CHECK_PROFILES
+                    and stamp.get("profile") in CP.PROFILES
                     and is_green_gate_output(covering, 0, raw.decode("utf-8", "replace"), journal, stamp["profile"])):
                 print(f"gauntlet: verified green {clean_task} log for {module} ({candidate})")
                 return 0
@@ -27969,177 +28269,6 @@ def session_base():
     full = full_base_ref(base, run_git, remotes)
     remote, branch = base_remote_branch(full, base, remotes)
     return [base, full, remote if remote in remotes else "", branch]
-
-
-def diff_digest(base_ref, list_paths=False, since_ref=None):
-    """Read-only canonical changed-file count and 16-hex SHA-256 digest against base_ref (no octal path escaping)."""
-    base = (base_ref or "").strip()
-    if not base or base.startswith("-"):
-        sys.stderr.write(f"gauntlet: invalid base ref for --diff-digest: {base_ref!r}\n")
-        return 2
-    since = None
-    if since_ref is not None:
-        since = since_ref.strip()
-        if not re.fullmatch(r"[0-9a-fA-F]{7,40}", since):
-            sys.stderr.write(
-                f"gauntlet: --since must be a commit hex SHA (7..40 hex chars, not symbolic ref): {since_ref!r}\n"
-            )
-            return 2
-    cwd = os.getcwd()
-    base_env = dict(os.environ)
-    base_env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_PAGER="cat", PAGER="cat", GIT_NO_LAZY_FETCH="1")
-    git_prefix = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false"]
-    def run_digest_git(cwd_dir, env_map, *git_args, capture_err=False):
-        return subprocess.run(
-            [*git_prefix, *git_args],
-            cwd=cwd_dir,
-            env=env_map,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE if capture_err else subprocess.DEVNULL,
-        )
-
-    try:
-        top_proc = run_digest_git(cwd, base_env, "rev-parse", "--show-toplevel")
-    except OSError as e:
-        sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
-        return 2
-    top = top_proc.stdout.decode("utf-8", "replace").strip() if top_proc.returncode == 0 else ""
-    if not top:
-        sys.stderr.write(f"gauntlet: {cwd} is not inside a git work tree\n")
-        return 2
-    real_top = os.path.realpath(top)
-    try:
-        base = full_base_ref(base, lambda *a: run_digest_git(real_top, base_env, *a))
-        mb_proc = run_digest_git(real_top, base_env, "merge-base", base, "HEAD", capture_err=True)
-    except OSError as e:
-        sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
-        return 2
-    mb = mb_proc.stdout.decode("utf-8", "replace").strip() if mb_proc.returncode == 0 else ""
-    if not mb:
-        err = mb_proc.stderr.decode("utf-8", "replace").strip()
-        sys.stderr.write(f"gauntlet: cannot find merge-base of {base} and HEAD" + (f": {err}" if err else "") + "\n")
-        return 2
-    rev_sha = None
-    head_sha = None
-    if since is not None:
-        try:
-            head_proc = run_digest_git(real_top, base_env, "rev-parse", "--verify", "HEAD^{commit}", capture_err=True)
-            rev_proc = run_digest_git(real_top, base_env, "rev-parse", "--verify", f"{since}^{{commit}}", capture_err=True)
-        except OSError as e:
-            sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
-            return 2
-        head_sha = head_proc.stdout.decode("utf-8", "replace").strip() if head_proc.returncode == 0 else ""
-        rev_sha = rev_proc.stdout.decode("utf-8", "replace").strip() if rev_proc.returncode == 0 else ""
-        if not rev_sha:
-            err = rev_proc.stderr.decode("utf-8", "replace").strip()
-            sys.stderr.write(f"gauntlet: cannot resolve --since commit {since!r}" + (f": {err}" if err else "") + "\n")
-            return 2
-        try:
-            anc_mb = run_digest_git(real_top, base_env, "merge-base", "--is-ancestor", mb, rev_sha)
-            anc_head = run_digest_git(real_top, base_env, "merge-base", "--is-ancestor", rev_sha, "HEAD")
-        except OSError as e:
-            sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
-            return 2
-        if anc_mb.returncode != 0 or anc_head.returncode != 0:
-            sys.stderr.write(
-                f"gauntlet: --since {since} ({rev_sha[:12]}) is not on this branch between merge-base {mb[:12]} and HEAD\n"
-            )
-            return 2
-    try:
-        idx_proc = run_digest_git(real_top, base_env, "rev-parse", "--git-path", "index")
-    except OSError as e:
-        sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
-        return 2
-    idx_rel = idx_proc.stdout.decode("utf-8", "replace").strip() if idx_proc.returncode == 0 else ""
-    idx_src = os.path.join(real_top, idx_rel) if idx_rel else ""
-    tmp_dir_path = None
-    diff_env = dict(base_env)
-    try:
-        if idx_src and os.path.isfile(idx_src):
-            try:
-                tmp_dir_path = tempfile.mkdtemp(prefix="gauntlet-digest-idx-")
-                tmp_idx = os.path.join(tmp_dir_path, "index")
-                # copy2 keeps the index's own timestamps: git re-reads the content of a file whose mtime is not older
-                # than the index (a "racily clean" entry). A copy stamped now (copyfile) lost that, and an edit of the
-                # same size made in the second of the last index write read as unchanged a second later
-                shutil.copy2(idx_src, tmp_idx)
-                diff_env["GIT_INDEX_FILE"] = tmp_idx
-            except OSError:
-                if tmp_dir_path:
-                    shutil.rmtree(tmp_dir_path, ignore_errors=True)
-                    tmp_dir_path = None
-        try:
-            diff_proc = run_digest_git(
-                real_top, diff_env,
-                "-c", "diff.external=", "-c", "diff.noprefix=false",
-                "diff", "-z", "--name-only", "--no-renames", "--ignore-submodules=none", mb,
-                capture_err=True,
-            )
-            ls_proc = run_digest_git(
-                real_top, diff_env,
-                "ls-files", "-z", "--others", "--exclude-standard",
-                capture_err=True,
-            )
-            since_diff_proc = None
-            if rev_sha is not None:
-                since_diff_proc = run_digest_git(
-                    real_top, diff_env,
-                    "-c", "diff.external=", "-c", "diff.noprefix=false",
-                    "diff", "-z", "--name-only", "--no-renames", "--ignore-submodules=none", rev_sha,
-                    capture_err=True,
-                )
-        except OSError as e:
-            sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
-            return 2
-    finally:
-        if tmp_dir_path:
-            shutil.rmtree(tmp_dir_path, ignore_errors=True)
-    if diff_proc.returncode != 0 or ls_proc.returncode != 0 or (since_diff_proc is not None and since_diff_proc.returncode != 0):
-        sys.stderr.write("gauntlet: git diff / ls-files failed during --diff-digest\n")
-        return 2
-    if rev_sha is not None and head_sha and rev_sha == head_sha and not since_diff_proc.stdout and not ls_proc.stdout:
-        sys.stderr.write(
-            f"gauntlet: --since {since} ({rev_sha[:12]}) points to unchanged HEAD; "
-            f"pass the previous review round's commit (strictly older than the current state)\n"
-        )
-        return 2
-    raw_paths = set()
-    for chunk in (diff_proc.stdout + b"\0" + ls_proc.stdout).split(b"\0"):
-        if chunk:
-            raw_paths.add(chunk.decode("utf-8", "surrogateescape"))
-    paths = sorted(raw_paths)
-    h = hashlib.sha256()
-    for p in paths:
-        h.update(p.encode("utf-8", "surrogateescape") + b"\0")
-    digest16 = h.hexdigest()[:16]
-    if rev_sha is not None:
-        since_changed_raw = set()
-        for chunk in (since_diff_proc.stdout + b"\0" + ls_proc.stdout).split(b"\0"):
-            if chunk:
-                since_changed_raw.add(chunk.decode("utf-8", "surrogateescape"))
-        changed_set = {p for p in paths if p in since_changed_raw}
-        changed_n = len(changed_set)
-        if changed_n == 0:
-            sys.stderr.write(
-                f"gauntlet: --since {since} ({rev_sha[:12]}) has 0 changed PR diff files; "
-                f"delta mode is only valid in round 2+ after edits since the previous review commit\n"
-            )
-            return 2
-        unchanged_n = len(paths) - changed_n
-        header = (f"M={len(paths)} sha256={digest16} changed_since={changed_n} "
-                  f"unchanged_since={unchanged_n} since={rev_sha[:12]}\n")
-        sys.stdout.buffer.write(header.encode("utf-8"))
-        if list_paths:
-            for p in paths:
-                tag = b"CHANGED\t" if p in changed_set else b"UNCHANGED\t"
-                sys.stdout.buffer.write(tag + p.encode("utf-8", "surrogateescape") + b"\n")
-    else:
-        sys.stdout.buffer.write(f"M={len(paths)} sha256={digest16}\n".encode("utf-8"))
-        if list_paths:
-            for p in paths:
-                sys.stdout.buffer.write(p.encode("utf-8", "surrogateescape") + b"\n")
-    sys.stdout.buffer.flush()
-    return 0
 
 
 def tree_fingerprint(exclude=()):

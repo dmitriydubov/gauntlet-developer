@@ -5515,7 +5515,8 @@ class CheckProfileOnGradle(GradleCase):
         self.assertLessEqual(set(gate.gate_tasks("gauntlet", "light")), graph)
         self.assertFalse(graph & self.LEFT_OUT, graph)
 
-    def test_monorepo_each_build_takes_its_own_profile(self):
+    def monorepo(self):
+        """The builds core and adapter of one repository, the kit at its root."""
         shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(self.lab, "gauntlet"))
         for key, value in (("module", "core,adapter"), ("acceptance.spring", "false"), ("cucumber.version", CUCUMBER)):
             kit.set_property(self.lab, key, value)
@@ -5523,6 +5524,34 @@ class CheckProfileOnGradle(GradleCase):
             self.file(f"{module}/settings.gradle", f"rootProject.name = '{module}'\n")
             self.file(f"{module}/build.gradle", BUILD.format(junit=JUNIT, extra="").replace("'gauntlet/", "'../gauntlet/"))
             self.file(f"{module}/" + DOMAIN + "Orders.java", ORDERS)
+
+    def test_the_build_and_check_profile_py_give_one_profile_on_the_shared_table(self):
+        # contract section 5 (edition 7): the build reads the profile with its own code, the Python side with
+        # gauntlet/hooks/check_profile.py - one profile, or one refusal, for every case of kit.PROFILE_CASES
+        cp = kit.check_profile()
+        self.monorepo()
+        root = self.lab
+        for case, given, common, overlay, expected in kit.PROFILE_CASES:
+            with self.subTest(case):
+                kit.profile_files(root, common, overlay)
+                try:
+                    python = cp.resolve(cp.tree(root), "core", given)
+                except cp.ProfileError:
+                    python = None
+                self.lab = os.path.join(root, "core")
+                try:
+                    r = self.gradle("gauntletInfo", *([f"-Pgauntlet.profile={given}"] if given else []))
+                finally:
+                    self.lab = root
+                shown = re.search(r"(?m)^check profile: (\w+) \(", r.out)
+                gradle = shown.group(1) if r.code == 0 and shown else None
+                if gradle is None:
+                    self.assert_build(r, False)
+                    self.assertIn("is not a check profile", r.out)
+                self.assertEqual((gradle, python), (expected, expected), r.out[-2000:])
+
+    def test_monorepo_each_build_takes_its_own_profile(self):
+        self.monorepo()
         root = self.lab
         cases = (("strict", "light", {"core": "light", "adapter": "strict"}),
                  ("light", "strict", {"core": "strict", "adapter": "light"}),

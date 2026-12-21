@@ -90,7 +90,9 @@ class Workspace:
         self.jdks = os.path.join(tmp, "jdks")
         os.makedirs(self.temp)
         os.makedirs(os.path.join(self.root, "gauntlet", "hooks"))
-        shutil.copy(os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"), os.path.join(self.root, "gauntlet", "hooks"))
+        # the hook and, since 5.4.0, its modules: the check profile's reader and the computation of --diff-digest
+        for name in ("stop_gate.py", "check_profile.py", "diff_digest.py"):
+            shutil.copy(os.path.join(kit.kit(), "gauntlet", "hooks", name), os.path.join(self.root, "gauntlet", "hooks"))
         kit.write(os.path.join(self.root, "gauntlet/config/gauntlet.properties"),
                   f"module={modules}\nbaseRef=origin/develop\nproject.java.version=17\ngate.java.version=21\n")
         for module in [m.strip() for m in modules.split(",") if m.strip()] or ["."]:

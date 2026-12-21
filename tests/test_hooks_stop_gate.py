@@ -1531,6 +1531,23 @@ class CheckProfile(StampCase):
         r = self.judge(p.root, "--verify-ran", "gauntletFast", "--journal", journal)
         self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
 
+    def test_without_its_modules_the_hook_refuses_naming_the_missing_one(self):
+        # 5.4.0, contract sections 5 and 18: check_profile.py and diff_digest.py are parts of the hook, each loaded
+        # where it is needed - the Stop hook reads the check profile, --diff-digest computes the digest
+        for name, needs_it in (("check_profile", "stop"), ("diff_digest", "digest")):
+            with self.subTest(name):
+                p = Project(self.subdir(name))
+                os.remove(os.path.join(p.root, "gauntlet", "hooks", name + ".py"))
+                p.gradlew(green_gradlew())
+                p.change()
+                runs = {"stop": p.stop(first=True), "digest": p.hook({}, "--diff-digest", "main")}
+                r = runs.pop(needs_it)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn(f"gauntlet: no gauntlet/hooks/{name}.py: reinstall the kit\n", r.stderr)
+                other = runs.popitem()[1]
+                self.assertEqual(other.returncode, 0, other.stdout + other.stderr)
+                self.assertEqual(bool(self.calls(p)), needs_it == "digest")        # Gradle ran in the Stop hook only
+
     def test_a_green_run_logged_in_light_is_no_run_of_the_build_in_strict(self):
         p = self.project()                                              # no key: strict
         log = os.path.join(self.tmp.name, "light.log")

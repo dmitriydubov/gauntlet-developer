@@ -152,6 +152,62 @@ def stop_gate():
     return _state["stop_gate"]
 
 
+def check_profile():
+    """The kit's gauntlet/hooks/check_profile.py imported as a module (5.4.0): resolve(), tree(), commit(), of()."""
+    if "check_profile" not in _state:
+        spec = importlib.util.spec_from_file_location("gauntlet_check_profile",
+                                                      os.path.join(kit(), "gauntlet", "hooks", "check_profile.py"))
+        module = importlib.util.module_from_spec(spec)
+        saved, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+        try:
+            spec.loader.exec_module(module)
+        finally:
+            sys.dont_write_bytecode = saved
+        _state["check_profile"] = module
+    return _state["check_profile"]
+
+
+# 5.4.0, contract section 5: one table of cases for both readers of the check profile - gauntlet/hooks/check_profile.py
+# and gauntlet.gradle - in the build `core` of a monorepository: (case, the profile given to the build, the lines of
+# gauntlet/config/gauntlet.properties, the overlay gauntlet/config/core/gauntlet.properties or None, the profile or
+# None for a value that is no check profile)
+PROFILE_CASES = (
+    ("no key", "", "", None, "strict"),
+    ("common light", "", "profile=light\n", None, "light"),
+    ("common strict", "", "profile=strict\n", None, "strict"),
+    ("common empty", "", "profile=\n", None, "strict"),
+    ("the parameter wins", "strict", "profile=light\n", "profile=light\n", "strict"),
+    ("the parameter alone", "light", "", None, "light"),
+    ("the overlay wins", "", "profile=strict\n", "profile=light\n", "light"),
+    ("an empty overlay leaves the common key", "", "profile=light\n", "profile=\n", "light"),
+    ("an overlay without the key", "", "profile=light\n", "scope=all\n", "light"),
+    ("colon and blanks", "", "  profile : light  \n", None, "light"),
+    ("blank as the separator", "", "profile\tlight\n", None, "light"),
+    ("a continued line", "", "profile=li\\\n    ght\n", None, "light"),
+    ("a unicode escape in the key", "", "pro\\u0066ile=light\n", None, "light"),
+    ("the last key wins", "", "profile=strict\nprofile=light\n", None, "light"),
+    ("comment lines", "", "#profile=light\n!profile=light\n", None, "strict"),
+    ("CRLF", "", "profile=light\r\n", "\r\n", "light"),
+    ("no check profile in the common file", "", "profile=lite\n", None, None),
+    ("no check profile in the overlay", "", "profile=light\n", "profile=Light\n", None),
+    ("no check profile given", "Strict", "", None, None),
+)
+
+
+def profile_files(root, common, overlay):
+    """The files of a PROFILE_CASES case under `root`: its lines after the common settings as they were at the first
+    case (no line of an earlier case survives), the overlay of the build core or none."""
+    path = os.path.join(root, "gauntlet/config/gauntlet.properties")
+    settings = _state.setdefault(("profile settings", os.path.realpath(path)), read(path))
+    write(path, settings + ("" if settings.endswith("\n") or not settings else "\n") + common)
+    overlay_path = os.path.join(root, "gauntlet/config/core/gauntlet.properties")
+    if overlay is None:
+        if os.path.exists(overlay_path):
+            os.remove(overlay_path)
+    else:
+        write(overlay_path, overlay)
+
+
 def copy_kit(target):
     """A project-shaped copy of the kit as it is before install.sh: roles, settings and workflow under gauntlet/."""
     src = kit()

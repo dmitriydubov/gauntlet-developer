@@ -1042,6 +1042,44 @@ class KitUpdateFrom531(InstallCase):
         self.assertIn("Not in the new kit, left in place (delete them in the update's commit once nothing refers to "
                       "them):", out)
 
+    def test_the_edit_of_medius_next_to_the_new_keys_does_not_stop_the_update(self):
+        # 5.4.0, contract section 15, acceptance on the copy of medius: its 5.3.1 settings set
+        # remote.publicRepositories=true and dropped the blank line after it. The new keys stand where no project line
+        # is next to them, so the three-way merge adds them without a conflict and keeps the project's line.
+        path = self.path("gauntlet/config/gauntlet.properties")
+        settings = kit.read(path)
+        self.assertEqual(settings.count("\nremote.publicRepositories=false\n\n"), 1)
+        kit.write(path, settings.replace("\nremote.publicRepositories=false\n\n", "\nremote.publicRepositories=true\n"))
+        out = self.update()
+        self.assertNotIn("conflict", out)
+        settings = kit.read(path)
+        self.assertRegex(settings, r"(?m)^remote\.publicRepositories=true\n# --- layout")
+        for key in self.NEW_KEYS:
+            self.assertRegex(settings, r"(?m)^" + re.escape(key) + "=$", key)
+        self.assertNotRegex(settings, r"(?m)^\s*profile\s*[=:]")
+
+    def test_a_value_the_project_set_next_to_the_new_keys_does_not_stop_the_update(self):
+        # 5.4.0, contract section 15: the update adds the new keys without values. A project of 5.3.1 sets its own
+        # values (medius: remote.publicRepositories=true); the new keys stand where a changed value of any key of the
+        # 5.3.1 template is no line next to them, so the three-way merge adds them without a conflict.
+        path = self.path("gauntlet/config/gauntlet.properties")
+        settings = kit.read(path)
+        keys = re.findall(r"(?m)^([a-z][\w.]*)=(.*)$", settings)
+        self.assertGreaterEqual(len(keys), 30)
+        for key, value in keys:
+            with self.subTest(key=key):
+                own = re.sub(r"(?m)^" + re.escape(key) + "=.*$", lambda m: f"{key}={value}-project", settings, count=1)
+                kit.write(path, own)
+                stage = os.path.join(self.tmp.name, "stage-" + key)
+                r = self.kit_update("--stage", stage, "--old", self.old, "--new", self.new)
+                self.assertEqual(r.code, 0, r)
+                staged = kit.read(os.path.join(stage, "files", "gauntlet/config/gauntlet.properties"))
+                self.assertRegex(staged, r"(?m)^" + re.escape(f"{key}={value}-project") + "$")
+                for new_key in self.NEW_KEYS:
+                    self.assertRegex(staged, r"(?m)^" + re.escape(new_key) + "=$", new_key)
+                self.assertNotRegex(staged, r"(?m)^\s*profile\s*[=:]")
+        kit.write(path, settings)
+
     def test_the_update_prints_the_edits_of_the_rules_by_hand(self):
         out = self.update()
         for name, where in (("Готово", "gauntlet/roles/executor.md"), ("Классы риска", "gauntlet/roles/executor.md"),

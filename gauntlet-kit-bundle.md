@@ -8727,6 +8727,53 @@ max.distance=
 #  Uncle Bob's own numbers are quoted in comments; defaults below are the kit's.
 # =============================================================================
 
+# --- check profile and coordinator (5.4.0) ------------------------------------------
+# The check profile of the build (gauntlet/hooks/check_profile.py): light leaves the risk census and the tasks that
+# enter Gradle's graph only through it out of gauntletFast, strict is the gate of 5.3.1. A module's overlay may set its
+# own, -Pgauntlet.profile wins over both; an empty value or no key is strict. A new install starts in light, and
+# kit_update.py does not carry this line into a project it updates: such a project stays strict until the human adds it.
+profile=light
+# The answers to the coordinator's first questions (gauntlet/roles/coordinator.md); an empty value means "not asked yet",
+# not false - the coordinator asks before the first card.
+#   contour           inside | outside - the work goes inside the closed working contour or outside it
+#   contour.transfer  true | false - the result is transferred into the closed contour
+#   jira.tasks        true | false - the card carries the task for Jira
+#   registry.dir      the coordinator's state - the plan, the journal of tasks, the registry of facts, the cards; out of
+#                     the working contour (empty - docs/registry)
+contour=
+contour.transfer=
+jira.tasks=
+registry.dir=
+
+# --- standards (5.4.0) -------------------------------------------------------
+# The catalog of standards the coordinator shows the human at start and scan (gauntlet/roles/coordinator.md). For each
+# standard the human answers on, off or later; an empty value means "not asked yet". The checks behind the keys come
+# with 5.4.1: no tool of 5.4.0 reads this block.
+#   standards.format             code autoformatting - the formatter of the build (default on)
+#   standards.nullSafety         null safety - annotations checked at compile time (default on)
+#   standards.compilerChecks     compiler checks - static checks, warnings as errors (default on)
+#   standards.releaseTags        release tags - the tag v<version> on the release commit (default on)
+#   standards.gitConventions     git conventions for commits, branches and merges - a page in the project's documents,
+#                                gauntlet/templates/git-conventions.md (default on)
+#   standards.dependencyLocking  dependency locking - the lock file of the build (default on)
+#   standards.secretScan         secret scanning - a check in CI (default on)
+#   standards.docStructure       decision records and the structure of documents - size limits of files (default on)
+#   standards.supplyChain        vulnerabilities, licenses, bill of materials - the nightly run and release (the
+#                                human's choice)
+#   standards.sast               static application security testing - CI (the human's choice)
+#   standards.apiLint            the linter of the API description - the build (default off)
+standards.format=
+standards.nullSafety=
+standards.compilerChecks=
+standards.releaseTags=
+standards.gitConventions=
+standards.dependencyLocking=
+standards.secretScan=
+standards.docStructure=
+standards.supplyChain=
+standards.sast=
+standards.apiLint=
+
 # --- process -----------------------------------------------------------------
 # How the human approves the Gherkin specification (see gauntlet/PROCESS.md, step 3):
 #   chat = the agent stops after the specifier and waits for "yes" in the chat; once the spec is
@@ -8780,53 +8827,6 @@ subagents.route=ask
 #           that mechanism the status line names the export). No fork of the hooks is needed for it.
 #   false = nothing is set (default); locally and in other vendors' CLIs the variable is set by hand as before.
 remote.publicRepositories=false
-
-# --- check profile and coordinator (5.4.0) ------------------------------------------
-# The check profile of the build (gauntlet/hooks/check_profile.py): light leaves the risk census and the tasks that
-# enter Gradle's graph only through it out of gauntletFast, strict is the gate of 5.3.1. A module's overlay may set its
-# own, -Pgauntlet.profile wins over both; an empty value or no key is strict. A new install starts in light, and
-# kit_update.py does not carry this line into a project it updates: such a project stays strict until the human adds it.
-profile=light
-# The answers to the coordinator's first questions (gauntlet/roles/coordinator.md); an empty value means "not asked yet",
-# not false - the coordinator asks before the first card.
-#   contour           inside | outside - the work goes inside the closed working contour or outside it
-#   contour.transfer  true | false - the result is transferred into the closed contour
-#   jira.tasks        true | false - the card carries the task for Jira
-#   registry.dir      the coordinator's state - the plan, the journal of tasks, the registry of facts, the cards; out of
-#                     the working contour (empty - docs/registry)
-contour=
-contour.transfer=
-jira.tasks=
-registry.dir=
-
-# --- standards (5.4.0) -------------------------------------------------------
-# The catalog of standards the coordinator shows the human at start and scan (gauntlet/roles/coordinator.md). For each
-# standard the human answers on, off or later; an empty value means "not asked yet". The checks behind the keys come
-# with 5.4.1: no tool of 5.4.0 reads this block.
-#   standards.format             code autoformatting - the formatter of the build (default on)
-#   standards.nullSafety         null safety - annotations checked at compile time (default on)
-#   standards.compilerChecks     compiler checks - static checks, warnings as errors (default on)
-#   standards.releaseTags        release tags - the tag v<version> on the release commit (default on)
-#   standards.gitConventions     git conventions for commits, branches and merges - a page in the project's documents,
-#                                gauntlet/templates/git-conventions.md (default on)
-#   standards.dependencyLocking  dependency locking - the lock file of the build (default on)
-#   standards.secretScan         secret scanning - a check in CI (default on)
-#   standards.docStructure       decision records and the structure of documents - size limits of files (default on)
-#   standards.supplyChain        vulnerabilities, licenses, bill of materials - the nightly run and release (the
-#                                human's choice)
-#   standards.sast               static application security testing - CI (the human's choice)
-#   standards.apiLint            the linter of the API description - the build (default off)
-standards.format=
-standards.nullSafety=
-standards.compilerChecks=
-standards.releaseTags=
-standards.gitConventions=
-standards.dependencyLocking=
-standards.secretScan=
-standards.docStructure=
-standards.supplyChain=
-standards.sast=
-standards.apiLint=
 
 # --- layout ------------------------------------------------------------------
 # Directories of the Gradle builds this gauntlet guards, relative to the repository root, comma-separated.

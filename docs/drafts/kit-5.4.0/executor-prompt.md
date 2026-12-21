@@ -1,9 +1,9 @@
 # Задание исполнителю: ревизия набора Gauntlet 5.4.0 — роли и профили (Claude Code, Opus 5.5)
 
 Ты — исполнитель ревизии 5.4.0 эталонного набора Gauntlet в репозитории `dmitriydubov/gauntlet-developer`. Что и зачем
-менять — в контракте `docs/drafts/kit-5.4.0/contract.md` (редакция 4 или новее; решения человека — раздел 19, сводка
-ревью дизайна — раздел 21). Отчёты ревью дизайна — `docs/drafts/kit-5.4.0/reviews/`. Тексты правил русского языка,
-которые входят в набор, — `prose-rules.md` и `prose-documents.md` в том же каталоге.
+менять — в контракте `docs/drafts/kit-5.4.0/contract.md` (редакция 5 или новее; решения человека — раздел 19, сводки
+двух ревью дизайна — разделы 21 и 22). Отчёты ревью — `docs/drafts/kit-5.4.0/reviews/`. Тексты правил русского
+языка, которые входят в набор, — `prose-rules.md` и `prose-documents.md` в том же каталоге.
 
 ## 0. Среда
 
@@ -39,22 +39,27 @@
 1. Контракт 5.4.0 целиком, отчёты ревью дизайна, оба файла правил текстов.
 2. `README.md` и `tests/README.md`, раздел 5.3.1 `CHANGELOG.md`, решения 5.x в `docs/decisions.md`.
 3. В распакованном бандле 5.3.1:
-   - `gauntlet/RULES.md`, `gauntlet/prompts/task-card.md` и `review.md`, `gauntlet/templates/*`, `gauntlet/subagents.md`,
-     `.claude/agents/reviewer.md`: их текст переходит в файлы ролей и шаблоны;
+   - `gauntlet/RULES.md`, `gauntlet/prompts/task-card.md` и `review.md`, `gauntlet/templates/*`,
+     `gauntlet/subagents.md`, `.claude/agents/reviewer.md` (фронт-маттер и первая строка тела): их текст переходит в
+     файлы ролей и шаблоны;
    - `gauntlet/gauntlet.gradle`: чтение настроек (около 51), переопределения `-P` (216), задачи `gauntletQuick`,
      `gauntletFast` и `gauntlet` (около 470–490), `gauntletInfo`;
-   - `gauntlet/hooks/stop_gate.py`: списки задач гейтов (около 96–101) и всё, что на них опирается; `selftest.py`:
-     `ONLY_THROUGH` (46); `gauntlet/hooks/guard.py`: профили `daily` и `full`, сообщение со ссылкой на раздел
-     `RULES.md` (604); `mode.sh`;
-   - `.github/workflows/gauntlet.yml`: задание `plan` (чтение настроек и оверлеев, около 142 и 256–272), запуск гейта
-     (594) и `--verify-ran` (598);
+   - `gauntlet/hooks/stop_gate.py`: списки задач гейтов (около 96–101) и всё, что на них опирается; поле события
+     `profile` (269); `selftest.py`: `ONLY_THROUGH` (46); `gauntlet/hooks/guard.py`: профили `daily` и `full`, области
+     ролей (около 375), сообщение со ссылкой на раздел `RULES.md` (604); `mode.sh`;
+   - `.github/workflows/gauntlet.yml`: выбор области у `workflow_dispatch` (18–27), задание `plan` (чтение настроек
+     и оверлеев, около 142 и 256–272), запуск гейта (594), `--classify-run` (596) и `--verify-ran` (598);
    - `gauntlet/tools/kit_update.py`: слияние настроек, `rules_notes` (217), строки вывода «kept» и «left in place»;
      `gauntlet/install.sh`: список обязательных файлов (37); `gauntlet/tools/report_check.py`: ветка `--reviewer`;
      `gauntlet/tools/prose_check.py`: правило следов и `rules.maxChars`; `gauntlet/tools/ci_status.py`: состояния;
-   - адаптер Antigravity: `agy_hooks.py` (отказ сабагентам в `daily`, около 500–620), `project/GEMINI.md`,
-     `project/.agents/agents/reviewer/agent.md`, `coordinator.md`, `refactor.md`, `README.md`;
-   - `gauntlet/INSTALL.md`, `gauntlet/REFERENCE.md` (бюджет инструкции модуля, около 439), `gauntlet/README.md`.
-4. В инструкции `gauntlet-method-universal.md`: разделы 8.1–8.3 и приложение D.
+   - адаптер Antigravity: `agy_hooks.py` — возврат итога сабагента (484–487), отказы `manage_subagents` (495–502) и
+     `invoke_subagent` (525–532), передача роли и поле `profile` (572–573); `project/GEMINI.md` — шаг «Перед PR и CI»
+     и строка о запрете сабагентов; `project/.agents/agents/reviewer/agent.md`, `coordinator.md`, `refactor.md`,
+     `README.md`;
+   - `gauntlet/INSTALL.md`, `gauntlet/REFERENCE.md` (бюджет инструкции модуля, около 439), `gauntlet/README.md`
+     (ссылки на `prompts/`, около 17 и 31).
+4. В инструкции `gauntlet-method-universal.md`: разделы 8.1–8.3 (правило о вопросах 1, 5 и 11 — около 1042, бюджет
+   инструкции модуля — около 1306), приложение D, ссылки на `prompts/`.
 5. Тесты: `tests/test_bundle.py`, `test_hooks_stop_gate.py`, `test_gradle_e2e.py`, `test_agy_hooks.py`,
    `test_install.py`, `test_prose_check.py`, `test_subagents.py`, `test_risk_catalogue.py`,
    `test_reviewer_verdict_parity.py`, `tests/fixtures/`.

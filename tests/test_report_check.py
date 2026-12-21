@@ -376,6 +376,35 @@ class QuoteTest(Base):
                          "ревизии 0123456789abcdef0123456789abcdef01234567 нет")
 
 
+class CardReviewReport(Base):
+    """5.4.0, contract section 8: the report of the card review (subagents.md, 4.14) quotes the task card, which lies as
+    a file in the coordinator's branch - report_check.py checks those quotes against the file at the revision."""
+
+    CARD = ("# Карточка задачи: выгрузка заказов\n\n## Критерии приёмки\n\n"
+            "- AC-1: выгрузка отдаёт 1000 заказов одним ответом.\n\n## Риски\n\n"
+            "- `risk-limits`: отказ заранее, класс к выгрузке не относится.\n")
+    LIMIT = "server.max-page-size=500\n"
+
+    def card_review(self, rev, card_quote="«AC-1: выгрузка отдаёт 1000 заказов одним ответом.»"):
+        claims = (self.claim(1, "Критерий AC-1 противоречит пределу сервиса", "риск, несущее", (
+            f"   - файл: `docs/registry/tasks/orders-1.md:5` {card_quote}",
+            "   - файл: `src/main/resources/application.properties:1` «server.max-page-size=500»",
+            "   - опровергло бы: предел задан ещё где-то; проверено: `src/main/resources/application.properties:1` "
+            "→ «server.max-page-size=500»")) +
+            self.claim(2, "Карточка заранее выдала отказ", "риск", (
+                "   - файл: `docs/registry/tasks/orders-1.md:9` «отказ заранее, класс к выгрузке не относится.»",)))
+        return report(rev, claims, unchecked=("- нет",), coverage="2 из 2",
+                      header=f"## Карточка 4.14, ревью карточки; ревизия {rev}; модель test-model, max; "
+                             f"лимит среды: не достигнут")
+
+    def test_the_quotes_of_the_card_file_are_checked(self):
+        self.add("docs/registry/tasks/orders-1.md", self.CARD)
+        rev = self.add("src/main/resources/application.properties", self.LIMIT)
+        self.assert_code(self.check(self.card_review(rev)), 0)
+        self.assert_code(self.check(self.card_review(rev, "«AC-1: выгрузка отдаёт 2000 заказов одним ответом.»")), 1,
+                         "docs/registry/tasks/orders-1.md")
+
+
 class ShapeTest(Base):
     def test_missing_header_fails(self):
         text = report(self.sha, self.claim(1, "Сумма")).split("\n", 1)[1]

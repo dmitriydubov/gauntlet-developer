@@ -71,7 +71,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (45502 байт)
 - `gauntlet/PROCESS.md` (21577 байт)
-- `gauntlet/README.md` (237862 байт)
+- `gauntlet/README.md` (238026 байт)
 - `gauntlet/REFACTOR.md` (7475 байт)
 - `gauntlet/REFERENCE.md` (101903 байт)
 - `gauntlet/RULES.md` (6782 байт)
@@ -145,12 +145,18 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/roles/reviewer-checklist.md` (7851 байт)
 - `gauntlet/roles/reviewer.md` (11854 байт)
 - `gauntlet/roles/tester.md` (5436 байт)
-- `gauntlet/subagents.md` (98421 байт)
+- `gauntlet/subagents.md` (100627 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
-- `gauntlet/templates/pr-body.md` (2313 байт)
-- `gauntlet/templates/task-card.md` (4004 байт)
+- `gauntlet/templates/navigation.md` (863 байт)
+- `gauntlet/templates/pr-body.md` (3547 байт)
+- `gauntlet/templates/project-review.md` (1219 байт)
+- `gauntlet/templates/registry.md` (1637 байт)
+- `gauntlet/templates/series-plan.md` (1540 байт)
+- `gauntlet/templates/task-card.md` (6536 байт)
+- `gauntlet/templates/task-report.md` (933 байт)
+- `gauntlet/templates/tester-report.md` (1513 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
@@ -177,7 +183,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/kit_update.py` (37103 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
-- `gauntlet/tools/prose_check.py` (48310 байт)
+- `gauntlet/tools/prose_check.py` (48980 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
 - `gauntlet/tools/risk_map.py` (178053 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
@@ -2836,8 +2842,9 @@ gauntlet/
                           diff_digest.py (5.4.0: расчёт stop_gate.py --diff-digest),
                           selftest.py (3753 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py),
                           mode.sh (5.0: в daily хуки выходят до запуска Python)
-  templates/              task-card.md, pr-body.md, CODEOWNERS; acceptanceTest/ — конфигурация Cucumber+Spring и
-                          пример фичи для проектов с Gherkin
+  templates/              шаблоны передачи (5.4.0): task-card.md, pr-body.md, series-plan.md, registry.md,
+                          navigation.md, task-report.md, project-review.md, tester-report.md; CODEOWNERS;
+                          acceptanceTest/ — конфигурация Cucumber+Spring и пример фичи для проектов с Gherkin
   adapters/antigravity/   адаптер Google Antigravity (agy 1.5.22 / 1.5.28, Gemini 4 Carbon/Neon; с 5.2 — режимы daily по
                           умолчанию и refactor): прослойка agy_hooks.py (verify и selftest обоих режимов, settings с
                           risk_map.py), двухшаговая приёмка карточек agy_card_check.py, refactor.md (полный процесс),
@@ -33021,6 +33028,23 @@ allowlist'ов о них. Вернуть: «файл → нарушение → 
 удалённые и переименованные файлы); остатки и отложенное. Вернуть: «пункт отчёта PR → совпало / нет →
 доказательство»; в план записать, какие гейты контрольный прогон прошёл и какие не запускались, и остатки.
 
+### 4.14. Ревью карточки
+5.4.0. Цель — до утверждения человеком найти в карточке задачи то, что исполнитель не сможет выполнить или проверить.
+Входы — путь карточки `<registry.dir>/tasks/<задача>.md` в ветке координатора, ревизия, ТЗ и реестр фактов модуля.
+Каждую находку докажи `файл:строка` карточки и кода. Чек-лист:
+1. критерий против существующего поведения, теста, сценария или предела сервиса;
+2. критерий, который нельзя проверить наблюдаемым исходом;
+3. противоречие между решениями и критериями;
+4. требование править файл, закрытый исполнителю или правилом модуля;
+5. допущение без доказательства в коде, принятый риск без посылки и заранее выданный отказ;
+6. неверный или пустой ответ на вопрос раздела «Проектирование данных»;
+7. объём больше одной задачи: больше 40 критериев, несколько предметных областей или несколько схем изменения данных.
+
+Запрещено: править карточку и решать за человека. Вернуть: «место карточки → что не так → доказательство». Цитата
+карточки идёт строкой `- файл: <registry.dir>/tasks/<задача>.md:<строка> «…»`: `report_check.py` сверяет её с файлом
+на ревизии. Координатор отвечает на каждую находку правкой или причиной. Карточку задачи класса «высокий» вторым
+читает модель другого вендора по этой же карточке.
+
 ## 5. Маршрут сабагентов: кто исполняет карточку
 
 Маршруты по убыванию предпочтения: **свои** — сабагенты той же среды (в Claude Code карточки — ролью `checker`,
@@ -33357,27 +33381,63 @@ public class CucumberSpringConfiguration {
 
 ===== END FILE gauntlet/templates/acceptanceTest/resources/features/example_discount.feature =====
 
+===== BEGIN FILE gauntlet/templates/navigation.md =====
+# Навигация по коду: <модуль>
+
+<Первый абзац: какой модуль описывает документ и как устроены его слои.>
+
+## Что ищу → пакет
+
+| Что ищу | Пакет |
+|---|---|
+| <приём сообщения, обработка, ответ метода API, кэш, миграции> | `<пакет>` |
+
+## Пакет → назначение
+
+| Пакет | Назначение | С какого класса начинать читать |
+|---|---|---|
+| `<пакет>` | <что в нём лежит> | `<Класс>` |
+
+## Куда класть новый класс
+
+| Новый класс | Пакет |
+|---|---|
+| <роль класса: метод API, слушатель, правило предметной области, репозиторий> | `<пакет>` |
+
+===== END FILE gauntlet/templates/navigation.md =====
+
 ===== BEGIN FILE gauntlet/templates/pr-body.md =====
 ## Карточка задачи
 
-<карточка целиком или ссылка на неё>
+<ветка координатора и путь карточки или карточка целиком>. Оценка для трекера — только при `jira.tasks=true`.
 
 ## Критерий → тест
 
-| AC | Тест | Вид |
-|---|---|---|
-| AC-1 | `<Класс>#<метод>` или `@DisplayName` | модульный / интеграционный |
+| AC | Тест | Вид | Статус |
+|---|---|---|---|
+| AC-1 | `<Класс>#<метод>` или `@DisplayName` | модульный / интеграционный | выполнен / частично / не выполнен |
 
 ## Гейты
 
-- Локально: `./gradlew gauntletFast` (в `agy` также `mutationGate`) — <зелёный / красный>, <время>, коммит `<sha>`.
-- CI `gauntlet`: <ссылка на прогон> — <результат> (при `not-started` — вывод `ci_status.py --pr <n>` и строки локального `stop_gate.py --run-logged gauntlet --timeout 0`, в монорепо — с `--module <каталог>`).
+- Локально: `./gradlew gauntletFast` — <зелёный / красный>, <время>, коммит `<sha>`. В `strict` в `agy` и по строке
+  карточки — также `mutationGate`.
+- CI `gauntlet`: <ссылка на прогон> — <результат>. При `not-started` — вывод `ci_status.py --pr <n>` и строки
+  локального прогона той задачи, которую CI запускает на PR: `stop_gate.py --run-logged gauntletFast --timeout 0` в
+  `light`, `stop_gate.py --run-logged gauntlet --timeout 0` в `strict`; в монорепо — с `--module <каталог>`.
+
+## Ревью в сессии
+
+В `light`: вердикт сабагента `reviewer`, строка «Осмотрено», исправленные blocker и major, вопросы «правило».
+
+## Разбор перед PR
+
+| Как изменение ломается в работе | Тест, решение карточки или «не закрыто» с причиной |
+|---|---|
+| <способ> | <чем закрыто> |
 
 ## Риски
 
-Таблица `riskCensus` из `build/gauntlet/risk/risk-census.md` (класс, триггер, тест или отказ, статус):
-
-<таблица>
+В `strict`: таблица `riskCensus` из `build/gauntlet/risk/risk-census.md` (класс, триггер, тест или отказ, статус).
 
 - `riskProbes`: <итоговая строка; находки — `build/gauntlet/risk/probe/report/probes.md`>.
 - Отказы, отклонённые ревьюером: <класс `путь:строка` — почему> или «нет».
@@ -33395,7 +33455,17 @@ public class CucumberSpringConfiguration {
 
 - <отклонение или техническое решение> — <причина>.
 
+## Источники
+
+- <утверждение, которое появилось по ходу работы> — <документация с версией или jar и класс>.
+
+## Найдено вне задачи
+
+- <дефект вне границ карточки, `файл:строка`> или «нет».
+
 ## Перенос в контур
+
+Только при `contour.transfer=true`.
 
 - Зависимости: <новые и обновлённые, с версиями>.
 - Переменные окружения: <имя — назначение — умолчание>.
@@ -33411,26 +33481,121 @@ public class CucumberSpringConfiguration {
 
 ===== END FILE gauntlet/templates/pr-body.md =====
 
+===== BEGIN FILE gauntlet/templates/project-review.md =====
+# Ревью проекта: <проект>
+
+Координатор пишет отчёт в `scan`, когда человек выбрал ревью проекта. Ревью только читает код: правок нет.
+
+## Архитектура
+
+Расхождения с `gauntlet/config/architecture.properties`: <ребро, пакет, `файл:строка`> или «нет».
+
+## Классы риска
+
+| Класс | Где | Чем закрыто или почему открыто |
+|---|---|---|
+| `risk-<класс>` | `<файл:строка>` | <тест, решение или «открыто: причина»> |
+
+## Поведение без тестов
+
+- <поведение> — `<файл:строка>`.
+
+## Файлы за пределами размера
+
+- `<файл>` — <предел и фактическое значение>.
+
+## Выкатка и миграции
+
+- <риск выкатки, отката или миграции> — `<файл:строка>`.
+
+## Задачи
+
+| № | Задача | Класс риска | Оценка |
+|---|---|---|---|
+| 1 | <задача> | <низкий / средний / высокий> | <время и расход> |
+
+===== END FILE gauntlet/templates/project-review.md =====
+
+===== BEGIN FILE gauntlet/templates/registry.md =====
+# Реестр фактов: <модуль>
+
+Координатор ведёт реестр модуля: создаёт в `scan` или в первой задаче `start` и дополняет после каждого слияния
+отдельным PR только с документом. У каждого факта — `файл:строка` и коммит, на котором факт проверен. Перед опорой на
+факт координатор сверяет, что файл не менялся после этого коммита.
+
+## Устройство
+
+| Факт | Где | Коммит |
+|---|---|---|
+| <поток или планировщик; кто пишет таблицу; точка входа> | `<файл:строка>` | `<sha>` |
+| <кэш и его сброс; источник времени> | `<файл:строка>` | `<sha>` |
+| <предел запроса или таймаут; порядок выкатки> | `<файл:строка>` | `<sha>` |
+
+## Факты фреймворков
+
+Проверенные утверждения о фреймворках и библиотеках ведёт реестр `verified-docs.md` инструмента
+`gauntlet/tools/docs_registry.py`: <путь к реестру>.
+
+## Ошибки прошлых задач
+
+| Класс | Место | Кто поймал | Что проверять впредь |
+|---|---|---|---|
+| <класс риска или вид дефекта> | `<файл:строка>` | <ревью в сессии, ревьюер, тестировщик, CI, человек> | <проверка> |
+
+===== END FILE gauntlet/templates/registry.md =====
+
+===== BEGIN FILE gauntlet/templates/series-plan.md =====
+# План серии: <проект или ТЗ>
+
+Координатор пишет план, когда ТЗ не укладывается в одну задачу, и отдаёт его человеку на утверждение. Задача — один PR,
+который ревьюер читает целиком: одна предметная область, не больше 40 критериев приёмки, одна схема изменения данных.
+
+## Задачи
+
+Первая задача — каркас сборки: пустой проект выбранного стека, который собирается и проходит один тест. Вторая —
+первый сквозной путь.
+
+| № | Задача | Цель | Разделы ТЗ | Зависит от | Класс риска | Оценка | Статус |
+|---|---|---|---|---|---|---|---|
+| 1 | Каркас сборки | <цель> | <разделы> | — | <низкий / средний / высокий> | <время и расход> | <план / в работе / слита> |
+
+## Раздел ТЗ → задача
+
+Каждое требование ТЗ стоит в задаче или в строке «вне серии» с причиной.
+
+| Раздел ТЗ | Требование | Задача |
+|---|---|---|
+| <раздел> | <требование> | <№ задачи или «вне серии: причина»> |
+
+## Решения человека
+
+- <решение> — <дата>.
+
+===== END FILE gauntlet/templates/series-plan.md =====
+
 ===== BEGIN FILE gauntlet/templates/task-card.md =====
 # Карточка задачи: <название>
 
-Первое сообщение сессии исполнителя — Claude Code или `agy` (режим `daily`).
+Файл `<registry.dir>/tasks/<задача>.md` в ветке координатора. Первое сообщение исполнителю, ревьюеру и тестировщику
+называет роль, ветку и путь — Claude Code или `agy` (режим `daily`).
 
 ## Задача
 
 <2–5 предложений: что меняется для пользователя или системы и зачем.>
 
-## Задача для Jira и оценка
+## Оценка
 
-- Заголовок: <одна строка>.
-- Описание: <3–5 строк для трекера>.
-- Оценка: <часы или story points> — <на чём основана>.
+<время и расход исполнителя> — <на чём основана>.
+
+## Задача для Jira
+
+Только при `jira.tasks=true`. Заголовок: <одна строка>. Описание: <3–5 строк для трекера>.
 
 ## Контекст и карта кода
 
 | Что | Где | Роль в задаче |
 |---|---|---|
-| <класс, файл, эндпоинт, таблица> | `<путь>` | <менять, читать, образец> |
+| <класс, файл, метод API, таблица> | `<путь>` | <менять, читать, образец> |
 
 Образцы, которым следовать: <`путь/Класс.java` — что в нём взять (структура, стиль тестов, обработка ошибок)>.
 
@@ -33440,7 +33605,7 @@ public class CucumberSpringConfiguration {
 
 ## Класс риска
 
-<низкий | средний | высокий> — <причина: деньги, время, конкурентность, транзакции, контракт эндпоинтов, объём>.
+<низкий | средний | высокий> — <причина: деньги, время, конкурентность, транзакции, контракт методов API, объём>.
 
 ## Границы правок
 
@@ -33462,17 +33627,33 @@ public class CucumberSpringConfiguration {
 |---|---|---|---|
 | AC-n | <требование к коду> | <сценарий проверки> | <модульный или интеграционный> |
 
+## Проектирование данных
+
+Задача пишет или читает хранимые данные — ответ на каждый вопрос с `файл:строка` или строкой реестра фактов. Иначе —
+«не применимо: <причина>».
+1. Что источник истины, а что производное.
+2. Кто пишет: все писатели каждой затронутой таблицы и кто их запускает.
+3. Чем задан порядок событий.
+4. Что будет при повторе и дубле.
+5. Что будет при сбое посередине и кто повторит шаг.
+6. Что будет при смешанных версиях и откате: что вернёт чтение новой версии для записи прежней.
+7. Какие часы используются.
+8. Что растёт без предела.
+9. Какие инварианты есть и чем они защищены.
+
 ## Риски
 
-Классы `gauntlet/risks.md`, которые создаст изменение: строки затрагиваемых файлов в выводе
+Классы `gauntlet/risks.md`, которые создаст изменение, — строки затрагиваемых файлов в выводе
 `python3 gauntlet/tools/risk_map.py --all` (в монорепозитории — из корня с `--module <модуль>` для каждой
-затрагиваемой сборки) и триггеры, которые появятся с правкой. Каждому классу — критерий приёмки с тестом с меткой
-класса или «не применимо» с причиной (строка `risk-waivers.txt` сборки триггера, `risk.waivers` в
-`gauntlet.properties`).
+затрагиваемой сборки). К ним добавь триггеры, которые появятся с правкой.
 
-| Класс | Где | Критерий приёмки | Тест или отказ |
+| Класс | Где | Критерий приёмки | Закрытие |
 |---|---|---|---|
-| `risk-<класс>` | `<путь:строка>` | AC-n: <вход или сбой> → <исход> | `@Tag("risk-<класс>")` / не применимо: <причина> |
+| `risk-<класс>` | `<путь:строка>` | AC-n: <вход или сбой> → <исход> | <тест> / принято человеком: решение N, посылка `<файл:строка>` / не применимо: <причина> |
+
+- В `light` класс закрывает критерий с тестом или принятый риск с посылкой. Отказы заранее не выписываются.
+- В `strict` класс закрывает тест с меткой `@Tag("risk-<класс>")` или «не применимо: <причина>» (строка
+  `risk-waivers.txt` сборки триггера, `risk.waivers` в `gauntlet.properties`).
 
 Классы без следа в коде: последовательность операций — <критерий или почему не возникает>; чужой ресурс — <…>;
 ПДн в логах — <…>.
@@ -33481,18 +33662,85 @@ public class CucumberSpringConfiguration {
 
 ```bash
 ./gradlew gauntletFast
-<команды проверки, которые нужны задаче>
+<команды, которые нужны задаче; класс «высокий» — mutationGate или riskCensus>
 ```
+
+## Вопросы исполнителя
+
+Блокер — остановиться и спросить: карточка противоречит коду или существующим тестам; нужна правка закрытого
+исполнителю файла; правка общих настроек; риск потери данных. Остальное — рекомендованный вариант и строка в PR.
 
 ## Вне задачи
 
 - <что не делается и почему>.
 
-## Источники
+## Ресурсы
 
-- <утверждение> — <URL документации с версией или jar и класс>.
+- <строка реестра фактов, документ с версией, образец кода, проверенный несущий факт> — <источник>.
+
+Источник документа — URL документации с версией или jar и класс.
+
+## Перенос в контур
+
+Только при `contour.transfer=true`: зависимости, переменные окружения, миграции.
+
+## Ревью карточки
+
+<кто смотрел; находки; что исправлено или почему оставлено>.
 
 ===== END FILE gauntlet/templates/task-card.md =====
+
+===== BEGIN FILE gauntlet/templates/task-report.md =====
+# Отчёт по задаче: <название>
+
+Координатор отдаёт отчёт человеку после слияния задачи. Пять строк, по одной на вопрос.
+
+1. Что слито: <PR и что изменилось для пользователя или системы>.
+2. Дефекты и кто их поймал: <дефект — происхождение — ревью в сессии, ревьюер, тестировщик, CI или человек> или «нет».
+3. Расход против оценки: <время и расход исполнителя> против <оценки карточки>.
+4. Реестр фактов: <что добавлено или исправлено> или «без изменений».
+5. Ждёт решения человека: <вопрос с вариантами и рекомендацией> или «нет».
+
+===== END FILE gauntlet/templates/task-report.md =====
+
+===== BEGIN FILE gauntlet/templates/tester-report.md =====
+# Отчёт тестировщика: release <база>..<голова>
+
+Файл `<registry.dir>/release-<голова>.md` в ветке тестировщика. У каждой находки есть воспроизведение: упавший тест
+или команда с выводом.
+
+## Прогон гейтов
+
+Команда: <`./gradlew gauntlet -Pgauntlet.scope=all` или `-Pgauntlet.scope=changed -Pgauntlet.baseRef=<база>`> —
+<результат>, <время>.
+
+## Миграция с базы
+
+<как поднята голова на данных версии `<база>`, что прочитано, как прошёл откат> или «не проверено: нет стенда».
+
+## Пробы
+
+| Класс риска | Проба | Результат |
+|---|---|---|
+| <одновременные писатели, выкатка и откат, границы времени, кэш, пределы> | <пауза или блокировка> | <исход> |
+
+## Нагрузочный минимум
+
+<метод API, нагрузка, результат> или «нет средства в проекте».
+
+## Находки
+
+| Тяжесть | Находка | Воспроизведение |
+|---|---|---|
+| <blocker / major / minor> | <что не так> | <тест или команда с выводом> |
+
+## Не проверено
+
+Раздел не бывает пустым.
+
+- <что, почему и какой запуск решит>.
+
+===== END FILE gauntlet/templates/tester-report.md =====
 
 ===== BEGIN FILE gauntlet/tools/CrapGate.java =====
 import java.io.File;
@@ -48605,7 +48853,9 @@ Checks passed documentation files - or documentation files changed since `git me
 files (with diff-scoped link/anchor verification across contour Markdown files) when no FILE arguments are given - while
 excluding non-contour paths (`gauntlet/`, `.claude/`, `.github/`, vendor agent directories, `build/`, `.gradle/` at
 the repository root or `<module>/`, root agent rule files `CLAUDE.md`/`AGENTS.md`/`AGENTS.override.md`/`GEMINI.md`/
-`QWEN.md`, and `[<module>/]src/acceptanceTest/**`):
+`QWEN.md`, `[<module>/]src/acceptanceTest/**` and, since 5.4.0, the coordinator's state - `registry.dir` of
+`gauntlet/config/gauntlet.properties`, `docs/registry` by default: the plan, the journal of tasks, the registry of
+facts and the cards):
   1. out-of-contour development traces (rule 15) outside fenced and 4-space indented code blocks: GitHub process URLs
      and mentions, PR/Issue numbers and references, branch references (`origin/main`, `merge-base`, `` `feat/...` ``,
      `ветка ...`), `gauntlet` and gate/role names, agent CLI names and config files (inspected in inline code spans too,
@@ -48665,6 +48915,10 @@ EXCLUDED_PREFIXES = (
     "src/acceptanceTest/",
 )
 EXCLUDED_SEGMENTS = ("/src/acceptancetest/", "/node_modules/", "/__pycache__/", "/.git/")
+# 5.4.0 (contract section 9): the directory of the coordinator's state stays out of the contour - its files name tasks,
+# PRs and branches on purpose; load_repo_config takes it from registry.dir
+REGISTRY_DEFAULT = "docs/registry"
+registry_dir = REGISTRY_DEFAULT
 GIT_SAFE_PREFIX = (
     "git",
     "--no-optional-locks",
@@ -48858,6 +49112,8 @@ def load_repo_config(repo_root):
     if err:
         return None, None, None, err
     modules = module_dirs(common.get("module", ""))
+    global registry_dir
+    registry_dir = common.get("registry.dir", "").strip().strip("/") or REGISTRY_DEFAULT
     overlays = {}
     for mod in modules:
         if mod != ".":
@@ -48884,6 +49140,8 @@ def is_excluded_doc(rel_path, modules=()):
     if low in ROOT_AGENT_DOCS:
         return True
     if any(low == p.rstrip("/").lower() or low.startswith(p.lower()) for p in EXCLUDED_PREFIXES):
+        return True
+    if low == registry_dir.lower() or low.startswith(registry_dir.lower() + "/"):
         return True
     for mod in modules:
         if mod and mod != ".":

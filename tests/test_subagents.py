@@ -152,6 +152,20 @@ class ReviewerOfTheDay(unittest.TestCase):
 
     SHA256_5_3_1 = "60d405021c022e78c53bc2687eae84f988e49ba5fcc4c7d5dd4d57304239fa97"
 
+    def test_5_4_0_the_card_review_card(self):
+        # contract section 8: a read-only card for the review of a task card before the human approves it
+        text = kit_text(os.path.join("gauntlet", "subagents.md"))
+        card = re.sub(r"\s+", " ", text.split("### 4.14. Ревью карточки\n", 1)[1].split("\n## ", 1)[0])
+        for needle in ("`<registry.dir>/tasks/<задача>.md`", "`файл:строка`",
+                       "критерий против существующего поведения, теста, сценария или предела сервиса",
+                       "нельзя проверить наблюдаемым исходом", "противоречие между решениями и критериями",
+                       "закрытый исполнителю или правилом модуля",
+                       "принятый риск без посылки и заранее выданный отказ", "«Проектирование данных»",
+                       "объём больше одной задачи", "Запрещено: править карточку и решать за человека",
+                       "`report_check.py` сверяет её с файлом на ревизии", "правкой или причиной",
+                       "модель другого вендора"):
+            self.assertIn(needle, card)
+
     def test_the_line_of_choice_and_the_file_of_5_3_1_around_it(self):
         text = kit_text(os.path.join(AGENTS, "reviewer.md"))
         head, sep, body = text.partition("\n---\n")

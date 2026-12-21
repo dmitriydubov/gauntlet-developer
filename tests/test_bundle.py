@@ -86,8 +86,8 @@ class BundleContainer(unittest.TestCase):
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
         # 5.4.0: gauntlet/hooks/check_profile.py and diff_digest.py; five files of gauntlet/roles/ instead of the two of
-        # gauntlet/prompts/
-        self.assertEqual(len(self.manifest), 121)
+        # gauntlet/prompts/; six new handover templates (contract section 13)
+        self.assertEqual(len(self.manifest), 127)
         self.assertIn("gauntlet/hooks/check_profile.py", self.manifest)
         self.assertIn("gauntlet/hooks/diff_digest.py", self.manifest)
         self.assertIn("gauntlet/tools/ci_status.py", self.manifest)
@@ -350,15 +350,19 @@ class BundleContainer(unittest.TestCase):
         # 5.0, contract item 4: the sections of the card. 5.4.0, contract section 4: gauntlet/prompts/task-card.md is
         # gone - the coordinator writes the card (RolesOfTheKit.test_the_coordinator)
         card = kit.read(self.files["gauntlet/templates/task-card.md"])
+        # 5.4.0, contract section 8: «Оценка» apart from «Задача для Jira», «Проектирование данных», «Вопросы
+        # исполнителя», «Ресурсы» instead of «Источники», «Перенос в контур», «Ревью карточки»
         self.assertEqual(re.findall(r"(?m)^## (.+)$", card), [
-            "Задача", "Задача для Jira и оценка", "Контекст и карта кода", "Решения человека", "Класс риска",
-            "Границы правок", "Критерии приёмки", "Риски", "Проверки готовности", "Вне задачи", "Источники"])
+            "Задача", "Оценка", "Задача для Jira", "Контекст и карта кода", "Решения человека", "Класс риска",
+            "Границы правок", "Критерии приёмки", "Проектирование данных", "Риски", "Проверки готовности",
+            "Вопросы исполнителя", "Вне задачи", "Ресурсы", "Перенос в контур", "Ревью карточки"])
         for needle in ("низкий | средний | высокий", "Не трогать", "Общие файлы", "Образцы", "AC-1", "Чёрный ящик",
                        "транзакции, конкурентность, слои, деньги и время", "модульный", "интеграционный",
                        "URL документации с версией или jar и класс", "Оценка"):
             self.assertIn(needle, card)
         risks = re.sub(r"\s+", " ", card.split("## Риски\n", 1)[1].split("\n## ", 1)[0])
-        for needle in ("`python3 gauntlet/tools/risk_map.py --all`", "| Класс | Где | Критерий приёмки | Тест или отказ |",
+        # 5.4.0, contract section 8: the closing column takes the test, the human's accepted risk or «не применимо»
+        for needle in ("`python3 gauntlet/tools/risk_map.py --all`", "| Класс | Где | Критерий приёмки | Закрытие |",
                        "(в монорепозитории — из корня с `--module <модуль>` для каждой затрагиваемой сборки)",
                        "(строка `risk-waivers.txt` сборки триггера, `risk.waivers` в `gauntlet.properties`)",
                        '`@Tag("risk-<класс>")`', "не применимо: <причина>", "`risk-waivers.txt`",
@@ -375,18 +379,21 @@ class BundleContainer(unittest.TestCase):
     def test_pr_body_of_daily_work(self):
         # 5.0, contract item 6: one screen; report_check.py does not check this form
         body = kit.read(self.files["gauntlet/templates/pr-body.md"])
+        # 5.4.0, contract section 10: «Ревью в сессии», «Разбор перед PR», «Источники», «Найдено вне задачи»
         self.assertEqual(re.findall(r"(?m)^## (.+)$", body), [
-            "Карточка задачи", "Критерий → тест", "Гейты", "Риски", "Удалённые и изменённые тесты и сценарии",
-            "Отклонения от карточки и решения", "Перенос в контур", "Не проверено", "Остаточные риски"])
+            "Карточка задачи", "Критерий → тест", "Гейты", "Ревью в сессии", "Разбор перед PR", "Риски",
+            "Удалённые и изменённые тесты и сценарии", "Отклонения от карточки и решения", "Источники",
+            "Найдено вне задачи", "Перенос в контур", "Не проверено", "Остаточные риски"])
         for needle in ("`./gradlew gauntletFast`", "<время>", "CI `gauntlet`", "| Файл | Что изменено | Причина |",
                        "Зависимости", "Переменные окружения", "Умолчания",
                        # 5.1, contract items 6 and 7: the census table, the probes, the waivers and the metric
-                       "Таблица `riskCensus` из `build/gauntlet/risk/risk-census.md`",
+                       # (5.4.0: in strict only)
+                       "таблица `riskCensus` из `build/gauntlet/risk/risk-census.md`",
                        "`build/gauntlet/risk/probe/report/probes.md`", "Отказы, отклонённые ревьюером",
                        "Закрыто до ревью, по меткам и отказам",
                        "`python3 gauntlet/tools/risk_map.py --metric [--module <модуль>]`"):
             self.assertIn(needle, body)
-        self.assertLessEqual(len(body.splitlines()), 50)
+        self.assertLessEqual(len(body), 3000)              # 5.4.0, decision 15: 3 000 characters, not 50 lines
         self.assertNotIn("pr-body", kit.read(self.files["gauntlet/tools/report_check.py"]))
 
     def test_daily_card_pr_body_and_readme_cover_agy(self):
@@ -398,7 +405,7 @@ class BundleContainer(unittest.TestCase):
             self.assertIn("Claude Code", text, name)
             self.assertIn("`agy`", text, name)
         body = kit.read(self.files["gauntlet/templates/pr-body.md"])
-        self.assertLessEqual(len(body.splitlines()), 50)
+        self.assertLessEqual(len(body), 3000)              # 5.4.0, decision 15: 3 000 characters, not 50 lines
         self.assertIn("`mutationGate`", body)
         self.assertIn("`agy`", body)
         guide = kit.read(self.files["gauntlet/README.md"])
@@ -648,7 +655,7 @@ class BundleContainer(unittest.TestCase):
         for needle in ("ci_status.py", "failed", "not-started", "gauntlet", "--timeout 0", "--module", "REFERENCE.md"):
             self.assertIn(needle, done)
         body = kit.read(self.files["gauntlet/templates/pr-body.md"])
-        self.assertLessEqual(len(body.splitlines()), 50)
+        self.assertLessEqual(len(body), 3000)              # 5.4.0, decision 15: 3 000 characters, not 50 lines
         gates = body.split("## Гейты\n", 1)[1].split("\n## ", 1)[0]
         for needle in ("not-started", "ci_status.py", "stop_gate.py --run-logged gauntlet --timeout 0", "--module <каталог>"):
             self.assertIn(needle, gates)
@@ -1100,6 +1107,92 @@ class RevisionMarks(unittest.TestCase):
         self.assertNotIn("reports.junitXml.required = false", kit_readme)
         self.assertNotIn("T6 у каждого класса", kit_readme)
         self.assertNotIn("`DryGate`, `TestCensus` и `GherkinMutator`", kit_readme)
+
+
+class TemplatesOfTheKit(unittest.TestCase):
+    """5.4.0, contract sections 8, 9 and 13: the handover templates - who hands what to whom - each within 3 000
+    characters, the card within 4 500; the card has its new sections and the nine questions of data design."""
+
+    HANDOVER = ("series-plan", "task-card", "registry", "navigation", "pr-body", "task-report", "project-review",
+                "tester-report")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.manifest = manifest(kit.read(kit.BUNDLE))
+        cls.files = unpacked_files(kit.kit())
+
+    def template(self, name):
+        return kit.read(self.files[f"gauntlet/templates/{name}.md"])
+
+    def test_every_handover_template_is_in_the_bundle_within_its_limit(self):
+        for name in self.HANDOVER:
+            with self.subTest(name):
+                self.assertIn(f"gauntlet/templates/{name}.md", self.manifest)
+                self.assertLessEqual(len(self.template(name)), 4500 if name == "task-card" else 3000)
+
+    def test_the_card_its_sections_and_the_nine_questions(self):
+        card = self.template("task-card")
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", card), [
+            "Задача", "Оценка", "Задача для Jira", "Контекст и карта кода", "Решения человека", "Класс риска",
+            "Границы правок", "Критерии приёмки", "Проектирование данных", "Риски", "Проверки готовности",
+            "Вопросы исполнителя", "Вне задачи", "Ресурсы", "Перенос в контур", "Ревью карточки"])
+        flat = re.sub(r"\s+", " ", card)
+        # «Оценка» stands whatever jira.tasks says; the tracker's task and the contour transfer go by their keys
+        self.assertNotIn("jira", re.sub(r"\s+", " ", card.split("## Оценка\n", 1)[1].split("\n## ", 1)[0]).lower())
+        self.assertIn("`jira.tasks=true`", re.sub(r"\s+", " ", card.split("## Задача для Jira\n", 1)[1].split("\n## ", 1)[0]))
+        self.assertIn("`contour.transfer=true`", re.sub(r"\s+", " ", card.split("## Перенос в контур\n", 1)[1].split("\n## ", 1)[0]))
+        design = re.sub(r"\s+", " ", card.split("## Проектирование данных\n", 1)[1].split("\n## ", 1)[0])
+        questions = re.findall(r"(?m)^(\d)\. ", card.split("## Проектирование данных\n", 1)[1].split("\n## ", 1)[0])
+        self.assertEqual(questions, [str(n) for n in range(1, 10)])
+        for needle in ("источник истины", "Кто пишет", "порядок событий", "повторе и дубле", "сбое посередине",
+                       "смешанных версиях и откате", "часы", "растёт без предела", "инварианты", "`файл:строка`",
+                       "строкой реестра фактов", "«не применимо: <причина>»"):
+            self.assertIn(needle, design)
+        risks = re.sub(r"\s+", " ", card.split("## Риски\n", 1)[1].split("\n## ", 1)[0])
+        for needle in ("`python3 gauntlet/tools/risk_map.py --all`", "принято человеком: решение N", "посылк",
+                       "Отказы заранее не выписываются"):
+            self.assertIn(needle, risks)
+        blockers = re.sub(r"\s+", " ", card.split("## Вопросы исполнителя\n", 1)[1].split("\n## ", 1)[0])
+        for needle in ("противоречит коду или существующим тестам", "закрытого исполнителю", "общих настроек",
+                       "потери данных", "рекомендованный вариант"):
+            self.assertIn(needle, blockers)
+        self.assertIn("кто смотрел", flat)
+
+    def test_the_pr_body_of_both_profiles(self):
+        body = self.template("pr-body")
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", body), [
+            "Карточка задачи", "Критерий → тест", "Гейты", "Ревью в сессии", "Разбор перед PR", "Риски",
+            "Удалённые и изменённые тесты и сценарии", "Отклонения от карточки и решения", "Источники",
+            "Найдено вне задачи", "Перенос в контур", "Не проверено", "Остаточные риски"])
+        flat = re.sub(r"\s+", " ", body)
+        for needle in ("| AC | Тест | Вид | Статус |", "выполнен / частично / не выполнен",
+                       "В `strict` в `agy` и по строке карточки — также `mutationGate`",
+                       "`stop_gate.py --run-logged gauntletFast --timeout 0` в `light`",
+                       "`stop_gate.py --run-logged gauntlet --timeout 0` в `strict`", "В `strict`: таблица `riskCensus`"):
+            self.assertIn(needle, flat)
+
+    def test_the_registry_and_the_others(self):
+        registry = re.sub(r"\s+", " ", self.template("registry"))
+        for needle in ("## Устройство", "## Факты фреймворков", "## Ошибки прошлых задач", "`verified-docs.md`",
+                       "`gauntlet/tools/docs_registry.py`", "| Факт | Где | Коммит |", "не менялся после этого коммита"):
+            self.assertIn(needle, registry)
+        navigation = self.template("navigation")
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", navigation),
+                         ["Что ищу → пакет", "Пакет → назначение", "Куда класть новый класс"])
+        self.assertIn("С какого класса начинать читать", navigation)
+        series = re.sub(r"\s+", " ", self.template("series-plan"))
+        for needle in ("не больше 40 критериев приёмки", "Каркас сборки", "первый сквозной путь", "## Раздел ТЗ → задача",
+                       "«вне серии: причина»"):
+            self.assertIn(needle, series)
+        self.assertEqual(len(re.findall(r"(?m)^\d\. ", self.template("task-report"))), 5)
+        tester = re.sub(r"\s+", " ", self.template("tester-report"))
+        for needle in ("`<registry.dir>/release-<голова>.md`", "## Не проверено", "Раздел не бывает пустым",
+                       "воспроизведение"):
+            self.assertIn(needle, tester)
+        review = self.template("project-review")
+        for needle in ("## Архитектура", "## Классы риска", "## Поведение без тестов", "## Файлы за пределами размера",
+                       "## Выкатка и миграции", "## Задачи"):
+            self.assertIn(needle, review)
 
 
 class RolesOfTheKit(unittest.TestCase):

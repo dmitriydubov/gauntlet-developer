@@ -124,7 +124,9 @@ class Workspace:
         return kit.run(["bash", "--noprofile", "--norc", "-e", script], cwd=self.root, env=self.env(**env))
 
     def plan(self):
-        return [line.split("\t") for line in kit.read(os.path.join(self.temp, "gauntlet-plan")).splitlines()]
+        # dir, project and gate Java: the fields of the plan the PlanStep tests are about; the plan has five since
+        # 5.4.0 (contract section 24.5) - profile and shards, which CheckProfileInCi checks
+        return [line.split("\t")[:3] for line in kit.read(os.path.join(self.temp, "gauntlet-plan")).splitlines()]
 
     def outputs(self):
         return kit.read(self.output) if os.path.exists(self.output) else ""
@@ -1569,6 +1571,21 @@ class CheckProfileInCi(unittest.TestCase):
                 self.assertEqual(args[0], task)
                 self.assertEqual(args[-1], f"-Pgauntlet.profile={profile or 'strict'}")
                 self.assertIn(f"-Pgauntlet.profile={profile or 'strict'}", ws.called()[1])     # gauntletInfo
+
+    def test_without_a_matrix_the_profile_of_the_plan_reaches_the_command(self):
+        # 5.4.0, contract section 24.5: the plan file has the five fields its reader takes (dir, project, gate, profile,
+        # shards); a run without GAUNTLET_MATRIX_DIR reads the profile from it
+        ws = self.workspace("no-matrix", base="light", head="light")
+        r = ws.step(PLAN, GAUNTLET_EVENT_NAME="pull_request", GAUNTLET_BASE_REF="origin/develop")
+        self.assertEqual(r.code, 0, r)
+        rows = [line.split("\t") for line in kit.read(os.path.join(ws.temp, "gauntlet-plan")).splitlines()]
+        self.assertEqual([row[:1] + row[3:] for row in rows], [[".", "light", ""]], rows)
+        r = ws.step(RUN, GAUNTLET_BASE_REF="origin/develop", GAUNTLET_EVENT_NAME="pull_request")
+        self.assertEqual(r.code, 0, r)
+        gate = [c for c in ws.called() if "--continue" in c]
+        self.assertEqual(len(gate), 1, ws.called())
+        args = gate[0].split("|")[1].split()
+        self.assertEqual((args[0], args[-1]), ("gauntletFast", "-Pgauntlet.profile=light"))
 
     def test_the_parity_runs_keep_the_profile_of_the_build(self):
         text = step_script(PARITY_RUN)

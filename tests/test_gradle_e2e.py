@@ -2888,7 +2888,7 @@ class CiPlan(GradleCase):
         r = kit.run(["bash", "--noprofile", "--norc", "-e", script], cwd=self.lab, env=env)
         self.assertEqual(r.code, 0, r)
         rows = [line.split("\t") for line in kit.read(os.path.join(temp, "gauntlet-plan")).splitlines()]
-        return {row[0]: tuple(row[1:]) for row in rows}
+        return {row[0]: tuple(row[1:3]) for row in rows}         # 5.4.0: profile and shards follow (24.5)
 
     def reported(self, module):
         """The same two versions as `gauntletInfo` prints them in the module's build."""

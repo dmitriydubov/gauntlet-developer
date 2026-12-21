@@ -67,7 +67,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.claude/agents/specifier.md` (7639 байт)
 - `.claude/settings.json` (4735 байт)
 - `.github/workflows/gauntlet-kit.yml` (11925 байт)
-- `.github/workflows/gauntlet.yml` (61359 байт)
+- `.github/workflows/gauntlet.yml` (61412 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (45853 байт)
 - `gauntlet/PROCESS.md` (21577 байт)
@@ -1350,7 +1350,7 @@ jobs:
               proj = need_jdk("project.java.version", d, proj_raw)
               gate = need_jdk("gate.java.version", d, gate_raw)
               shards = bp.get("gherkin.shards", "")
-              plan_rows.append(f"{d}\t{proj}\t{gate}")
+              plan_rows.append(f"{d}\t{proj}\t{gate}\t{profiles[d]}\t{shards}")   # the order of the reader
               java = proj if proj == gate else f"{proj}\n{gate}"
               slug = "root" if d == "." else (re.sub(r"[^A-Za-z0-9_.-]+", "-", d).strip("-") or "module")
               include.append({"dir": d, "project": proj, "gate": gate, "java": java,

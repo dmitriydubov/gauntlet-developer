@@ -699,7 +699,9 @@ class KitUpdate(InstallCase):
         self.assertIn(f"gauntlet/RULES.md has no section «Вопросы человеку» of the new revision. kit_update.py does not "
                       f"write the project's rules: copy from the template of the new revision, {template}, keeping "
                       f"the project's own rules:\n  the section «Вопросы человеку», lines {first}-{last}\n", r.out + "\n")
-        self.assertEqual(r.out.count("has no section"), 1, r)
+        # 5.4.0, contract section 6: «Тексты» is a new section of the template
+        self.assertIn("gauntlet/RULES.md has no section «Тексты» of the new revision", r.out)
+        self.assertEqual(r.out.count("has no section"), 2, r)
         for name, where in (("Готово", "its text is in gauntlet/roles/executor.md, section «Готово»"),
                             ("Вопросы владельцу", "the new revision calls it «Вопросы человеку»")):
             self.assertIn(f"gauntlet/RULES.md: section «{name}» is not in the new revision's template - {where}", r.out)
@@ -734,7 +736,8 @@ class KitUpdate(InstallCase):
         self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), rules_520)
         # 5.4.0, contract section 3: the template names «Вопросы человеку» - the one section 5.2.0 has under another name
         self.assertIn("has no section «Вопросы человеку»", r.out)
-        self.assertEqual(r.out.count("has no section"), 1, r)
+        self.assertIn("has no section «Тексты»", r.out)                  # 5.4.0, contract section 6
+        self.assertEqual(r.out.count("has no section"), 2, r)
         template = os.path.join(self.new, "gauntlet/RULES.md")
         tpl_lines = kit.read(template).splitlines()
         rule4 = next(n for n, line in enumerate(tpl_lines, 1) if line.startswith("4. **TDD**"))

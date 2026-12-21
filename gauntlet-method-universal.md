@@ -939,6 +939,7 @@ gauntlet/
   PROCESS.md              ядро процесса и жёстких правил для агентов (< 22 КБ: с разделами проекта — без обрезки в любом CLI);
                           режим refactor (Claude Code и Antigravity)
   roles/                  coordinator.md, executor.md, reviewer.md, reviewer-checklist.md, tester.md — файлы ролей (5.4.0)
+  prose-rules.md          правила русских текстов документов и prose-documents.md — виды документов и словарь (5.4.0)
   templates/              task-card.md, pr-body.md, CODEOWNERS; с 5.4.0 — шаблоны передачи series-plan.md, registry.md,
                           navigation.md, task-report.md, project-review.md, tester-report.md
   REFERENCE.md            справочник по требованию: самонастройка среды, рабочий контур, документация модуля и диагностики гейтов

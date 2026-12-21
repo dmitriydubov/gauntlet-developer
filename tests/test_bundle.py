@@ -86,8 +86,9 @@ class BundleContainer(unittest.TestCase):
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
         # 5.4.0: gauntlet/hooks/check_profile.py and diff_digest.py; five files of gauntlet/roles/ instead of the two of
-        # gauntlet/prompts/; six new handover templates (contract section 13)
-        self.assertEqual(len(self.manifest), 127)
+        # gauntlet/prompts/; six new handover templates (contract section 13); the rules of texts and the page of git
+        # conventions (contract section 6)
+        self.assertEqual(len(self.manifest), 130)
         self.assertIn("gauntlet/hooks/check_profile.py", self.manifest)
         self.assertIn("gauntlet/hooks/diff_digest.py", self.manifest)
         self.assertIn("gauntlet/tools/ci_status.py", self.manifest)
@@ -305,7 +306,8 @@ class BundleContainer(unittest.TestCase):
         headings = re.findall(r"(?m)^## (.+)$", rules)
         # 5.4.0, contract section 4: «Готово» and «Классы риска» moved to gauntlet/roles/executor.md
         # (RolesOfTheKit.test_the_executor_carries_both_profiles holds their text)
-        self.assertEqual(headings, ["1. Проект", "2. Жёсткие правила", "3. Тесты вместо Gherkin", "4. Вопросы человеку"])
+        self.assertEqual(headings, ["1. Проект", "2. Жёсткие правила", "3. Тесты вместо Gherkin", "4. Тексты",
+                                    "5. Вопросы человеку"])
         section = rules.split("## 2. Жёсткие правила\n", 1)[1].split("\n## ", 1)[0]
         self.assertEqual([int(n) for n in re.findall(r"(?m)^(\d+)\. \*\*", section)], list(range(1, 16)))
         key_phrases = {
@@ -1109,6 +1111,80 @@ class RevisionMarks(unittest.TestCase):
         self.assertNotIn("`DryGate`, `TestCensus` и `GherkinMutator`", kit_readme)
 
 
+class LimitsOfTheHuman(unittest.TestCase):
+    """5.4.0, contract section 6: the catalog of standards as keys of the template, the rules of code and packages and
+    of documents in the texts of the roles, the rules of Russian texts in the bundle with their short version in
+    RULES.md - without the numbers of the thresholds, which live in the full rules and the project's settings."""
+
+    STANDARDS = ("format", "nullSafety", "compilerChecks", "releaseTags", "gitConventions", "dependencyLocking",
+                 "secretScan", "docStructure", "supplyChain", "sast", "apiLint")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.manifest = manifest(kit.read(kit.BUNDLE))
+        cls.files = unpacked_files(kit.kit())
+
+    def text(self, rel):
+        return kit.read(self.files[rel])
+
+    def test_the_catalog_of_standards_is_keys_of_the_template_with_its_description(self):
+        template = self.text("gauntlet/config/gauntlet.properties")
+        keys = re.findall(r"(?m)^(standards\.\w+)=(.*)$", template)
+        self.assertEqual(keys, [(f"standards.{name}", "") for name in self.STANDARDS])
+        for name in self.STANDARDS:
+            self.assertRegex(template, r"(?m)^#\s+standards\." + name + r"\s+\S")
+        for needle in ("on, off or later", "an empty value means \"not asked yet\"", "v<version>",
+                       "gauntlet/templates/git-conventions.md"):
+            self.assertIn(needle, template)
+        conventions = self.text("gauntlet/templates/git-conventions.md")
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", conventions), ["Коммиты", "Ветки", "Слияние", "Теги выпусков"])
+        self.assertIn("`v<версия>` на коммите выпуска", re.sub(r"\s+", " ", conventions))
+        self.assertIn("Тег `v<версия>` на коммите выпуска человек ставит", re.sub(r"\s+", " ",
+                                                                                 self.text("gauntlet/roles/coordinator.md")))
+
+    def test_the_rules_of_code_packages_and_documents_stand_in_the_roles(self):
+        executor = re.sub(r"\s+", " ", self.text("gauntlet/roles/executor.md").split("### Профиль `light`\n", 1)[1]
+                          .split("\n### ", 1)[0])
+        for needle in ("по `docs/navigation.md` модуля", "слой, затем обязанность, при переполнении ещё уровень по роли файлов",
+                       "не больше трёх уровней от базового пакета", "не больше 25 классов",
+                       "суффикс роли в имени класса — только в пакете своего слоя", "тест лежит в пакете своего класса",
+                       "класс публичный, только если им пользуется другой пакет", "в слое `domain`",
+                       "одна тема в одном файле, не больше 30 000 байт", "`docs/adr/NNNN-<решение>.md`",
+                       "`gauntlet/templates/navigation.md`", "по разделу «Тексты» `gauntlet/RULES.md`"):
+            self.assertIn(needle, executor)
+        coordinator = re.sub(r"\s+", " ", self.text("gauntlet/roles/coordinator.md"))
+        for needle in ("правила и карта документов, не больше 10 000 байт", "прежний бюджет, 24 000 байт",
+                       "до конца серии задач деления его документов", "дели серией задач"):
+            self.assertIn(needle, coordinator)
+        self.assertIn("правило «тест лежит в пакете своего класса» на них не действует".lower(),
+                      re.sub(r"\s+", " ", self.text("gauntlet/roles/tester.md")).lower())
+
+    def test_the_rules_of_texts_are_in_the_bundle_and_their_short_version_in_rules_md(self):
+        for name in ("prose-rules", "prose-documents"):
+            rel = f"gauntlet/{name}.md"
+            self.assertIn(rel, self.manifest)
+            self.assertLessEqual(len(self.text(rel).encode("utf-8")), 30000)
+        prose = self.text("gauntlet/prose-rules.md")
+        self.assertEqual(len(re.findall(r"(?m)^### П(\d+)\. ", prose)), 26)
+        self.assertIn("[prose-documents.md](prose-documents.md)", prose)
+        self.assertIn("[правила русских текстов](prose-rules.md)", self.text("gauntlet/prose-documents.md"))
+        self.assertIn("До неё их выполняет читатель", prose)
+        rules = self.text("gauntlet/RULES.md")
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", rules), ["1. Проект", "2. Жёсткие правила", "3. Тесты вместо Gherkin",
+                                                               "4. Тексты", "5. Вопросы человеку"])
+        texts = rules.split("## 4. Тексты\n", 1)[1].split("\n## ", 1)[0]
+        flat = re.sub(r"\s+", " ", texts)
+        for needle in ("`gauntlet/prose-rules.md`", "`gauntlet/prose-documents.md`", "П15 о следах процесса — только для "
+                       "документов проекта"):
+            self.assertIn(needle, flat)
+        short = prose.split("## Короткая версия\n", 1)[1].split("\n## ", 1)[0]
+        for text in (texts, short):
+            self.assertEqual(re.findall(r"\d+\s*(?:слов|знак|символ|байт|строк|предложен|пункт)", text), [])
+        # the short version of RULES.md is the one of the rules file, but for its line about where the thresholds are
+        body = re.sub(r"\s+", " ", short.rsplit("Пороги длины", 1)[0]).strip()
+        self.assertIn(body, flat)
+
+
 class TemplatesOfTheKit(unittest.TestCase):
     """5.4.0, contract sections 8, 9 and 13: the handover templates - who hands what to whom - each within 3 000
     characters, the card within 4 500; the card has its new sections and the nine questions of data design."""
@@ -1236,7 +1312,7 @@ class RolesOfTheKit(unittest.TestCase):
         rules = self.text("gauntlet/RULES.md")
         self.assertLessEqual(len(rules), 6000)
         self.assertEqual(re.findall(r"(?m)^## (.+)$", rules),
-                         ["1. Проект", "2. Жёсткие правила", "3. Тесты вместо Gherkin", "4. Вопросы человеку"])
+                         ["1. Проект", "2. Жёсткие правила", "3. Тесты вместо Gherkin", "4. Тексты", "5. Вопросы человеку"])
         self.assert_all_in(("Роль сессии называет первое сообщение: «Ты — <роль>: работай по `gauntlet/roles/<роль>.md`»",
                             "Сессия, которая получила первым сообщением карточку задачи без роли, — исполнитель: "
                             "`gauntlet/roles/executor.md`"), self.flat("gauntlet/RULES.md", "1. Проект"))

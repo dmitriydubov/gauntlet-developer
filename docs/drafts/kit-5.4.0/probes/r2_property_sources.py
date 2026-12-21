@@ -27,6 +27,7 @@ class Probe(e2e.GradleCase):
         info("-Pgauntlet.profile=light", "-Pgauntlet.profile=light")
         info("gradle.properties of the project: gauntlet.profile=light", props="gauntlet.profile=light\n")
         info("env ORG_GRADLE_PROJECT_gauntlet.profile=light", env={"ORG_GRADLE_PROJECT_gauntlet.profile": "light"})
+        info("-Dorg.gradle.project.gauntlet.profile=light", "-Dorg.gradle.project.gauntlet.profile=light")
         # control of the mechanism itself: a property name without a dot, read by an init script of the probe
         init = os.path.join(self.tmp, "show.init.gradle")
         kit.write(init, "gradle.rootProject { println 'probeprop=' + (findProperty('probeprop') ?: 'none') + "

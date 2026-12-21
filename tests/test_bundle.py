@@ -1495,6 +1495,29 @@ class InstructionOfTheCoordinator(unittest.TestCase):
             self.assertNotIn(old, method)
 
 
+class RootReadmeOf540(unittest.TestCase):
+    """5.4.0, contract section 24.3: the root README.md says what is true after 5.4.0 - the card and the review go by
+    the files of the roles, the coordinator is a role of daily, the check profile is named - and neither it nor
+    tests/README.md leads into gauntlet/prompts/, which 5.4.0 removed."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.readme = kit.read(os.path.join(kit.REPO, "README.md")).split("\n## Ревизии", 1)[0]
+        cls.tests_readme = kit.read(os.path.join(kit.REPO, "tests", "README.md"))
+
+    def test_no_document_leads_into_the_removed_prompts(self):
+        for name, text in (("README.md", self.readme), ("tests/README.md", self.tests_readme)):
+            self.assertEqual(re.findall(r"prompts/(?:task-card|review)\.md|gauntlet/prompts/", text), [], name)
+
+    def test_how_it_works_names_the_roles_and_the_check_profile(self):
+        how = re.sub(r"\s+", " ", self.readme.split("\n## Как это работает\n", 1)[1].split("\n### Контур рисков", 1)[0])
+        for needle in ("`gauntlet/roles/coordinator.md`", "`gauntlet/templates/task-card.md`",
+                       "`gauntlet/roles/reviewer.md`", "`gauntlet/roles/`", "первое сообщение сессии называет её роль",
+                       "`profile`", "`light`", "без ключа действует `strict`"):
+            self.assertIn(needle, how)
+        self.assertNotIn("координатора серии нет", how)
+
+
 class TheHumanNotTheOwner(unittest.TestCase):
     """5.4.0, contract section 3: the one who approves the card, answers the questions and presses merge is «человек» in
     every text of the kit - the files of the bundle, its preamble and the method. The word «владел…» stays only in the

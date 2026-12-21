@@ -30,9 +30,9 @@
 С ревизии 5.0 у Claude Code два режима (`daily` и `refactor`); с ревизии 5.2 те же режимы по `GAUNTLET_MODE` действуют
 и в адаптере Antigravity (`agy`).
 
-- **Исполняемая спецификация.** Старшая модель по ТЗ владельца готовит карточку задачи
-  (`gauntlet/prompts/task-card.md`): карта кода, класс риска, границы правок, критерии приёмки `AC-n` с видом теста,
-  источники по версии сборки. Человек утверждает карточку. На каждый критерий исполнитель пишет тест: модульный на
+- **Исполняемая спецификация.** Координатор по ТЗ человека готовит карточку задачи по `gauntlet/roles/coordinator.md`
+  и `gauntlet/templates/task-card.md`: карта кода, класс риска, границы правок, критерии `AC-n` с видом теста,
+  источники версии сборки. Человек утверждает карточку. На каждый критерий исполнитель пишет тест: модульный на
   правило и границу, интеграционный через настоящий HTTP и БД на чёрный ящик. Gherkin с мутацией значений
   спецификации и детектором пустых step-определений остаётся в режиме `refactor` и в проектах, где сценарии уже
   есть: там они — регрессия (в `daily` Antigravity правка существующего `.feature` разрешена, создание нового
@@ -50,9 +50,9 @@
   `refactor` (Claude Code и Antigravity) действует полная охрана в сессии: хуки `PreToolUse` и `Stop`, роли `specifier`,
   `hardener`, `reviewer` и карточки только для чтения (`checker` / `precheck-*`), сверка цитат и диффа отчётов
   (`report_check.py`).
-- **Независимое ревью.** Модель другого вендора проверяет PR по карточке (`gauntlet/prompts/review.md`): вывод с
-  доказательством по каждому критерию, сбои и гонки, деньги и время, контракт эндпоинтов, удалённые тесты; один раунд
-  (в `daily` Antigravity — не больше двух раундов, с подписью ответа).
+- **Независимое ревью.** Ревьюер другого вендора проверяет PR по карточке, `gauntlet/roles/reviewer.md` и чек-листу
+  `gauntlet/roles/reviewer-checklist.md`. Он доказывает вывод по каждому критерию и проверяет сбои и гонки, деньги и
+  время, контракт API, удалённые тесты. Кругов доработки не больше двух, ответ на ревью в Antigravity подписан.
 
 Режимы задаёт переменная `GAUNTLET_MODE` облачной среды или процесса CLI. `daily` (по умолчанию) — ежедневная работа по
 `gauntlet/RULES.md` (у Claude Code хуки выключены, готовность — зелёный `gauntletFast`, PR и зелёный CI; у Antigravity
@@ -60,9 +60,12 @@
 `mutationGate` перед PR и `gh pr checks --watch`). `refactor` — полный процесс 4.22 со всеми хуками и ролями
 (`gauntlet/REFACTOR.md` в Claude Code, `gauntlet/adapters/antigravity/refactor.md` в Antigravity).
 
-В `daily` координатора серии нет ни в Claude Code, ни в Antigravity: карточку задачи готовит старшая модель по промпту,
-на карточке её роль заканчивается; координатор (`coordinator.md`) остаётся только в `refactor` Antigravity. Одна
-задача — одна сессия, одна ветка, один PR.
+С ревизии 5.4.0 в `daily` четыре роли: координатор, исполнитель, ревьюер и тестировщик. У каждой свой файл в
+`gauntlet/roles/`, первое сообщение сессии называет её роль. Полный процесс `refactor` Antigravity по-прежнему ведёт
+`coordinator.md` адаптера. Одна задача — одна сессия, одна ветка, один PR.
+
+Профиль проверок задаёт ключ `profile` в `gauntlet/config/gauntlet.properties`. В `light` `gauntletFast` и CI в PR
+идут без переписи рисков, мутации — ночью; без ключа действует `strict`, проверки 5.3.1.
 
 ### Контур рисков
 
@@ -152,12 +155,15 @@
    гейтов зелёный на текущем коде, `gauntlet/RULES.md` заполнен, `CODEOWNERS` создан, PR открыт. Другой стек —
    протокол **`start`** инструкции: новая сессия, режим Accept edits, оба файла и слово `start`; агент адаптирует
    набор под стек и откроет PR установки.
-2. **Ежедневная работа (`daily` — Claude Code и Antigravity)** — после мержа, без `GAUNTLET_MODE`: ТЗ → старшая модель
-   по `gauntlet/prompts/task-card.md` → карточка, утверждённая вами → сессия исполнителя (в Claude Code: «Работай по
-   `gauntlet/RULES.md`, карточка ниже»; в Antigravity: запуск `agy` из корня копии с `--settings` после копирования
-   `project/` и `agy_hooks.py verify`, карточка первым сообщением) → локальные гейты (`gauntletFast`, в Antigravity ещё
-   `mutationGate`), PR по `gauntlet/templates/pr-body.md` и зелёный CI → независимое ревью другим вендором по
-   `gauntlet/prompts/review.md` → ваш мерж.
+2. **Ежедневная работа (`daily` — Claude Code и Antigravity)** — после мержа, без `GAUNTLET_MODE`:
+   - Координатор по ТЗ готовит карточку по `gauntlet/roles/coordinator.md` и `gauntlet/templates/task-card.md`, вы её
+     утверждаете.
+   - Исполнитель работает по карточке. В Claude Code первое сообщение — «Ты — исполнитель: работай по
+     `gauntlet/roles/executor.md`». В Antigravity `agy` запускается из корня копии с `--settings` после копирования
+     `project/` и `agy_hooks.py verify`, карточка идёт первым сообщением.
+   - Исполнитель прогоняет локальные гейты (`gauntletFast`, в Antigravity ещё `mutationGate`) и открывает PR по
+     `gauntlet/templates/pr-body.md`; CI зелёный.
+   - Ревьюер проверяет PR по `gauntlet/roles/reviewer.md` и чек-листу, затем мерж за вами.
 3. **Полный процесс (`refactor`)** — `GAUNTLET_MODE=refactor`: в Claude Code среда `<repo> refactor` и сообщение
    «выполни `gauntlet/REFACTOR.md`»; в Antigravity — `GAUNTLET_MODE=refactor agy --settings <файл>` (файл разрешений
    печатает `agy_hooks.py settings --repo <копия>`) по `gauntlet/adapters/antigravity/refactor.md` и протоколы `scan`,

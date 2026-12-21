@@ -127,7 +127,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (310522 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (119562 байт)
+- `gauntlet/hooks/stop_gate.py` (119654 байт)
 - `gauntlet/install.sh` (41944 байт)
 - `gauntlet/prose-documents.md` (13462 байт)
 - `gauntlet/prose-rules.md` (29854 байт)
@@ -26657,7 +26657,8 @@ def gate(opts, event, state, session):
         return 0  # nothing inside a guarded build changed
     excluded = SPEC_DEPENDENT_TASKS if pending else []
     key = session + "-" + safe(event.get("agent_id") or "main")
-    fingerprint = hashlib.sha256((opts.task + ("|pending" if pending else "") + "|".join(affected) + tree).encode()).hexdigest()
+    fingerprint = hashlib.sha256((opts.task + ("|pending" if pending else "") + "|".join(affected) + tree
+                                  + str([CP.known(m) for m in affected])).encode()).hexdigest()   # 5.4.0: profile
     is_agy = bool(event.get("agy") or event.get("vendor") == "agy")
     is_subagent = event.get("hook_event_name") == "SubagentStop"
     raw_sid = event.get("session_id")

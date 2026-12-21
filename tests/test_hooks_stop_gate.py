@@ -1473,6 +1473,25 @@ class CheckProfile(StampCase):
                 self.assertTrue(self.calls(p), "Gradle did not run")
                 self.assertTrue(all(c.endswith(f"-Pgauntlet.profile={profile}") for c in self.calls(p)), self.calls(p))
 
+    def test_after_a_green_stop_in_light_the_stop_of_the_build_in_strict_runs_gradle(self):
+        # 5.4.0, contract section 24.6 (probes/f6_stop_mark_profile.py): the profile of the run is part of the marks of
+        # the Stop hook. A project without the key, a green Stop given --profile light, then the Stop of the build in
+        # strict: its mark is no mark of the light run, Gradle runs again with -Pgauntlet.profile=strict
+        p = self.project()
+        p.gradlew(green_gradlew())
+        p.change()
+        event = {"session_id": "s", "hook_event_name": "Stop", "stop_hook_active": False}
+        args = ("--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60")
+        r = p.hook(event, *args, "--profile", "light")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        light = self.calls(p)
+        self.assertTrue(light and all(c.endswith("-Pgauntlet.profile=light") for c in light), light)
+        r = p.hook(event, *args)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        strict = self.calls(p)[len(light):]
+        self.assertTrue(strict, "the Stop in strict did not run Gradle")
+        self.assertTrue(all(c.endswith("-Pgauntlet.profile=strict") for c in strict), strict)
+
     def test_a_build_that_runs_light_while_its_profile_is_strict_is_red(self):
         p = self.project()                                              # no key: strict
         p.gradlew(files_gradlew("light"))

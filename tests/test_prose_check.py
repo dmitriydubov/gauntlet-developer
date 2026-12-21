@@ -415,6 +415,25 @@ class ProseCheckTest(unittest.TestCase):
                 for rel in (inside, outside):
                     os.remove(os.path.join(self.repo, rel))
 
+    def test_5_4_0_registry_dir_is_read_as_a_path(self):
+        # contract section 24.8 (probes/f8_registry_dir.py): the value of registry.dir is normalized - ./, // and /.
+        # name the same directory; a value that is . after it or goes out of the root excludes nothing
+        trace = "# Журнал задач\n\nЗадача 1: PR #12 смержен, ветка `feat/orders` удалена.\n"
+        rel = "docs/registry/journal.md"
+        kit.write(os.path.join(self.repo, rel), trace)
+        for value, excluded in (("docs/registry", True), ("./docs/registry", True), ("./docs/registry/", True),
+                                ("docs//registry", True), ("docs/registry/.", True), (".", False), ("./", False),
+                                ("../docs/registry", False), ("docs/../..", False)):
+            with self.subTest(registry=value):
+                kit.set_property(self.repo, "registry.dir", value)
+                r = self.run_prose(rel)
+                if excluded:
+                    self.assertEqual((r.returncode, r.stdout), (0, "PROSE CHECK OK (0 file(s))\n"), r.stderr)
+                else:
+                    self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                    self.assertIn(rel, r.stdout)
+        os.remove(os.path.join(self.repo, rel))
+
     def test_rules_of_daily_work_are_held_to_6000_characters(self):
         # 5.0: gauntlet/RULES.md is read in every session; its limit is fixed, not opt-in like readme.maxChars
         rules = os.path.join(self.repo, "gauntlet", "RULES.md")

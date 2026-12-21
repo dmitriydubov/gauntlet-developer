@@ -186,7 +186,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/kit_update.py` (39315 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
-- `gauntlet/tools/prose_check.py` (48980 байт)
+- `gauntlet/tools/prose_check.py` (49234 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
 - `gauntlet/tools/risk_map.py` (178053 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
@@ -49873,7 +49873,10 @@ def load_repo_config(repo_root):
         return None, None, None, err
     modules = module_dirs(common.get("module", ""))
     global registry_dir
-    registry_dir = common.get("registry.dir", "").strip().strip("/") or REGISTRY_DEFAULT
+    raw = common.get("registry.dir", "").strip()
+    registry_dir = os.path.normpath(raw).replace(os.sep, "/").strip("/") if raw else REGISTRY_DEFAULT
+    if registry_dir in ("", ".", "..") or registry_dir.startswith("../"):
+        registry_dir = ""            # 5.4.0 (24.8): the root or a path out of it excludes nothing
     overlays = {}
     for mod in modules:
         if mod != ".":
@@ -49901,7 +49904,7 @@ def is_excluded_doc(rel_path, modules=()):
         return True
     if any(low == p.rstrip("/").lower() or low.startswith(p.lower()) for p in EXCLUDED_PREFIXES):
         return True
-    if low == registry_dir.lower() or low.startswith(registry_dir.lower() + "/"):
+    if registry_dir and (low == registry_dir.lower() or low.startswith(registry_dir.lower() + "/")):
         return True
     for mod in modules:
         if mod and mod != ".":

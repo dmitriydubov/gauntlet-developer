@@ -3,6 +3,152 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.4.0 — 2026-12-21
+
+Правки по контракту `docs/drafts/kit-5.4.0/contract.md`, редакция 12; решения человека — в разделах 19 и 23, правки
+по ревью PR #42 — в разделе 24. Ревизия даёт четыре роли с отдельными файлами, два профиля проверок `light` и
+`strict`, правила текстов в бандле, координатора `start` и `scan`.
+
+### Человек и роли
+
+- «Человек» вместо «владелец» (раздел 3). Тексты набора, сообщения инструментов и инструкция называют человека
+  проекта «человеком», логин в командах — `@<логин>`, у эталона — «сопровождающий». Слово осталось в
+  «код-владельцах», цитате истории инструкции и стоп-фразах правила следов `prose_check.py`.
+- Файлы ролей (разделы 4, 10–12). Было: правила всех ролей в `RULES.md` и промпты `gauntlet/prompts/`. Стало:
+  `gauntlet/roles/` — координатор, исполнитель, ревьюер, тестировщик и чек-лист ревьюера; `gauntlet/prompts/` удалён.
+- `RULES.md` — правила человека для всех ролей. Разделы «Готово» и «Классы риска» перешли в `executor.md` и действуют
+  в `strict`.
+- Строка выбора в `.claude/agents/reviewer.md` направляет ревьюера в `daily` к файлу роли и чек-листу. Без неё файл
+  побайтно равен файлу 5.3.1.
+
+### Профиль проверок
+
+- Ключ `profile=light|strict` (раздел 5) стоит в `gauntlet/config/gauntlet.properties` и оверлее модуля, параметр
+  `-Pgauntlet.profile` сильнее файлов. Пустое значение значит «ключа нет», без ключа действует `strict`. Другое
+  значение — отказ сборки с ключом и файлом.
+- В `light` `gauntletFast` идёт без `riskCensus`, `riskCoverage`, `riskTest` и `riskAcceptanceTest`, а с ними — без
+  `riskListener`, которая нужна только им. Граф `strict` — граф 5.3.1. `gauntletInfo` печатает профиль и его источник.
+- На стороне Python профиль читает один модуль, `gauntlet/hooks/check_profile.py`, по правилам
+  `java.util.Properties`. Сборка и модуль дают один профиль на общей таблице из 19 случаев.
+- Stop-хук и `--run-logged` передают профиль Gradle, штамп зелёного прогона его хранит: прогон в `light` не
+  засчитывается сборке в `strict`. `--verify-ran` и `--classify-run` судят состав по профилю.
+- Workflow: PR в `light` запускает `gauntletFast`, остальные запуски — `gauntlet`. Профиль PR берётся из файлов
+  базовой ветки, неверное значение в базе или голове PR останавливает план.
+- Размер `stop_gate.py` (решение человека 2026-12-21). С профилем файл вырос бы до 129 607 байт при пределе 125 000.
+  Расчёт `--diff-digest` перенесён без изменений в `gauntlet/hooks/diff_digest.py`; `stop_gate.py` — 119 654 байта.
+- `stop_gate.py` загружает оба модуля при первом обращении. Без нужного модуля хук отказывает с кодом 2 и называет
+  модуль.
+
+### Шаблоны, тексты, стандарты
+
+- Карточка и описание PR (разделы 8 и 13) идут по двум профилям, с ревью карточки, проектированием данных и разбором
+  перед PR. Карточка 4.14 `subagents.md` — ревью карточки.
+- Новые шаблоны: план серии, реестр фактов модуля, навигация, отчёт по задаче, ревью проекта, отчёт тестировщика.
+- Каталог `registry.dir` (по умолчанию `docs/registry`) хранит состояние координатора вне рабочего контура (раздел 9).
+  `prose_check.py` его не проверяет.
+- Правила текстов (раздел 6): `gauntlet/prose-rules.md` и `gauntlet/prose-documents.md` в бандле, короткая версия —
+  раздел «Тексты» `RULES.md`.
+- Каталог стандартов — ключи `standards.*` без значений. Правила пакетов и документов стоят в `executor.md` и
+  `coordinator.md`, страница соглашений git — `gauntlet/templates/git-conventions.md`.
+
+### Antigravity, установка, инструкция
+
+- Адаптер Antigravity (раздел 14). Ревьюер в `light` — исключение из закрытых сабагентов `daily`: его вызов и его
+  сообщение с итогом разрешены, только когда все сборки проекта в `light`. Запись ревьюера отклоняется.
+- `strict`, нет ключа, неверное значение или одна сборка в `strict` — отказ, как в 5.3.1. `GEMINI.md` берёт порядок
+  работы из `executor.md`. Сценарий D6 `tests/agy_live.py` человек проверяет вживую.
+- Установка (раздел 15). Шаблон `gauntlet.properties` несёт `profile=light` и ключи разделов 6.1, 7.1 и 9 без
+  значений: новая установка идёт в `light`.
+- Обновление с 5.3.1. `kit_update.py` не переносит строку профиля из шаблона: проект остаётся в `strict`. `--stage`
+  называет это, пустые новые ключи, разделы `RULES.md`, которых в шаблоне нет, и оставленные файлы
+  `gauntlet/prompts/`.
+- Инструкция, разделы 8.1–8.3 (раздел 7.7). `start` начинается с вопросов о рабочем контуре и Jira и каталога
+  стандартов; новый проект делится на серию, каркас сборки идёт до установки.
+- `scan` принимает проект без набора и предлагает доработки или ревью проекта. `coordinate` остаётся протоколом
+  `refactor`.
+- Бюджет инструкции модуля (раздел 6.3). Было: `<module>/CLAUDE.md` до 24 000 байт. Стало: правила и карта документов
+  до 10 000 байт, у действующего модуля 24 000 байт — до конца серии деления его документов.
+
+### Тесты
+
+- Фикстура `tests/fixtures/kit-5.3.1` — для обновления с 5.3.1. Журнал `tests/fixtures/journal/gradle-8.14.3-light.jsonl`
+  снят с настоящего Gradle 8.14.3 со службой набора.
+- Помощники тестов, проекты которых стоят за 5.3.1 или `strict`, убирают строку профиля шаблона.
+
+### Правки по ревью PR #42
+
+- Карточка 4.14 `subagents.md` цитирует карточку строкой «файл:» по форме раздела 3; прежняя форма без обратных
+  кавычек получала от `report_check.py` код 1.
+- `agent.md` ревьюера Antigravity называет до шага 3, что в `daily` действуют только шаг 1 и ограничения шага 2.
+- Корневой `README.md` ведёт в файлы ролей вместо удалённых `gauntlet/prompts/`, называет роли 5.4.0 и профиль.
+- Сборка берёт `-Pgauntlet.profile` только из командной строки: `gradle.properties` и системное свойство
+  `org.gradle.project.gauntlet.profile` профиль не задают.
+- План workflow пишет пять полей, отметки Stop-хука учитывают профиль, `check_profile.py` заменяет байт вне UTF-8 и
+  читает `--module` как путь, `prose_check.py` приводит `registry.dir` к одному виду.
+- `roles/reviewer.md`: строка «Осмотрено» формы ревьюера и правило проб после PR. Шаблоны — по правилам текстов,
+  реестр фактов — до 30 000 байт, `gherkinMutation` в `light` — ночью.
+- CI набора — два параллельных задания: тесты без сценариев Gradle и `tests/run.py --gradle-only`.
+- Завершающий коммит по второму раунду ревью. Корневой `README.md` называет профиль во фразах, неверных для `light`.
+  `tests/run.py` даёт код 1 на пустом отборе и на модуле с ошибкой импорта в любом режиме.
+- Тесты, которые берут JAR из кэша Gradle, идут после сценариев в задании `gradle-scenarios` и без JAR падают.
+  `tests/README.md` описывает оба задания CI.
+- Тест источника профиля проверяет `-Dorg.gradle.project.gauntlet.profile` вместо переменной среды: свойство с точкой
+  в имени Gradle из переменной среды не берёт.
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (5.3.1), байт | Стало (5.4.0), байт |
+|---|---:|---:|
+| `.claude/agents/reviewer.md` | 19203 | 19447 |
+| `.github/workflows/gauntlet.yml` | 57872 | 61412 |
+| `gauntlet/INSTALL.md` | 45587 | 45853 |
+| `gauntlet/PROCESS.md` | 21597 | 21577 |
+| `gauntlet/README.md` | 236527 | 238198 |
+| `gauntlet/REFACTOR.md` | 7489 | 7475 |
+| `gauntlet/REFERENCE.md` | 101903 | 102264 |
+| `gauntlet/RULES.md` | 9102 | 9341 |
+| `gauntlet/SOURCES.md` | 16980 | 16978 |
+| `gauntlet/adapters/antigravity/README.md` | 66688 | 67184 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 66635 | 70361 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 28109 | 28066 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` | 4123 | 4115 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 7873 | 8779 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 4429 | 4427 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 7975 | 7989 |
+| `gauntlet/adapters/antigravity/refactor.md` | 23962 | 23957 |
+| `gauntlet/config/gauntlet.properties` | 14069 | 17170 |
+| `gauntlet/gauntlet.gradle` | 27121 | 29123 |
+| `gauntlet/gradle/checks.gradle` | 17145 | 17219 |
+| `gauntlet/hooks/check_profile.py` | — | 7433 |
+| `gauntlet/hooks/diff_digest.py` | — | 9285 |
+| `gauntlet/hooks/guard.py` | 310256 | 310442 |
+| `gauntlet/hooks/selftest.py` | 307629 | 310522 |
+| `gauntlet/hooks/stop_gate.py` | 124972 | 119654 |
+| `gauntlet/install.sh` | 41757 | 41944 |
+| `gauntlet/prose-documents.md` | — | 13462 |
+| `gauntlet/prose-rules.md` | — | 29854 |
+| `gauntlet/risks.md` | 23777 | 23767 |
+| `gauntlet/roles/coordinator.md` | — | 14068 |
+| `gauntlet/roles/executor.md` | — | 10927 |
+| `gauntlet/roles/reviewer-checklist.md` | — | 7851 |
+| `gauntlet/roles/reviewer.md` | — | 11942 |
+| `gauntlet/roles/tester.md` | — | 5436 |
+| `gauntlet/subagents.md` | 98517 | 100658 |
+| `gauntlet/templates/git-conventions.md` | — | 1558 |
+| `gauntlet/templates/navigation.md` | — | 863 |
+| `gauntlet/templates/pr-body.md` | 2313 | 3547 |
+| `gauntlet/templates/project-review.md` | — | 1219 |
+| `gauntlet/templates/registry.md` | — | 2045 |
+| `gauntlet/templates/series-plan.md` | — | 1540 |
+| `gauntlet/templates/task-card.md` | 4008 | 6625 |
+| `gauntlet/templates/task-report.md` | — | 933 |
+| `gauntlet/templates/tester-report.md` | — | 1517 |
+| `gauntlet/tools/kit_update.py` | 35969 | 39315 |
+| `gauntlet/tools/prose_check.py` | 48310 | 49234 |
+| `gauntlet/tools/turbo.py` | 72898 | 72896 |
+
+Удалены: `gauntlet/prompts/review.md`, `gauntlet/prompts/task-card.md`.
+
 ## Ревизия 5.3.1 — 2026-12-17
 
 Правки по контракту `docs/drafts/kit-5.3.1/contract.md` (редакция 4; решения владельца — раздел 13, ответы на первое

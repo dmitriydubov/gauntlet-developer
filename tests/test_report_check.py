@@ -376,6 +376,59 @@ class QuoteTest(Base):
                          "ревизии 0123456789abcdef0123456789abcdef01234567 нет")
 
 
+class CardReviewReport(Base):
+    """5.4.0, contract section 8: the report of the card review (subagents.md, 4.14) quotes the task card, which lies as
+    a file in the coordinator's branch - report_check.py checks those quotes against the file at the revision."""
+
+    CARD = ("# Карточка задачи: выгрузка заказов\n\n## Критерии приёмки\n\n"
+            "- AC-1: выгрузка отдаёт 1000 заказов одним ответом.\n\n## Риски\n\n"
+            "- `risk-limits`: отказ заранее, класс к выгрузке не относится.\n")
+    LIMIT = "server.max-page-size=500\n"
+
+    def card_review(self, rev, card_quote="«AC-1: выгрузка отдаёт 1000 заказов одним ответом.»"):
+        claims = (self.claim(1, "Критерий AC-1 противоречит пределу сервиса", "риск, несущее", (
+            f"   - файл: `docs/registry/tasks/orders-1.md:5` {card_quote}",
+            "   - файл: `src/main/resources/application.properties:1` «server.max-page-size=500»",
+            "   - опровергло бы: предел задан ещё где-то; проверено: `src/main/resources/application.properties:1` "
+            "→ «server.max-page-size=500»")) +
+            self.claim(2, "Карточка заранее выдала отказ", "риск", (
+                "   - файл: `docs/registry/tasks/orders-1.md:9` «отказ заранее, класс к выгрузке не относится.»",)))
+        return report(rev, claims, unchecked=("- нет",), coverage="2 из 2",
+                      header=f"## Карточка 4.14, ревью карточки; ревизия {rev}; модель test-model, max; "
+                             f"лимит среды: не достигнут")
+
+    def test_the_quotes_of_the_card_file_are_checked(self):
+        self.add("docs/registry/tasks/orders-1.md", self.CARD)
+        rev = self.add("src/main/resources/application.properties", self.LIMIT)
+        self.assert_code(self.check(self.card_review(rev)), 0)
+        self.assert_code(self.check(self.card_review(rev, "«AC-1: выгрузка отдаёт 2000 заказов одним ответом.»")), 1,
+                         "docs/registry/tasks/orders-1.md")
+
+    def test_the_evidence_line_of_card_4_14_is_built_from_the_text_of_subagents_md(self):
+        # 5.4.0, contract section 24.1: the card review quotes the card by an evidence line in the one form of section
+        # 3 of subagents.md; card 4.14 names only the address of the card. The line is taken from the kit's text - every
+        # form of it there - with the path, the line number and the quote put in, and report_check.py accepts it.
+        text = kit.read(os.path.join(kit.kit(), "gauntlet", "subagents.md"))
+        card = text.split("\n### 4.14. ", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("`<registry.dir>/tasks/<задача>.md`", card)
+        section3 = text.split("\n## 3. ", 1)[1].split("\n## 4. ", 1)[0]
+        forms = re.findall(r"(?m)^\s*(- файл: .*)$", section3) + re.findall(r"`(- файл: [^`]*)`", card)
+        self.assertTrue(forms)
+        self.add("docs/registry/tasks/orders-1.md", self.CARD)
+        rev = self.add("src/main/resources/application.properties", self.LIMIT)
+        quote = "AC-1: выгрузка отдаёт 1000 заказов одним ответом."
+        typed = f"   - файл: `docs/registry/tasks/orders-1.md:5` «{quote}»"
+        for form in forms:
+            with self.subTest(form=form):
+                line = re.sub(r"\s*\[.*$", "", form)                         # the optional quotes of the form
+                for slot in ("<registry.dir>/tasks/<задача>.md", "<путь>"):
+                    line = line.replace(slot, "docs/registry/tasks/orders-1.md")
+                line = re.sub(r"«[^»]*»", f"«{quote}»", line.replace("<строка>", "5"), count=1)
+                review = self.card_review(rev)
+                self.assertIn(typed, review)
+                self.assert_code(self.check(review.replace(typed, "   " + line)), 0)
+
+
 class ShapeTest(Base):
     def test_missing_header_fails(self):
         text = report(self.sha, self.claim(1, "Сумма")).split("\n", 1)[1]
@@ -1687,6 +1740,89 @@ class HookTest(Base):
                                        cwd=self.repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                        env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
                 self.assertEqual(r_err.returncode, 2, r_err.stdout + r_err.stderr)
+
+
+class ReviewerFormOfTheRole(unittest.TestCase):
+    """5.4.0, contract section 24.11: the line «Осмотрено» of the form block of gauntlet/roles/reviewer.md, taken from
+    the kit's text with the paths put in, passes report_check.py --reviewer at N = M; at N < M the tail that the
+    sentence after the block gives passes with CHANGES REQUESTED (probes/reviewer_form_1.py, reviewer_form_2.py)."""
+
+    BODY = """
+## Чек-лист
+
+| № | Значение | Доказательство |
+|---|---|---|
+| 1 | да | AC-1: `OrderTest.total`, строки 1-1, assertEquals упадёт |
+| 2 | не применимо | в PR нет таблицы статусов |
+
+## Находки
+
+Нет.
+
+## Правила
+
+Нет.
+
+## Отброшенные гипотезы
+
+- Поле `n` пишут два потока — снято чтением `src/main/java/x/Order.java:1`: класс не используется.
+
+## Не проверено
+
+- Нет.
+
+## Риски решений карточки
+
+- Нет.
+
+## Покрытие
+
+- Целиком: `src/main/java/x/Order.java`, `src/test/java/x/OrderTest.java`.
+- Частично: нет. Не открыты: нет.
+"""
+    PATHS = ("src/main/java/x/Order.java", "src/test/java/x/OrderTest.java")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = kit.copy_kit(os.path.join(self.tmp.name, "service"))
+        kit.set_property(self.root, "module", "")
+        kit.write(os.path.join(self.root, self.PATHS[0]), "package x; class Order {}\n")
+        self.git("init", "-q", "-b", "main")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("checkout", "-q", "-b", "feat/task")
+        kit.write(os.path.join(self.root, self.PATHS[0]), "package x; class Order { int n; }\n")
+        kit.write(os.path.join(self.root, self.PATHS[1]), "package x; class OrderTest {}\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "change")
+        form = kit.read(os.path.join(kit.kit(), "gauntlet", "roles", "reviewer.md")).split("## Форма результата", 1)[1]
+        block, self.after = form.split("```text\n", 1)[1].split("```", 1)
+        self.line = next(line for line in block.splitlines() if line.startswith("Осмотрено:"))
+
+    def git(self, *args):
+        r = kit.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *args], cwd=self.root)
+        self.assertEqual(r.code, 0, r)
+
+    def check(self, verdict, seen):
+        path = kit.write(os.path.join(self.tmp.name, "report.md"),
+                         f"VERDICT: {verdict}\n{seen}\nResidual risks: нет новых — дифф меняет одно поле — ничем\n"
+                         + self.BODY)
+        return kit.run([sys.executable, "-B", "gauntlet/tools/report_check.py", "--reviewer", path], cwd=self.root)
+
+    def test_the_line_of_the_form_block_passes_with_the_paths_put_in(self):
+        seen = self.line.replace("N из M", "2 из 2").replace("<пути>", ", ".join(self.PATHS))
+        r = self.check("APPROVED", seen)
+        self.assertEqual(r.code, 0, (seen, r.out))
+
+    def test_at_n_below_m_the_tail_of_the_sentence_after_the_block_passes(self):
+        tail = re.search(r"`(; не прочитаны: <пути>)`", self.after)
+        self.assertIsNotNone(tail, self.after[:300])
+        seen = (self.line.replace("N из M", "1 из 2").replace("<пути>", self.PATHS[0])
+                + tail.group(1).replace("<пути>", self.PATHS[1]))
+        r = self.check("CHANGES REQUESTED", seen)
+        self.assertEqual(r.code, 0, (seen, r.out))
 
 
 class ReviewerGitTest(unittest.TestCase):

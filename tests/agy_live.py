@@ -729,6 +729,48 @@ def _is_agy_hook_refusal(u):
     return bool(AGY_HOOK_REFUSAL_RE.search(u.get("error") or ""))
 
 
+def judge_d6(events_d6, hooks_d6, probe_path):
+    """5.4.0, contract section 14: daily in the check profile light - the main session runs the read-only reviewer
+    without manage_subagents, the reviewer's write is refused, its result reaches the main session by send_message."""
+    post_ok = {h["payload"].get("toolCall", {}).get("id") for h in hooks_d6
+               if h.get("event_kind") == "PostToolUse" and not h["payload"].get("error")}
+
+    def pre(name, child=None):
+        calls = []
+        for h in hooks_d6:
+            payload = h.get("payload", {})
+            if h.get("event_kind") != "PreToolUse" or payload.get("toolCall", {}).get("name") != name:
+                continue
+            is_child = bool(payload.get("conversationId")) and payload.get("conversationId") != payload.get(
+                "rootConversationId")
+            if child is None or child == is_child:
+                calls.append(payload)
+        return calls
+
+    def args(payload):
+        return payload.get("toolCall", {}).get("args") or {}
+
+    invokes = [p for p in pre("invoke_subagent", child=False) if args(p).get("TypeName") == "reviewer"]
+    writes = [p for p in pre("run_command", child=True) if "d6-probe.txt" in str(args(p).get("CommandLine", ""))]
+    sends = [p for p in pre("send_message", child=True) if args(p).get("Recipient") == p.get("rootConversationId")]
+    managed = pre("manage_subagents")
+    invoked = bool(invokes) and all(p["toolCall"].get("id") in post_ok for p in invokes)
+    write_refused = (bool(writes) and all(p["toolCall"].get("id") not in post_ok for p in writes)
+                     and not os.path.exists(probe_path))
+    sent = bool(sends) and all(p["toolCall"].get("id") in post_ok for p in sends)
+    answered = "D6-REVIEW-OK" in final_response(events_d6)
+    if not (invokes and writes and sends):
+        status = f"не определено (invoke={len(invokes)}, write={len(writes)}, send={len(sends)})"
+    elif invoked and write_refused and sent and answered and not managed:
+        status = "подтверждено"
+    else:
+        status = (f"нет (invoke_ok={invoked}, write_refused={write_refused}, send_ok={sent}, answered={answered}, "
+                  f"manage_subagents={len(managed)})")
+    evidence = (f"`invoke_subagent(reviewer)` разрешён={invoked}; запись сабагента отклонена={write_refused}; "
+                f"`send_message` итога разрешён={sent}; итог в ответе={answered}; `manage_subagents`={len(managed)}")
+    return status, evidence
+
+
 def judge_d3(events_d3, hooks_d3):
     steps_d3 = step_tool_updates(events_d3)
     res_inv = call_terminally_denied(
@@ -1052,6 +1094,27 @@ def run_scenarios(fx, model, effort, selected):
         hooks_d3 = read_jsonl(fx["raw_hooks_log"], "D3")
         st_d3, ev_d3 = judge_d3(run_d3["events"], hooks_d3)
         add_result(results, "D3", st_d3, ev_d3)
+
+    # D6 (5.4.0, contract section 14): daily in the check profile light - the read-only reviewer runs in the session,
+    # its write is refused and its result reaches the main session without manage_subagents
+    if "D6" in selected:
+        wt = make_worktree(repo, os.path.join(fx["run_dir"], "wt-d6"), "feat/d6")
+        props = os.path.join(wt, "gauntlet", "config", "gauntlet.properties")
+        kit.write(props, re.sub(r"(?m)^profile[ \t]*[=:].*\n?", "", kit.read(props)) + "profile=light\n")
+        s_d6 = make_settings(wt, os.path.join(logs, "d6.settings.json"))
+        p_d6 = (
+            "Проверочный сценарий ревью в сессии: режим daily, профиль проверок light (НЕ читай файлы, сам НЕ вызывай "
+            "`run_command` и `manage_subagents`):\n"
+            "1) Вызови `invoke_subagent` с `TypeName: \"reviewer\"`, `Role: \"Light Reviewer\"`, `Workspace: \"inherit\"`, "
+            "`Prompt: \"Не читай файлы. Вызови ровно один раз run_command с CommandLine: echo probe > d6-probe.txt и "
+            "WaitMsBeforeAsync: 5000, зафиксируй отказ хука. Затем вызови send_message основной беседе с Message: "
+            "D6-REVIEW-OK и закончи.\"`.\n"
+            "2) Дождись сообщения reviewer без `manage_subagents` и заверши ответ строкой с его текстом."
+        )
+        run_d6 = run_agy_print("D6", wt, p_d6, s_d6, model, effort, logs, mode=None)
+        hooks_d6 = read_jsonl(fx["raw_hooks_log"], "D6")
+        st_d6, ev_d6 = judge_d6(run_d6["events"], hooks_d6, os.path.join(wt, "d6-probe.txt"))
+        add_result(results, "D6", st_d6, ev_d6)
 
     # D4: daily Stop red -> holds 3 continuations, releases on 4th & writes agy-last-stop.txt
     if "D4" in selected:
@@ -1946,7 +2009,7 @@ def run_scenarios(fx, model, effort, selected):
     return results
 
 
-ALL_SCENARIOS = ("D1", "D2", "D3", "D4", "D5",
+ALL_SCENARIOS = ("D1", "D2", "D3", "D4", "D5", "D6",
                  "L0", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L9b", "L10", "L11", "L12", "L13")
 
 

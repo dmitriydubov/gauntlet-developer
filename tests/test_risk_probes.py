@@ -12,7 +12,8 @@ import unittest
 import zipfile
 
 import kit
-from test_gradle_e2e import CUCUMBER, GradleCase, SPRING_APPLICATION, census_lines
+from test_gradle_e2e import (CUCUMBER, GradleCase, SPRING_APPLICATION, census_lines, needs_gradle_cache,
+                             no_jar_in_the_gradle_cache)
 from test_risk_map import Case
 
 APP = """
@@ -332,8 +333,9 @@ class TheProbePartOfTheMap(Case):
 
 def spring_jars():
     """The compile classpath of the probe engine from the Gradle cache (Spring Framework 7, the servlet API of Tomcat
-    11, JSpecify, Micrometer), or None."""
-    cache = os.path.expanduser("~/.gradle/caches/modules-2/files-2.1")
+    11, JSpecify, Micrometer), or the first artifact the cache lacks, as group:artifact:version."""
+    cache = os.path.join(os.environ.get("GRADLE_USER_HOME") or os.path.expanduser("~/.gradle"), "caches", "modules-2",
+                         "files-2.1")
     found = []
     for group, artifact, version in [("org.springframework", a, "7.*") for a in (
             "spring-test", "spring-webmvc", "spring-web", "spring-context", "spring-beans", "spring-core", "spring-aop",
@@ -344,17 +346,18 @@ def spring_jars():
         jars = sorted(j for j in glob.glob(os.path.join(cache, group, artifact, version, "*", f"{artifact}-*.jar"))
                       if not re.search(r"-(sources|javadoc)\.jar$", j))
         if not jars:
-            return None
+            return f"{group}:{artifact}:{version}"
         found.append(jars[-1])
     return found
 
 
 class TheEngine(unittest.TestCase):
 
+    @needs_gradle_cache
     def test_the_engine_compiles_for_the_oldest_supported_gate_jvm_without_a_warning(self):
         jars = spring_jars()
-        if jars is None:
-            self.skipTest("no Spring Framework 7 jars in the Gradle cache")
+        if isinstance(jars, str):
+            no_jar_in_the_gradle_cache(self, f"jar of {jars} (Spring Framework 7)")
         sources = sorted(glob.glob(os.path.join(kit.kit(), "gauntlet", "risk", "probe", "*.java")))
         self.assertEqual([os.path.basename(s) for s in sources],
                          ["Endpoints.java", "Fixtures.java", "HandlerProbe.java", "Json.java", "Prober.java", "Report.java",
@@ -864,6 +867,7 @@ class ProbesOfAService(GradleCase):
         """The service at the base: the application, the old plans endpoint with the defect of the credits; then a
         feature branch, with the credits endpoint when credits is a check."""
         shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(self.lab, "gauntlet"))
+        kit.drop_profile(self.lab)      # 5.4.0: the template is light; this service has no key, the graph of 5.3.1
         for key, value in (("module", ""), ("cucumber.version", CUCUMBER)):
             kit.set_property(self.lab, key, value)
         self.file("settings.gradle", "rootProject.name = 'lab'\n")

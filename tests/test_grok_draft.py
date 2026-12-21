@@ -27,6 +27,8 @@ class GrokDraftTests(unittest.TestCase):
         for rel in (
             ("gauntlet", "hooks", "guard.py"),
             ("gauntlet", "hooks", "stop_gate.py"),
+            ("gauntlet", "hooks", "check_profile.py"),       # 5.4.0: the modules of stop_gate.py (contract,
+            ("gauntlet", "hooks", "diff_digest.py"),         # edition 9)
             ("gauntlet", "tools", "report_check.py"),
             ("gauntlet", "PROCESS.md"),
             ("gauntlet", "SOURCES.md"),

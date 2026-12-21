@@ -18,6 +18,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 5.4.0 (contract section 24.14): two parallel jobs, 60 minutes each - the whole suite in one job ran 37-54 minutes on
+  # main and ran out of time on a pull request. Together they run every test of `tests/run.py --gradle`.
   tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -85,9 +87,78 @@ jobs:
               }
           }
           GRADLE
-      - name: Regression suite of the distribution
-        run: python3 tests/run.py --gradle
+      - name: Regression suite of the distribution without the real-Gradle scenarios
+        run: python3 tests/run.py
 
+  gradle-scenarios:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      LC_ALL: C.UTF-8         # the scenarios compile classes and files with non-ASCII names
+    steps:
+      # full history: the upgrade scenario installs over the released 4.7.2 bundle read from its commit
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      # JDK 25 for the gate JVM scenarios, JDK 17 for Gradle 8.2.1 of No 28 (contract 5.3.1, answer 14.6); JDK 21,
+      # listed last, is the default the suite compiles and runs with
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            25
+            21
+      # the scenarios call `gradle` from PATH (8.14+), as a user without a wrapper would
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.14.3'
+      - name: Configure Maven Central GCS mirror
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/gauntlet-maven-central-mirror.init.gradle" <<'GRADLE'
+          def gcsMirror = URI.create('https://maven-central.storage-download.googleapis.com/maven2/')
+          def isCentral = { ArtifactRepository repo ->
+              if (!(repo instanceof MavenArtifactRepository)) return false
+              def raw = repo.url.toString().replaceAll('/+$', '')
+              return raw in [
+                  'https://repo.maven.apache.org/maven2',
+                  'https://repo1.maven.org/maven2',
+              ]
+          }
+          gradle.beforeSettings { Settings settings ->
+              settings.pluginManagement.repositories.all { ArtifactRepository repo ->
+                  if (isCentral(repo)) { repo.url = gcsMirror }
+              }
+              settings.dependencyResolutionManagement.repositories.all { ArtifactRepository repo ->
+                  if (isCentral(repo)) { repo.url = gcsMirror }
+              }
+          }
+          gradle.settingsEvaluated { Settings settings ->
+              def pm = settings.pluginManagement.repositories
+              if (pm.isEmpty()) {
+                  pm.maven { url = gcsMirror }
+                  pm.gradlePluginPortal()
+              } else if (!pm.any { ArtifactRepository r -> r instanceof MavenArtifactRepository && r.url == gcsMirror }) {
+                  def m = pm.maven { url = gcsMirror }
+                  pm.remove(m)
+                  pm.addFirst(m)
+              }
+          }
+          gradle.allprojects { Project p ->
+              p.buildscript.repositories.all { ArtifactRepository repo ->
+                  if (isCentral(repo)) { repo.url = gcsMirror }
+              }
+              p.repositories.all { ArtifactRepository repo ->
+                  if (isCentral(repo)) { repo.url = gcsMirror }
+              }
+          }
+          GRADLE
+      - name: The real-Gradle scenarios of the regression suite
+        run: python3 tests/run.py --gradle-only
   # 5.3.0 (contract section 8): IntegrityCheck reads build scripts by their text, and a change to it can free or flag a
   # form far from the one it aimed at. tests/diff/compare.py runs every form of the comparison scripts through the
   # IntegrityCheck of the base and of the head: a verdict the pull request changes without declaring it in

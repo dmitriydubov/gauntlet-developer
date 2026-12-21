@@ -65,10 +65,10 @@ class RiskCatalogue(unittest.TestCase):
         flat = re.sub(r"\s+", " ", self.text.split("\n## Как закрыть класс\n", 1)[1].split("\n## ", 1)[0])
         for needle in ("изменённая строка — новый триггер",
                        "при `scope=all` — весь код и красные только вне базового списка "
-                       "`gauntlet/config/risk-baseline.txt` (файл владельца)",
+                       "`gauntlet/config/risk-baseline.txt` (файл человека)",
                        "Строка списка — класс, путь и текст строки триггера без номера",
                        "у пробы — класс, метод и путь или `risk-infra-errors handler <контроллер>`",
-                       "Список пишет владелец: `python3 gauntlet/tools/risk_map.py --baseline` после "
+                       "Список пишет человек: `python3 gauntlet/tools/risk_map.py --baseline` после "
                        "`riskCensus riskProbes` при `scope=all`", "закрытые и исчезнувшие записи гейты называют"):
             self.assertIn(needle, flat)
 

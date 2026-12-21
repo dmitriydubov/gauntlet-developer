@@ -395,6 +395,45 @@ class ProseCheckTest(unittest.TestCase):
         r_invalid = self.run_prose("core/README.md")
         self.assertEqual(r_invalid.returncode, 2, r_invalid.stderr)
 
+    def test_5_4_0_the_directory_of_the_coordinator_s_state_is_out_of_the_contour(self):
+        # contract section 9: registry.dir (docs/registry by default) holds the plan, the journal of tasks, the
+        # registry of facts and the cards - they name tasks and PRs on purpose; the trace rule does not apply there
+        trace = "# Журнал задач\n\nЗадача 1: PR #12 смержен, ветка `feat/orders` удалена.\n"
+        for registry, inside, outside in (("", "docs/registry/journal.md", "docs/journal.md"),
+                                          ("state/coordinator", "state/coordinator/journal.md", "docs/registry/journal.md")):
+            with self.subTest(registry=registry or "default"):
+                if registry:
+                    kit.set_property(self.repo, "registry.dir", registry)
+                for rel in (inside, outside):
+                    kit.write(os.path.join(self.repo, rel), trace)
+                r = self.run_prose(inside)
+                self.assertEqual((r.returncode, r.stdout), (0, "PROSE CHECK OK (0 file(s))\n"), r.stderr)
+                r = self.run_prose("--base", "HEAD")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(outside, r.stdout)
+                self.assertNotIn(inside, r.stdout)
+                for rel in (inside, outside):
+                    os.remove(os.path.join(self.repo, rel))
+
+    def test_5_4_0_registry_dir_is_read_as_a_path(self):
+        # contract section 24.8 (probes/f8_registry_dir.py): the value of registry.dir is normalized - ./, // and /.
+        # name the same directory; a value that is . after it or goes out of the root excludes nothing
+        trace = "# Журнал задач\n\nЗадача 1: PR #12 смержен, ветка `feat/orders` удалена.\n"
+        rel = "docs/registry/journal.md"
+        kit.write(os.path.join(self.repo, rel), trace)
+        for value, excluded in (("docs/registry", True), ("./docs/registry", True), ("./docs/registry/", True),
+                                ("docs//registry", True), ("docs/registry/.", True), (".", False), ("./", False),
+                                ("../docs/registry", False), ("docs/../..", False)):
+            with self.subTest(registry=value):
+                kit.set_property(self.repo, "registry.dir", value)
+                r = self.run_prose(rel)
+                if excluded:
+                    self.assertEqual((r.returncode, r.stdout), (0, "PROSE CHECK OK (0 file(s))\n"), r.stderr)
+                else:
+                    self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                    self.assertIn(rel, r.stdout)
+        os.remove(os.path.join(self.repo, rel))
+
     def test_rules_of_daily_work_are_held_to_6000_characters(self):
         # 5.0: gauntlet/RULES.md is read in every session; its limit is fixed, not opt-in like readme.maxChars
         rules = os.path.join(self.repo, "gauntlet", "RULES.md")

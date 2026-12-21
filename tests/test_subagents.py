@@ -6,6 +6,7 @@ checks; the roles of a task session carry the thoroughness fields of card 4.5; t
 gauntlet.properties takes the route values of section 5, and the method (section 1.1, item 27) names the same values.
 Each of these lives in a file of its own; the tests below check that they agree.
 """
+import hashlib
 import os
 import re
 import tempfile
@@ -142,6 +143,38 @@ class CheckerRole(unittest.TestCase):
             self.assertIn("added  .claude/agents/checker.md", r.out)
             self.assertEqual(kit.read(p.path(".claude/agents/checker.md")),
                              kit_text(os.path.join(AGENTS, "checker.md")))
+
+
+class ReviewerOfTheDay(unittest.TestCase):
+    """5.4.0, contract section 4: the subagent reviewer gets one line of choice - the first line of its body after the
+    front matter. In daily it reads gauntlet/roles/reviewer.md and the checklist and works by them; in refactor the
+    text of 5.3.1 holds. Without that line the file is the one of 5.3.1, byte for byte."""
+
+    SHA256_5_3_1 = "60d405021c022e78c53bc2687eae84f988e49ba5fcc4c7d5dd4d57304239fa97"
+
+    def test_5_4_0_the_card_review_card(self):
+        # contract section 8: a read-only card for the review of a task card before the human approves it
+        text = kit_text(os.path.join("gauntlet", "subagents.md"))
+        card = re.sub(r"\s+", " ", text.split("### 4.14. Ревью карточки\n", 1)[1].split("\n## ", 1)[0])
+        for needle in ("`<registry.dir>/tasks/<задача>.md`", "`файл:строка`",
+                       "критерий против существующего поведения, теста, сценария или предела сервиса",
+                       "нельзя проверить наблюдаемым исходом", "противоречие между решениями и критериями",
+                       "закрытый исполнителю или правилом модуля",
+                       "принятый риск без посылки и заранее выданный отказ", "«Проектирование данных»",
+                       "объём больше одной задачи", "Запрещено: править карточку и решать за человека",
+                       "`report_check.py` сверяет её с файлом на ревизии", "правкой или причиной",
+                       "модель другого вендора"):
+            self.assertIn(needle, card)
+
+    def test_the_line_of_choice_and_the_file_of_5_3_1_around_it(self):
+        text = kit_text(os.path.join(AGENTS, "reviewer.md"))
+        head, sep, body = text.partition("\n---\n")
+        self.assertTrue(head.startswith("---\nname: reviewer\n"), head)
+        line, rest = body.split("\n", 1)
+        for needle in ("`printenv GAUNTLET_MODE`", "Unset or `daily`", "`gauntlet/roles/reviewer.md`",
+                       "`gauntlet/roles/reviewer-checklist.md`", "`GAUNTLET_MODE=refactor`"):
+            self.assertIn(needle, line)
+        self.assertEqual(hashlib.sha256((head + sep + rest).encode("utf-8")).hexdigest(), self.SHA256_5_3_1)
 
 
 class ReportFormat(unittest.TestCase):
@@ -620,7 +653,7 @@ class Revision421(unittest.TestCase):
     def test_item_6_a_second_reviewer_of_another_model_is_recommended_for_the_high_class(self):
         item_2_6 = flat(core_section(2).split("6. **Масштаб по риску.**", 1)[1].split("\n7. ", 1)[0])
         for text in ("Второго ревьюера другой модели", "для шагов класса «высокий»", "— включить",
-                     "для «низкий» и «средний» — по решению владельца, по умолчанию без него", "Решение владельца — в плане",
+                     "для «низкий» и «средний» — по решению человека, по умолчанию без него", "Решение человека — в плане",
                      "внешний ревьюер на PR"):
             self.assertIn(text, item_2_6)
         turbo = flat(kit_text(CORE).split("### Режим Турбо", 1)[1].split("## 6.", 1)[0])
@@ -637,7 +670,7 @@ class Revision421(unittest.TestCase):
             self.assertIn("по умолчанию без него", doc)
             self.assertIn("внешний ревьюер на PR", doc)
         agy = flat(kit_text(AGY_COORDINATOR)).split("## 1. Цикл одной задачи", 1)[1].split(" 3. ", 1)[0]
-        self.assertIn("для шага класса «высокий» рекомендуй владельцу внешнего ревьюера на PR", agy)
+        self.assertIn("для шага класса «высокий» рекомендуй человеку внешнего ревьюера на PR", agy)
 
     def test_item_7_invisible_characters_are_named_by_code_and_inserted_from_a_script(self):
         env = flat(kit_text("gauntlet/REFERENCE.md").split("## 1. ", 1)[1].split("## 2. ", 1)[0])

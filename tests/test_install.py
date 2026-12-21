@@ -121,6 +121,19 @@ class FreshInstall(InstallCase):
         self.assertFalse(os.path.exists(p.path("gauntlet/claude")))
         self.assertFalse(os.path.exists(p.path("gauntlet/ci")))
 
+    def test_a_fresh_install_is_light_and_has_the_keys_of_the_coordinator_without_values(self):
+        # 5.4.0, contract section 15: the template carries profile=light and the keys of sections 6.1, 7.1 and 9
+        # without values; the coordinator asks the human for them
+        p = self.project(modules="core")
+        self.assertEqual(p.install().code, 0)
+        settings = kit.read(p.path("gauntlet/config/gauntlet.properties"))
+        self.assertEqual(re.findall(r"(?m)^profile=.*$", settings), ["profile=light"])
+        for key in KitUpdateFrom531.NEW_KEYS:
+            self.assertEqual(re.findall(r"(?m)^" + re.escape(key) + r"=.*$", settings), [key + "="], key)
+        self.assertTrue(os.path.isfile(p.path("gauntlet/hooks/check_profile.py")))
+        r = kit.run([sys.executable, "-B", p.path("gauntlet/hooks/check_profile.py"), "--module", "core"], cwd=p.root)
+        self.assertEqual((r.code, r.out.strip()), (0, "light"), r)
+
     def test_outer_timeouts_grow_with_the_number_of_modules(self):
         expected = {"core": (1800, 7200), "core,adapter": (3500, 7200), "core,adapter,web": (5200, 10500)}
         for modules, (stop, subagent) in expected.items():
@@ -154,7 +167,9 @@ class FreshInstall(InstallCase):
         # contract 14.12: the hooks call mode.sh, the root CLAUDE.md imports RULES.md - without them the settings
         # would be live and broken
         for rel in ("gauntlet/hooks/mode.sh", "gauntlet/hooks/session_start.sh", "gauntlet/RULES.md",
-                    "gauntlet/REFACTOR.md", "gauntlet/prompts/task-card.md", "gauntlet/prompts/review.md",
+                    "gauntlet/REFACTOR.md", "gauntlet/roles/coordinator.md", "gauntlet/roles/executor.md",
+                    "gauntlet/roles/reviewer.md", "gauntlet/roles/reviewer-checklist.md", "gauntlet/roles/tester.md",
+                    "gauntlet/hooks/check_profile.py", "gauntlet/hooks/diff_digest.py",
                     "gauntlet/templates/task-card.md", "gauntlet/templates/pr-body.md", "gauntlet/templates/CODEOWNERS"):
             with self.subTest(missing=rel):
                 p = Project(tempfile.mkdtemp(dir=self.tmp.name))
@@ -497,10 +512,12 @@ class KitUpdate(InstallCase):
     # gauntlet/RULES.md of 5.0 as its bundle shipped it (tests/fixtures/kit-5.0.0): no section «Классы риска» yet
     RULES_5_0 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "kit-5.0.0", "gauntlet",
                              "RULES.md")
-    # gauntlet/RULES.md of 5.2.0 as its bundle shipped it (tests/fixtures/kit-5.2.0): «Готово» item 4 lacks not-started
+    # gauntlet/RULES.md of 5.2.0 as its bundle shipped it (tests/fixtures/kit-5.2.0): «Готово» item 4 lacks not-started;
+    # 5.4.0: rule 4 of «Жёсткие правила» lacks the clause of the check profile
     RULES_5_2_0 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "kit-5.2.0", "gauntlet",
                                "RULES.md")
-    FIVE_ZERO = ("gauntlet/RULES.md", "gauntlet/REFACTOR.md", "gauntlet/hooks/mode.sh", "gauntlet/prompts",
+    # 5.4.0: gauntlet/prompts of 5.0 is gone from the kit (its text lives in gauntlet/roles/), so it is not removed here
+    FIVE_ZERO = ("gauntlet/RULES.md", "gauntlet/REFACTOR.md", "gauntlet/hooks/mode.sh",
                  "gauntlet/templates/CODEOWNERS", "gauntlet/templates/task-card.md", "gauntlet/templates/pr-body.md",
                  "gauntlet/tools/kit_update.py", "gauntlet/PROCESS.md")
     KIT_NEW = "scope=changed\n"
@@ -677,9 +694,11 @@ class KitUpdate(InstallCase):
         self.assertIn("kept   gauntlet/RULES.md (the project's)", r.out)
 
     def test_rules_of_5_0_get_the_missing_section_named_with_the_lines_to_copy(self):
-        # contract 18.10: the update keeps the project's rules file, and that of 5.0 has no section «Классы риска»:
-        # --stage names it with the lines of the new template to copy - the section and the item of «Готово» that
-        # names it; the sections 5.0 has are not named, and the rules file is not written
+        # contract 18.10: the update keeps the project's rules file; --stage names a section of the template the
+        # project's file lacks with the lines of the new template to copy, and the rules file is not written.
+        # 5.4.0 (contract sections 3, 4 and 15): the template has no «Готово» and no «Классы риска» any more - their
+        # text is in gauntlet/roles/executor.md - and calls «Вопросы владельцу» «Вопросы человеку». The missing
+        # section is named with its lines, a section of 5.0 the template dropped with where its text went.
         rules = kit.read(self.RULES_5_0).replace("<2–4 строки: что делает сервис, для кого, главные интеграции.>",
                                                  "Сервис заказов: приём, оплата и выдача заказов магазина.")
         kit.write(self.path("gauntlet/RULES.md"), rules)
@@ -688,18 +707,18 @@ class KitUpdate(InstallCase):
         self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), rules)
         template = os.path.join(self.new, "gauntlet/RULES.md")
         lines = kit.read(template).splitlines()
-        heads = [n for n, line in enumerate(lines, 1) if line.startswith("## ")]
-        first = next(n for n in heads if lines[n - 1].endswith(" Классы риска"))
-        last = heads[heads.index(first) + 1] - 2          # the line before the blank line of the next heading
-        self.assertTrue(lines[last - 1].strip())
-        item = next(n for n, line in enumerate(lines, 1) if line.startswith("1. Каждый критерий приёмки"))
-        self.assertIn("по разделу «Классы риска»", lines[item])       # the item goes on in its next line
-        self.assertTrue(lines[item + 1].startswith("2. "))
-        self.assertIn(f"gauntlet/RULES.md has no section «Классы риска» of the new revision. kit_update.py does not "
+        first = next(n for n, line in enumerate(lines, 1) if line.startswith("## ") and line.endswith(" Вопросы человеку"))
+        last = max(n for n, line in enumerate(lines, 1) if line.strip())     # the last section of the template
+        self.assertIn(f"gauntlet/RULES.md has no section «Вопросы человеку» of the new revision. kit_update.py does not "
                       f"write the project's rules: copy from the template of the new revision, {template}, keeping "
-                      f"the project's own rules:\n  the section «Классы риска», lines {first}-{last}\n"
-                      f"  lines {item}-{item + 1} of the section «Готово», which name it\n", r.out + "\n")
-        self.assertEqual(r.out.count("has no section"), 1, r)
+                      f"the project's own rules:\n  the section «Вопросы человеку», lines {first}-{last}\n", r.out + "\n")
+        # 5.4.0, contract section 6: «Тексты» is a new section of the template
+        self.assertIn("gauntlet/RULES.md has no section «Тексты» of the new revision", r.out)
+        self.assertEqual(r.out.count("has no section"), 2, r)
+        for name, where in (("Готово", "its text is in gauntlet/roles/executor.md, section «Готово»"),
+                            ("Вопросы владельцу", "the new revision calls it «Вопросы человеку»")):
+            self.assertIn(f"gauntlet/RULES.md: section «{name}» is not in the new revision's template - {where}", r.out)
+        self.assertNotIn("section «Классы риска» is not in", r.out)              # 5.0 has no such section
 
     def test_rules_with_every_section_of_the_template_get_no_note(self):
         # contract 18.10: a section is found by its title, whatever its number
@@ -711,9 +730,11 @@ class KitUpdate(InstallCase):
         self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), rules)
 
     def test_rules_of_5_2_0_get_changed_section_note_for_done_item_4(self):
-        # 5.2.1 R1 (12.5, Astra add 2): upgrading from 5.2.0 to 5.2.1 keeps gauntlet/RULES.md untouched,
-        # and --stage prints a targeted hint naming section «Готово» and the changed template lines (item 4:
-        # ci_status.py / not-started), omitting the hint once the project's file already has the updated items.
+        # 5.2.1 R1 (12.5, Astra add 2): upgrading from 5.2.0 keeps gauntlet/RULES.md untouched, and --stage prints a
+        # targeted hint naming a changed section and the changed template lines, omitting the hint once the project's
+        # file already has the updated items. 5.4.0: «Готово» is no section of the template any more (contract
+        # section 4) - the changed section of this upgrade is «Жёсткие правила», whose rule 4 got the clause of the
+        # check profile; «Готово», «Классы риска» and «Вопросы владельцу» are named as sections the template dropped.
         old_520 = os.path.join(self.tmp.name, "kit-5.2.0")
         shutil.copytree(self.new, old_520, ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copyfile(self.RULES_5_2_0, os.path.join(old_520, "gauntlet/RULES.md"))
@@ -726,23 +747,25 @@ class KitUpdate(InstallCase):
         r = self.kit_update("--stage", stage_520, "--old", old_520, "--new", self.new)
         self.assertEqual(r.code, 0, r)
         self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), rules_520)
-        self.assertNotIn("has no section", r.out)
+        # 5.4.0, contract section 3: the template names «Вопросы человеку» - the one section 5.2.0 has under another name
+        self.assertIn("has no section «Вопросы человеку»", r.out)
+        self.assertIn("has no section «Тексты»", r.out)                  # 5.4.0, contract section 6
+        self.assertEqual(r.out.count("has no section"), 2, r)
         template = os.path.join(self.new, "gauntlet/RULES.md")
         tpl_lines = kit.read(template).splitlines()
-        item4 = next(n for n, line in enumerate(tpl_lines, 1) if line.startswith("4. CI `gauntlet`"))
-        item4_end = item4
-        while item4_end < len(tpl_lines) and tpl_lines[item4_end].startswith(" "):
-            item4_end += 1
-        span = f"line {item4}" if item4 == item4_end else f"lines {item4}-{item4_end}"
-        self.assertIn("section «Готово» changed", r.out)
+        rule4 = next(n for n, line in enumerate(tpl_lines, 1) if line.startswith("4. **TDD**"))
+        rule4_end = rule4
+        while rule4_end < len(tpl_lines) and tpl_lines[rule4_end].startswith(" "):
+            rule4_end += 1
+        span = f"line {rule4}" if rule4 == rule4_end else f"lines {rule4}-{rule4_end}"
+        self.assertIn("section «Жёсткие правила» changed", r.out)
         self.assertIn(template, r.out)
         self.assertIn(span, r.out)
-        self.assertIn("ci_status.py", r.out)
-        self.assertIn("not-started", r.out)
-        for unchanged in ("«Проект»", "«Жёсткие правила»", "«Классы риска»"):
-            self.assertNotIn(f"section {unchanged} changed", r.out)
+        self.assertIn("в профиле проверок `strict`", r.out)
+        for name in ("Готово", "Классы риска", "Вопросы владельцу"):
+            self.assertIn(f"gauntlet/RULES.md: section «{name}» is not in the new revision's template", r.out)
 
-        # Once the project copies the updated «Готово» section (even without section numbers), the hint disappears.
+        # Once the project copies the updated template (even without section numbers), the hints disappear.
         new_rules = re.sub(r"(?m)^## \d+\. ", "## ", kit.read(template)).replace(
             "<2–4 строки: что делает сервис, для кого, главные интеграции.>",
             "Сервис заказов: приём, оплата и выдача заказов магазина.",
@@ -751,7 +774,8 @@ class KitUpdate(InstallCase):
         stage_clean = os.path.join(self.tmp.name, "stage-520-clean")
         r2 = self.kit_update("--stage", stage_clean, "--old", old_520, "--new", self.new)
         self.assertEqual(r2.code, 0, r2)
-        self.assertNotIn("section «Готово» changed", r2.out)
+        self.assertNotIn("section «Жёсткие правила» changed", r2.out)
+        self.assertNotIn("is not in the new revision's template", r2.out)
 
     def test_13_4_stage_with_5_2_0_rules_succeeds_under_c_locale_without_isolated_flag(self):
         # 5.2.1 R2 (13.4, Astra R2 #7): INSTALL.md runs kit_update.py without -I; under LC_ALL=C
@@ -770,9 +794,9 @@ class KitUpdate(InstallCase):
         out = p.stdout.decode("utf-8", "replace")
         self.assertEqual(p.returncode, 0, out)
         self.assertNotIn("UnicodeEncodeError", out)
-        self.assertIn("section «Готово» changed", out)
-        self.assertIn("ci_status.py", out)
-        self.assertIn("not-started", out)
+        self.assertIn("section «Жёсткие правила» changed", out)          # 5.4.0: «Готово» left the template
+        self.assertIn("в профиле проверок `strict`", out)
+        self.assertIn("section «Классы риска» is not in the new revision's template", out)
 
     def test_14_3_apply_hint_preserves_cyrillic_path_and_quotes_args_under_c_locale(self):
         # 5.2.1 R3 (14.3, Astra R3 #5): under LC_ALL=C PYTHONUTF8=0 PYTHONCOERCECLOCALE=0, a stage/project path
@@ -806,7 +830,7 @@ class KitUpdate(InstallCase):
         self.assertEqual(ps.returncode, 0, out)
         self.assertNotIn("????", out)
         self.assertIn("этап тест", out)
-        self.assertIn("section «Готово» changed", out)
+        self.assertIn("section «Жёсткие правила» changed", out)          # 5.4.0: «Готово» left the template
         marker = "Next: "
         self.assertIn(marker, out)
         apply_cmd = out.split(marker, 1)[1].splitlines()[0].strip()
@@ -917,6 +941,157 @@ class KitUpdate(InstallCase):
         self.assertIn("Not in the new kit, left in place", r.out)
         self.assertIn("  gauntlet/tools/retired.py", r.out)
         self.assertTrue(os.path.exists(self.path("gauntlet/tools/retired.py")))
+
+
+class KitUpdateFrom531(InstallCase):
+    """5.4.0, contract section 15: a project of 5.3.1 goes to this revision by kit_update.py. The update adds the new
+    files and the new keys without values, keeps the template's check profile out of the project (it stays strict),
+    neither removes a file nor writes the project's rules, and prints what the human does by hand."""
+
+    # the files of 5.3.1 as its bundle shipped them (tests/fixtures/kit-5.3.1); the rest of the old kit is this
+    # revision's without the files 5.4.0 added
+    FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "kit-5.3.1")
+    NEW_IN_5_4_0 = ("gauntlet/hooks/check_profile.py", "gauntlet/hooks/diff_digest.py", "gauntlet/prose-rules.md",
+                    "gauntlet/prose-documents.md", "gauntlet/roles/coordinator.md", "gauntlet/roles/executor.md",
+                    "gauntlet/roles/reviewer.md", "gauntlet/roles/reviewer-checklist.md", "gauntlet/roles/tester.md",
+                    "gauntlet/templates/git-conventions.md", "gauntlet/templates/navigation.md",
+                    "gauntlet/templates/project-review.md", "gauntlet/templates/registry.md",
+                    "gauntlet/templates/series-plan.md", "gauntlet/templates/task-report.md",
+                    "gauntlet/templates/tester-report.md")
+    # the keys of contract sections 6.1 (standards), 7.1 (contour, Jira) and 9 (registry)
+    NEW_KEYS = ("contour", "contour.transfer", "jira.tasks", "registry.dir", "standards.format",
+                "standards.nullSafety", "standards.compilerChecks", "standards.releaseTags", "standards.gitConventions",
+                "standards.dependencyLocking", "standards.secretScan", "standards.docStructure", "standards.supplyChain",
+                "standards.sast", "standards.apiLint")
+    PROJECT_LINE = "Сервис заказов: приём, оплата и выдача заказов магазина."
+    PLACEHOLDER = "<2–4 строки: что делает сервис, для кого, главные интеграции.>"
+
+    def setUp(self):
+        super().setUp()
+        self.new = kit.kit()
+        self.old = os.path.join(self.tmp.name, "kit-5.3.1")
+        shutil.copytree(self.new, self.old, ignore=shutil.ignore_patterns("__pycache__"))
+        for rel in self.NEW_IN_5_4_0:
+            os.remove(os.path.join(self.old, rel))
+        os.rmdir(os.path.join(self.old, "gauntlet/roles"))
+        for d, _, names in os.walk(self.FIXTURE):
+            for n in names:
+                rel = os.path.relpath(os.path.join(d, n), self.FIXTURE)
+                os.makedirs(os.path.dirname(os.path.join(self.old, rel)), exist_ok=True)
+                shutil.copyfile(os.path.join(d, n), os.path.join(self.old, rel))
+        # the project as 5.3.1 left it, with its own lines: the description of the service, two guarded builds and a
+        # threshold of its own
+        self.root = os.path.join(self.tmp.name, "project")
+        for top in ("gauntlet", ".claude", ".github"):
+            shutil.copytree(os.path.join(self.old, top), os.path.join(self.root, top))
+        rules = kit.read(self.path("gauntlet/RULES.md"))
+        self.assertEqual(rules.count(self.PLACEHOLDER), 1)
+        self.rules = rules.replace(self.PLACEHOLDER, self.PROJECT_LINE)
+        kit.write(self.path("gauntlet/RULES.md"), self.rules)
+        settings = kit.read(self.path("gauntlet/config/gauntlet.properties"))
+        self.assertNotRegex(settings, r"(?m)^profile=")
+        for old, new in (("crap.threshold=8\n", "crap.threshold=6\n"), ("\nmodule=\n", "\nmodule=orders,payments\n")):
+            self.assertEqual(settings.count(old), 1, old)
+            settings = settings.replace(old, new)
+        kit.write(self.path("gauntlet/config/gauntlet.properties"), settings)
+        for module in ("orders", "payments"):
+            kit.write(self.path(f"{module}/build.gradle"), 'apply from: "../gauntlet/gauntlet.gradle"\n')
+
+    def path(self, rel):
+        return os.path.join(self.root, rel)
+
+    def kit_update(self, *args):
+        return kit.run([sys.executable, os.path.join(self.new, "gauntlet/tools/kit_update.py"), *args,
+                        "--project", self.root])
+
+    def update(self):
+        stage = os.path.join(self.tmp.name, "stage")
+        staged = self.kit_update("--stage", stage, "--old", self.old, "--new", self.new)
+        self.assertEqual(staged.code, 0, staged)
+        self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), self.rules)     # --stage changes nothing
+        applied = self.kit_update("--apply", stage)
+        self.assertEqual(applied.code, 0, applied)
+        return staged.out + "\n" + applied.out
+
+    def test_the_update_adds_the_new_files_and_keys_and_leaves_the_rules_the_profile_and_the_prompts(self):
+        out = self.update()
+        for rel in self.NEW_IN_5_4_0:
+            self.assertTrue(os.path.isfile(self.path(rel)), rel)
+        # the project's rules are never written: its own lines stay, the sections of 5.3.1 too
+        self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), self.rules)
+        settings = kit.read(self.path("gauntlet/config/gauntlet.properties"))
+        self.assertNotRegex(settings, r"(?m)^\s*profile\s*[=:]")
+        for line in ("crap.threshold=6", "module=orders,payments"):
+            self.assertRegex(settings, r"(?m)^" + re.escape(line) + "$")
+        for key in self.NEW_KEYS:
+            self.assertRegex(settings, r"(?m)^" + re.escape(key) + "=$", key)
+        # no profile: the check profile of every build is strict, the gate of 5.3.1
+        for module in ("orders", "payments"):
+            r = kit.run([sys.executable, "-B", self.path("gauntlet/hooks/check_profile.py"), "--module", module],
+                        cwd=self.root)
+            self.assertEqual((r.code, r.out.strip()), (0, "strict"), r)
+        self.assertIn("gauntlet/config/gauntlet.properties: no check profile (profile) - the project stays strict", out)
+        self.assertIn("for light add profile=light by hand", out)
+        listed = re.search(r"new keys without values - ([^:]+):", out)
+        self.assertIsNotNone(listed, out)
+        self.assertEqual(listed.group(1).split(", "), list(self.NEW_KEYS))
+        # the prompts of 5.3.1 stay in place and are named
+        for rel in ("gauntlet/prompts/review.md", "gauntlet/prompts/task-card.md"):
+            self.assertTrue(os.path.isfile(self.path(rel)), rel)
+            self.assertIn(f"  {rel}\n", out)
+        self.assertIn("Not in the new kit, left in place (delete them in the update's commit once nothing refers to "
+                      "them):", out)
+
+    def test_the_edit_of_medius_next_to_the_new_keys_does_not_stop_the_update(self):
+        # 5.4.0, contract section 15, acceptance on the copy of medius: its 5.3.1 settings set
+        # remote.publicRepositories=true and dropped the blank line after it. The new keys stand where no project line
+        # is next to them, so the three-way merge adds them without a conflict and keeps the project's line.
+        path = self.path("gauntlet/config/gauntlet.properties")
+        settings = kit.read(path)
+        self.assertEqual(settings.count("\nremote.publicRepositories=false\n\n"), 1)
+        kit.write(path, settings.replace("\nremote.publicRepositories=false\n\n", "\nremote.publicRepositories=true\n"))
+        out = self.update()
+        self.assertNotIn("conflict", out)
+        settings = kit.read(path)
+        self.assertRegex(settings, r"(?m)^remote\.publicRepositories=true\n# --- layout")
+        for key in self.NEW_KEYS:
+            self.assertRegex(settings, r"(?m)^" + re.escape(key) + "=$", key)
+        self.assertNotRegex(settings, r"(?m)^\s*profile\s*[=:]")
+
+    def test_a_value_the_project_set_next_to_the_new_keys_does_not_stop_the_update(self):
+        # 5.4.0, contract section 15: the update adds the new keys without values. A project of 5.3.1 sets its own
+        # values (medius: remote.publicRepositories=true); the new keys stand where a changed value of any key of the
+        # 5.3.1 template is no line next to them, so the three-way merge adds them without a conflict.
+        path = self.path("gauntlet/config/gauntlet.properties")
+        settings = kit.read(path)
+        keys = re.findall(r"(?m)^([a-z][\w.]*)=(.*)$", settings)
+        self.assertGreaterEqual(len(keys), 30)
+        for key, value in keys:
+            with self.subTest(key=key):
+                own = re.sub(r"(?m)^" + re.escape(key) + "=.*$", lambda m: f"{key}={value}-project", settings, count=1)
+                kit.write(path, own)
+                stage = os.path.join(self.tmp.name, "stage-" + key)
+                r = self.kit_update("--stage", stage, "--old", self.old, "--new", self.new)
+                self.assertEqual(r.code, 0, r)
+                staged = kit.read(os.path.join(stage, "files", "gauntlet/config/gauntlet.properties"))
+                self.assertRegex(staged, r"(?m)^" + re.escape(f"{key}={value}-project") + "$")
+                for new_key in self.NEW_KEYS:
+                    self.assertRegex(staged, r"(?m)^" + re.escape(new_key) + "=$", new_key)
+                self.assertNotRegex(staged, r"(?m)^\s*profile\s*[=:]")
+        kit.write(path, settings)
+
+    def test_the_update_prints_the_edits_of_the_rules_by_hand(self):
+        out = self.update()
+        for name, where in (("Готово", "gauntlet/roles/executor.md"), ("Классы риска", "gauntlet/roles/executor.md"),
+                            ("Вопросы владельцу", "«Вопросы человеку»")):
+            self.assertIn(f"gauntlet/RULES.md: section «{name}» is not in the new revision's template", out)
+            line = next(l for l in out.splitlines() if f"section «{name}» is not in" in l)
+            self.assertIn(where, line)
+        self.assertIn("has no section «Тексты»", out)
+        self.assertIn("has no section «Вопросы человеку»", out)
+        self.assertIn("section «Проект» changed", out)                         # the line of the role
+        self.assertIn("section «Жёсткие правила» changed", out)                # rule 4: the clause of the profile
+        self.assertIn("в профиле проверок `strict`", out)
 
 
 class KitRevision(InstallCase):

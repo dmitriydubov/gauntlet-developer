@@ -9,6 +9,7 @@ import tempfile
 import unittest
 
 import kit
+from test_gradle_e2e import needs_gradle_cache, no_jar_in_the_gradle_cache
 from test_risk_catalogue import CLASSES
 from test_risk_map import Case, Repo, risk_map_path, tool_constant
 
@@ -373,11 +374,12 @@ class TheGradlePartNamesTheSameClasses(unittest.TestCase):
                                                                             "risks.gradle")))
         self.assertTrue(os.path.isfile(risk_map_path()))
 
+    @needs_gradle_cache
     def test_the_listener_compiles_for_the_oldest_supported_gate_jvm_without_a_warning(self):
         # riskListener compiles it with --release 17 against the project's JUnit Platform (gauntlet/gradle/risks.gradle)
         jars = junit_platform_jars()
         if not jars:
-            self.skipTest("no JUnit Platform jars in the Gradle cache (python3 tests/run.py --gradle fills it)")
+            no_jar_in_the_gradle_cache(self, "JUnit Platform jars (junit-platform-launcher, -engine, -commons, opentest4j, apiguardian-api)")
         source = os.path.join(kit.kit(), "gauntlet", "risk", "GauntletRiskListener.java")
         with tempfile.TemporaryDirectory() as tmp:
             r = subprocess.run(["javac", "--release", "17", "-Xlint:all", "-Werror", "-cp", os.pathsep.join(jars),
@@ -385,12 +387,13 @@ class TheGradlePartNamesTheSameClasses(unittest.TestCase):
                                env=kit.java_env())
             self.assertEqual(r.returncode, 0, r.stdout)
 
+    @needs_gradle_cache
     def test_a_scenario_is_recorded_by_its_path_from_the_project_directory(self):
         # 5.1, found by the retrospective (contract item 10): the census table goes into the PR description, where an
         # absolute path of the runner's checkout says nothing; a file outside the project keeps its own path
         jars = junit_platform_jars()
         if not jars:
-            self.skipTest("no JUnit Platform jars in the Gradle cache (python3 tests/run.py --gradle fills it)")
+            no_jar_in_the_gradle_cache(self, "JUnit Platform jars (junit-platform-launcher, -engine, -commons, opentest4j, apiguardian-api)")
         source = os.path.join(kit.kit(), "gauntlet", "risk", "GauntletRiskListener.java")
         with tempfile.TemporaryDirectory() as tmp:
             classes, project = os.path.join(tmp, "classes"), os.path.join(tmp, "project")

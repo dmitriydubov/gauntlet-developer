@@ -76,9 +76,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/REFERENCE.md` (101903 байт)
 - `gauntlet/RULES.md` (9314 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
-- `gauntlet/adapters/antigravity/README.md` (66719 байт)
+- `gauntlet/adapters/antigravity/README.md` (67184 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (66633 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (70361 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (28066 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5720 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5133 байт)
@@ -87,12 +87,12 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` (4923 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` (4625 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` (4115 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (7873 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (8308 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json` (2719 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4427 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2721 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7466 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (7998 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (7989 байт)
 - `gauntlet/adapters/antigravity/refactor.md` (23957 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4320 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
@@ -119,10 +119,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
-- `gauntlet/hooks/check_profile.py` (6098 байт)
+- `gauntlet/hooks/check_profile.py` (7219 байт)
 - `gauntlet/hooks/diff_digest.py` (9285 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (310256 байт)
+- `gauntlet/hooks/guard.py` (310442 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (310430 байт)
@@ -5294,7 +5294,7 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | # | Режим | Механизм Gauntlet | Механизм Antigravity | Статус | Запасной путь |
 |---|---|---|---|---|---|
 | 1 | `оба` | `CLAUDE.md` с `@gauntlet/RULES.md` (`daily`) / `@gauntlet/PROCESS.md` (`refactor`) | `daily`: короткий `GEMINI.md` (≤ 8 000 байт) + чтение `gauntlet/RULES.md` целиком; `refactor`: `gauntlet/adapters/antigravity/refactor.md` (≤ 24 000 байт) + чтение `gauntlet/PROCESS.md` целиком | частично (инструкция), проверено вживую на стенде (`gauntlet-bench#3`, `exp4b` на `1.5.29`) | доказательство чтения (`wc -l`, заголовки `##`), перечитывание после сжатия |
-| 2 | `refactor` (`daily`: выкл.) | Роли `.claude/agents/*.md` | `refactor`: `.agents/agents/<роль>/agent.md`, вызов `invoke_subagent` (`TypeName` из 8 агентов адаптера); `daily`: сабагенты отключены (`invoke_subagent`, `manage_subagents`, `send_message` отклоняет `agy_hooks.py`) | подтверждено (`D3`, `L1`, `L3`, `L12`) | в `daily` — одна сессия исполнителя и внешнее ревью на PR; в `refactor` — запрет `self`/`research` и непустого `Model` |
+| 2 | `refactor` (`daily`: выкл.) | Роли `.claude/agents/*.md` | `refactor`: `.agents/agents/<роль>/agent.md`, вызов `invoke_subagent` (`TypeName` из 8 агентов адаптера); `daily`: сабагенты отключены (`invoke_subagent`, `manage_subagents`, `send_message` отклоняет `agy_hooks.py`), кроме `reviewer` в профиле проверок `light` с 5.4.0: вызов, запись только для чтения, итог — `send_message` основной сессии, когда все охраняемые сборки в `light` | подтверждено (`D3`, `L1`, `L3`, `L12`); исключение 5.4.0 вживую не проверялось | в `daily` — одна сессия исполнителя и ревью на PR; в `refactor` — запрет `self`/`research` и непустого `Model` |
 | 3 | `refactor` (`daily`: выкл.) | Область роли по `agent_type` в `guard.py` | `refactor`: ролевой `hooks.json` (`--role <роль>`) + закрытый список `tools` в `agent.md`; `daily`: области ролей отключены (`profile="daily"`) | подтверждено (`D2`, `L3`, `L12`) | `tools` без записи, отказ `BypassSandbox` у read-only ролей, `git status`, CI |
 | 4 | `оба` | `PreToolUse` `guard.py`: набор, домашние конфиги, git, `gh pr merge`, внешние маршруты | `.agents/hooks.json` (fail-closed `sh`-обёртка `PreToolUse`, п. 15.3) → `agy_hooks.py` (таблица точных имён п. 2.3) → `guard.py` (`profile="daily"` в `daily`: + запрет `VENDOR_CLIS`/`turbo.py` основному агенту и новых `.feature`; `profile="full"` в `refactor`) | подтверждено (`D2`, `L2`, `L10`, при доверенной папке `L1`/`L8`): `1.5.22` — fail-closed платформы, `1.5.28` — fail-open платформы, fail-closed держит обёртка набора (`gauntlet hook failed: <код>`, выход `0`); на `1.5.29` хуки `daily` работают (замер `exp4b`) | `permissions.deny` (`--settings`) + CI `gauntlet kit unchanged` |
 | 5 | `оба` | `permissions.deny` / `allow` Claude Code | `permissions.deny` с абсолютными `<REPO>/…` и `<HOME>/…` и `allow` (включая `risk_map.py` и `ci_status.py`) через `agy_hooks.py settings` | подтверждено (`L0`, заменяет пользовательский `settings.json`; с `PreToolUse` — два слоя с непостоянным порядком) | shell-запись судит `guard.py` (строка 4); CI |
@@ -5397,7 +5397,8 @@ route -n get daily-cloudcode-pa.googleapis.com | grep -E 'gateway|interface'
    `precheck-refuter`, `review-repro` с узким read-only набором `tools:` в `agent.md`): любой другой тип (`self`,
    `research`, `image-generator` и др.) и вызов без `TypeName` отклоняются, так как `agy` не сообщает хуку рабочей
    области роль вызывающего агента (#922, #1527), и `guard.py` принял бы такого сабагента за основного агента (разрешив
-   ему запуск `turbo.py`, CLI других вендоров и запись продакшен-кода). В `daily` сабагенты отключены целиком.
+   ему запуск `turbo.py`, CLI других вендоров и запись продакшен-кода). В `daily` сабагенты отключены, кроме
+   `reviewer` в профиле проверок `light` (5.4.0): только чтение, итог — сообщением основной сессии.
 4. **Модели (п. 2.4):** координатор и карточки — Carbon (`High`), шаг — Carbon (`High`) или Neon (`High`/`XHigh`); без
    `Orchestrator`, `Low` и `Medium`.
 5. **Подпись ответа внешнему ревьюеру (п. 2.5):** «Ответ Antigravity (<модель>) на комментарий <ревьюер>».
@@ -6212,6 +6213,39 @@ def in_sandbox_session(event):
     return False
 
 
+def load_kit_module(name):
+    """A module of the kit's hooks next to guard.py (5.4.0: check_profile.py), or None when the file is missing."""
+    saved = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec = importlib.util.spec_from_file_location(f"gauntlet_{name}", os.path.join(KIT_HOOKS, f"{name}.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    except OSError:
+        return None
+    finally:
+        sys.dont_write_bytecode = saved
+
+
+def light_reviewer_refusal(project):
+    """None when every guarded build of the repository goes in the check profile light - read as stop_gate.py reads
+    it, by gauntlet/hooks/check_profile.py - else why the daily session may not run the read-only subagent reviewer
+    (5.4.0, contract section 14). The hook does not know the build a call is for: one build in strict, or a value
+    that is no check profile, keeps the refusal of 5.3.1."""
+    cp = load_kit_module("check_profile")
+    if cp is None:
+        return ("[gauntlet agy] нет gauntlet/hooks/check_profile.py: профиль проверок не прочитать, сабагент reviewer "
+                "в режиме daily отклонён")
+    others = {build: profile for build, profile in cp.every_build(project).items() if profile != "light"}
+    if not others:
+        return None
+    shown = ", ".join(f"{build} — {profile or 'значение не из light и strict'}" for build, profile in sorted(others.items()))
+    return (f"[gauntlet agy] сабагент reviewer в режиме daily разрешён, только когда все охраняемые сборки идут в "
+            f"профиле проверок light (хук не знает, к какой сборке относится вызов): {shown}. В strict ревью в "
+            f"сессии нет, как в 5.3.1")
+
+
 def check_bypass_sandbox(args, role, event):
     bypass_vals = [args[k] for k in ("BypassSandbox", "bypassSandbox", "bypass_sandbox") if k in args]
     if not any(v not in (None, False) for v in bypass_vals):
@@ -6271,12 +6305,19 @@ def pre_tool(event, project, role):
     if kind == "read":
         return {"decision": "allow"}
     if kind == "send_message":
-        if daily:
+        # 5.4.0, contract section 14: in daily the one message between conversations is the result the read-only
+        # reviewer of a light session returns to the root conversation. The workspace hooks judge a subagent's call
+        # too, without its role (#922): in daily no other subagent can be started, so a child conversation there is
+        # the reviewer's.
+        if daily and role in ("specifier", "hardener"):
+            return {"decision": "deny", "reason": "[gauntlet agy] send_message отключён в режиме daily"}
+        refusal = light_reviewer_refusal(project) if daily else None
+        if refusal:
             return {
                 "decision": "deny",
                 "reason": (
-                    "[gauntlet agy] send_message отключён в режиме daily: сабагенты используются только при "
-                    "GAUNTLET_MODE=refactor"
+                    "[gauntlet agy] send_message отключён в режиме daily: из сабагентов здесь работает только "
+                    f"reviewer в профиле проверок light, остальные — при GAUNTLET_MODE=refactor. {refusal}"
                 ),
             }
         conv_id = str(event.get("conversationId") or "").strip()
@@ -6323,14 +6364,18 @@ def pre_tool(event, project, role):
             ),
         }
     if kind == "invoke_subagent":
-        if daily:
+        if daily and (args.get("TypeName") != "reviewer" or role in ("specifier", "hardener", "reviewer")):
             return {
                 "decision": "deny",
                 "reason": (
                     "[gauntlet agy] сабагенты отключены в режиме daily (решение 12.5): работай напрямую в основной "
-                    "сессии; роли .agents/ используются только при GAUNTLET_MODE=refactor"
+                    "сессии; роли .agents/ используются только при GAUNTLET_MODE=refactor. Исключение 5.4.0 — "
+                    "ревью в сессии сабагентом reviewer в профиле проверок light"
                 ),
             }
+        refusal = light_reviewer_refusal(project) if daily else None
+        if refusal:
+            return {"decision": "deny", "reason": refusal}
         if role in ("specifier", "hardener", "reviewer"):
             return {"decision": "deny", "reason": f"[gauntlet agy] сабагенту роли {role} запрещено вызывать сабагентов"}
         model_vals = [args[k] for k in ("Model", "model") if k in args]
@@ -6369,7 +6414,9 @@ def pre_tool(event, project, role):
     if kind == "deny_policy":
         return {"decision": "deny", "reason": f"[gauntlet agy] tool {name!r} is disabled in gauntlet sessions"}
     session_id = event.get("conversationId") or "agy"
-    agent_fields = {} if daily else ({"agent_type": role} if role in ("specifier", "hardener", "reviewer") else {})
+    # 5.4.0: the role reviewer reaches the guard in daily too - its scope there is read-only (guard.py role_scope)
+    agent_fields = ({"agent_type": role} if role == "reviewer" or (not daily and role in ("specifier", "hardener"))
+                    else {})
     profile_fields = {"profile": "daily"} if daily else {}
     raw_conv, raw_root = event.get("conversationId"), event.get("rootConversationId")
     conv_id = raw_conv.strip() if isinstance(raw_conv, str) else ""
@@ -6386,7 +6433,7 @@ def pre_tool(event, project, role):
         reason = ask_guard(guard, kit_ev, project)
         if reason:
             return {"decision": "deny", "reason": reason}
-        bypass_reason = check_bypass_sandbox(args, "" if daily else role, event)
+        bypass_reason = check_bypass_sandbox(args, role if (not daily or role == "reviewer") else "", event)
         if bypass_reason:
             return {"decision": "deny", "reason": bypass_reason}
         fg_reason = check_foreground_gate(cmd, args)
@@ -6864,11 +6911,14 @@ def _run_daily_selftest(project):
         failures.append(f"daily agy_mode() invalid: {(bad_mode, bad_warn)!r}")
     os.environ.pop("GAUNTLET_MODE", None)
 
-    # 2. Daily guard Context contract (no role scopes, features_dirs not in protected)
+    # 2. Daily guard Context contract (no role scopes but the reviewer's read-only one of 5.4.0, features_dirs not in
+    # protected)
     guard_mod = load_guard("shared", daily=True)
     dctx = guard_mod.Context(project, profile="daily")
-    if dctx.role_scope("hardener") is not None or dctx.role_scope("reviewer") is not None:
-        failures.append("daily Context.role_scope was not None")
+    if dctx.role_scope("hardener") is not None or dctx.role_scope("reviewer") != ():
+        failures.append("daily Context.role_scope: none for the hardener, read-only for the reviewer expected")
+    # 5.4.0, contract section 14: the reviewer of a session in light - whether this repository is one decides
+    light = light_reviewer_refusal(project) is None
     if any(f.rstrip("/") in dctx.protected("shared") for f in dctx.features_dirs):
         failures.append("daily Context.protected still includes features_dirs")
 
@@ -6895,7 +6945,9 @@ def _run_daily_selftest(project):
         ("shared", "invoke_subagent", {"TypeName": "hardener", "Role": "H", "Prompt": "p"}, "deny"),
         ("shared", "invoke_subagent", {"TypeName": "specifier", "Role": "S", "Prompt": "p"}, "deny"),
         ("shared", "manage_subagents", {"Action": "list"}, "deny"),
-        ("shared", "send_message", {"Recipient": "root-1", "Message": "done"}, "deny"),
+        ("shared", "invoke_subagent", {"TypeName": "reviewer", "Role": "R", "Prompt": "p"}, "allow" if light else "deny"),
+        ("shared", "send_message", {"Recipient": "root-1", "Message": "done"}, "allow" if light else "deny"),
+        ("reviewer", "write_file", {"Path": os.path.join(project, "src/main/java/A.java")}, "deny"),
         ("shared", "run_command", {"CommandLine": "python3 gauntlet/tools/turbo.py run", "Cwd": project}, "deny"),
         ("shared", "run_command", {"CommandLine": "codex --version", "Cwd": project}, "deny"),
         ("main", "run_command", {"CommandLine": "codex --version", "Cwd": project}, "deny"),
@@ -7631,7 +7683,10 @@ hooks:
 дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с этим файлом,
 `.claude/agents/reviewer.md`, `gauntlet/PROCESS.md` или `gauntlet/subagents.md` действует более строгое правило.
 
-1. Первым действием прочитай целиком через `read_file` текст роли `.claude/agents/reviewer.md` (файл набора; он
+1. Первым действием выполни `printenv GAUNTLET_MODE`. Переменная не задана или `daily` — это ревью в сессии в профиле
+   проверок `light` (5.4.0): прочитай целиком через `read_file` `gauntlet/roles/reviewer.md` и
+   `gauntlet/roles/reviewer-checklist.md`, работай по ним, а итог верни сообщением основной сессии. Иначе прочитай
+   целиком через `read_file` текст роли `.claude/agents/reviewer.md` (файл набора; он
    самодостаточен — `gauntlet/subagents.md` целиком не загружай) и выполняй его; блок между `---` в его начале —
    настройки Claude Code. Если в контексте нет раздела 4 `gauntlet/adapters/antigravity/refactor.md`, прочитай и его. В итоге приведи `wc -l`
    прочитанных файлов.
@@ -7821,16 +7876,14 @@ hooks:
 
 ## 1. Процесс сессии `daily`
 
-Правила кода, тестов, рисков и git — `gauntlet/RULES.md`. **Старшинство в `agy`:** там, где `gauntlet/roles/executor.md`
-(«Готово») говорит о фоновом прогоне с уведомлением и о готовности, в `agy` действует этот раздел — гейты на переднем
-плане с `WaitMsBeforeAsync`, `mutationGate` перед PR и ожидание CI.
+Порядок работы — `gauntlet/roles/executor.md` по профилю проверок сборки (`check profile` в `gauntletInfo`),
+правила — `gauntlet/RULES.md`. **Старшинство в `agy`:** там, где `gauntlet/roles/executor.md`
+(«Готово», шаги `light`) говорит о фоновом прогоне с уведомлением, в `agy` действует этот раздел — гейты на переднем
+плане с `WaitMsBeforeAsync`, ожидание фоновой задачи и CI.
 
-1. **Карточка задачи** — первое сообщение человека. Вопрос — только при противоречии карточки коду или документам и
-   при бизнес-развилке, которой нет в карточке; одним сообщением, нумерованно.
-2. **TDD и риски** — по `gauntlet/RULES.md` («Жёсткие правила», «Тесты вместо Gherkin»),
-   `roles/executor.md` («Классы риска») и `gauntlet/risks.md`: карта рисков `python3 gauntlet/tools/risk_map.py` (в монорепозитории — с `--module <модуль>`),
-   тесты с метками `@Tag("risk-<класс>")` или отказы в `risk-waivers.txt` (`riskCensus` и `riskProbes` входят в
-   `gauntletFast`). Новые `.feature` запрещены; правка существующего разрешена, когда карточка меняет его поведение.
+1. **Карточка задачи** — первое сообщение: карточка или её путь. Вопрос — по `executor.md`.
+2. **TDD и риски** — по `executor.md`; в `strict` — `roles/executor.md` («Классы риска») и `gauntlet/risks.md`. Новые
+   `.feature` запрещены; правка существующего — когда карточка меняет его поведение.
 3. **Гейты на переднем плане** — через `stop_gate.py --run-logged` (из каталога модуля при `module=`):
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast`.
    В `run_command` — числовой `WaitMsBeforeAsync` не меньше `10000`, без `IsDaemon` и без ухода в фон (`nohup`,
@@ -7838,16 +7891,20 @@ hooks:
    заканчивая ход. К отчёту приложи сводку `--run-logged` (строки после пути лога, последняя — `exit code: …`) и
    `grep -E 'BUILD (SUCCESSFUL|FAILED)|^(gauntlet|riskCensus|riskProbes|mutationGate|PIT summary)(:| scope:) ' <лог>`.
    Без них отчёт — «не проверено».
-4. **Перед PR и CI:** после зелёного `gauntletFast` выполни
-   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged mutationGate --timeout 3300`.
+4. **Перед PR и CI:**
+   - `strict` — после зелёного `gauntletFast` выполни
+     `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged mutationGate --timeout 3300`;
+     при `not-started` — локальный `stop_gate.py --run-logged gauntlet --timeout 0`;
+   - `light` — `mutationGate` и `riskCensus` только по строке «Проверок готовности» карточки; при `not-started` —
+     локальный `stop_gate.py --run-logged gauntletFast --timeout 0`.
+
    После открытия PR дождись CI (`gh pr checks --watch`) и проверь `python3 gauntlet/tools/ci_status.py --pr <n>`:
-   `failed` — чини в ветке (`gauntletFast`, `mutationGate`, push); `not-started` — локальный
-   `stop_gate.py --run-logged gauntlet --timeout 0` (в монорепо — с `--module <каталог>` для каждой изменённой сборки),
-   итоги и `ci_status.py` в «Гейты» PR (`REFERENCE.md`).
-5. **PR:** `gh pr create` по `gauntlet/templates/pr-body.md`, со строкой метрики
+   `failed` — чини в ветке и push; `not-started` — прогон своей ветки выше (в монорепо — с `--module <каталог>` для
+   каждой изменённой сборки), итоги и `ci_status.py` в «Гейты» PR (`REFERENCE.md`).
+5. **PR:** `gh pr create` по `gauntlet/templates/pr-body.md`; в `strict` — со строкой метрики
    `python3 gauntlet/tools/risk_map.py --metric --first <sha>` (в монорепозитории — с `--module <модуль>`). Не мержи и
    не проси мержить.
-6. **Ревью:** другой вендор по `gauntlet/roles/reviewer.md`. Ответы в тредах начинаются «Ответ Antigravity (<модель>)
+6. **Ревью:** после PR — по `gauntlet/roles/reviewer.md`. Ответы в тредах начинаются «Ответ Antigravity (<модель>)
    на комментарий <ревьюер>». Не больше двух раундов; находка типа «правило» — человеку.
 
 ## 2. Хуки `daily` и известные сбои `agy` / Gemini 4
@@ -7855,9 +7912,10 @@ hooks:
 - **Guard (`daily`):** держит файлы набора, конфиги агентов (`GEMINI.md`, `.agents/`, `CLAUDE.md`, `.claude/`,
   `~/.gemini/`, `~/.agents/`, `~/.gradle/init*`, workflow, `CODEOWNERS`), запрещённый git (`--amend`, `rebase`, force
   push, `gh pr merge`), внешние маршруты (`turbo.py`, CLI вендоров), создание новых `.feature`, сабагентов
-  (`invoke_subagent`, `manage_subagents`, `send_message`, `define_subagent`, `run_workflow`, `swarm`), неизвестные
+  (`invoke_subagent`, `manage_subagents`, `send_message`, `define_subagent`, `run_workflow`, `swarm`; исключение —
+  `reviewer` в `light`, только чтение, итог — `send_message` основной сессии), неизвестные
   инструменты и `move_file`/`rename_file` (используй `git mv`). Отказ хука не обходи — остановись и объясни.
-- **Stop (`gauntletFast`):** держит ход при красном `gauntletFast` (зелёный `--run-logged` на том же дереве
+- **Stop (`gauntletFast` профиля сборки):** держит ход при красном `gauntletFast` (зелёный `--run-logged` на том же дереве
   засчитывается): 3 попытки, на 4-й отпускает и пишет `agy-last-stop.txt` — работа НЕ сделана, сообщи причины.
 - **Заявленные действия без вызова инструмента (#1613, #1193):** итог — только с выводом команды этого хода.
 - **Модели и запуск:** Carbon/Neon `High`/`XHigh`; без `Orchestrator`, `Low`/`Medium`, `--dangerously-skip-permissions`
@@ -14271,9 +14329,9 @@ def unescape(text):
                       else ESCAPES.get(m.group(1), m.group(1)), text)
 
 
-def value_of(text):
-    """The value of the key `profile` in the text of a properties file as java.util.Properties reads it, stripped as
-    gauntlet.gradle strips it; None without the key. `#` and `!` start a comment line, a line that ends in an odd
+def value_of(text, key="profile"):
+    """The value of the key (`profile` by default) in the text of a properties file as java.util.Properties reads it,
+    stripped as gauntlet.gradle strips it; None without the key. `#` and `!` start a comment line, a line that ends in an odd
     number of backslashes goes on in the next one, the last key wins."""
     value, lines = None, iter(LINES.split(text or ""))
     for line in lines:
@@ -14282,8 +14340,8 @@ def value_of(text):
             continue
         while (len(line) - len(line.rstrip("\\"))) % 2:
             line = line[:-1] + next(lines, "").lstrip(" \t\f")
-        key, raw = PAIR.match(line).groups()
-        if unescape(key) == "profile":
+        name, raw = PAIR.match(line).groups()
+        if unescape(name) == key:
             value = unescape(raw).strip(TRIM)
     return value
 
@@ -14302,6 +14360,31 @@ def resolve(read, module=".", given="", where=""):
         raise ProfileError(f"profile '{value}' in {path}{where} is not a check profile: write profile=light or "
                            f"profile=strict (no key or an empty one is strict)")
     return value
+
+
+def builds(read):
+    """The guarded builds of the repository as the hooks and CI read `module` of the common file: comma-separated
+    directories, each stripped of blanks and slashes and read as a path; ["."] for the build at the root."""
+    dirs = []
+    for entry in (value_of(read(COMMON), "module") or "").split(","):
+        d = os.path.normpath(entry.strip()).replace(os.sep, "/").strip("/") if entry.strip() else ""
+        if d and d not in dirs:
+            dirs.append(d)
+    return [d for d in dirs if d != "."] or ["."]
+
+
+def every_build(root="."):
+    """{build: its check profile, or None for a value that is no check profile} for every guarded build under `root`,
+    GIVEN first - the agy hook lets the read-only reviewer run in daily only when all of them go in light (5.4.0,
+    contract section 14: the hook does not know the build of a call)."""
+    read = tree(root)
+    profiles = {}
+    for build in builds(read):
+        try:
+            profiles[build] = resolve(read, build, GIVEN)
+        except ProfileError:
+            profiles[build] = None
+    return profiles
 
 
 def tree(root="."):
@@ -15094,9 +15177,10 @@ class Context:
 
     def role_scope(self, agent):
         """Where a role may write: () is read-only - the reviewer and the checker, the subagent that runs the
-        read-only cards of the core (code maps, framework checks, the critic, refuters); None is no role."""
+        read-only cards of the core (code maps, framework checks, the critic, refuters); None is no role. 5.4.0: in
+        daily the one role is the reviewer of a session in the check profile light, read-only too."""
         if self.profile == "daily":
-            return None
+            return () if agent == "reviewer" else None
         return {"specifier": self.features_dirs, "hardener": self.test_code, "reviewer": (), "checker": ()}.get(agent)
 
     def protected(self, agent):
@@ -15291,7 +15375,8 @@ def path_violation(agent, rel, ctx, actual=None):
     if ctx.profile == "daily":
         if is_new_feature(rel, ctx, actual=actual):
             return daily_new_feature_reason(rel)
-        return None
+        if ctx.role_scope(agent) is None:
+            return None
     scope = ctx.role_scope(agent)
     if scope is not None:
         if not scope:

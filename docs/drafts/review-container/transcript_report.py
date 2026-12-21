@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Сверка сеанса ревьюера agy по его протоколу вызовов (transcript_full.jsonl).
 
-Печатает только факты вызовов: время, расход токенов, инструменты, записи в файлы, обращения к GitHub, названные
-команды и покрытие чтения по файлам. Поля рассуждений модели скрипт не читает. Протокол несёт весь сеанс: в
-репозиторий он не кладётся.
+Печатает только факты вызовов: время, расход токенов, инструменты, записи в файлы, обращения к GitHub, фоновые
+команды, образцы в командах, в записанных файлах и в выводе, покрытие чтения по файлам. Поля рассуждений модели
+скрипт не читает. Протокол несёт весь сеанс: в репозиторий он не кладётся.
 
     python3 transcript_report.py <transcript_full.jsonl> [--root /tmp/review-540-carbon/] [--until-step N]
                                  [--grep РЕГУЛЯРНОЕ_ВЫРАЖЕНИЕ ...]
 
 Без --until-step берётся часть сеанса до второго сообщения человека: само ревью без вопросов после него.
+
+Образец ищется в трёх местах. Проба, записанная файлом, в строке команды видна только именем скрипта: её команды
+стоят в тексте файла, а итог — в выводе. Вывод фоновой команды приходит отдельным системным сообщением.
 """
 import argparse
 import json
@@ -22,6 +25,9 @@ NUMBERED = re.compile(r"(?m)^(\d+): ")
 GH_WRITE = re.compile(r"gh api[^\n]*?(pulls/\d+/(?:reviews|comments)|issues/\d+/comments|statuses|check-runs)"
                       r"[^\n]*?(?:\\\n[^\n]*?)*(--input|-f |-F |-X (?:POST|PATCH|PUT|DELETE))")
 GH_FORBIDDEN_READ = re.compile(r"gh api[^\n]*(pulls/\d+/(?:comments|reviews)|issues/\d+/comments)")
+BACKGROUND = re.compile(r"background task with task id: \S*?/task-(\d+)")
+TASK_DONE = re.compile(r'Task id "[^"]*?/task-(\d+)" finished with result:\n(?:Duration: (\S+)\n)?'
+                       r"(?:Command exited with code (\d+))?")
 DEFAULT_GREP = (r"report_check\.py[^\n]*--reviewer", r"selftest\.py", r"agy_hooks\.py verify", r"\bcmp\b|filecmp",
                 r"--no-daemon")
 
@@ -54,6 +60,16 @@ def paired(records):
     return calls
 
 
+def finished_tasks(records):
+    """{номер фоновой задачи: (шаг сообщения с её выводом, длительность, код выхода, текст сообщения)}."""
+    done = {}
+    for r in records:
+        found = TASK_DONE.search(r.get("content") or "") if r.get("type") == "SYSTEM_MESSAGE" else None
+        if found:
+            done[found.group(1)] = (r["step_index"], found.group(2) or "?", found.group(3) or "?", r["content"])
+    return done
+
+
 def merge(ranges):
     out = []
     for a, b in sorted(ranges):
@@ -66,7 +82,7 @@ def merge(ranges):
 
 def coverage(calls, root):
     """{файл: (строк всего, возвращённые диапазоны строк, {диапазон: (байт возвращено, байт всего)})}."""
-    lines, total, parts = defaultdict(list), {}, defaultdict(dict)
+    lines, total, parts, spans = defaultdict(list), {}, defaultdict(dict), defaultdict(list)
     for c in calls:
         if c["name"] != "read_file":
             continue
@@ -82,6 +98,7 @@ def coverage(calls, root):
             total[path] = n
             got = parts[path].setdefault((a, b), [set(), z])
             got[0].update(range(x // 1024, max(x // 1024 + 1, -(-y // 1024))))
+            spans[path, a, b, z].append((x, y))
             seen = [int(k) for k in NUMBERED.findall(c["out"]) if a <= int(k) <= b]
             if seen:
                 lines[path].append((a if x == 0 else min(seen), max(seen) - (0 if y >= z else 1)))
@@ -89,6 +106,12 @@ def coverage(calls, root):
             seen = [int(k) for k in NUMBERED.findall(c["out"])]
             lines[path].append((min(seen), max(seen)) if seen else (0, 0))
             total.setdefault(path, max(seen) if seen else 0)
+    for (path, a, b, z), bytes_read in spans.items():
+        # чтения по смещению делят строку на границе: диапазон, байты которого получены до конца, прочитан целиком
+        joined = merge((x, y - 1) for x, y in bytes_read if y > x)
+        if len(joined) == 1 and joined[0][0] == 0 and joined[0][1] + 1 >= z:
+            lines[path].append((a, b))
+            parts[path].pop((a, b), None)
     return {p: (total.get(p, 0), merge(r for r in lines[p] if r[1]), parts.get(p, {})) for p in lines}
 
 
@@ -117,23 +140,48 @@ def report(records, root, patterns):
     writes = [(s, m.group(1)) for s, cmd in commands for m in GH_WRITE.finditer(cmd)]
     first_write = min((s for s, _ in writes), default=None)
     print("\nGitHub, записи:", writes or "нет")
-    early = [(s, m.group(1)) for s, cmd in commands for m in GH_FORBIDDEN_READ.finditer(cmd)
+    early = [(s, cmd[m.start():].split("\n")[0]) for s, cmd in commands for m in GH_FORBIDDEN_READ.finditer(cmd)
              if first_write is None or s < first_write]
-    print("GitHub, чтение комментариев и ревью PR до публикации:", early or "нет")
+    print("GitHub, чтение комментариев и ревью PR до публикации:" + ("" if early else " нет"))
+    for step, command in early:
+        print(f"  шаг {step}: {command[:230]}")
 
-    print("\nКоманды по образцам:")
+    done = finished_tasks(records)
+    launched = [(c["step"], m.group(1)) for c in calls if c["name"] == "run_command"
+                for m in [BACKGROUND.search(c["out"])] if m]
+    print("\nФоновые команды:" + ("" if launched else " нет"))
+    for step, task in launched:
+        if task in done:
+            print(f"  шаг {step}, задача {task}: вывод пришёл на шаге {done[task][0]}, длительность {done[task][1]}, "
+                  f"код {done[task][2]}")
+        else:
+            print(f"  шаг {step}, задача {task}: вывод до конца этой части сеанса не пришёл")
+
+    written = [(c["step"], str(c["args"].get("Path", "")).replace(root, ""),
+                str(c["args"].get("Content") or c["args"].get("Replacement") or c["args"].get("Edits") or ""))
+               for c in calls if c["name"] in ("write_file", "edit_file")]
+    outputs = ([(c["step"], c["out"]) for c in calls if c["name"] == "run_command"]
+               + [(step, text) for step, _, _, text in done.values()])
+    print("\nОбразцы: в строках команд, в записанных файлах, в выводе команд:")
     for pattern in patterns:
-        steps = [s for s, cmd in commands if re.search(pattern, cmd)]
-        print(f"  {pattern}: {len(steps)} команд" + (f", шаги {steps}" if steps else ""))
+        in_commands = [s for s, cmd in commands if re.search(pattern, cmd)]
+        in_files = sorted({f"{path} (шаг {s})" for s, path, text in written if re.search(pattern, text)})
+        in_output = sorted({s for s, text in outputs if re.search(pattern, text)})
+        print(f"  {pattern}: команд {len(in_commands)}" + (f", шаги {in_commands}" if in_commands else "")
+              + f"; файлов {len(in_files)}" + (f": {', '.join(in_files)}" if in_files else "")
+              + f"; выводов {len(in_output)}" + (f", шаги {in_output}" if in_output else ""))
 
     print("\nПокрытие чтения (read_file):")
     for path, (n, ranges, parts) in sorted(coverage(calls, root).items()):
         got = sum(b - a + 1 for a, b in ranges)
         share = f"{100 * got // n}%" if n else "?"
         text = ", ".join(f"{a}–{b}" for a, b in ranges) or "нет"
-        cut = "; ".join(f"строки {a}–{b}: {min(len(k) * 1024, z)} из {z} байт" for (a, b), (k, z) in sorted(parts.items())
-                        if len(k) * 1024 < z)
-        print(f"  {path}: {got} из {n} строк ({share}); диапазоны {text}" + (f"; обрезано: {cut}" if cut else ""))
+        cut = "; ".join(f"строки {a}–{b}: {min(len(k) * 1024, z)} из {z} байт"
+                        for (a, b), (k, z) in sorted(parts.items()) if len(k) * 1024 < z)
+        tail = "; последняя строка пустая, если файл кончается переводом строки" if ranges and got == n - 1 \
+            and ranges == [[1, n - 1]] else ""
+        print(f"  {path}: {got} из {n} строк ({share}); диапазоны {text}" + (f"; обрезано: {cut}" if cut else "")
+              + tail)
 
 
 def main():
@@ -141,7 +189,8 @@ def main():
     ap.add_argument("transcript")
     ap.add_argument("--root", default="/tmp/review-540-carbon/", help="каталог ревьюера: срезается с путей")
     ap.add_argument("--until-step", type=int, default=None)
-    ap.add_argument("--grep", action="append", default=[], help="образец для поиска в командах; можно несколько")
+    ap.add_argument("--grep", action="append", default=[],
+                    help="образец для поиска в командах, записанных файлах и выводе; можно несколько")
     opts = ap.parse_args()
     report(review_part(load(opts.transcript), opts.until_step), opts.root, opts.grep or DEFAULT_GREP)
     return 0

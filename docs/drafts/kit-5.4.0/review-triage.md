@@ -79,7 +79,10 @@ this file; the rest of this file is for `GAUNTLET_MODE=refactor`».
 (findProperty('gauntlet.profile') ?: '').toString().trim()`.
 
 Часть 1, подтверждена. `findProperty` видит не только параметр командной строки, но и `gradle.properties` проекта и
-домашнего каталога Gradle, и переменную `ORG_GRADLE_PROJECT_gauntlet.profile`. Проба координатора до ревью: в проекте
+домашнего каталога Gradle, и системное свойство `org.gradle.project.gauntlet.profile`. Переменную
+`ORG_GRADLE_PROJECT_gauntlet.profile` сверка сначала тоже называла источником — со слов находки, без запуска: свойство
+с точкой в имени Gradle 8.14.3 из переменной среды не берёт (`probes/r2_property_sources.py`, поправка второго
+раунда). Проба координатора до ревью: в проекте
 без ключа строка `gauntlet.profile=light` в `gradle.properties` даёт `check profile: light (-Pgauntlet.profile)`,
 граф `gauntletFast` без `riskCensus`, `integrityCheck` зелёный. Контракт, раздел 5, называет источником параметр
 `-Pgauntlet.profile`; остальные источники — расхождение. Хук и CI не затронуты: они передают параметр сами, и
@@ -247,7 +250,7 @@ Carbon дал восемь находок, которых в сверке коо
 этой голове — контракт, раздел 24, «Сверка раунда на голове `a762eb5`»: пробы, тесты раунда на прежнем содержимом,
 размеры. Остаток — пункт 16: шесть фраз корневого `README.md`, неверных для `light`.
 
-1. CI набора на `a762eb5`: задания `tests` и `gradle-scenarios`.
-2. Узкий второй раунд Carbon по `review-prompt-r2.md`, каталог `/tmp/review-540-carbon-r2`.
-3. Завершающий коммит: пункт 16 и minor второго раунда.
+1. CI набора на `a762eb5`: задания `tests` и `gradle-scenarios` зелёные.
+2. Узкий второй раунд Carbon по `review-prompt-r2.md`: `APPROVED`, пять minor. Сверка — `review-r2-triage.md`.
+3. Завершающий коммит: пункты 16–21 раздела 24, редакция 12 контракта. Файлы набора в нём не меняются.
 4. Живой прогон D6 у человека — на `a762eb5` или новее.

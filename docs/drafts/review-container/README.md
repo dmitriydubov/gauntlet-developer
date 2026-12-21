@@ -67,8 +67,18 @@ mkdir -p ~/Downloads/review && p=$(docker exec gauntlet-review sh -c 'find / -na
 python3 docs/drafts/review-container/transcript_report.py ~/Downloads/review/transcript_full.jsonl
 ```
 
-Скрипт печатает время, расход токенов, записи в файлы, обращения к GitHub до и после публикации и покрытие чтения
-по файлам. Каталог ревьюера задаёт `--root`, по умолчанию `/tmp/review-540-carbon/`.
+Скрипт печатает время, расход токенов, записи в файлы, обращения к GitHub до и после публикации, фоновые команды и
+покрытие чтения по файлам. Каталог ревьюера задаёт `--root`, по умолчанию `/tmp/review-540-carbon/`.
+
+Образец `--grep` ищется в трёх местах: в строках команд, в файлах, которые ревьюер записал, и в выводе команд. Пробу
+ревьюер обычно пишет скриптом: в строке команды тогда стоит только имя файла, сами команды — в его тексте, итог — в
+выводе. Совпадение в журнале покрытия или в тексте ревью запуском не считается: смотри, в каком файле оно найдено.
+Образец, который начинается с дефиса, передаётся через знак равенства:
+
+```bash
+python3 docs/drafts/review-container/transcript_report.py ~/Downloads/review/transcript_full.jsonl \
+  --root /tmp/review-540-carbon-r2/ --grep 'report_check\.py[^\n]*--reviewer' --grep=--no-daemon
+```
 
 Файлы ревью на Mac:
 

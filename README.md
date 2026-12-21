@@ -19,7 +19,7 @@
 | [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–5.4.0: почему каждая мера и каждый фикс сделаны именно так. |
 | [`docs/review-audit.md`](docs/review-audit.md) | Аудит ревью ревизии 4.3: 131 замечание ревьюеров воспроизведено на своём коммите и на голове PR — что подтвердилось, что завышено, что исполнители закрыли не полностью; что нашло независимое ревью правок этой ветки |
 | [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, черновики адаптеров вендоров (активный черновик сессий Grok Build и замороженные с 4.18.0 Codex, Kimi Code и Qwen Code; адаптер Antigravity в 4.17.0 перенесён в бандл `gauntlet/adapters/antigravity/`, а `gemini.md` оставлен историческим справочником) и пакет теневого пилота. В бандл не входят. `tests/run.py` по умолчанию гоняет хуки Grok (`test_grok_draft.py`, `test_reviewer_verdict_parity.py`); тесты замороженных черновиков (`test_codex_hooks.py` и ветка Codex в `test_reviewer_verdict_parity.py`) включаются переменной `GAUNTLET_VENDORS=all`. |
-| [`.github/workflows/kit-tests.yml`](.github/workflows/kit-tests.yml) | CI этого репозитория: регрессионный набор `tests/` с `--gradle` на каждый pull request и push в `main`; на pull request при правке `IntegrityCheck.java` в бандле — переборы `tests/diff/` (задание `integrity-diffs`) |
+| [`.github/workflows/kit-tests.yml`](.github/workflows/kit-tests.yml) | CI этого репозитория: регрессионный набор `tests/` двумя параллельными заданиями на каждый pull request и push в `main` — `tests` без сценариев Gradle и `gradle-scenarios` с `--gradle-only`; на pull request при правке `IntegrityCheck.java` в бандле — переборы `tests/diff/` (задание `integrity-diffs`) |
 | [`tests/`](tests/README.md) | Регрессионный набор самого дистрибутива: `python3 tests/run.py` распаковывает бандл скриптом из его шапки и проверяет манифест, побайтную пересборку, хуки, Java-инструменты набора, установщик, shell-шаги CI и механическую сверку отчётов сабагентов и документации контура. В бандл не входит. |
 
 Текущая ревизия обоих документов — **5.4.0 (2026-12-21)**. Эталонный набор в бандле — Java-референс; при
@@ -42,8 +42,8 @@
 - **Детерминированные гейты.** Мутационное тестирование PIT (ни одного выжившего покрытого мутанта), архитектурные
   тесты слоёв и зависимостей, CRAP (покрытие и цикломатическая сложность), Checkstyle и PMD с лимитами размера
   функций, CPD, `integrityCheck` (нет отключённых тестов, подавлений и ослабленных проверок). Локально —
-  `./gradlew gauntletFast` (в `daily` Antigravity перед PR также `mutationGate`), в PR — CI `gauntlet`, ночью — полный
-  прогон `scope=all`.
+  `./gradlew gauntletFast`, в PR — CI `gauntlet`, ночью — полный прогон `scope=all`. В `daily` Antigravity перед PR
+  ещё `mutationGate`: в `strict` всегда, в `light` — по строке «Проверок готовности» карточки.
 - **Защита от обхода проверок.** На стороне GitHub: проверка `gauntlet kit unchanged` краснеет на PR, который меняет
   файлы набора и агентов, `CODEOWNERS` требует ревью владельца. В `daily` Antigravity дополнительно работают два хука в
   сессии — облегчённый guard (`PreToolUse` за fail-closed `sh`-обёрткой) и `Stop` на `gauntletFast`. В режиме
@@ -55,10 +55,11 @@
   время, контракт API, удалённые тесты. Кругов доработки не больше двух, ответ на ревью в Antigravity подписан.
 
 Режимы задаёт переменная `GAUNTLET_MODE` облачной среды или процесса CLI. `daily` (по умолчанию) — ежедневная работа по
-`gauntlet/RULES.md` (у Claude Code хуки выключены, готовность — зелёный `gauntletFast`, PR и зелёный CI; у Antigravity
-короткий `GEMINI.md` ≤ 8 000 байт, облегчённый guard без сабагентов и внешних маршрутов, `Stop` на `gauntletFast`,
-`mutationGate` перед PR и `gh pr checks --watch`). `refactor` — полный процесс 4.22 со всеми хуками и ролями
-(`gauntlet/REFACTOR.md` в Claude Code, `gauntlet/adapters/antigravity/refactor.md` в Antigravity).
+`gauntlet/RULES.md` и файлам ролей. У Claude Code в `daily` хуки выключены, готовность — зелёный `gauntletFast`, PR и
+зелёный CI. У Antigravity — короткий `GEMINI.md` ≤ 8 000 байт, облегчённый guard без внешних маршрутов, `Stop` на
+`gauntletFast` и `gh pr checks --watch`. Сабагенты там закрыты, кроме `reviewer` в `light`; `mutationGate` перед PR
+идёт в `strict`, в `light` — по строке «Проверок готовности» карточки. `refactor` — полный процесс 4.22 со всеми хуками
+и ролями (`gauntlet/REFACTOR.md` в Claude Code, `gauntlet/adapters/antigravity/refactor.md` в Antigravity).
 
 С ревизии 5.4.0 в `daily` четыре роли: координатор, исполнитель, ревьюер и тестировщик. У каждой свой файл в
 `gauntlet/roles/`, первое сообщение сессии называет её роль. Полный процесс `refactor` Antigravity по-прежнему ведёт
@@ -75,10 +76,11 @@
 метка теста, и ключ карты. Классы без следа в коде закрывают карточка задачи и ревьюер.
 
 Что проверяется. Карта `gauntlet/tools/risk_map.py` находит триггеры классов в изменённых строках кода, схемы и
-свойств, в той же области, что и остальные гейты. `riskCensus` в `gauntletFast` требует закрыть каждый триггер семи
-классов: `risk-storage`, `risk-input-cost`, `risk-order`, `risk-race`, `risk-atomicity`, `risk-replay`,
+свойств, в той же области, что и остальные гейты. В `strict` `riskCensus` в `gauntletFast` требует закрыть каждый
+триггер семи классов: `risk-storage`, `risk-input-cost`, `risk-order`, `risk-race`, `risk-atomicity`, `risk-replay`,
 `risk-infra-errors`. Остальные пять остаются в карте, в разделе «Риски» карточки и в вердикте ревьюера;
-`risk.<класс>.census=on` в `gauntlet/config/risks.properties` включает класс в перепись. `riskProbes` поднимает
+`risk.<класс>.census=on` в `gauntlet/config/risks.properties` включает класс в перепись. В `light` переписи нет: классы
+карты закрывают карточка и ревьюер. `riskProbes` идёт в обоих профилях: поднимает
 контекст приложения и шлёт в эндпоинты, которые задел дифф, корректный запрос и граничные значения по одному полю, а с
 бином `RiskProbeFixtures` из тестов проекта — ещё и корректный запрос дважды параллельно; транзиентные ошибки БД проба
 проводит через обработчики приложения.
@@ -98,12 +100,13 @@
 `riskCensus: FAILED - M of N triggers are not closed` — за строкой идут незакрытые триггеры с причиной и закрытием из
 каталога. `riskProbes: FAILED - …` — строки «класс, эндпоинт, вход — исход»: 5xx — `risk-storage`, ответ дольше
 бюджета (2000 мс) или нет ответа за бюджет и 1 с — `risk-input-cost`, 5xx или нет ответа у дубля — `risk-replay`.
-Таблицы для описания PR — `build/gauntlet/risk/risk-census.md` и `build/gauntlet/risk/probe/report/probes.md`;
+Таблицы для описания PR — `build/gauntlet/risk/risk-census.md` (в `strict`) и `build/gauntlet/risk/probe/report/probes.md`;
 подробно — раздел 3 `gauntlet/README.md` бандла.
 
 Метрика. `risk_map.py --metric --first <sha первого push>` считает долю классов финальной карты, закрытых уже на
 первом push тестом с меткой или отказом. Строка «Закрыто до ревью, по меткам и отказам: X из Y классов карты (Z %)»
-идёт в описание PR. Метрика статическая: тесты она не запускает, выполнение строки триггера проверяет `riskCensus`.
+идёт в описание PR. Метрика статическая: тесты она не запускает, выполнение строки триггера в `strict` проверяет
+`riskCensus`.
 
 ## Как запустить в новом проекте
 
@@ -161,7 +164,7 @@
    - Исполнитель работает по карточке. В Claude Code первое сообщение — «Ты — исполнитель: работай по
      `gauntlet/roles/executor.md`». В Antigravity `agy` запускается из корня копии с `--settings` после копирования
      `project/` и `agy_hooks.py verify`, карточка идёт первым сообщением.
-   - Исполнитель прогоняет локальные гейты (`gauntletFast`, в Antigravity ещё `mutationGate`) и открывает PR по
+   - Исполнитель прогоняет локальные гейты (`gauntletFast`, в Antigravity в `strict` ещё `mutationGate`) и открывает PR по
      `gauntlet/templates/pr-body.md`; CI зелёный.
    - Ревьюер проверяет PR по `gauntlet/roles/reviewer.md` и чек-листу, затем мерж за вами.
 3. **Полный процесс (`refactor`)** — `GAUNTLET_MODE=refactor`: в Claude Code среда `<repo> refactor` и сообщение
@@ -179,7 +182,7 @@
 | Вендор | Статус | Что есть в наборе | Как разморозить |
 |---|---|---|---|
 | **Claude Code** | **База** | Полный набор (`gauntlet/`, `.claude/`, `CLAUDE.md`, `install.sh`); с 5.0 — режимы `daily` (`gauntlet/RULES.md`, карточка задачи, ревью другой моделью, `CODEOWNERS`) и `refactor` (`gauntlet/REFACTOR.md`, все роли и хуки, вызов режима Турбо) | Не заморожен |
-| **Google Antigravity (`agy`)** | **Резерв** | Адаптер в наборе с 4.17.0 (`gauntlet/adapters/antigravity/`, 19 файлов); с 5.2 — режимы `daily` по умолчанию (короткий `GEMINI.md` ≤ 8 КБ, `gauntlet/RULES.md`, облегчённый guard с fail-closed `sh`-обёрткой `PreToolUse`, `Stop` на `gauntletFast`, `mutationGate` перед PR, внешнее ревью) и `refactor` (`refactor.md`, роли, `coordinator.md`, внешний маршрут карточек/ревьюера `subagents.route=agy` с `agy_hooks.py` и `agy_card_check.py`) | Не заморожен (режим Турбо при координаторе в `agy` — отдельная ревизия по issue #26) |
+| **Google Antigravity (`agy`)** | **Резерв** | Адаптер в наборе с 4.17.0 (`gauntlet/adapters/antigravity/`, 19 файлов); с 5.2 — режимы `daily` по умолчанию (короткий `GEMINI.md` ≤ 8 КБ, `gauntlet/RULES.md`, облегчённый guard с fail-closed `sh`-обёрткой `PreToolUse`, `Stop` на `gauntletFast`, `mutationGate` перед PR в `strict`, сабагент `reviewer` в `light`, внешнее ревью) и `refactor` (`refactor.md`, роли, `coordinator.md`, внешний маршрут карточек/ревьюера `subagents.route=agy` с `agy_hooks.py` и `agy_card_check.py`) | Не заморожен (режим Турбо при координаторе в `agy` — отдельная ревизия по issue #26) |
 | **Grok Build (`grok`)** | **Турбо и маршрут карточек (черновик сессий активен)** | Режим Турбо (`gauntlet/tools/turbo.py`) и внешний маршрут `subagents.route=grok` в наборе; черновой адаптер сессий [`docs/drafts/round23/adapters/grok`](docs/drafts/round23/adapters/grok.md) остаётся в черновиках и не замораживается (`tests/test_grok_draft.py`, `tests/test_reviewer_verdict_parity.py`) | Не заморожен |
 | **OpenAI Codex CLI (`codex`)** | **Заморожен с 4.18.0** | Охрана путей и CLI (`AGENTS.md`, `AGENTS.override.md`, `.codex/`, `~/.codex`, `/etc/codex`, `CODEX_HOME`, отказ `codex` сабагенту в `VENDOR_CLIS`, `prose_check.py`, `gauntlet-kit.yml`, правила `deny` адаптера Antigravity); явный `subagents.route=codex` даёт отказ маршрута по п. 5.4 `subagents.md`, команда запуска перенесена дословно в [`docs/drafts/round23/adapters/codex.md`](docs/drafts/round23/adapters/codex.md) | Решением владельца отдельной ревизией со сверкой черновика с набором, включением тестов (`GAUNTLET_VENDORS=codex`) и живой проверкой |
 | **Qwen Code (`qwen`)** | **Заморожен с 4.18.0** | Охрана путей и CLI (`QWEN.md`, `.qwen/`, `.qwenignore`, `~/.qwen`, `/etc/qwen-code`, `QWEN_HOME`, отказ `qwen` сабагенту в `VENDOR_CLIS`, `prose_check.py`, `gauntlet-kit.yml`, правила `deny` адаптера Antigravity); явный `subagents.route=qwen` даёт отказ маршрута по п. 5.4 `subagents.md`, команда запуска перенесена дословно в [`docs/drafts/round23/adapters/qwen.md`](docs/drafts/round23/adapters/qwen.md) | Решением владельца отдельной ревизией со сверкой черновика с набором, включением тестов (`GAUNTLET_VENDORS=qwen`) и живой проверкой |
@@ -195,7 +198,7 @@
 ## Ревизии
 
 - **5.4.0 (2026-12-21)** — роли в отдельных файлах и профили проверок по контракту
-  `docs/drafts/kit-5.4.0/contract.md`, редакция 11; в манифесте 130 файлов. Координатор, исполнитель, ревьюер и
+  `docs/drafts/kit-5.4.0/contract.md`, редакция 12; в манифесте 130 файлов. Координатор, исполнитель, ревьюер и
   тестировщик работают по `gauntlet/roles/`. Профиль `light` убирает из `gauntletFast` перепись рисков, без ключа
   действует `strict` — граф 5.3.1.
 - **5.3.1 (2026-12-17)** — журнал исходов задач вместо разбора консоли (контракт

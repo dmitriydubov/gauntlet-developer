@@ -3,6 +3,7 @@ import json
 import os
 import py_compile
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,7 @@ import unittest
 import xml.dom.minidom
 
 import kit
+from test_gradle_e2e import needs_gradle_cache, no_jar_in_the_gradle_cache
 
 
 def manifest(bundle_text):
@@ -188,6 +190,7 @@ class BundleContainer(unittest.TestCase):
                 self.assertTrue(data.endswith(b"\n"), "no trailing newline")
                 data.decode("utf-8")
 
+    @needs_gradle_cache
     def test_5_3_0_the_census_listener_compiles_for_java_8_and_17_without_a_warning(self):
         # contract 5.3.0, section 15: the project's own compiler builds it at the project's level - a project's tests
         # may run on Java 8 (JUnit 5) - and JUnit 6 needs Java 17; javac with --release stands for both
@@ -196,8 +199,8 @@ class BundleContainer(unittest.TestCase):
             with self.subTest(release=release, platform=platform):
                 jars = platform_jars(platform)
                 if not jars:
-                    self.skipTest(f"no JUnit Platform {platform}x jars in the Gradle cache (python3 tests/run.py --gradle "
-                                  "fills it)")
+                    no_jar_in_the_gradle_cache(self, f"JUnit Platform {platform}x jars (junit-platform-launcher, "
+                                                     "-engine, -commons, opentest4j, apiguardian-api)")
                 with tempfile.TemporaryDirectory() as tmp:
                     r = subprocess.run(["javac", "--release", release, "-Xlint:all,-options", "-Werror", "-cp",
                                         os.pathsep.join(jars), "-d", tmp, source], stdout=subprocess.PIPE,
@@ -205,7 +208,8 @@ class BundleContainer(unittest.TestCase):
                     self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_java_tools_compile_for_the_oldest_supported_gate_jvm(self):
-        # gate JVM requires >= 17 (gauntlet/gradle/jvm.gradle) and 21 is the reference stack
+        # gate JVM requires >= 17 (gauntlet/gradle/jvm.gradle) and 21 is the reference stack; the PIT plugin, which
+        # needs the PIT jars of the Gradle cache, has a test of its own (5.4.0, contract section 24.18)
         tools_root = os.path.join(kit.kit(), "gauntlet", "tools")
         for t in kit.TOOLS:
             self.assertTrue(os.path.isfile(os.path.join(tools_root, t + ".java")), t)
@@ -214,34 +218,33 @@ class BundleContainer(unittest.TestCase):
             for d, _, names in os.walk(tools_root)
             for n in names if n.endswith(".java") and n != "GauntletPitImpactInterceptorFactory.java"
         )
-        pit_plugin = os.path.join(tools_root, "pit", "GauntletPitImpactInterceptorFactory.java")
-        self.assertTrue(os.path.isfile(pit_plugin))
-        gradle_home = os.environ.get("GRADLE_USER_HOME") or os.path.expanduser("~/.gradle")
-        pit_jars = []
-        modules_root = os.path.join(gradle_home, "caches", "modules-2", "files-2.1", "org.pitest")
-        if os.path.isdir(modules_root):
-            for artifact in ("pitest-entry", "pitest"):
-                art_dir = os.path.join(modules_root, artifact)
-                if os.path.isdir(art_dir):
-                    found = sorted(
-                        os.path.join(d, n)
-                        for d, _, names in os.walk(art_dir)
-                        for n in names if n.endswith(".jar") and not n.endswith(("-sources.jar", "-javadoc.jar"))
-                    )
-                    if found:
-                        pit_jars.append(found[-1])
+        self.assertTrue(os.path.isfile(os.path.join(tools_root, "pit", "GauntletPitImpactInterceptorFactory.java")))
         for release in ("17", "21"):
             with self.subTest(release=release), tempfile.TemporaryDirectory() as tmp:
                 r = subprocess.run(["javac", "--release", release, "-Xlint:all", "-Werror", "-d", tmp, *sources],
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=kit.java_env())
                 self.assertEqual(r.returncode, 0, r.stdout)
-                if len(pit_jars) == 2:
-                    rp = subprocess.run(
-                        ["javac", "--release", release, "-Xlint:all", "-Werror",
-                         "-cp", os.pathsep.join(pit_jars), "-d", tmp, pit_plugin],
-                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=kit.java_env(),
-                    )
-                    self.assertEqual(rp.returncode, 0, rp.stdout)
+
+    @needs_gradle_cache
+    def test_the_pit_plugin_compiles_for_the_oldest_supported_gate_jvm(self):
+        # the method-level impact filter of PIT (gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java) compiles
+        # against pitest-entry and pitest of the Gradle cache, which the PIT scenarios fill
+        pit_plugin = os.path.join(kit.kit(), "gauntlet", "tools", "pit", "GauntletPitImpactInterceptorFactory.java")
+        gradle_home = os.environ.get("GRADLE_USER_HOME") or os.path.expanduser("~/.gradle")
+        modules_root = os.path.join(gradle_home, "caches", "modules-2", "files-2.1", "org.pitest")
+        pit_jars = []
+        for artifact in ("pitest-entry", "pitest"):
+            found = sorted(os.path.join(d, n) for d, _, names in os.walk(os.path.join(modules_root, artifact))
+                           for n in names if n.endswith(".jar") and not n.endswith(("-sources.jar", "-javadoc.jar")))
+            if not found:
+                no_jar_in_the_gradle_cache(self, f"jar of org.pitest:{artifact}")
+            pit_jars.append(found[-1])
+        for release in ("17", "21"):
+            with self.subTest(release=release), tempfile.TemporaryDirectory() as tmp:
+                r = subprocess.run(["javac", "--release", release, "-Xlint:all", "-Werror", "-cp", os.pathsep.join(pit_jars),
+                                    "-d", tmp, pit_plugin], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                   env=kit.java_env())
+                self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_claude_md_core_fits_agent_rule_budget_and_reference_exists(self):
         # Antigravity truncates embedded workspace rules at 24,000 bytes; gauntlet/PROCESS.md stays under 22,000 so that the
@@ -1510,6 +1513,14 @@ class RootReadmeOf540(unittest.TestCase):
         for name, text in (("README.md", self.readme), ("tests/README.md", self.tests_readme)):
             self.assertEqual(re.findall(r"prompts/(?:task-card|review)\.md|gauntlet/prompts/", text), [], name)
 
+    def test_the_row_of_the_kit_ci_names_its_two_jobs(self):
+        # contract section 24.16: the kit's CI runs two parallel jobs since 24.14
+        row = next(line for line in self.readme.splitlines() if line.startswith("| [`.github/workflows/kit-tests.yml`]"))
+        for needle in ("двумя параллельными заданиями", "`tests` без сценариев Gradle", "`gradle-scenarios`",
+                       "`--gradle-only`"):
+            self.assertIn(needle, row)
+        self.assertNotIn("с `--gradle` на каждый pull request", row)
+
     def test_how_it_works_names_the_roles_and_the_check_profile(self):
         how = re.sub(r"\s+", " ", self.readme.split("\n## Как это работает\n", 1)[1].split("\n### Контур рисков", 1)[0])
         for needle in ("`gauntlet/roles/coordinator.md`", "`gauntlet/templates/task-card.md`",
@@ -1538,7 +1549,78 @@ class KitCiJobs(unittest.TestCase):
         self.assertTrue(ids["gradle"])
         self.assertFalse(set(ids["plain"]) & set(ids["gradle"]))
         self.assertEqual(sorted(ids["plain"] + ids["gradle"]), sorted(ids["all"]))
-        self.assertEqual({i.split(".", 1)[0] for i in ids["gradle"]}, {"test_gradle_e2e", "test_risk_probes"})
+        self.assertEqual({i.split(".", 1)[0] for i in ids["gradle"]},
+                         {"test_gradle_e2e", "test_risk_probes", "test_risk_census", "test_bundle"})
+        # 5.4.0, contract section 24.18: the tests that read JARs from the Gradle cache go with the scenarios that fill
+        # it - in gradle, not in plain, and after the last GradleCase scenario in gradle and in all
+        cached = [t.id() for t in run.flatten(suite) if run.needs_gradle_cache(t)]
+        self.assertEqual(sorted(cached), sorted(self.CACHED))
+        scenarios = {t.id() for t in run.flatten(suite) if run.is_gradle_scenario(t)}
+        for mode in ("gradle", "all"):
+            with self.subTest(mode=mode):
+                order = ids[mode]
+                last = max(order.index(i) for i in scenarios)
+                self.assertTrue(all(order.index(i) > last for i in self.CACHED), order[-8:])
+        self.assertFalse(set(self.CACHED) & set(ids["plain"]))
+
+    CACHED = ("test_risk_census.TheGradlePartNamesTheSameClasses."
+              "test_the_listener_compiles_for_the_oldest_supported_gate_jvm_without_a_warning",
+              "test_risk_census.TheGradlePartNamesTheSameClasses."
+              "test_a_scenario_is_recorded_by_its_path_from_the_project_directory",
+              "test_risk_probes.TheEngine.test_the_engine_compiles_for_the_oldest_supported_gate_jvm_without_a_warning",
+              "test_bundle.BundleContainer.test_5_3_0_the_census_listener_compiles_for_java_8_and_17_without_a_warning",
+              "test_bundle.BundleContainer.test_the_pit_plugin_compiles_for_the_oldest_supported_gate_jvm")
+
+    def test_with_the_scenarios_a_jar_missing_from_the_gradle_cache_fails_the_test(self):
+        # contract section 24.18: with GAUNTLET_E2E=1 the scenarios have run before a test of the mark - a JAR missing
+        # from the cache is a failure that names the artifact, not a skip
+        with tempfile.TemporaryDirectory() as empty:
+            env = dict(os.environ, GAUNTLET_E2E="1", HOME=empty, GRADLE_USER_HOME=os.path.join(empty, ".gradle"))
+            for test, artifact in ((self.CACHED[0], "junit-platform-launcher"), (self.CACHED[2], "spring-test"),
+                                   (self.CACHED[3], "JUnit Platform 1.x jars"), (self.CACHED[4], "org.pitest:pitest-entry")):
+                with self.subTest(test=test):
+                    r = subprocess.run([sys.executable, "-B", "-m", "unittest", test], cwd=os.path.join(kit.REPO, "tests"),
+                                       env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                    self.assertNotEqual(r.returncode, 0, r.stdout)
+                    self.assertIn("FAIL", r.stdout)
+                    self.assertNotIn("skipped", r.stdout)
+                    self.assertIn(artifact, r.stdout)
+
+    def test_a_run_that_selects_no_test_is_red_in_every_mode(self):
+        # contract section 24.17: a module that fails to import stays in the selection of every mode, and a selection
+        # without a test gives code 1 naming the mode, with -k or without it
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, stub = os.path.join(tmp, "repo"), os.path.join(tmp, "bin")
+            os.makedirs(os.path.join(repo, "tests"))
+            os.symlink(kit.BUNDLE, os.path.join(repo, "gauntlet-kit-bundle.md"))
+            for name in ("run.py", "kit.py"):
+                shutil.copy(os.path.join(kit.REPO, "tests", name), os.path.join(repo, "tests", name))
+            kit.write(os.path.join(repo, "tests", "test_plain.py"),
+                      "import unittest\n\n\nclass Plain(unittest.TestCase):\n    def test_one(self):\n        pass\n")
+            kit.write(os.path.join(stub, "gradle"), "#!/bin/sh\nexit 0\n")
+            os.chmod(os.path.join(stub, "gradle"), 0o755)
+            env = dict(os.environ, GAUNTLET_REPO=repo, PATH=stub + os.pathsep + os.environ["PATH"])
+            for name in ("GAUNTLET_KIT", "GAUNTLET_CLASSES", "GAUNTLET_E2E"):
+                env.pop(name, None)
+
+            def run(*args):
+                return subprocess.run([sys.executable, "-B", os.path.join(repo, "tests", "run.py"), "--fast", *args],
+                                      env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            r = run()
+            self.assertEqual(r.returncode, 0, r.stdout)                         # control: plain runs test_plain
+            r = run("--gradle-only")
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn("--gradle-only: no test selected, nothing ran", r.stdout)
+            r = run("-k", "no_such_test")
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn("-k no_such_test: no test selected, nothing ran", r.stdout)
+            kit.write(os.path.join(repo, "tests", "test_gradle_e2e.py"), "import nonexistent_module_for_probe\n")
+            for args in (("--gradle-only",), ("--gradle",), ()):
+                with self.subTest(args=args):
+                    r = run(*args)
+                    self.assertEqual(r.returncode, 1, r.stdout)
+                    self.assertIn("test_gradle_e2e", r.stdout)
+                    self.assertIn("nonexistent_module_for_probe", r.stdout)
 
     def test_the_workflow_runs_both_jobs_within_an_hour_each(self):
         text = kit.read(os.path.join(kit.REPO, ".github", "workflows", "kit-tests.yml"))

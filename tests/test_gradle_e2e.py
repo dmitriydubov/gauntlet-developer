@@ -380,6 +380,22 @@ def class_java(path):
     return int.from_bytes(head[6:8], "big") - 44
 
 
+def needs_gradle_cache(test):
+    """5.4.0, contract section 24.18: the mark of a test that reads JARs from the Gradle cache the GradleCase scenarios
+    fill. tests/run.py runs it with the scenarios (--gradle, --gradle-only), after the last of them."""
+    test.needs_gradle_cache = True
+    return test
+
+
+def no_jar_in_the_gradle_cache(case, artifact):
+    """A JAR a needs_gradle_cache test reads is not in the cache: with the scenarios (GAUNTLET_E2E=1), which have run
+    before it, the test fails and names the artifact; run alone, without them, it is skipped."""
+    message = f"no {artifact} in the Gradle cache (the real-Gradle scenarios fill it: python3 tests/run.py --gradle)"
+    if os.environ.get("GAUNTLET_E2E"):
+        case.fail(message)
+    case.skipTest(message)
+
+
 @unittest.skipUnless(os.environ.get("GAUNTLET_E2E"), "real-Gradle scenarios run only with --gradle")
 @unittest.skipUnless(shutil.which("gradle"), "gradle is not on PATH")
 class GradleCase(unittest.TestCase):
@@ -5499,9 +5515,11 @@ class CheckProfileOnGradle(GradleCase):
                 self.assertEqual("riskCensus" in self.planned("gauntletFast", f"-Pgauntlet.profile={given}"), census)
 
     def test_the_parameter_is_the_one_of_the_command_line(self):
-        # 5.4.0, contract section 24.4: the parameter of the profile is -Pgauntlet.profile of the command line (the root
-        # build's start parameter), not gradle.properties or ORG_GRADLE_PROJECT_gauntlet.profile, which findProperty
-        # would also read - a project without the key stays strict
+        # 5.4.0, contract sections 24.4 and 24.21: the parameter of the profile is -Pgauntlet.profile of the command line
+        # (the root build's start parameter). findProperty would also read gradle.properties and the system property
+        # org.gradle.project.gauntlet.profile (-D): both gave light before the fix. A variable ORG_GRADLE_PROJECT_<name>
+        # is no source of a name with a dot on Gradle 8.14.3 (probes/r2_property_sources.py). A project without the key
+        # stays strict
         self.project()
         self.file("gradle.properties", "gauntlet.profile=light\n")
         r = self.gradle("gauntletInfo")
@@ -5509,11 +5527,11 @@ class CheckProfileOnGradle(GradleCase):
         self.assertIn("check profile: strict (no profile key)", r.out)
         self.assertIn("riskCensus", self.planned("gauntletFast"))
         os.remove(os.path.join(self.lab, "gradle.properties"))
-        env = {"ORG_GRADLE_PROJECT_gauntlet.profile": "light"}
-        r = self.gradle("gauntletInfo", env=env)
+        system = "-Dorg.gradle.project.gauntlet.profile=light"
+        r = self.gradle("gauntletInfo", system)
         self.assert_build(r, True)
         self.assertIn("check profile: strict (no profile key)", r.out)
-        r = self.gradle("gauntletFast", "--dry-run", env=env)
+        r = self.gradle("gauntletFast", "--dry-run", system)
         self.assert_build(r, True)
         self.assertIn("riskCensus", set(re.findall(r"(?m)^:(\w+) SKIPPED$", r.out)))
         r = self.gradle("gauntletInfo", "-Pgauntlet.profile=light")

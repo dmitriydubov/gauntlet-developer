@@ -404,6 +404,30 @@ class CardReviewReport(Base):
         self.assert_code(self.check(self.card_review(rev, "«AC-1: выгрузка отдаёт 2000 заказов одним ответом.»")), 1,
                          "docs/registry/tasks/orders-1.md")
 
+    def test_the_evidence_line_of_card_4_14_is_built_from_the_text_of_subagents_md(self):
+        # 5.4.0, contract section 24.1: the card review quotes the card by an evidence line in the one form of section
+        # 3 of subagents.md; card 4.14 names only the address of the card. The line is taken from the kit's text - every
+        # form of it there - with the path, the line number and the quote put in, and report_check.py accepts it.
+        text = kit.read(os.path.join(kit.kit(), "gauntlet", "subagents.md"))
+        card = text.split("\n### 4.14. ", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("`<registry.dir>/tasks/<задача>.md`", card)
+        section3 = text.split("\n## 3. ", 1)[1].split("\n## 4. ", 1)[0]
+        forms = re.findall(r"(?m)^\s*(- файл: .*)$", section3) + re.findall(r"`(- файл: [^`]*)`", card)
+        self.assertTrue(forms)
+        self.add("docs/registry/tasks/orders-1.md", self.CARD)
+        rev = self.add("src/main/resources/application.properties", self.LIMIT)
+        quote = "AC-1: выгрузка отдаёт 1000 заказов одним ответом."
+        typed = f"   - файл: `docs/registry/tasks/orders-1.md:5` «{quote}»"
+        for form in forms:
+            with self.subTest(form=form):
+                line = re.sub(r"\s*\[.*$", "", form)                         # the optional quotes of the form
+                for slot in ("<registry.dir>/tasks/<задача>.md", "<путь>"):
+                    line = line.replace(slot, "docs/registry/tasks/orders-1.md")
+                line = re.sub(r"«[^»]*»", f"«{quote}»", line.replace("<строка>", "5"), count=1)
+                review = self.card_review(rev)
+                self.assertIn(typed, review)
+                self.assert_code(self.check(review.replace(typed, "   " + line)), 0)
+
 
 class ShapeTest(Base):
     def test_missing_header_fails(self):

@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/roles/reviewer-checklist.md` (7851 байт)
 - `gauntlet/roles/reviewer.md` (11854 байт)
 - `gauntlet/roles/tester.md` (5436 байт)
-- `gauntlet/subagents.md` (100627 байт)
+- `gauntlet/subagents.md` (100658 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
@@ -33734,8 +33734,8 @@ allowlist'ов о них. Вернуть: «файл → нарушение → 
 7. объём больше одной задачи: больше 40 критериев, несколько предметных областей или несколько схем изменения данных.
 
 Запрещено: править карточку и решать за человека. Вернуть: «место карточки → что не так → доказательство». Цитата
-карточки идёт строкой `- файл: <registry.dir>/tasks/<задача>.md:<строка> «…»`: `report_check.py` сверяет её с файлом
-на ревизии. Координатор отвечает на каждую находку правкой или причиной. Карточку задачи класса «высокий» вторым
+карточки — строка «файл:» по форме раздела 3, адрес в ней — `<registry.dir>/tasks/<задача>.md`: `report_check.py`
+сверяет её с файлом на ревизии. Координатор отвечает на каждую находку правкой или причиной. Карточку задачи класса «высокий» вторым
 читает модель другого вендора по этой же карточке.
 
 ## 5. Маршрут сабагентов: кто исполняет карточку

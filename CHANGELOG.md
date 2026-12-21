@@ -5,7 +5,8 @@
 
 ## Ревизия 5.4.0 — 2026-12-21
 
-Правки по контракту `docs/drafts/kit-5.4.0/contract.md`, редакция 7; решения человека — в разделах 19 и 23. Ревизия
+Правки по контракту `docs/drafts/kit-5.4.0/contract.md`, редакция 11; решения человека — в разделах 19 и 23, правки
+по ревью PR #42 — в разделе 24. Ревизия
 даёт четыре роли с отдельными файлами, два профиля проверок `light` и `strict`, правила текстов в бандле, координатора
 `start` и `scan`.
 
@@ -75,35 +76,49 @@
   снят с настоящего Gradle 8.14.3 со службой набора.
 - Помощники тестов, проекты которых стоят за 5.3.1 или `strict`, убирают строку профиля шаблона.
 
+### Правки по ревью PR #42
+
+- Карточка 4.14 `subagents.md` цитирует карточку строкой «файл:» по форме раздела 3; прежняя форма без обратных
+  кавычек получала от `report_check.py` код 1.
+- `agent.md` ревьюера Antigravity называет до шага 3, что в `daily` действуют только шаг 1 и ограничения шага 2.
+- Корневой `README.md` ведёт в файлы ролей вместо удалённых `gauntlet/prompts/`, называет роли 5.4.0 и профиль.
+- Сборка берёт `-Pgauntlet.profile` только из командной строки: `gradle.properties` и `ORG_GRADLE_PROJECT_` профиль
+  не задают.
+- План workflow пишет пять полей, отметки Stop-хука учитывают профиль, `check_profile.py` заменяет байт вне UTF-8 и
+  читает `--module` как путь, `prose_check.py` приводит `registry.dir` к одному виду.
+- `roles/reviewer.md`: строка «Осмотрено» формы ревьюера и правило проб после PR. Шаблоны — по правилам текстов,
+  реестр фактов — до 30 000 байт, `gherkinMutation` в `light` — ночью.
+- CI набора — два параллельных задания: тесты без сценариев Gradle и `tests/run.py --gradle-only`.
+
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.3.1), байт | Стало (5.4.0), байт |
 |---|---:|---:|
 | `.claude/agents/reviewer.md` | 19203 | 19447 |
-| `.github/workflows/gauntlet.yml` | 57872 | 61359 |
+| `.github/workflows/gauntlet.yml` | 57872 | 61412 |
 | `gauntlet/INSTALL.md` | 45587 | 45853 |
 | `gauntlet/PROCESS.md` | 21597 | 21577 |
 | `gauntlet/README.md` | 236527 | 238198 |
 | `gauntlet/REFACTOR.md` | 7489 | 7475 |
 | `gauntlet/REFERENCE.md` | 101903 | 102264 |
-| `gauntlet/RULES.md` | 9102 | 9314 |
+| `gauntlet/RULES.md` | 9102 | 9341 |
 | `gauntlet/SOURCES.md` | 16980 | 16978 |
 | `gauntlet/adapters/antigravity/README.md` | 66688 | 67184 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 66635 | 70361 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 28109 | 28066 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` | 4123 | 4115 |
-| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 7873 | 8308 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 7873 | 8779 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 4429 | 4427 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 7975 | 7989 |
 | `gauntlet/adapters/antigravity/refactor.md` | 23962 | 23957 |
 | `gauntlet/config/gauntlet.properties` | 14069 | 17170 |
-| `gauntlet/gauntlet.gradle` | 27121 | 29087 |
+| `gauntlet/gauntlet.gradle` | 27121 | 29123 |
 | `gauntlet/gradle/checks.gradle` | 17145 | 17219 |
-| `gauntlet/hooks/check_profile.py` | — | 7219 |
+| `gauntlet/hooks/check_profile.py` | — | 7433 |
 | `gauntlet/hooks/diff_digest.py` | — | 9285 |
 | `gauntlet/hooks/guard.py` | 310256 | 310442 |
 | `gauntlet/hooks/selftest.py` | 307629 | 310522 |
-| `gauntlet/hooks/stop_gate.py` | 124972 | 119562 |
+| `gauntlet/hooks/stop_gate.py` | 124972 | 119654 |
 | `gauntlet/install.sh` | 41757 | 41944 |
 | `gauntlet/prose-documents.md` | — | 13462 |
 | `gauntlet/prose-rules.md` | — | 29854 |
@@ -111,20 +126,20 @@
 | `gauntlet/roles/coordinator.md` | — | 14068 |
 | `gauntlet/roles/executor.md` | — | 10927 |
 | `gauntlet/roles/reviewer-checklist.md` | — | 7851 |
-| `gauntlet/roles/reviewer.md` | — | 11854 |
+| `gauntlet/roles/reviewer.md` | — | 11942 |
 | `gauntlet/roles/tester.md` | — | 5436 |
-| `gauntlet/subagents.md` | 98517 | 100627 |
+| `gauntlet/subagents.md` | 98517 | 100658 |
 | `gauntlet/templates/git-conventions.md` | — | 1558 |
 | `gauntlet/templates/navigation.md` | — | 863 |
 | `gauntlet/templates/pr-body.md` | 2313 | 3547 |
 | `gauntlet/templates/project-review.md` | — | 1219 |
-| `gauntlet/templates/registry.md` | — | 1637 |
+| `gauntlet/templates/registry.md` | — | 2045 |
 | `gauntlet/templates/series-plan.md` | — | 1540 |
-| `gauntlet/templates/task-card.md` | 4008 | 6536 |
+| `gauntlet/templates/task-card.md` | 4008 | 6625 |
 | `gauntlet/templates/task-report.md` | — | 933 |
-| `gauntlet/templates/tester-report.md` | — | 1513 |
+| `gauntlet/templates/tester-report.md` | — | 1517 |
 | `gauntlet/tools/kit_update.py` | 35969 | 39315 |
-| `gauntlet/tools/prose_check.py` | 48310 | 48980 |
+| `gauntlet/tools/prose_check.py` | 48310 | 49234 |
 | `gauntlet/tools/turbo.py` | 72898 | 72896 |
 
 Удалены: `gauntlet/prompts/review.md`, `gauntlet/prompts/task-card.md`.

@@ -6,6 +6,7 @@ checks; the roles of a task session carry the thoroughness fields of card 4.5; t
 gauntlet.properties takes the route values of section 5, and the method (section 1.1, item 27) names the same values.
 Each of these lives in a file of its own; the tests below check that they agree.
 """
+import hashlib
 import os
 import re
 import tempfile
@@ -142,6 +143,24 @@ class CheckerRole(unittest.TestCase):
             self.assertIn("added  .claude/agents/checker.md", r.out)
             self.assertEqual(kit.read(p.path(".claude/agents/checker.md")),
                              kit_text(os.path.join(AGENTS, "checker.md")))
+
+
+class ReviewerOfTheDay(unittest.TestCase):
+    """5.4.0, contract section 4: the subagent reviewer gets one line of choice - the first line of its body after the
+    front matter. In daily it reads gauntlet/roles/reviewer.md and the checklist and works by them; in refactor the
+    text of 5.3.1 holds. Without that line the file is the one of 5.3.1, byte for byte."""
+
+    SHA256_5_3_1 = "60d405021c022e78c53bc2687eae84f988e49ba5fcc4c7d5dd4d57304239fa97"
+
+    def test_the_line_of_choice_and_the_file_of_5_3_1_around_it(self):
+        text = kit_text(os.path.join(AGENTS, "reviewer.md"))
+        head, sep, body = text.partition("\n---\n")
+        self.assertTrue(head.startswith("---\nname: reviewer\n"), head)
+        line, rest = body.split("\n", 1)
+        for needle in ("`printenv GAUNTLET_MODE`", "Unset or `daily`", "`gauntlet/roles/reviewer.md`",
+                       "`gauntlet/roles/reviewer-checklist.md`", "`GAUNTLET_MODE=refactor`"):
+            self.assertIn(needle, line)
+        self.assertEqual(hashlib.sha256((head + sep + rest).encode("utf-8")).hexdigest(), self.SHA256_5_3_1)
 
 
 class ReportFormat(unittest.TestCase):

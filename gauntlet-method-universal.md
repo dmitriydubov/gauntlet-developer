@@ -1,8 +1,8 @@
 # Метод Gauntlet: агентная разработка с детерминированными гейтами качества
 
 > Область действия. Для Claude Code с ревизии 5.0 метод не применяется: ежедневная работа идёт по
-> `gauntlet/RULES.md` с карточкой задачи от старшей модели (`gauntlet/prompts/task-card.md`), рефакторинг — по
-> `gauntlet/REFACTOR.md`, установка — по `gauntlet/INSTALL.md` из бандла (`gauntlet/README.md` бандла, разделы 1 и 6).
+> `gauntlet/RULES.md` и файлам ролей `gauntlet/roles/` (с 5.4.0: координатор, исполнитель, ревьюер, тестировщик),
+> рефакторинг — по `gauntlet/REFACTOR.md`, установка — по `gauntlet/INSTALL.md` из бандла (`gauntlet/README.md` бандла, разделы 1 и 6).
 > Для Antigravity (`gauntlet/adapters/antigravity/`) с ревизии 5.2 ежедневная работа идёт в `daily` по
 > `gauntlet/RULES.md` и короткому `GEMINI.md` с облегчённым guard и Stop-хуком, а полный процесс метода действует в
 > режиме `refactor` (`GAUNTLET_MODE=refactor`, `gauntlet/adapters/antigravity/refactor.md`). Протокол `start` остаётся
@@ -938,7 +938,7 @@ gauntlet/
   REFACTOR.md             режим refactor Claude Code (5.0): включение, источник долга, порядок, границы PR
   PROCESS.md              ядро процесса и жёстких правил для агентов (< 22 КБ: с разделами проекта — без обрезки в любом CLI);
                           режим refactor (Claude Code и Antigravity)
-  prompts/                task-card.md (карточка задачи от старшей модели), review.md (независимое ревью PR)
+  roles/                  coordinator.md, executor.md, reviewer.md, reviewer-checklist.md, tester.md — файлы ролей (5.4.0)
   templates/              task-card.md, pr-body.md, CODEOWNERS
   REFERENCE.md            справочник по требованию: самонастройка среды, рабочий контур, документация модуля и диагностики гейтов
   SOURCES.md              таблица официальных источников по технологиям и правила сверки версий (выборка через rg/grep)
@@ -1091,7 +1091,7 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
      вместо `./gradlew`, пути стека вместо `src/main`/`src/test`/`~/.gradle`, задачи гейта стека в `agy_hooks.py`); при
      `start` и в `install.sh` корневые файлы адаптера в корень проекта не ставятся — их копирует сам человек из
      `project/` своим PR (`cp` + `agy_hooks.py verify`).
-   - Файлы 5.0: `RULES.md`, `REFACTOR.md`, `hooks/mode.sh`, `prompts/task-card.md`, `prompts/review.md`,
+   - Файлы 5.0 и 5.4.0: `RULES.md`, `REFACTOR.md`, `hooks/mode.sh`, `roles/*.md`,
      `templates/CODEOWNERS`, `templates/task-card.md`, `templates/pr-body.md` переносятся с адаптацией команд под стек:
      `./gradlew gauntletFast`, `./gradlew mutationGate`, `./gradlew dependencies` и `-Pgauntlet.scope=all` — на
      `gauntlet/run.sh` и команды зависимостей стека; лимиты размера в разделе «Жёсткие правила» `RULES.md` — из
@@ -1222,8 +1222,8 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
 `gauntletInfo`. Просмотреть diff манифестов: обновлений зависимостей приложения быть не должно. Затем push и
 один PR с отчётом о генерации и установке: что сгенерировано, умолчания, что не удалось проверить в этой
 среде, результат первого прогона. Отдельной сессии установки нет. После мержа пользователь Claude Code
-переходит к работе по карточке задачи (`daily`: карточку готовит старшая модель по `gauntlet/prompts/task-card.md`,
-сессия работает по `gauntlet/RULES.md`), пользователь Antigravity — в `daily` (карточка старшей модели, `gauntlet/RULES.md`
+переходит к работе по карточке задачи (`daily`: карточку готовит координатор по `gauntlet/roles/coordinator.md`,
+исполнитель работает по `gauntlet/roles/executor.md` и `gauntlet/RULES.md`), пользователь Antigravity — в `daily` (карточка координатора, `gauntlet/RULES.md`
 и короткий `GEMINI.md`; в `scan` и полный процесс — с `GAUNTLET_MODE=refactor`). `INSTALL.md` остаётся для подключения
 новых модулей.
 

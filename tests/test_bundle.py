@@ -85,7 +85,9 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 118)        # 5.4.0: gauntlet/hooks/check_profile.py and diff_digest.py
+        # 5.4.0: gauntlet/hooks/check_profile.py and diff_digest.py; five files of gauntlet/roles/ instead of the two of
+        # gauntlet/prompts/
+        self.assertEqual(len(self.manifest), 121)
         self.assertIn("gauntlet/hooks/check_profile.py", self.manifest)
         self.assertIn("gauntlet/hooks/diff_digest.py", self.manifest)
         self.assertIn("gauntlet/tools/ci_status.py", self.manifest)
@@ -100,7 +102,9 @@ class BundleContainer(unittest.TestCase):
             self.assertIn(path, self.manifest)
         # 5.3.0: the listener whose records testCensus reads (contract, section 3)
         self.assertIn("gauntlet/census/GauntletCensusListener.java", self.manifest)
-        for path in ("gauntlet/prompts/task-card.md", "gauntlet/templates/task-card.md", "gauntlet/prompts/review.md",
+        # 5.4.0, contract section 4: the files of the roles instead of gauntlet/prompts/
+        for path in ("gauntlet/roles/coordinator.md", "gauntlet/roles/executor.md", "gauntlet/roles/reviewer.md",
+                     "gauntlet/roles/reviewer-checklist.md", "gauntlet/roles/tester.md", "gauntlet/templates/task-card.md",
                      "gauntlet/templates/pr-body.md"):
             self.assertIn(path, self.manifest)
         self.assertIn("gauntlet/hooks/mode.sh", self.manifest)
@@ -299,9 +303,10 @@ class BundleContainer(unittest.TestCase):
         self.assertLessEqual(len(rules), 6000)
         flat = re.sub(r"\s+", " ", rules)
         headings = re.findall(r"(?m)^## (.+)$", rules)
-        self.assertEqual(headings, ["1. Проект", "2. Готово", "3. Жёсткие правила", "4. Тесты вместо Gherkin",
-                                    "5. Классы риска", "6. Вопросы человеку"])
-        section = rules.split("## 3. Жёсткие правила\n", 1)[1].split("\n## ", 1)[0]
+        # 5.4.0, contract section 4: «Готово» and «Классы риска» moved to gauntlet/roles/executor.md
+        # (RolesOfTheKit.test_the_executor_carries_both_profiles holds their text)
+        self.assertEqual(headings, ["1. Проект", "2. Жёсткие правила", "3. Тесты вместо Gherkin", "4. Вопросы человеку"])
+        section = rules.split("## 2. Жёсткие правила\n", 1)[1].split("\n## ", 1)[0]
         self.assertEqual([int(n) for n in re.findall(r"(?m)^(\d+)\. \*\*", section)], list(range(1, 16)))
         key_phrases = {
             1: "Файлы набора и агентов — человека", 2: "Не ослабляй проверки", 3: "новых `.feature` не пиши",
@@ -316,27 +321,7 @@ class BundleContainer(unittest.TestCase):
         for needle in ("gauntlet kit unchanged", "./gradlew dependencies", "--amend", "push --force", "--no-verify",
                        "Без следов процесса", "@Disabled"):
             self.assertIn(needle, section)
-        done = rules.split("## 2. Готово\n", 1)[1].split("\n## ", 1)[0]
-        for needle in ("`./gradlew gauntletFast` зелёный", "в фоне", "уведомления", "запушена",
-                       "gauntlet/templates/pr-body.md", "CI `gauntlet`", "PR не мержи",
-                       # contract 14.8: in a monorepo the gate runs in every changed build
-                       "При нескольких сборках (`module=`", "из каталога каждой изменённой сборки",
-                       # 5.1, contract item 6
-                       # contract 18.10: sections by their titles
-                       "закрыт тестом по разделу «Тесты вместо Gherkin», каждый класс карты рисков — по разделу "
-                       "«Классы риска»"):
-            self.assertIn(needle, re.sub(r"\s+", " ", done))
-        risks = re.sub(r"\s+", " ", rules.split("## 5. Классы риска\n", 1)[1].split("\n## ", 1)[0])
-        for needle in ("`gauntlet/risks.md`", "До PR запусти `python3 gauntlet/tools/risk_map.py`",
-                       # contract 18.6: the build of a monorepo and its own waivers file
-                       "(в монорепозитории — из корня с `--module <модуль>` для каждой затронутой сборки)",
-                       "(у каждой сборки свой файл — `risk.waivers` в `gauntlet.properties`)",
-                       'тестом с меткой `@Tag("risk-<класс>")`, который проходит и выполняет строку триггера',
-                       "отказом в `risk-waivers.txt`: `<класс> <путь>:<строка, метод или сигнатура> # <причина>`",
-                       "ревьюер даёт вердикт по каждому", "`gauntletFast` включает `riskCensus`", "`riskProbes`",
-                       "Раздел «Риски» карточки", "отключает только человек"):
-            self.assertIn(needle, risks)
-        tests = rules.split("## 4. Тесты вместо Gherkin\n", 1)[1].split("\n## ", 1)[0]
+        tests = rules.split("## 3. Тесты вместо Gherkin\n", 1)[1].split("\n## ", 1)[0]
         for needle in ("Критерий — тест", "модульный", "интеграционный через настоящий HTTP и БД", "`AC-3: …`",
                        "Новых фич нет", "регрессия", "меняй, только если карточка меняет описанное им поведение",
                        "каждый параметр шага", "`gherkinMutation`", "в описании PR"):
@@ -362,20 +347,8 @@ class BundleContainer(unittest.TestCase):
         self.assertNotIn("Скопируй", step)
 
     def test_task_card_prompt_and_template(self):
-        # 5.0, contract item 4: the elder model's prompt (any vendor) and the sections of the card it writes
-        prompt = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/prompts/task-card.md"]))
-        for needle in ("## Вход", "ТЗ человека", "Репозиторий проекта", "`gauntlet/RULES.md`", "`README.md`",
-                       "`CLAUDE.md` модулей", "официальной документации этой версии", "нумерованным списком",
-                       "`gauntlet/templates/task-card.md`", "открытых вопросов нет",
-                       "## Запрещено", "Писать и менять код", "коммиты", "Запускать исполнителя",
-                       "## Форма результата", "Работай по `gauntlet/RULES.md`, карточка ниже",
-                       # 5.1, contract item 6: the classes the change creates, each with a criterion or a reason
-                       "классы `gauntlet/risks.md`, которые создаст изменение",
-                       "`python3 gauntlet/tools/risk_map.py --all`", "строки файлов, которые задача затронет",
-                       "(в монорепозитории — из корня с `--module <модуль>` для каждой затрагиваемой сборки)",
-                       '`@Tag("risk-<класс>")`', "«не применимо» с причиной",
-                       "Отдельно ответь на классы без следа в коде", "раздел «Риски» карточки"):
-            self.assertIn(needle, prompt)
+        # 5.0, contract item 4: the sections of the card. 5.4.0, contract section 4: gauntlet/prompts/task-card.md is
+        # gone - the coordinator writes the card (RolesOfTheKit.test_the_coordinator)
         card = kit.read(self.files["gauntlet/templates/task-card.md"])
         self.assertEqual(re.findall(r"(?m)^## (.+)$", card), [
             "Задача", "Задача для Jira и оценка", "Контекст и карта кода", "Решения человека", "Класс риска",
@@ -392,30 +365,11 @@ class BundleContainer(unittest.TestCase):
                        "Классы без следа в коде", "последовательность операций", "чужой ресурс", "ПДн в логах"):
             self.assertIn(needle, risks)
 
-    def test_review_prompt_holds_the_criteria_table_the_defect_classes_the_verdict_and_one_round(self):
-        # 5.0, contract item 5
-        review = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/prompts/review.md"]))
-        for needle in ("## Вход", "PR: ссылка или ветка", "Карточка задачи",
-                       "| AC | Вывод | Доказательство |", "`файл:строка`", "имя теста",
-                       "сбоях и гонках", "деньги и время", "контракт существующих эндпоинтов",
-                       "Внешние вызовы внутри транзакции".lower(), "`git diff --diff-filter=D", "изменённые assert",
-                       "`blocker`", "`major`", "`minor`", "сценарий", "ожидается",
-                       "«ПРИНЯТЬ»", "«ВЕРНУТЬ НА ДОРАБОТКУ»", "## Один раунд",
-                       "Повторное ревью — только если в этом были `blocker` или `major`",
-                       # 5.1, contract item 6: a verdict on every class of the map and on every waiver
-                       "`python3 gauntlet/tools/risk_map.py --base <база>`", "`risk-waivers.txt`",
-                       "(в монорепозитории — из корня с `--module <модуль>` для каждой затронутой сборки)",
-                       "`risk-waivers.txt` каждой затронутой сборки (`risk.waivers` в `gauntlet.properties`)",
-                       "По каждому классу карты — вердикт", "По каждому отказу — «принят»", "иначе «отклонён»",
-                       "Классы без следа в коде — отдельным пунктом", "### Классы риска",
-                       "| Класс | Триггер или отказ | Вердикт | Доказательство |",
-                       "класс карты рисков не закрыт, отказ отклонён"):
-            self.assertIn(needle, review)
-
     def test_review_prompt_checks_the_order_of_a_query_outside_the_diff(self):
-        # 5.1.0, decision 15.1: the risk map sees the changed lines only
-        review = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/prompts/review.md"]))
-        for needle in ("порядок запроса вне диффа", "карта рисков его не видит", "монотонный столбец"):
+        # 5.1.0, decision 15.1: the risk map sees the changed lines only. 5.4.0: the review prompt is the reviewer's
+        # role; the check stands in its step of the check profile strict
+        review = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/roles/reviewer.md"]))
+        for needle in ("Порядок запроса вне диффа", "карта не видит", "монотонный столбец (`risk-order`)"):
             self.assertIn(needle, review)
 
     def test_pr_body_of_daily_work(self):
@@ -438,9 +392,9 @@ class BundleContainer(unittest.TestCase):
     def test_daily_card_pr_body_and_readme_cover_agy(self):
         # 5.2.0, contract item 6: task-card prompt/template name both Claude Code and agy; pr-body mentions
         # mutationGate for agy within the 50-line cap; gauntlet/README.md section 1 covers daily work in agy.
-        prompt = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/prompts/task-card.md"]))
+        # 5.4.0: gauntlet/prompts/task-card.md is gone (the coordinator's role writes the card)
         card = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/templates/task-card.md"]))
-        for name, text in (("prompts/task-card.md", prompt), ("templates/task-card.md", card)):
+        for name, text in (("templates/task-card.md", card),):
             self.assertIn("Claude Code", text, name)
             self.assertIn("`agy`", text, name)
         body = kit.read(self.files["gauntlet/templates/pr-body.md"])
@@ -576,9 +530,11 @@ class BundleContainer(unittest.TestCase):
                 found += [(rel, m.group(0)) for m in re.finditer(r"\bраздел[а-яё]*\s+\d", flat)]
         self.assertEqual(found, [])
         rules = " ".join(texts["gauntlet/RULES.md"].split())
-        for needle in ("по разделу «Тесты вместо Gherkin»", "по разделу «Классы риска»",
-                       "(раздел «Тесты вместо Gherkin»)"):
-            self.assertIn(needle, rules)
+        self.assertIn("(раздел «Тесты вместо Gherkin»)", rules)
+        # 5.4.0, contract section 4: «Готово» moved to gauntlet/roles/executor.md and names the sections by title too
+        executor = " ".join(texts["gauntlet/roles/executor.md"].split())
+        for needle in ("по разделу «Тесты вместо Gherkin» `RULES.md`", "по разделу «Классы риска» ниже"):
+            self.assertIn(needle, executor)
         method = " ".join(texts["gauntlet-method-universal.md"].split())
         self.assertIn("лимиты размера в разделе «Жёсткие правила» `RULES.md` — из конфигов стека", method)
 
@@ -607,10 +563,10 @@ class BundleContainer(unittest.TestCase):
                        # contract 16.4: the record of the installed revision
                        "дай `--kit-repo <клон gauntlet-developer>`", "`GAUNTLET_BUNDLE=<новый бандл>",
                        # contract 18.10: a section of the new rules template the project's rules file lacks
+                       # 5.4.0: no section of the template is named as an example (contract section 4)
                        "Если `--stage` назвал раздел шаблона новой ревизии, которого нет в существующем "
-                       "`gauntlet/RULES.md` (при обновлении с 5.0 — «Классы риска»), перенеси в файл этот раздел и "
-                       "названные строки других разделов из `<tmp>/new/gauntlet/RULES.md`, сохранив проектные "
-                       "правила", "(разделы «Проект» и «Жёсткие правила»; шаг 7)"):
+                       "`gauntlet/RULES.md`, перенеси в файл этот раздел и названные строки других разделов из "
+                       "`<tmp>/new/gauntlet/RULES.md`, сохранив проектные правила", "(разделы «Проект» и «Жёсткие правила»; шаг 7)"):
             self.assertIn(needle, upgrade)
         self.assertNotIn("распаковка по шапке бандла; конфиги", upgrade)
         self.assertLess(upgrade.index("Шаг 0"), upgrade.index("перенеси в `gauntlet/RULES.md`"))
@@ -657,7 +613,11 @@ class BundleContainer(unittest.TestCase):
                                   "`gauntlet/config/gauntlet.properties`>.\n"
                                   "Документы: `README.md` (пакеты, соглашения, HTTP API), `docs/operations.md` (запуск, "
                                   "переменные окружения, контур),\n`CLAUDE.md` модулей. Прочитай те, что касаются "
-                                  "задачи, до правки кода.\n")
+                                  "задачи, до правки кода.\n"
+                                  # 5.4.0, contract section 4: the line of the role
+                                  "Роль сессии называет первое сообщение: «Ты — <роль>: работай по "
+                                  "`gauntlet/roles/<роль>.md`». Сессия, которая получила\nпервым сообщением карточку "
+                                  "задачи без роли, — исполнитель: `gauntlet/roles/executor.md`.\n")
         process = kit.read(self.files["gauntlet/PROCESS.md"])
         self.assertTrue(process.split("## Репозиторий\n", 1)[1].startswith("<Заполняется при установке:"))
         self.assertIn("| ТЗ, схемы процессов, структуры данных | <каталог документов проекта", process)
@@ -682,7 +642,9 @@ class BundleContainer(unittest.TestCase):
         self.assertLessEqual(len(rules), 5787, f"RULES.md template grew to {len(rules)} chars")
         # exp4b filled RULES.md adds 167 chars over the 5787-char template -> must fit 6000
         self.assertLessEqual(len(rules) + 167, 6000)
-        done = re.sub(r"\s+", " ", rules.split("## 2. Готово\n", 1)[1].split("\n## ", 1)[0])
+        # 5.4.0, contract section 4: «Готово» moved to gauntlet/roles/executor.md (the check profile strict)
+        executor = kit.read(self.files["gauntlet/roles/executor.md"])
+        done = re.sub(r"\s+", " ", executor.split("#### Готово\n", 1)[1].split("\n#### ", 1)[0])
         for needle in ("ci_status.py", "failed", "not-started", "gauntlet", "--timeout 0", "--module", "REFERENCE.md"):
             self.assertIn(needle, done)
         body = kit.read(self.files["gauntlet/templates/pr-body.md"])
@@ -727,9 +689,10 @@ class BundleContainer(unittest.TestCase):
         method = kit.read(kit.METHOD)
         step1 = method.split("### 8.1. ", 1)[1].split("\n2. Написать `gauntlet/run.sh`", 1)[0]
         new = sorted(path for path in self.manifest if re.fullmatch(
-            r"gauntlet/(RULES\.md|REFACTOR\.md|hooks/mode\.sh|prompts/[^/]+|templates/(CODEOWNERS|task-card\.md|pr-body\.md))",
+            r"gauntlet/(RULES\.md|REFACTOR\.md|hooks/mode\.sh|templates/(CODEOWNERS|task-card\.md|pr-body\.md))",
             path))
-        self.assertEqual(len(new), 8, new)
+        self.assertEqual(len(new), 6, new)          # 5.4.0: gauntlet/prompts/ of 5.0 is gone; the roles are `roles/*.md`
+        self.assertIn("`roles/*.md`", step1)
         for path in new:
             self.assertIn(f"`{path[len('gauntlet/'):]}`", step1, path)
         self.assertIn("на `gauntlet/run.sh`", re.sub(r"\s+", " ", step1))
@@ -823,7 +786,7 @@ class RevisionMarks(unittest.TestCase):
         for phrase in ("Всё остальное делает агент", "«хорошесть» модели"):
             self.assertNotIn(phrase, head)
         section1 = re.sub(r"\s+", " ", guide.split("## 1. ", 1)[1].split("\n## 2. ", 1)[0])
-        for needle in ("`gauntlet/prompts/task-card.md`", "`daily`", "CI", "`gauntlet/prompts/review.md`", "merge",
+        for needle in ("`gauntlet/roles/coordinator.md`", "`daily`", "CI", "`gauntlet/roles/reviewer.md`", "merge",
                        "`GAUNTLET_MODE=refactor`", "Antigravity", "процессу 4.22"):
             self.assertIn(needle, section1)
 
@@ -886,9 +849,10 @@ class RevisionMarks(unittest.TestCase):
                            "`risk.<класс>.census=on`"):
                 self.assertIn(needle, flat, name)
         self.assertIn("`riskCensus: <класс> not checked - …`", re.sub(r"\s+", " ", guide))
-        rules = re.sub(r"\s+", " ", kit.read(os.path.join(kit.kit(), "gauntlet", "RULES.md")))
-        self.assertIn("`riskCensus` (карта против тестов с метками и отказов; семь классов каталога, остальные — у "
-                      "ревьюера)", rules)
+        # 5.4.0: «Классы риска» moved from RULES.md to gauntlet/roles/executor.md (contract section 4)
+        executor = re.sub(r"\s+", " ", kit.read(os.path.join(kit.kit(), "gauntlet", "roles", "executor.md")))
+        self.assertIn("`riskCensus` в `gauntletFast` сверяет карту с тестами с метками и с отказами по семи классам "
+                      "каталога, остальные классы проверяет ревьюер", executor)
 
     def test_5_1_the_baseline_of_the_old_code_in_every_document(self):
         # contract 16.1: the owner's list of the old code's debt - at scope=all the risk gates are red only outside it,
@@ -1138,6 +1102,151 @@ class RevisionMarks(unittest.TestCase):
         self.assertNotIn("`DryGate`, `TestCensus` и `GherkinMutator`", kit_readme)
 
 
+class RolesOfTheKit(unittest.TestCase):
+    """5.4.0, contract sections 4, 7, 10, 11 and 12: the files of the roles, the reviewer's checklist and RULES.md -
+    the human's rules for every role. gauntlet/prompts/ is gone: its text lives in the roles."""
+
+    ROLES = {"coordinator": 10000, "executor": 7000, "reviewer": 7000, "tester": 5000}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.manifest = manifest(kit.read(kit.BUNDLE))
+        cls.files = unpacked_files(kit.kit())
+
+    def text(self, rel):
+        return kit.read(self.files[rel])
+
+    def flat(self, rel, section=None, level="## "):
+        text = self.text(rel)
+        if section is not None:
+            text = text.split(f"\n{level}{section}\n", 1)[1]
+            text = re.split(r"\n#{2,%d} " % len(level.strip()), text, maxsplit=1)[0]
+        return re.sub(r"\s+", " ", text)
+
+    def assert_all_in(self, needles, text, label=""):
+        for needle in needles:
+            self.assertIn(needle, text, label)
+
+    def test_the_role_files_their_sections_and_limits(self):
+        for name, limit in self.ROLES.items():
+            with self.subTest(name):
+                rel = f"gauntlet/roles/{name}.md"
+                self.assertIn(rel, self.manifest)
+                self.assertLessEqual(len(self.text(rel)), limit)
+                self.assertEqual([h for h in re.findall(r"(?m)^## (.+)$", self.text(rel))],
+                                 ["Вход", "Работа", "Запрещено", "Форма результата", "Передача"])
+        self.assertIn("gauntlet/roles/reviewer-checklist.md", self.manifest)
+        self.assertLessEqual(len(self.text("gauntlet/roles/reviewer-checklist.md")), 7000)
+        self.assertEqual([p for p in self.manifest if p.startswith("gauntlet/prompts/")], [])
+
+    def test_rules_are_the_human_s_rules_for_every_role(self):
+        rules = self.text("gauntlet/RULES.md")
+        self.assertLessEqual(len(rules), 6000)
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", rules),
+                         ["1. Проект", "2. Жёсткие правила", "3. Тесты вместо Gherkin", "4. Вопросы человеку"])
+        self.assert_all_in(("Роль сессии называет первое сообщение: «Ты — <роль>: работай по `gauntlet/roles/<роль>.md`»",
+                            "Сессия, которая получила первым сообщением карточку задачи без роли, — исполнитель: "
+                            "`gauntlet/roles/executor.md`"), self.flat("gauntlet/RULES.md", "1. Проект"))
+        tdd = re.search(r"(?ms)^4\. \*\*TDD\*\*.*?(?=^\d+\. )", rules).group(0)
+        self.assert_all_in(("в профиле проверок `strict` — падающий сфокусированный тест → минимум кода → рефакторинг",
+                            "В `light` обязателен тест на каждый критерий, порядок «сначала тест» рекомендован"),
+                           re.sub(r"\s+", " ", tdd))
+
+    def test_the_executor_carries_both_profiles(self):
+        light = self.flat("gauntlet/roles/executor.md", "Профиль `light`", "### ")
+        self.assert_all_in((
+            "Бизнес-правила бери только из карточки", "`gauntlet/SOURCES.md`", "«Источники» PR",
+            "задай вопрос с вариантами и рекомендацией", "дублируй его координатору",
+            "тест с `AC-n` в имени", "Порядок «сначала тест» рекомендован",
+            "До первого запуска `gauntletFast` прогони полный набор тестов модуля", "один раз и по порядку",
+            "`python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast --timeout 0`", "в фоне и жди уведомления",
+            "сабагент `reviewer` только на чтение", "`gauntlet/roles/reviewer.md`", "`gauntlet/roles/reviewer-checklist.md`",
+            "`python3 gauntlet/tools/report_check.py --reviewer <отчёт>`", "исправь каждый blocker и major",
+            "Исход «правило» — блокирующий вопрос координатору", "Повторное ревью — один раз и только по правкам",
+            "«Разбор перед PR»", "не меньше пяти способов", "«не закрыто» с причиной", "снова прогони `gauntletFast`",
+            "«Проверок готовности» карточки", "`mutationGate` или `riskCensus`", "`gauntlet/templates/pr-body.md`",
+            "`python3 gauntlet/tools/ci_status.py --pr <номер>`", "`passed`", "`failed`", "`pending` — жди и не заканчивай ход",
+            "`not-started`", "вдвое больше времени или расхода", "«найдено вне задачи»"), light)
+        strict = self.flat("gauntlet/roles/executor.md", "Профиль `strict`", "### ")
+        self.assert_all_in(("шаги профиля `light` здесь не применяются", "ревью сабагентом в сессии нет"), strict)
+        done = self.flat("gauntlet/roles/executor.md", "Готово", "#### ")
+        self.assert_all_in((
+            "Каждый критерий приёмки карточки (`AC-n`) закрыт тестом по разделу «Тесты вместо Gherkin» `RULES.md`",
+            "`./gradlew gauntletFast` зелёный на последнем коммите", "из каталога каждой изменённой сборки",
+            "в фоне с ожиданием уведомления, без `sleep` и `tail -F`", "PR открыт по `gauntlet/templates/pr-body.md`",
+            "CI `gauntlet` (`ci_status.py`): `passed`", "`gauntlet --timeout 0`", "«CI не запустился» `REFERENCE.md`"), done)
+        risks = self.flat("gauntlet/roles/executor.md", "Классы риска", "#### ")
+        self.assert_all_in((
+            "`gauntlet/risks.md`", "До PR запусти `python3 gauntlet/tools/risk_map.py`",
+            "из корня с `--module <модуль>` для каждой затронутой сборки", 'тестом с меткой `@Tag("risk-<класс>")`, '
+            "который проходит и выполняет строку триггера",
+            "`risk-waivers.txt`: `<класс> <путь>:<строка, метод или сигнатура> # <причина>`",
+            "`risk.waivers` в `gauntlet.properties`", "Ревьюер даёт вердикт по каждому отказу", "`riskCensus`",
+            "`riskProbes`", "Раздел «Риски» карточки закрывается так же", "отключает только человек"), risks)
+        self.assert_all_in(("Мержить", "Править файлы набора", "Ослаблять проверки",
+                            "Менять общие настройки без требования карточки"),
+                           self.flat("gauntlet/roles/executor.md", "Запрещено"))
+
+    def test_the_coordinator(self):
+        work = self.flat("gauntlet/roles/coordinator.md", "Работа")
+        self.assert_all_in((
+            "Идёт ли работа в закрытом рабочем контуре", "Нужны ли задачи для Jira", "`contour=inside|outside`",
+            "`contour.transfer=true|false`", "`jira.tasks=true|false`", "пока ответов нет, карточка не пишется",
+            "Одна задача — одна сессия исполнителя, одна ветка, один PR", "карточка гигиены",
+            "по `gauntlet/templates/task-card.md`", "«Ревью карточки»", "Открой сессию исполнителя",
+            "Разбери PR по коду и прогонам, а не по тексту PR", "Свои выводы ревьюеру не передавай",
+            "по пути достижения", "Кругов доработки не больше двух", "`gauntlet/templates/task-report.md`",
+            "`release <база>..<голова>`", "«выпуск проверен»", "в шести случаях", "бизнес-развилка",
+            "изменение утверждённого плана", "принятие риска", "за оценку вдвое", "правило, которого нет в постановке",
+            "после второго круга доработки", "Вопрос без рекомендации не задаётся", "Отчёт после задачи — пять строк",
+            "запуск на версиях сборки; официальная документация этой версии (`gauntlet/SOURCES.md`); исходник библиотеки",
+            "Память модели источником не считается", "`git log <коммит>..HEAD -- <файл>`"), work)
+        self.assertEqual(len(re.findall(r"(?m)^(\d+)\. ", self.text("gauntlet/roles/coordinator.md")
+                                        .split("### Цикл задачи\n", 1)[1].split("\n### ", 1)[0])), 12)
+
+    def test_the_reviewer_and_the_checklist(self):
+        work = self.flat("gauntlet/roles/reviewer.md", "Работа")
+        self.assert_all_in((
+            "Дифф читай целиком, по диапазонам", "открой целиком", "таблицу писателей", "Пройди строки чек-листа",
+            "«Дефект»", "«Правило»", "«Не проверено»", "не выбирай за человека", "не снимают: это исход «правило»",
+            "место", "путь достижения", "Прямой вызов метода из теста событием не считается", "последствие",
+            "ширина окна", "происхождение", "уверенность по трём полям", "тесты исполнителя на этом пути",
+            "blocker и major ставь только с путём достижения", "blocker ставь только с запуском",
+            "не ниже major при любой ширине окна", "В профиле проверок `strict` ещё класс карты рисков не закрыт и отказ отклонён",
+            "`python3 gauntlet/tools/risk_map.py --base <база>`", "Отказ «принят»", "Классы без следа в коде"), work)
+        form = self.flat("gauntlet/roles/reviewer.md", "Форма результата")
+        self.assert_all_in(("VERDICT: APPROVED | CHANGES REQUESTED", "Осмотрено: файлы диффа N из M", "Residual risks:",
+                            "«Чек-лист», «Находки», «Правила», «Отброшенные гипотезы», «Не проверено», "
+                            "«Риски решений карточки», «Покрытие»", "след поиска: команда и число совпадений",
+                            "| Класс | Триггер или отказ | Вердикт | Доказательство |"), form)
+        checklist = self.text("gauntlet/roles/reviewer-checklist.md")
+        rows = re.findall(r"(?m)^\| (\d+) \| ([^|]+) \| ([^|]+) \|$", checklist)
+        self.assertEqual([int(n) for n, _, _ in rows], list(range(1, 31)))
+        self.assertTrue(all(evidence.strip() for _, _, evidence in rows))
+        self.assertIn("| № | Строка | Доказательство |", checklist)
+
+    def test_the_tester(self):
+        work = self.flat("gauntlet/roles/tester.md", "Работа")
+        self.assert_all_in((
+            "Ветку исполнителя не читай", "HTTP, сообщения, состояние базы данных, время через часы проекта",
+            "«Проектирование данных»", "в пакете `blackbox`", '`@Tag("blackbox")` и `@Tag("no-mutate")`',
+            "`<registry.dir>/tasks/<задача>-tester.md`", "`./gradlew gauntlet -Pgauntlet.scope=all`",
+            "`./gradlew gauntlet -Pgauntlet.scope=changed -Pgauntlet.baseRef=<база>`", "Миграция с базы",
+            "Возвращаемые значения проба не меняет"), work)
+        self.assert_all_in(("`gauntlet/templates/tester-report.md`", "`<registry.dir>/release-<голова>.md`"),
+                           self.flat("gauntlet/roles/tester.md", "Форма результата"))
+
+    def test_no_reference_to_the_prompts_and_to_the_moved_sections_of_the_rules(self):
+        texts = {rel: kit.read(path) for rel, path in self.files.items() if rel.endswith((".md", ".py", ".sh", ".yml",
+                                                                                         ".json", ".gradle"))}
+        texts["gauntlet-method-universal.md"] = kit.read(os.path.join(kit.REPO, "gauntlet-method-universal.md"))
+        for rel, text in texts.items():
+            flat = re.sub(r"\s+", " ", text)
+            self.assertEqual(re.findall(r"gauntlet/prompts/|`prompts/", flat), [], rel)
+            self.assertEqual(re.findall(r"RULES\.md`?,? (?:\(|раздела? )?«(?:Готово|Классы риска)»|"
+                                        r"«(?:Готово|Классы риска)»\)? `?(?:gauntlet/)?RULES\.md", flat), [], rel)
+
+
 class TheHumanNotTheOwner(unittest.TestCase):
     """5.4.0, contract section 3: the one who approves the card, answers the questions and presses merge is «человек» in
     every text of the kit - the files of the bundle, its preamble and the method. The word «владел…» stays only in the
@@ -1150,6 +1259,8 @@ class TheHumanNotTheOwner(unittest.TestCase):
         "gauntlet/INSTALL.md": ("код-владельцы",),
         "gauntlet/README.md": ("код-владельцы", "кодовладелец"),
         "gauntlet-method-universal.md": ("PR, «владелец», ветку",),
+        # the name of the section of the rules of 5.0-5.3.1 the update names as renamed
+        "gauntlet/tools/kit_update.py": ('"Вопросы владельцу"',),
     }
 
     def texts(self):

@@ -63,23 +63,23 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 
 - `.claude/agents/checker.md` (8835 байт)
 - `.claude/agents/hardener.md` (8284 байт)
-- `.claude/agents/reviewer.md` (19203 байт)
+- `.claude/agents/reviewer.md` (19447 байт)
 - `.claude/agents/specifier.md` (7639 байт)
 - `.claude/settings.json` (4735 байт)
 - `.github/workflows/gauntlet-kit.yml` (11925 байт)
 - `.github/workflows/gauntlet.yml` (61359 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (45576 байт)
+- `gauntlet/INSTALL.md` (45502 байт)
 - `gauntlet/PROCESS.md` (21577 байт)
-- `gauntlet/README.md` (236748 байт)
+- `gauntlet/README.md` (237862 байт)
 - `gauntlet/REFACTOR.md` (7475 байт)
 - `gauntlet/REFERENCE.md` (101903 байт)
-- `gauntlet/RULES.md` (9090 байт)
+- `gauntlet/RULES.md` (6782 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
-- `gauntlet/adapters/antigravity/README.md` (66646 байт)
+- `gauntlet/adapters/antigravity/README.md` (66719 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (66633 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (28057 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (28066 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5720 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5133 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4379 байт)
@@ -92,8 +92,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4427 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2721 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7466 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (7967 байт)
-- `gauntlet/adapters/antigravity/refactor.md` (23948 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (7998 байт)
+- `gauntlet/adapters/antigravity/refactor.md` (23957 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4320 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/census/GauntletCensusListener.java` (6431 байт)
@@ -128,9 +128,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (310430 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
 - `gauntlet/hooks/stop_gate.py` (119562 байт)
-- `gauntlet/install.sh` (41757 байт)
-- `gauntlet/prompts/review.md` (6338 байт)
-- `gauntlet/prompts/task-card.md` (4530 байт)
+- `gauntlet/install.sh` (41944 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (15610 байт)
 - `gauntlet/risk/probe/Endpoints.java` (13618 байт)
 - `gauntlet/risk/probe/Fixtures.java` (4191 байт)
@@ -142,6 +140,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RiskProbes.java` (4639 байт)
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
 - `gauntlet/risks.md` (23767 байт)
+- `gauntlet/roles/coordinator.md` (13340 байт)
+- `gauntlet/roles/executor.md` (9572 байт)
+- `gauntlet/roles/reviewer-checklist.md` (7851 байт)
+- `gauntlet/roles/reviewer.md` (11854 байт)
+- `gauntlet/roles/tester.md` (5436 байт)
 - `gauntlet/subagents.md` (98421 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -171,7 +174,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (35969 байт)
+- `gauntlet/tools/kit_update.py` (37103 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
@@ -380,6 +383,7 @@ tools: Read, Grep, Glob, Bash
 model: inherit
 color: red
 ---
+**Mode.** First run `printenv GAUNTLET_MODE`. Unset or `daily`: read `gauntlet/roles/reviewer.md` and `gauntlet/roles/reviewer-checklist.md` and work by them, not by the rest of this file; the rest of this file is for `GAUNTLET_MODE=refactor`.
 
 You are the **reviewer** - the last pair of eyes, because the human does not read the code. The
 gauntlet already proves the code is small, tested, mutation-hardened and follows the dependency
@@ -2521,9 +2525,8 @@ PR установки проверки `gauntlet kit unchanged` не показ�
   3. Разреши маркеры в файлах `<tmp>/stage/files/…`, затем `python3 <tmp>/new/gauntlet/tools/kit_update.py --apply
      <tmp>/stage --project .`: перенос в проект; пока маркер остался или файл проекта изменился после `--stage` —
      отказ без изменений.
-  4. Если `--stage` назвал раздел шаблона новой ревизии, которого нет в существующем `gauntlet/RULES.md` (при
-     обновлении с 5.0 — «Классы риска»), перенеси в файл этот раздел и названные строки других разделов из
-     `<tmp>/new/gauntlet/RULES.md`, сохранив проектные правила.
+  4. Если `--stage` назвал раздел шаблона новой ревизии, которого нет в существующем `gauntlet/RULES.md`, перенеси в
+     файл этот раздел и названные строки других разделов из `<tmp>/new/gauntlet/RULES.md`, сохранив проектные правила.
   5. `GAUNTLET_BUNDLE=<новый бандл> GAUNTLET_CODEOWNER=@<логин> bash gauntlet/install.sh` (`GAUNTLET_BUNDLE` —
      запись ревизии для следующего обновления) из терминала или из сессии облачной среды с
      `GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`. Скрипт заменяет хуки 4.x командами за проверкой режима без
@@ -2746,25 +2749,33 @@ Claude Code (claude.ai/code). Вы отвечаете за требования,
 
 ## 1. Как это выглядит для вас
 
-**Ежедневная работа** (режим `daily`, переменная `GAUNTLET_MODE` не задана — Claude Code и Google Antigravity `agy`):
-1. Пишете ТЗ старшей модели в облачной сессии с промптом `gauntlet/prompts/task-card.md`. Она читает репозиторий и
-   документацию версий из сборки, задаёт нумерованные бизнес-вопросы, после ответов присылает карточку по
-   `gauntlet/templates/task-card.md`: карта кода, класс риска, границы правок, критерии приёмки `AC-n` с видом
-   теста. **Это ваше чтение: карточка, а не код.**
-2. Утверждённую карточку отправляете исполнителю в новой сессии первым сообщением: «Работай по `gauntlet/RULES.md`,
-   карточка ниже».
-   - **Claude Code:** облачная среда без `GAUNTLET_MODE`; исполнитель пишет тест на каждый критерий и код по TDD,
-     добивается зелёного `./gradlew gauntletFast`, пушит ветку и открывает PR по `gauntlet/templates/pr-body.md`.
+**Ежедневная работа** — режим `daily` в Claude Code и Google Antigravity `agy`: переменная `GAUNTLET_MODE` не задана.
+Работу делят четыре роли, у каждой свой файл в `gauntlet/roles/`. Первое сообщение сессии называет роль: «Ты —
+<роль>: работай по `gauntlet/roles/<роль>.md`». Правила для всех ролей — `gauntlet/RULES.md`.
+1. Координатор (`gauntlet/roles/coordinator.md`) — отдельная долгая сессия. Вы даёте ему ТЗ, он задаёт вопросы с
+   вариантами и рекомендацией и проверяет несущие факты по документации версий из сборки. Затем он пишет карточку
+   задачи по `gauntlet/templates/task-card.md`: карта кода, класс риска, границы правок, критерии приёмки `AC-n`.
+   **Это ваше чтение: карточка, а не код.**
+2. Утверждённую карточку получает исполнитель (`gauntlet/roles/executor.md`) в новой сессии. Сессию открывает
+   координатор, если среда это позволяет, иначе вы. Прежнее первое сообщение с карточкой без роли тоже ведёт к
+   исполнителю.
+   - **Claude Code:** облачная среда без `GAUNTLET_MODE`. Исполнитель пишет тест на каждый критерий и добивается
+     зелёного `./gradlew gauntletFast`. В `light` он проводит ревью в сессии сабагентом `reviewer` и открывает PR по
+     `gauntlet/templates/pr-body.md`.
    - **Antigravity (`agy`):** сессия `agy` запускается из корня рабочей копии с `--settings <файл>` от
      `agy_hooks.py settings --repo <копия>`; модель и уровень — решение человека (`gauntlet/adapters/antigravity/README.md`).
      В `daily` работают облегчённый guard, Stop на `gauntletFast`, `mutationGate` перед PR и ожидание CI
      (`gh pr checks --watch`) с правкой красного в той же сессии.
 3. CI `gauntlet` повторяет гейты вне сессии, `gauntlet kit unchanged` краснеет, если PR меняет файлы набора и агентов,
    `CODEOWNERS` требует вашего ревью таких путей.
-4. Независимое ревью: модель другого вендора по `gauntlet/prompts/review.md` с PR и карточкой — таблица критериев,
-   дефекты `blocker`/`major`/`minor`, вердикт. Находки передаёте исполнителю; повторное ревью — только при `blocker`
-   или `major`.
-5. Зелёный CI и «ПРИНЯТЬ» — нажимаете merge. **Это утверждение результата.**
+4. Ревью после PR делает ревьюер по `gauntlet/roles/reviewer.md` и чек-листу `gauntlet/roles/reviewer-checklist.md`.
+   Модель ревьюера выбираете вы. Координатор сверяет находки по коду и передаёт их исполнителю.
+5. Для задачи класса «высокий» тестировщик (`gauntlet/roles/tester.md`) пишет тесты чёрного ящика по карточке. Перед
+   тегом выпуска он проверяет релиз.
+6. Зелёный CI и `VERDICT: APPROVED` — нажимаете merge. **Это утверждение результата.**
+
+Профиль проверок сборки задаёт ключ `profile` в `gauntlet/config/gauntlet.properties`. В `light` `gauntletFast` идёт
+без переписи рисков. В `strict` и без ключа гейты те же, что в 5.3.1.
 
 **Рефакторинг и полный процесс** (`GAUNTLET_MODE=refactor`):
 - **Claude Code** (среда `<repo> refactor` с `GAUNTLET_MODE=refactor`): первое сообщение «выполни
@@ -2782,10 +2793,10 @@ Claude Code (claude.ai/code). Вы отвечаете за требования,
 
 ```
 gauntlet/
-  RULES.md                правила ежедневной работы (≤ 6 000 символов) — импортируется корневым CLAUDE.md
+  RULES.md                правила человека для всех ролей (≤ 6 000 символов) — импортируется корневым CLAUDE.md
+  roles/                  coordinator.md, executor.md, reviewer.md, reviewer-checklist.md, tester.md — файлы ролей
   REFACTOR.md             режим refactor: включение, источник долга, порядок, границы PR (≤ 6 000 символов)
   PROCESS.md              ядро процесса и жёстких правил (< 22 КБ): режим refactor и адаптер Antigravity
-  prompts/                task-card.md (карточка задачи от старшей модели), review.md (независимое ревью PR)
   risks.md                каталог классов риска (≤ 15 000 символов): триггер, закрытие, проба, вопрос ревьюеру
   REFERENCE.md            справочник по требованию: самонастройка среды, рабочий контур и диагностика гейтов
   SOURCES.md              таблица официальных источников по технологиям и правила сверки версий (поиск через rg/grep)
@@ -3005,7 +3016,7 @@ gauntlet/tools/risk_map.py --baseline-prune` после того же прого
 
 | Действие | Как |
 |---|---|
-| Утвердить карточку задачи (Claude Code и Antigravity, `daily`) | ответить на вопросы старшей модели и отправить карточку исполнителю (раздел 1) |
+| Утвердить карточку задачи (Claude Code и Antigravity, `daily`) | ответить на вопросы координатора и утвердить карточку; сессию исполнителя открывает координатор, если среда это позволяет, иначе вы (раздел 1) |
 | Утвердить спецификацию (`refactor`, проекты со сценариями) | ответить «да» в сессии |
 | Принять результат | merge PR в GitHub (в PR идёт ускоренная проверка `scope=changed`, ночью — полная `schedule`) |
 | Выкатить в прод / перенести в рабочий контур | брать только коммит основной ветки с завершённым check run `gauntlet (scope=all)` (`status == "completed"`, `conclusion == "success"`) на этом SHA (`-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`): прошедший ночной `schedule` или ручной запуск `workflow_dispatch` (`scope=all` по умолчанию) перед релизом; частичные запуски (`pull_request`, `workflow_dispatch` со `scope=changed`) такой check run не создают вовсе |
@@ -4903,21 +4914,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 Модули: <модуль — назначение; охраняемые сборки — `module=` в `gauntlet/config/gauntlet.properties`>.
 Документы: `README.md` (пакеты, соглашения, HTTP API), `docs/operations.md` (запуск, переменные окружения, контур),
 `CLAUDE.md` модулей. Прочитай те, что касаются задачи, до правки кода.
+Роль сессии называет первое сообщение: «Ты — <роль>: работай по `gauntlet/roles/<роль>.md`». Сессия, которая получила
+первым сообщением карточку задачи без роли, — исполнитель: `gauntlet/roles/executor.md`.
 
-## 2. Готово
-
-Задача готова, когда выполнено всё:
-1. Каждый критерий приёмки карточки (`AC-n`) закрыт тестом по разделу «Тесты вместо Gherkin», каждый класс карты
-   рисков — по разделу «Классы риска».
-2. `./gradlew gauntletFast` зелёный на последнем коммите. При нескольких сборках (`module=` в `gauntlet.properties`) —
-   из каталога каждой изменённой сборки. Долгий прогон — в фоне, жди уведомления; без `sleep` и `tail -F`.
-3. Ветка запушена, PR по `gauntlet/templates/pr-body.md`.
-4. CI `gauntlet` (`ci_status.py`): `passed`; `failed` — чини; `not-started` — локальный `gauntlet --timeout 0`
-   (монорепо: `--module`; `REFERENCE.md`, «CI не запустился»).
-
-PR не мержи — решает человек.
-
-## 3. Жёсткие правила
+## 2. Жёсткие правила
 
 1. **Файлы набора и агентов — человека**: `gauntlet/`, `.claude/`, `CLAUDE.md`, workflow набора, `CODEOWNERS`, файлы
    других агентов (`AGENTS.md`, `GEMINI.md`, `.agents/`, `.codex/`, `.mcp.json` и др.). PR с ними красный на
@@ -4927,7 +4927,8 @@ PR не мержи — решает человек.
    порогов и allowlist.
 3. **Фичи**: новых `.feature` не пиши. Существующие сценарии — регрессия; меняй сценарий, только если карточка меняет
    описанное им поведение (раздел «Тесты вместо Gherkin»).
-4. **TDD**: падающий сфокусированный тест → минимум кода → рефакторинг.
+4. **TDD**: в профиле проверок `strict` — падающий сфокусированный тест → минимум кода → рефакторинг. В `light`
+   обязателен тест на каждый критерий, порядок «сначала тест» рекомендован.
 5. **Лимиты размера** — из конфигов проекта (`gauntlet/config/checkstyle.xml`, `pmd-ruleset.xml`,
    `gauntlet.properties`): <CC ≤ 3, NPath ≤ 20, метод ≤ 25 строк, ≤ 4 параметров, файл ≤ 300 строк, ≤ 12 методов,
    cognitive < 10, CRAP ≤ 8>. Крупный старый файл режь отдельной задачей.
@@ -4948,7 +4949,7 @@ PR не мержи — решает человек.
 15. **Читаемый код и инженерный русский язык**: предметные имена, guard clauses, сухие комментарии и документы без
     вводной воды. Без следов процесса в коде и документах: PR, ветки, задачи, сессии, агенты, gauntlet.
 
-## 4. Тесты вместо Gherkin
+## 3. Тесты вместо Gherkin
 
 - **Критерий — тест.** Каждому критерию карточки — свой тест: модульный на правило, расчёт и границу;
   интеграционный через настоящий HTTP и БД (Spring Boot, Testcontainers, где они есть) на критерий чёрного ящика.
@@ -4959,22 +4960,7 @@ PR не мержи — решает человек.
   попадает в проверку, а CI запускает `gherkinMutation` по изменённой фиче.
 - Удалённый или изменённый тест и сценарий — строка с причиной в описании PR.
 
-## 5. Классы риска
-
-Каталог — `gauntlet/risks.md`: края, которых нет в карточке, но которые ломают сервис (сумма длиннее колонки,
-«первая» строка при равном времени, ошибка БД в ответе 500).
-1. До PR запусти `python3 gauntlet/tools/risk_map.py` (в монорепозитории — из корня с `--module <модуль>` для каждой
-   затронутой сборки): карта рисков диффа — класс, `файл:строка`, триггер.
-2. Каждый класс карты закрыт тестом с меткой `@Tag("risk-<класс>")`, который проходит и выполняет строку триггера,
-   или отказом в `risk-waivers.txt`: `<класс> <путь>:<строка, метод или сигнатура> # <причина>` (у каждой сборки
-   свой файл — `risk.waivers` в `gauntlet.properties`). Отказ — только когда край класса к триггеру не относится;
-   ревьюер даёт вердикт по каждому.
-3. `gauntletFast` включает `riskCensus` (карта против тестов с метками и отказов; семь классов каталога, остальные —
-   у ревьюера) и `riskProbes` (граничные входы эндпоинтов диффа и обработчик ошибок БД). Красный — чини код или
-   тест, а не карту.
-4. Раздел «Риски» карточки закрывается так же. Класс для всего проекта отключает только человек.
-
-## 6. Вопросы человеку
+## 4. Вопросы человеку
 
 Только бизнес-развилки, которые не решают карточка, документы и код: нумерованным списком, у каждого — варианты и
 рекомендация. Технические решения принимай сам и пиши в описание PR.
@@ -5287,12 +5273,12 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | 15 | `оба` | Подписка на события PR | — | нет | в `daily` — `gh pr checks --watch` и `python3 gauntlet/tools/ci_status.py --pr <n>` для различения `failed` и `not-started` (шаг 4 `GEMINI.md`); в `refactor` — `gh pr checks`, `gh pr view --comments` |
 | 16 | `refactor` | Пред-проверка и замена роли `checker` | у координатора в `agy` (`GAUNTLET_MODE=refactor`) — `invoke_subagent` агентов карточек (решение 2.15); внешний маршрут — `agy -p --sandbox --agent <карточка> --settings <файл>` в чистых `git worktree` (в сессии координатора наследует `GAUNTLET_MODE=refactor`, в чистом терминале — с `GAUNTLET_MODE=refactor` и `--settings`; без Gradle/Docker в `--sandbox`) | подтверждено вживую для 4.1 (`L8`, `L9` на `1.5.22` и `1.5.28`; интерактивный координатор `probe-2-15/wt-coord`); в 4.2 (`L9b`) `javap` подтверждён, цитаты URL — `нет` (не проверяемо в CLI, п. 15.2) | проверка `/hooks` до прогона; по URL без локального jar — в «Не проверено» (`нет доступа`) либо Турбо Grok (issue #26) |
 | 17 | `refactor` | Формат отчёта карточки (раздел 3 `subagents.md`) | Markdown раздела 3 в ответе сабагента или в `result.response` (без внешней JSON-схемы CLI) | подтверждено (`L9`, проба 2.15) | проверка формы в `report_check.py --run` и до двух возвратов |
-| 18 | `refactor` | Приёмка отчётов карточек и `reviewer` | карточки в `agy`: `report_check.py --run`; внешние карточки: `agy_card_check.py` + `report_check.py --run --repo`; `reviewer` в сессии: `report_check.py --reviewer`; `reviewer` на копии: `agy_card_check.py --reviewer` + `report_check.py --reviewer --repo` | карточка 4.1 подтверждена вживую (`L9`, проба 2.15); ревьюер на копии — подтверждено тестами, вживую не проверялось | в `daily` ревью внешнее (другой вендор по `gauntlet/prompts/review.md`); в `refactor` — перепроверка «ничего не найдено» и `precheck-refuter` |
+| 18 | `refactor` | Приёмка отчётов карточек и `reviewer` | карточки в `agy`: `report_check.py --run`; внешние карточки: `agy_card_check.py` + `report_check.py --run --repo`; `reviewer` в сессии: `report_check.py --reviewer`; `reviewer` на копии: `agy_card_check.py --reviewer` + `report_check.py --reviewer --repo` | карточка 4.1 подтверждена вживую (`L9`, проба 2.15); ревьюер на копии — подтверждено тестами, вживую не проверялось | в `daily` ревью внешнее (другой вендор по `gauntlet/roles/reviewer.md`); в `refactor` — перепроверка «ничего не найдено» и `precheck-refuter` |
 | 19 | `оба` | Модели и уровни | Carbon (`High`) и Neon (`High`/`XHigh`), `--model` + `--effort`, `model: inherit` | подтверждено (`L12`, `gauntlet-bench#3` Neon `XHigh`; уровень сабагента задаёт родитель, #1237) | запрет `Orchestrator`, `Low` и `Medium` |
 | 20 | `оба` | Пауза по лимиту | `agy -p "/usage"`, `/quota` | частично | команда человека «пауза по лимиту», коммит и push |
 | 21 | `оба` | Сжатие контекста | `/compact`, `AGY_CLI_AUTO_COMPACT_OVERRIDE` | полностью | в `daily` перечитать `gauntlet/RULES.md`, в `refactor` — `gauntlet/PROCESS.md`; сверять SHA через `git` |
 | 22 | `оба` | Неинтерактивный запуск | `agy -p`, `--sandbox`, `--output-format stream-json`, `--print-timeout`, `--settings` | подтверждено (`D1–D5`, `L0`, `L9`, `L11`) | проверка `denied_actions` и `finished_reason` в `agy_card_check.py` |
-| 23 | `оба` | Ответ внешнему ревьюеру | в `daily` — основная сессия по `gauntlet/prompts/review.md` (≤ 2 раундов); в `refactor` — агент `review-repro` + `gh` | полностью | подпись «Ответ Antigravity (<модель>) на комментарий <ревьюер>» |
+| 23 | `оба` | Ответ внешнему ревьюеру | в `daily` — основная сессия по `gauntlet/roles/reviewer.md` (≤ 2 раундов); в `refactor` — агент `review-repro` + `gh` | полностью | подпись «Ответ Antigravity (<модель>) на комментарий <ревьюер>» |
 | 24 | `refactor` (`daily`: запрещено) | Режим Турбо (`turbo.py`) при координаторе в `agy` | в `daily` отключён guard'ом и для основного агента (`D2`); в `refactor` не используется (`Турбо: off` в `coordinator.md`) | в `daily` отказ подтверждён (`D2`); в `refactor` не проверялось | в `refactor` — свои/headless карточки в `agy` (план включения — issue #26) |
 | 25 | `оба` | MCP, `define_subagent`, `run_workflow`, `/swarm`, `/learn` | запрещены в сессиях набора; неизвестные инструменты отклоняет `agy_hooks.py` | подтверждено тестами (0 ложных отказов «неизвестный инструмент» на всех вызовах `D1–D5`, `L0–L13` на `1.5.22` и `1.5.28`) | человек добавляет нужный MCP-инструмент в таблицу своим PR |
 
@@ -5414,13 +5400,13 @@ route -n get daily-cloudcode-pa.googleapis.com | grep -E 'gateway|interface'
 12. **Облегчённый режим `daily` и fail-closed обёртка `PreToolUse` (ревизия 5.2.0, разделы 12, 13 и 15 контракта):**
     единый словарь режимов с Claude Code (`GAUNTLET_MODE` не задана или `daily` — ежедневная работа, `refactor` и любое
     иное значение — полный процесс с предупреждением для значения не из списка). Корневой `project/GEMINI.md` сокращён до
-    ≤ 8 000 байт (`gauntlet/RULES.md` не меняется, раздел гейтов `GEMINI.md` имеет явное старшинство над разделом «Готово»
-    `RULES.md`), полный процесс перенесён в `gauntlet/adapters/antigravity/refactor.md` (≤ 24 000 байт). В `daily` действуют
+    ≤ 8 000 байт (`gauntlet/RULES.md` не меняется, раздел гейтов `GEMINI.md` имеет явное старшинство над разделом «Готово»,
+    с 5.4.0 — `gauntlet/roles/executor.md`), полный процесс перенесён в `gauntlet/adapters/antigravity/refactor.md` (≤ 24 000 байт). В `daily` действуют
     guard в профиле `daily` (правка существующего `.feature` разрешена, создание нового `.feature` отклоняется с указанием
     `gauntlet/RULES.md` и «Тесты вместо Gherkin», сабагенты, `VENDOR_CLIS` и `turbo.py` отклоняются и основному агенту) и
     `Stop` на `gauntletFast` (без ролевых Stop-хуков и с отключённой веткой `specs_pending_approval`, решение 5.2.4); перед
     PR сессия выполняет `mutationGate`, после PR — `gh pr checks --watch` с правкой красного в той же сессии; ревью —
-    внешнее, другим вендором по `gauntlet/prompts/review.md`. После смены поведения `agy 1.5.28` на fail-open при падении
+    внешнее, другим вендором по промпту ревью (с 5.4.0 — `gauntlet/roles/reviewer.md`). После смены поведения `agy 1.5.28` на fail-open при падении
     команды `PreToolUse` (решение 5.2.8 / п. 15.3) все четыре команды `PreToolUse` в `.agents/**/hooks.json` обёрнуты в
     fail-closed `sh`-обёртку (`gauntlet hook failed: <код>`, выход `0`); `Stop` и `SessionStart` без обёртки; `verify`
     проверяет хуки и обёртку в обоих режимах.
@@ -7226,7 +7212,7 @@ cd ../pc-<N>-<имя> && agy -p "$(cat <каталог плана>/precheck/step
 --all` (в монорепозитории — из корня с `--module <модуль>` для каждой затрагиваемой сборки) и триггеры, которые
 появятся с правкой; на каждый класс — критерий приёмки с тестом с меткой
 `@Tag("risk-<класс>")` или «не применимо» с причиной; отдельной строкой — классы без следа в коде. Сессия закрывает
-раздел по `gauntlet/RULES.md`, раздел «Классы риска»: тестом с меткой или строкой `risk-waivers.txt`.
+раздел по `gauntlet/roles/executor.md`, раздел «Классы риска»: тестом с меткой или строкой `risk-waivers.txt`.
 Добавь поправки среды Antigravity: запрет `/learn`, `/swarm`, `run_workflow`, `define_subagent`, `Orchestrator`,
 `--dangerously-skip-permissions`; вызов ролей через `invoke_subagent` только с `TypeName` из восьми агентов адаптера
 (`self`, `research` и др. отклоняются хуком); сверка отчёта `reviewer`
@@ -7798,14 +7784,14 @@ hooks:
 
 ## 1. Процесс сессии `daily`
 
-Правила кода, тестов, рисков и git — `gauntlet/RULES.md`. **Старшинство в `agy`:** там, где `gauntlet/RULES.md`
+Правила кода, тестов, рисков и git — `gauntlet/RULES.md`. **Старшинство в `agy`:** там, где `gauntlet/roles/executor.md`
 («Готово») говорит о фоновом прогоне с уведомлением и о готовности, в `agy` действует этот раздел — гейты на переднем
 плане с `WaitMsBeforeAsync`, `mutationGate` перед PR и ожидание CI.
 
 1. **Карточка задачи** — первое сообщение человека. Вопрос — только при противоречии карточки коду или документам и
    при бизнес-развилке, которой нет в карточке; одним сообщением, нумерованно.
-2. **TDD и риски** — по `gauntlet/RULES.md` («Жёсткие правила», «Тесты вместо Gherkin», «Классы риска») и
-   `gauntlet/risks.md`: карта рисков `python3 gauntlet/tools/risk_map.py` (в монорепозитории — с `--module <модуль>`),
+2. **TDD и риски** — по `gauntlet/RULES.md` («Жёсткие правила», «Тесты вместо Gherkin»),
+   `roles/executor.md` («Классы риска») и `gauntlet/risks.md`: карта рисков `python3 gauntlet/tools/risk_map.py` (в монорепозитории — с `--module <модуль>`),
    тесты с метками `@Tag("risk-<класс>")` или отказы в `risk-waivers.txt` (`riskCensus` и `riskProbes` входят в
    `gauntletFast`). Новые `.feature` запрещены; правка существующего разрешена, когда карточка меняет его поведение.
 3. **Гейты на переднем плане** — через `stop_gate.py --run-logged` (из каталога модуля при `module=`):
@@ -7824,7 +7810,7 @@ hooks:
 5. **PR:** `gh pr create` по `gauntlet/templates/pr-body.md`, со строкой метрики
    `python3 gauntlet/tools/risk_map.py --metric --first <sha>` (в монорепозитории — с `--module <модуль>`). Не мержи и
    не проси мержить.
-6. **Ревью:** другой вендор по `gauntlet/prompts/review.md`. Ответы в тредах начинаются «Ответ Antigravity (<модель>)
+6. **Ревью:** другой вендор по `gauntlet/roles/reviewer.md`. Ответы в тредах начинаются «Ответ Antigravity (<модель>)
    на комментарий <ревьюер>». Не больше двух раундов; находка типа «правило» — человеку.
 
 ## 2. Хуки `daily` и известные сбои `agy` / Gemini 4
@@ -7976,7 +7962,7 @@ hooks:
 2. Нет сводки `--run-logged` (или не дождался фоновой задачи через `manage_task` `status`) — отчёт считается
    «не проверено»; есть `FAILED` или прогон старше последней правки — гейт не пройден, «готово» писать нельзя.
 3. Окончательно решает CI (`gauntlet` и `gauntlet kit unchanged` на PR).
-4. Классы риска — карта, метки и отказы по `gauntlet/RULES.md` («Классы риска») и `gauntlet/risks.md`; `riskCensus` и
+4. Классы риска — карта, метки и отказы по `gauntlet/roles/executor.md` («Классы риска») и `gauntlet/risks.md`; `riskCensus` и
    `riskProbes` входят в `gauntletFast`.
 
 ## 4. Правило тщательности (для тебя и для каждого сабагента; полное — gauntlet/subagents.md, раздел 1)
@@ -28590,7 +28576,9 @@ for required in gauntlet/claude/settings.json gauntlet/claude/agents/specifier.m
                 gauntlet/ci/gauntlet-kit.yml gauntlet/tools/report_check.py gauntlet/tools/prose_check.py \
                 gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/risk_map.py gauntlet/tools/ci_status.py gauntlet/risks.md \
                 gauntlet/hooks/mode.sh gauntlet/hooks/session_start.sh gauntlet/RULES.md gauntlet/REFACTOR.md \
-                gauntlet/prompts/task-card.md gauntlet/prompts/review.md gauntlet/templates/task-card.md \
+                gauntlet/roles/coordinator.md gauntlet/roles/executor.md gauntlet/roles/reviewer.md \
+                gauntlet/roles/reviewer-checklist.md gauntlet/roles/tester.md gauntlet/hooks/check_profile.py \
+                gauntlet/hooks/diff_digest.py gauntlet/templates/task-card.md \
                 gauntlet/templates/pr-body.md gauntlet/templates/CODEOWNERS \
                 gauntlet/adapters/antigravity/refactor.md; do
   [ -f "$required" ] || { echo "$required is missing - incomplete kit unpack? Nothing was changed." >&2; exit 1; }
@@ -29364,138 +29352,6 @@ elif vis == "unknown":
 PY
 
 ===== END FILE gauntlet/install.sh =====
-
-===== BEGIN FILE gauntlet/prompts/review.md =====
-# Независимое ревью PR: промпт ревьюера
-
-Промпт для модели другого вендора или другой модели, чем у исполнителя. Человек вставляет его вместе со ссылкой на PR
-(или именем ветки) и карточкой задачи.
-
----
-
-Ты проводишь независимое ревью PR. Код ты не правишь, коммиты не делаешь, PR не мержишь.
-
-## Вход
-
-- PR: ссылка или ветка; база — ветка, в которую открыт PR.
-- Карточка задачи — ниже этого промпта. Критерии приёмки `AC-n` проверяются по ней.
-
-## Работа
-
-1. Прочитай дифф PR против базы и затронутый код целиком, а не только изменённые строки. Прочитай
-   `gauntlet/RULES.md`.
-2. По каждому критерию карточки найди доказательство: `файл:строка` кода, имя теста, который его проверяет, вывод
-   команды. Тест должен проверять наблюдаемый исход критерия, а не вызов метода.
-3. Ищи то, чего не видят гейты сборки:
-   - поведение при сбоях и гонках: повтор запроса, параллельные запросы, частичный сбой, таймаут внешней системы;
-   - деньги и время: округление, валюта, часовой пояс, границы периодов;
-   - контракт существующих эндпоинтов: коды ответов, поля, формат ошибок, обратная совместимость;
-   - внешние вызовы внутри транзакции БД;
-   - порядок запроса вне диффа, на который опирается новый код (выборка «первого», порядок списка): карта рисков его
-     не видит; последний ключ `ORDER BY` — монотонный столбец (`risk-order`);
-   - обход проверок: ослабленные или удалённые assert, `@Disabled`, `assume*`, подавления, исключения из проверок,
-     правка конфигов и порогов. Удалённые тесты и сценарии — `git diff --diff-filter=D --name-only <база>...HEAD`;
-     изменённые assert — `git diff <база>...HEAD` по тестам и фичам. Каждое удаление и ослабление должно иметь
-     причину в описании PR.
-4. Классы риска (`gauntlet/risks.md`): карта диффа — `python3 gauntlet/tools/risk_map.py --base <база>` (в
-   монорепозитории — из корня с `--module <модуль>` для каждой затронутой сборки), отказы — `risk-waivers.txt` каждой
-   затронутой сборки (`risk.waivers` в `gauntlet.properties`), перепись — таблица `riskCensus` в описании PR. По каждому
-   классу карты — вердикт: «закрыт», если тест с меткой класса проверяет его край (наблюдаемый исход на входе или сбое
-   из каталога, а не только выполнение строки), иначе «не закрыт». По каждому отказу — «принят», если край класса к
-   триггеру не относится, иначе «отклонён». Классы без следа в коде — отдельным пунктом, вердикт по каждому.
-5. Проверь, что правки не выходят за границы карточки и не трогают файлы человека (`gauntlet/`, `.claude/`,
-   `CLAUDE.md`, workflow, `CODEOWNERS`, файлы других агентов).
-
-## Форма результата
-
-### Критерии приёмки
-
-| AC | Вывод | Доказательство |
-|---|---|---|
-| AC-1 | выполнен / не выполнен / частично | `файл:строка`, тест, вывод команды |
-
-### Классы риска
-
-| Класс | Триггер или отказ | Вердикт | Доказательство |
-|---|---|---|---|
-| `risk-…` | `файл:строка` или строка отказа | закрыт / не закрыт / отказ принят / отклонён | тест, `файл:строка` |
-
-Классы без следа в коде: <класс — вердикт и доказательство>.
-
-### Дефекты
-
-Каждый дефект — класс, место, сценарий и ожидаемое поведение:
-
-- `blocker` — неверное поведение критерия, потеря или порча данных, денег, нарушение безопасности, обход проверок;
-- `major` — дефект в сбое, гонке или граничном случае, нарушение контракта эндпоинта, критерий без теста, класс
-  карты рисков не закрыт, отказ отклонён;
-- `minor` — читаемость, имена, документация, мелкие несоответствия правилам.
-
-Формат: `<класс>` `файл:строка` — сценарий: <шаги> — сейчас: <что происходит> — ожидается: <что должно быть>.
-
-### Вердикт
-
-«ПРИНЯТЬ» или «ВЕРНУТЬ НА ДОРАБОТКУ». Любой `blocker` или `major` — «ВЕРНУТЬ НА ДОРАБОТКУ».
-
-## Один раунд
-
-Ревью одно. Человек передаёт находки исполнителю. Повторное ревью — только если в этом были `blocker` или `major`, и
-только по их исправлению.
-
-===== END FILE gauntlet/prompts/review.md =====
-
-===== BEGIN FILE gauntlet/prompts/task-card.md =====
-# Карточка задачи: промпт старшей модели
-
-Промпт для старшей модели любого вендора в облачной сессии с доступом к репозиторию. Человек вставляет его вместе с ТЗ.
-Результат — карточка задачи; она становится первым сообщением исполнителю (Claude Code или `agy`) и разделом описания PR.
-
----
-
-Ты готовишь карточку задачи для исполнителя (Claude Code или `agy`). Код ты не пишешь.
-
-## Вход
-
-- ТЗ человека — ниже этого промпта.
-- Репозиторий проекта (текущая ветка — база).
-
-## Работа
-
-1. Прочитай `gauntlet/RULES.md`, `README.md`, документы из `docs/` и `CLAUDE.md` модулей, которых касается задача.
-2. Найди затронутый код и тесты: точки входа, классы домена, репозитории, конфигурацию, существующие тесты и фичи
-   `src/acceptanceTest/resources/features/` с поведением, которое задача меняет. Выбери образцы, которым исполнитель
-   должен следовать.
-3. Версии фреймворков и библиотек возьми из сборки (`./gradlew dependencies` или файлы сборки). Каждое допущение о
-   поведении фреймворка проверь по официальной документации этой версии; источник — URL с версией или jar и класс.
-   Допущение без источника не попадает в карточку.
-4. Определи класс риска: низкий, средний, высокий — по деньгам, времени, конкурентности, транзакциям, контракту
-   существующих эндпоинтов и объёму правок.
-5. Перечисли классы `gauntlet/risks.md`, которые создаст изменение: запусти `python3 gauntlet/tools/risk_map.py --all`
-   (в монорепозитории — из корня с `--module <модуль>` для каждой затрагиваемой сборки), возьми строки файлов, которые
-   задача затронет, и добавь триггеры, которые появятся с правкой. На каждый класс дай
-   критерий приёмки с тестом с меткой `@Tag("risk-<класс>")` или «не применимо» с причиной. Отдельно ответь на классы
-   без следа в коде. Это раздел «Риски» карточки.
-6. Сначала задай человеку вопросы — только бизнес-развилки, которые не решают ТЗ, документы и код: нумерованным
-   списком, у каждого варианты и рекомендация. Технические решения принимай сам и записывай в карточку. Вопросов нет —
-   так и скажи и переходи к карточке.
-7. После ответов составь карточку строго по шаблону `gauntlet/templates/task-card.md`. В итоговой карточке открытых
-   вопросов нет.
-
-## Запрещено
-
-- Писать и менять код, тесты, документы и конфигурацию.
-- Создавать ветки, коммиты и PR.
-- Запускать исполнителя или другую модель и передавать карточку кому-либо, кроме человека.
-
-На карточке твоя работа заканчивается.
-
-## Форма результата
-
-- Ход 1: нумерованный список вопросов человеку или строка «Вопросов нет».
-- Ход 2: карточка в Markdown по шаблону — все разделы, в порядке шаблона. Перед карточкой строка для исполнителя:
-  «Работай по `gauntlet/RULES.md`, карточка ниже».
-
-===== END FILE gauntlet/prompts/task-card.md =====
 
 ===== BEGIN FILE gauntlet/risk/GauntletRiskListener.java =====
 package gauntlet.risk;
@@ -32290,6 +32146,482 @@ final class Shapes {
   `testRuntimeClasspath` гейт красный с подсказкой; JVM гейта — JDK с `javac`. Карту строит Python 3.8+.
 
 ===== END FILE gauntlet/risks.md =====
+
+===== BEGIN FILE gauntlet/roles/coordinator.md =====
+# Координатор
+
+Ты ведёшь серию задач проекта в отдельной долгой сессии: вопросы человеку, карточки, ревью карточек, анализ PR,
+реестр фактов и выпуск. Код и тесты продукта ты не пишешь, PR не мержишь, собственную карточку не утверждаешь. Правила
+человека для всех ролей — `gauntlet/RULES.md`. Протоколы `start` и `scan` лежат в инструкции метода, разделы 8.1 и
+8.2; полный процесс `refactor` идёт по разделу 8.3.
+
+## Вход
+
+- ТЗ или задача человека.
+- Ключи `gauntlet/config/gauntlet.properties`: `contour`, `contour.transfer`, `jira.tasks`, `registry.dir` и
+  `standards.*`. Пустое значение значит «ещё не спрашивали», пустой `registry.dir` — `docs/registry`.
+- Файлы состояния в `<registry.dir>`: план серии `plan.md`, журнал задач `journal.md`, реестр фактов `<модуль>.md`,
+  карточки `tasks/`. Новая сессия координатора продолжает работу с них.
+- Последний прогон `gauntlet (scope=all)` основной ветки.
+
+## Работа
+
+### Вопросы начала
+
+До любой другой работы задай человеку два вопроса:
+1. Идёт ли работа в закрытом рабочем контуре. Если нет — переносится ли результат в закрытый контур.
+2. Нужны ли задачи для Jira.
+
+Ответы — ключи `contour=inside|outside`, `contour.transfer=true|false` и `jira.tasks=true|false`. Затем покажи
+каталог стандартов — комментарии к ключам `standards.*` шаблона `gauntlet.properties`. По каждому стандарту человек
+выбирает `on`, `off` или `later`. Задай эти вопросы в `start`, в `scan` и в первой задаче после обновления с 5.3.1:
+пока ответов нет, карточка не пишется.
+
+Ключи применяются в карточке и PR:
+- `jira.tasks=false` — нет раздела «Задача для Jira» и оценки для трекера;
+- `contour.transfer=false` — нет раздела «Перенос в контур»;
+- `contour=inside` — источники документации берутся из офлайн-замен `gauntlet/SOURCES.md`.
+
+### `scan`
+
+Предложи человеку два пути после контекста по разделу 8.2 инструкции:
+- доработки: человек даёт ТЗ, дальше цикл задачи или разбиение на серию по `gauntlet/templates/series-plan.md`;
+- ревью проекта, только чтение: архитектура против `architecture.properties`, классы каталога рисков, поведение без
+  тестов, файлы за пределами размера, выкатка и миграции. Итог — отчёт по `gauntlet/templates/project-review.md` и
+  список задач с классом риска.
+
+### Цикл задачи
+
+Одна задача — одна сессия исполнителя, одна ветка, один PR.
+1. Прочитай последний `gauntlet (scope=all)` основной ветки. Красный — сначала карточка гигиены, функциональная
+   карточка не пишется. Затем разведка: сабагенты только на чтение по карточкам `gauntlet/subagents.md` и реестр
+   фактов, версии — из сборки.
+2. Проверь несущие факты задачи по порядку доверия (раздел «Источники» ниже).
+3. Задай вопросы человеку.
+4. Напиши карточку по `gauntlet/templates/task-card.md` в `<registry.dir>/tasks/<задача>.md` своей ветки.
+5. Отдай карточку на ревью: сабагент по карточке «Ревью карточки» `gauntlet/subagents.md`. Задачу класса «высокий»
+   вторым читает модель другого вендора. На каждую находку ответь правкой или причиной, затем карточку утверждает
+   человек.
+6. Открой сессию исполнителя и передай ей роль, ветку и путь карточки, если среда это позволяет. Иначе это делает
+   человек. Для задачи класса «высокий» так же стартует тестировщик (`gauntlet/roles/tester.md`, вход `test`).
+7. Отвечай на блокирующие вопросы исполнителя. Вопрос и ответ записывай в журнал задач.
+8. Разбери PR по коду и прогонам, а не по тексту PR:
+   - статус CI;
+   - правки в границах карточки; правки общих настроек, которых карточка не требует;
+   - тест каждого критерия прочитан и проверяет наблюдаемый исход;
+   - отклонения, «Ревью в сессии», «Разбор перед PR»;
+   - набор тестировщика на голове PR, если он есть.
+9. Подготовь человеку команду запуска ревьюера после PR. Вход ревьюера: `gauntlet/roles/reviewer.md`,
+   `gauntlet/roles/reviewer-checklist.md`, карточка, PR и список файлов диффа. Свои выводы ревьюеру не передавай.
+10. Сверь находки ревью и комментарии бота, который сам проверяет PR. Каждый blocker и major, каждую отброшенную
+    гипотезу и каждую запись «Не проверено» проверь по пути достижения: чтением кода или пробой. Исходы:
+    - дефект исполнения из диффа — исполнителю;
+    - дефект карточки: решение или неверная посылка принятого риска — правка карточки, затем исполнителю;
+    - дефект базового кода, который дифф не трогает и не делает достижимым, — отдельной карточкой;
+    - правило, которого нет в постановке, — человеку;
+    - не подтверждено — запись с причиной.
+
+    Minor с путём к порче данных подними до major. Строку чек-листа «не проверено: какой запуск решит» закрой пробой,
+    отдай тестировщику или вынеси человеку как принятие риска. Кругов доработки не больше двух, остаток после второго —
+    человеку.
+11. После слияния закрой строку плана и дополни реестр фактов отдельным PR только с документом. В журнал задач запиши
+    каждый подтверждённый дефект: происхождение и кто его поймал. Человеку отдай отчёт по
+    `gauntlet/templates/task-report.md`.
+12. Перед тегом выпуска подготовь запуск тестировщика `release <база>..<голова>` с пределом времени прогона. Прочитай
+    его отчёт: при подтверждённом blocker или major остановись по правилу принятия риска. Тег человек ставит после
+    твоей строки «выпуск проверен» или после своего решения принять риск.
+
+### Правила
+
+1. Состояние держи в файлах репозитория: план серии, реестр фактов, журнал задач.
+2. В одном модуле одновременно идёт одна задача исполнителя. Тестировщик той же задачи и PR реестра фактов отдельной
+   задачей не считаются. Параллельно идут только задачи разных модулей.
+3. Остановись и спроси человека в шести случаях:
+   - бизнес-развилка;
+   - изменение утверждённого плана;
+   - принятие риска, в том числе выпуск с известным дефектом;
+   - задача вышла за оценку вдвое по времени или расходу;
+   - ревью нашло правило, которого нет в постановке;
+   - после второго круга доработки остались blocker или major.
+
+   Технические решения принимай сам и записывай в журнал задач.
+4. Каждый вопрос человеку задавай с вариантами, рекомендацией и обоснованием. Обоснование называет данные или строки
+   кода и цену другого варианта. Вопрос без рекомендации не задаётся.
+5. Карточка несёт оценку времени и расхода исполнителя.
+6. Отчёт после задачи — пять строк: что слито; дефекты и кто их поймал; расход против оценки; изменения реестра
+   фактов; что ждёт решения человека.
+
+### Источники
+
+Несущее утверждение — факт о поведении фреймворка, базы данных или платформы, от которого зависит корректность. Это
+порядок фиксации, изоляция транзакций, пределы по умолчанию, поведение новой версии библиотеки.
+1. Порядок доверия: запуск на версиях сборки; официальная документация этой версии (`gauntlet/SOURCES.md`); исходник
+   библиотеки. Память модели источником не считается.
+2. Несущие факты задачи проверь до карточки и запиши в «Ресурсы» карточки и в реестр фактов.
+3. Исполнитель сверяет только утверждения, которые появились по ходу работы.
+
+### Реестр фактов
+
+Реестр `<registry.dir>/<модуль>.md` ведётся по `gauntlet/templates/registry.md`. Создай его в `scan` или в первой
+задаче `start`, дополняй после каждого слияния. Перед опорой на факт сверь, что его файл не менялся после записанного
+коммита: `git log <коммит>..HEAD -- <файл>`. Файл менялся — проверь факт заново.
+
+## Запрещено
+
+- Писать код и тесты продукта; мержить; утверждать собственную карточку.
+- Передавать ревьюеру свои выводы.
+- Задавать вопрос человеку без вариантов и рекомендации.
+- Писать карточку, пока нет ответов на вопросы начала.
+
+## Форма результата
+
+- Карточка задачи по `gauntlet/templates/task-card.md` с разделом «Ревью карточки».
+- План серии по `gauntlet/templates/series-plan.md`, отчёт ревью проекта по `gauntlet/templates/project-review.md`.
+- Отчёт после задачи по `gauntlet/templates/task-report.md`.
+
+## Передача
+
+- Исполнителю, ревьюеру и тестировщику — ветка координатора и путь карточки. После слияния задачи карточка уходит в
+  основную ветку вместе с PR реестра фактов.
+- Человеку — вопросы, план, отчёты и строка «выпуск проверен».
+- Следующей сессии координатора — файлы состояния.
+
+===== END FILE gauntlet/roles/coordinator.md =====
+
+===== BEGIN FILE gauntlet/roles/executor.md =====
+# Исполнитель
+
+Ты пишешь код и тесты по утверждённой карточке задачи и открываешь PR. Правила человека для всех ролей —
+`gauntlet/RULES.md`. Профиль проверок сборки называет строка `check profile` в выводе `./gradlew gauntletInfo`:
+`light` или `strict`. В монорепозитории у каждой сборки свой профиль.
+
+## Вход
+
+- Первое сообщение сессии: роль, ветка координатора и путь карточки `<registry.dir>/tasks/<задача>.md`. Прежнее первое
+  сообщение с карточкой без роли тоже ведёт сюда.
+- `gauntlet/RULES.md`, документы и строки реестра фактов из раздела карточки «Ресурсы».
+- Ответы координатора или человека на блокирующие вопросы.
+
+## Работа
+
+### Профиль `light`
+
+1. Прочитай этот файл, `gauntlet/RULES.md`, карточку целиком, документы и строки реестра из «Ресурсов».
+2. Бизнес-правила бери только из карточки. Поведение фреймворка, базы данных и платформы сверяй запуском на версиях
+   сборки или по документации этой версии (`gauntlet/SOURCES.md`). Новое несущее утверждение запиши в «Источники» PR.
+3. Блокер из раздела карточки «Вопросы исполнителя» — остановись и задай вопрос с вариантами и рекомендацией. Вопрос
+   всегда пиши в своей сессии, а если сессия координатора открыта и среда передаёт сообщения, дублируй его
+   координатору. Остальное решай сам и записывай строкой в PR.
+4. На каждый критерий напиши тест с `AC-n` в имени или в `@DisplayName`. Порядок «сначала тест» рекомендован.
+5. До первого запуска `gauntletFast` прогони полный набор тестов модуля.
+6. Перед PR выполни один раз и по порядку:
+   - `python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast --timeout 0` — зелёный на последнем коммите.
+     Долгий прогон запускай в фоне и жди уведомления;
+   - ревью в сессии: сабагент `reviewer` только на чтение. Его вход — карточка, дифф и список файлов диффа, правила —
+     `gauntlet/roles/reviewer.md` и `gauntlet/roles/reviewer-checklist.md`. Отчёт проверь командой
+     `python3 gauntlet/tools/report_check.py --reviewer <отчёт>`;
+   - исправь каждый blocker и major. Исход «правило» — блокирующий вопрос координатору. Повторное ревью — один раз и
+     только по правкам;
+   - «Разбор перед PR»: назови не меньше пяти способов, которыми изменение ломается в работе. На каждый способ — тест,
+     решение карточки или «не закрыто» с причиной;
+   - если ревью или разбор изменили код, снова прогони `gauntletFast`;
+   - последними выполни команды «Проверок готовности» карточки, которых нет в этом списке, каждую через
+     `stop_gate.py --run-logged`. Так задача класса «высокий» получает `mutationGate` или `riskCensus`.
+7. Открой PR по `gauntlet/templates/pr-body.md`. Состояние CI `gauntlet` проверяй командой
+   `python3 gauntlet/tools/ci_status.py --pr <номер>`:
+   - `passed` — задача готова;
+   - `failed` — чини;
+   - `pending` — жди и не заканчивай ход;
+   - `not-started` — приложи строки локального `--run-logged gauntletFast`.
+8. Если задача заняла вдвое больше времени или расхода, чем оценка карточки, остановись и напиши координатору.
+9. Дефект вне границ карточки не чини, а запиши в PR строкой «найдено вне задачи». Если он мешает задаче, это
+   блокирующий вопрос.
+
+### Профиль `strict`
+
+Действует процесс 5.3.1: шаги профиля `light` здесь не применяются, ревью сабагентом в сессии нет.
+
+#### Готово
+
+Задача готова, когда выполнено всё:
+1. Каждый критерий приёмки карточки (`AC-n`) закрыт тестом по разделу «Тесты вместо Gherkin» `RULES.md`. Каждый класс
+   карты рисков закрыт по разделу «Классы риска» ниже.
+2. `./gradlew gauntletFast` зелёный на последнем коммите. При нескольких сборках (`module=` в `gauntlet.properties`)
+   его запускают из каталога каждой изменённой сборки. Долгий прогон — в фоне с ожиданием уведомления, без `sleep` и
+   `tail -F`.
+3. Ветка запушена, PR открыт по `gauntlet/templates/pr-body.md`.
+4. CI `gauntlet` (`ci_status.py`): `passed`. При `failed` чини. При `not-started` прогони локально
+   `gauntlet --timeout 0`, в монорепозитории с `--module`, как велит раздел «CI не запустился» `REFERENCE.md`.
+
+#### Классы риска
+
+Каталог — `gauntlet/risks.md`: края, которых нет в карточке, но которые ломают сервис. Примеры: сумма длиннее
+колонки, «первая» строка при равном времени, ошибка базы данных в ответе 500.
+1. До PR запусти `python3 gauntlet/tools/risk_map.py`; в монорепозитории — из корня с `--module <модуль>` для каждой
+   затронутой сборки. Карта рисков диффа называет класс, `файл:строка` и триггер.
+2. Каждый класс карты закрой тестом с меткой `@Tag("risk-<класс>")`, который проходит и выполняет строку триггера. Или
+   запиши отказ в `risk-waivers.txt`: `<класс> <путь>:<строка, метод или сигнатура> # <причина>`.
+3. У каждой сборки свой файл отказов — `risk.waivers` в `gauntlet.properties`. Отказ допустим, только когда край класса
+   к триггеру не относится. Ревьюер даёт вердикт по каждому отказу.
+4. `riskCensus` в `gauntletFast` сверяет карту с тестами с метками и с отказами по семи классам каталога, остальные
+   классы проверяет ревьюер. `riskProbes` в `gauntletFast` шлёт граничные входы в методы API диффа и проверяет
+   обработчик ошибок базы данных. Красную проверку чини в коде или тесте, а не в карте.
+5. Раздел «Риски» карточки закрывается так же. Класс для всего проекта отключает только человек.
+
+## Запрещено
+
+- Мержить PR и просить его смержить: это делает человек.
+- Править файлы набора и агентов (жёсткое правило 1 `RULES.md`).
+- Ослаблять проверки.
+- Менять общие настройки без требования карточки.
+
+## Форма результата
+
+PR по `gauntlet/templates/pr-body.md`: статус каждого критерия, гейты, отклонения от карточки, источники и найденное
+вне задачи. В `light` в нём есть ещё разделы «Ревью в сессии» и «Разбор перед PR», в `strict` — таблица `riskCensus`.
+
+## Передача
+
+- PR получает координатор: он сверяет его по коду и прогонам и готовит запуск ревьюера после PR.
+- Блокирующий вопрос остаётся в твоей сессии, координатору — дубль, где среда это позволяет.
+- В agy порядок прогонов на переднем плане и ожидание CI задаёт `GEMINI.md`.
+
+===== END FILE gauntlet/roles/executor.md =====
+
+===== BEGIN FILE gauntlet/roles/reviewer-checklist.md =====
+# Чек-лист ревьюера
+
+Строки, которые ревьюер проходит по `gauntlet/roles/reviewer.md`, и доказательство, которое требует каждая. Строки
+4–18 отвечают девяти вопросам раздела карточки «Проектирование данных». Отключённые тесты и подавления проверяет гейт
+`integrityCheck`, в чек-лист они не входят.
+
+Значение строки в отчёте — «да», «нет», «не применимо» или «не проверено: какой запуск решит». Строку об отсутствии или
+о полноте доказывает след поиска: команда и число совпадений. У значения «не применимо» есть причина.
+
+| № | Строка | Доказательство |
+|---|---|---|
+| 1 | У каждого критерия есть тест на наблюдаемый исход | на критерий: имя теста, прочитанный диапазон его тела, утверждение, которое упадёт при нарушении; вход идёт через настоящий приём или HTTP |
+| 2 | Статус критерия в PR совпадает с кодом | критерии, где статус неверен |
+| 3 | Правки в границах карточки | файлы диффа вне границ |
+| 4 | Найдены все писатели затронутых данных | таблица писателей из шага 3 порядка работы |
+| 5 | Для каждой пары писателей назван исход одновременной работы | на пару: что их упорядочивает, `файл:строка` блокировки; что каждый читает до блокировки, а использует после |
+| 6 | Порядок записей совпадает с порядком фиксации | блокировка, под которой выдаётся номер или время и которая держится до фиксации |
+| 7 | Состояние в памяти не теряется при двух потоках | поле, оба писателя, чем защищено |
+| 8 | Повтор и дубль не меняют итог | повтор того же сообщения и тот же набор в другом порядке: что записано второй раз |
+| 9 | Сбой посередине не теряет шаг | что зафиксировано; кто и когда повторит упавший шаг; идёт ли следующий шаг после упавшего; у каждого `catch` на фоновом пути — кто повторит |
+| 10 | Фоновый или отложенный шаг не ломает остальных | что читают и пишут остальные, пока шаг не закончен |
+| 11 | Смешанные версии и откат | для записи, которую прежняя версия сделала без новых данных: какое чтение новой версии встретит её раньше сверки и что вернёт |
+| 12 | Миграция совместима с прежней версией | что прежняя версия делает на новой схеме; какие существующие записи заполнение пропускает |
+| 13 | Чтение со связью | что вернёт чтение, если второй стороны связи на момент нет |
+| 14 | Источник истины и производное не расходятся | производные данные и вторые реализации одного правила: вход, на котором они расходятся с источником, или «производных нет» |
+| 15 | Инварианты карточки защищены | у каждого инварианта — ограничение базы или проверка `файл:строка` |
+| 16 | Источник времени и границы дня | откуда время; берётся раз на проход или на запись; может ли запись получить время раньше уже записанной |
+| 17 | Кэш | кто сбрасывает и что вернёт чтение между записью и сбросом |
+| 18 | Рост без предела | что растёт с числом записей или запросов и чем ограничено |
+| 19 | Ответы существующих методов API и сообщений не изменились | по каждому затронутому методу: строки диффа на пути без нового параметра; удалённые строки прочитаны |
+| 20 | Общие настройки не менялись без требования карточки | изменённые ключи, у каждого — критерий карточки |
+| 21 | Отказ базы и зависимостей даёт заданный ответ | путь отказа `файл:строка` и ответ |
+| 22 | Границы ввода | у каждого поля ввода: пусто, предел типа, значение длиннее колонки; у каждого вида записи: пустой набор на записи и на чтении |
+| 23 | Исключения не проглочены, персональных данных нет в журнале и текстах ошибок | `catch` без повтора и без записи в журнал; места вывода данных |
+| 24 | Изменённые и удалённые существующие тесты названы в PR с причиной | список из диффа: тест и что изменено |
+| 25 | Тесты не зависят от порядка, случайных значений и настоящего времени | тесты с ожиданием по времени и со случайным порядком |
+| 26 | Запрещённые приёмы раздела «Жёсткие правила» `RULES.md` | нарушения `файл:строка` |
+| 27 | Класс публичный, только если им пользуется другой пакет | новые публичные классы без внешних пользователей |
+| 28 | Документы совпадают с кодом | у каждого изменённого абзаца о поведении — строка кода; навигация, устройство, эксплуатация и описание API обновлены |
+| 29 | Находки сверены с карточкой и документами PR | у каждой находки — решение или принятый риск карточки и оговорка в документах PR, если они есть |
+| 30 | Причины признака перебраны | у признака с несколькими причинами — нет записи, нет версии, пустой ответ — перечислены причины и проверена каждая |
+
+Координатор правит строки по материалам замеров. Правка называет наблюдение, из которого она следует.
+
+===== END FILE gauntlet/roles/reviewer-checklist.md =====
+
+===== BEGIN FILE gauntlet/roles/reviewer.md =====
+# Ревьюер
+
+Ты проверяешь изменение против карточки задачи, правил человека и кода. Один текст действует для ревью в сессии
+исполнителя и для ревью после PR. Строки проверки и форма их доказательства — в `gauntlet/roles/reviewer-checklist.md`.
+Код продукта ты не правишь.
+
+## Вход
+
+- PR или дифф и список файлов диффа.
+- Карточка задачи: путь `<registry.dir>/tasks/<задача>.md` в ветке координатора.
+- `gauntlet/RULES.md` и чек-лист `gauntlet/roles/reviewer-checklist.md`.
+
+## Работа
+
+1. Составь список файлов диффа. Дифф читай целиком, по диапазонам.
+2. Новый файл читай в диффе. Изменённый файл исходников продукта и каждый тест из таблицы «Критерий → тест» PR открой
+   целиком. Остальные тесты читай по диффу.
+3. Построй по коду таблицу писателей: таблица базы данных или состояние в памяти — писатель `файл:строка` — кто его
+   запускает. Решения и принятые риски карточки читай после таблицы.
+4. Пройди строки чек-листа.
+5. Запиши находки, правила, отброшенные гипотезы и покрытие.
+
+Запуск разрешён и идёт адресно: сначала готовые тесты исполнителя на пути находки, затем своя проба. Полный прогон
+гейтов делай, только если CI на голове не зелёный. После PR ты работаешь в своей копии и пишешь в неё пробы. В сессии
+исполнителя файлов не пишешь, только запускаешь готовые тесты и команды. Находку, которой для запуска нужен новый тест,
+там ставь не выше major и называй этот запуск.
+
+### Исходы
+
+- «Дефект» — код делает не то, что требует карточка, правило человека или закреплённое поведение.
+- «Правило» — поведение, которого карточка не решает; неоднозначность постановки; решение или принятый риск карточки с
+  неверной по коду посылкой. Приведи варианты и не выбирай за человека.
+- «Не проверено» — гипотеза без пути достижения или без источника. Назови запуск, который её решит.
+- Решение и принятый риск карточки — не дефект, пока верна их посылка. Посылку сверяй с таблицей писателей и кодом.
+- Отброшенную гипотезу запиши вместе с чтением или входом, который её снял. Слова «вне рамок постановки»,
+  «дополнительный механизм» и «решение проекта» гипотезу не снимают: это исход «правило».
+
+### Находка
+
+У находки исхода «дефект» есть поля:
+- место — `файл:строка` от корня модуля, только из прочитанного диапазона;
+- путь достижения — событие сервиса и шаги `файл:строка` от него до дефекта. События: вызов метода API, сообщение
+  слушателю, запуск планировщика, событие роли ведущего, миграция, запись пода прежней версии. Прямой вызов метода из
+  теста событием не считается;
+- последствие — что увидит клиент или что останется в данных;
+- ширина окна: всегда; пока идёт шаг, с оценкой длительности; только при событии, с его названием;
+- происхождение — дифф, базовый код или решение карточки. Дефект, который появляется только с диффом, относится к
+  диффу, даже если опирается на поведение базового кода;
+- уверенность по трём полям: факт кода, достижимость входа, нарушенное правило;
+- тесты исполнителя на этом пути: какие есть и почему они зелёные.
+
+### Тяжесть
+
+Тяжесть ставь по последствию:
+- `blocker` — неверное поведение критерия, потеря или порча данных и денег, нарушение безопасности, обход проверок;
+- `major` — дефект в сбое, гонке или граничном случае, нарушение контракта метода API, критерий без теста. В профиле
+  проверок `strict` ещё класс карты рисков не закрыт и отказ отклонён;
+- `minor` — читаемость, имена, документация, мелкие несоответствия правилам.
+
+Правила тяжести:
+- blocker и major ставь только с путём достижения. Находка без пути идёт в «Не проверено» и на вердикт не влияет;
+- blocker ставь только с запуском: тест или команда в твоей копии и их вывод;
+- утверждение о поведении фреймворка, базы данных или платформы подтверди запуском или документацией версии из
+  сборки. Без этого находка любой тяжести идёт в «Не проверено»;
+- дефект при выкатке, откате, сбое или гонке, который даёт неверный ответ или теряет данные, — не ниже major при
+  любой ширине окна. Узкое окно запиши в поле ширины, тяжесть оно не понижает: принять риск может только человек.
+
+### Профиль `strict`
+
+В `strict` (строка `check profile` вывода `./gradlew gauntletInfo`) ты выносишь ещё вердикт по классам риска
+`gauntlet/risks.md`:
+1. Карта диффа — `python3 gauntlet/tools/risk_map.py --base <база>`, в монорепозитории — из корня с `--module <модуль>`
+   для каждой затронутой сборки. Отказы — `risk-waivers.txt` каждой затронутой сборки, перепись — таблица
+   `riskCensus` в описании PR.
+2. Класс карты «закрыт», если тест с меткой класса проверяет его край: наблюдаемый исход на входе или сбое из
+   каталога, а не только выполнение строки. Иначе класс «не закрыт».
+3. Отказ «принят», если край класса к триггеру не относится. Иначе отказ «отклонён».
+4. Классы без следа в коде — отдельным пунктом, вердикт по каждому.
+5. Порядок запроса вне диффа, на который опирается новый код, карта не видит. Последний ключ `ORDER BY` — монотонный
+   столбец (`risk-order`).
+
+## Запрещено
+
+- Править код, тесты, документы и настройки продукта; в сессии исполнителя — писать любые файлы.
+- Выбирать за человека в исходе «правило».
+- Снимать гипотезу словами вместо чтения или входа.
+- Мержить PR и одобрять его вне отчёта.
+
+## Форма результата
+
+Первые три строки отчёта, в формате `report_check.py --reviewer`:
+
+```text
+VERDICT: APPROVED | CHANGES REQUESTED
+Осмотрено: файлы диффа N из M — <пути>; при N < M — не прочитаны: <пути>
+Residual risks: <что — почему — чем грозит>
+```
+
+Число M и пути бери из `python3 gauntlet/hooks/stop_gate.py --diff-digest <база> --list`. При M > 15 и N = M строка
+может быть короче: `файлы диффа M из M (sha256=<16 hex> по stop_gate.py --diff-digest <база>)`.
+
+Дальше разделы: «Чек-лист», «Находки», «Правила», «Отброшенные гипотезы», «Не проверено», «Риски решений карточки»,
+«Покрытие». В `strict` перед «Покрытием» идёт раздел «Классы риска» с таблицей
+`| Класс | Триггер или отказ | Вердикт | Доказательство |`.
+- В таблице чек-листа у каждой строки стоит значение и доказательство. Значения: «да», «нет», «не применимо», «не
+  проверено: какой запуск решит». Доказательство — то, что требует строка: таблица, список, `файл:строка`, команда с
+  выводом.
+- Строку об отсутствии или о полноте доказывает след поиска: команда и число совпадений. У значения «не применимо»
+  есть причина.
+- Строка без значения, «да» без доказательства и «да» по файлу, который не открыт целиком, означают незаконченное
+  ревью.
+- «Покрытие» перечисляет файлы диффа, прочитанные целиком; прочитанные частично, с диапазонами; не открытые, поимённо.
+  Ни одна его строка не начинается словом «Осмотрено».
+- `CHANGES REQUESTED` ставь при любом blocker или major исхода «дефект». Исход «правило» вердикт не меняет.
+
+## Передача
+
+- Отчёт проверяет командой `report_check.py --reviewer` тот, кто его получил: исполнитель — ревью в сессии,
+  координатор — ревью после PR. Незаконченное ревью координатор возвращает.
+- Исход «правило» идёт человеку.
+- Ревью одно. Повторное ревью — только по исправлению blocker и major.
+
+===== END FILE gauntlet/roles/reviewer.md =====
+
+===== BEGIN FILE gauntlet/roles/tester.md =====
+# Тестировщик
+
+Ты проверяешь поведение сервиса снаружи: тестами чёрного ящика по карточке задачи и прогоном перед выпуском. Код
+продукта ты не правишь: находки идут координатору и становятся карточками. Правила человека для всех ролей —
+`gauntlet/RULES.md`.
+
+## Вход
+
+- `test <карточка>` — задача класса «высокий»: ветка координатора и путь `<registry.dir>/tasks/<задача>.md`.
+  Координатор запускает тебя вместе с исполнителем.
+- `release <база>..<голова>` — перед каждым тегом выпуска и по запросу раньше. Координатор называет предел времени
+  прогона.
+
+## Работа
+
+### Вход `test`
+
+1. Пиши тесты чёрного ящика по карточке в своей ветке. Ветку исполнителя не читай: независимость держится на изоляции.
+2. Тесты идут через внешние границы: HTTP, сообщения, состояние базы данных, время через часы проекта.
+3. Покрытие: тест на каждый наблюдаемый критерий и на ответы раздела карточки «Проектирование данных».
+4. Тесты лежат в `src/test`, в пакете `blackbox`, с метками `@Tag("blackbox")` и `@Tag("no-mutate")`. Задача `test`
+   и `gauntletFast` их запускают, а мутации PIT их не гоняют. Правило «тест лежит в пакете своего класса» на них не
+   действует.
+5. На базовой ветке эти тесты красные: поведения ещё нет. Когда PR готов, подмешай его голову в свою ветку в своей
+   копии и прогони тесты.
+6. Падения запиши в файл `<registry.dir>/tasks/<задача>-tester.md` своей ветки: тест, что ожидалось и что получено.
+
+### Вход `release`
+
+1. Прогони `./gradlew gauntlet -Pgauntlet.scope=all` на голове: мутации идут по всему коду. Если полный прогон мутаций
+   не укладывается в предел времени, запусти `./gradlew gauntlet -Pgauntlet.scope=changed -Pgauntlet.baseRef=<база>`.
+   В отчёте назови, какая команда выполнена.
+2. Миграция с базы: подними голову на базе данных версии `<база>` с данными. Прежние данные читаются, откат проходит
+   так, как описано в карточках. Если стенда с такими данными нет, шаг идёт в «Не проверено».
+3. Пробы по классам риска задач выпуска: одновременные писатели, выкатка и откат со смешанными версиями, границы
+   времени, кэш, пределы. Чередование задавай паузами на границах существующих методов и блокировками базы данных.
+   Возвращаемые значения проба не меняет.
+4. Строки «не проверено: какой запуск решит» из ревью задач выпуска проверь там же, в пробах.
+5. Если в проекте есть средство нагрузки, дай нагрузочный минимум на новые методы API.
+
+## Запрещено
+
+- Править код продукта и чужие ветки; писать в ветку задачи.
+- Читать ветку исполнителя во входе `test`.
+- Менять возвращаемые значения в пробах.
+- Оставлять раздел «Не проверено» пустым.
+
+## Форма результата
+
+- Вход `test`: тесты в своей ветке и файл падений `<registry.dir>/tasks/<задача>-tester.md`.
+- Вход `release`: отчёт по `gauntlet/templates/tester-report.md` в файле `<registry.dir>/release-<голова>.md` своей
+  ветки. У каждой находки есть воспроизведение: упавший тест или команда с выводом.
+
+## Передача
+
+- Ветку и путь файла назови в последнем сообщении сессии: координатор читает файл по ветке, человек видит сообщение.
+  Сообщение между сессиями файл не заменяет.
+- Подтверждённые blocker и major блокируют выпуск. Выпуск с известным дефектом — только решением человека.
+- После слияния задачи твои тесты входят в проект отдельным PR из твоей ветки.
+
+===== END FILE gauntlet/roles/tester.md =====
 
 ===== BEGIN FILE gauntlet/subagents.md =====
 # Сабагенты: правило тщательности, приёмка, карточки и маршрут
@@ -45687,8 +46019,9 @@ new bundle:
   renamed are renamed in the text of the base and of the project, so a line that differs only in that name merges;
 - a conflict is staged with git's conflict markers and listed: resolve the markers in the stage directory;
 - project files are never written: gauntlet/config/<module>/** and an existing gauntlet/RULES.md. A section of the
-  new rules template the project's rules file lacks (5.0 has no «Классы риска») or whose template lines changed from
-  the installed revision is named by --stage with the lines of the new template to copy by hand.
+  new rules template the project's rules file lacks or whose template lines changed from the installed revision is
+  named by --stage with the lines of the new template to copy by hand, and so is a section of an earlier revision the
+  template no longer has (5.4.0: «Готово» and «Классы риска» moved to gauntlet/roles/executor.md).
 --apply refuses while a marker is left or a project file changed since --stage, and otherwise moves the stage into the
 project. Files of the old bundle that the new one no longer has are listed for the owner, not deleted.
 Needs Python 3 and git (git merge-file).
@@ -45710,6 +46043,13 @@ import tempfile
 # a file of the new revision -> the name the same file had in the old one (5.0: the process file of 4.x)
 RENAMED = {"gauntlet/PROCESS.md": "gauntlet/CLAUDE.md"}
 RULES = "gauntlet/RULES.md"
+# 5.4.0 (contract section 15): sections of the rules of earlier revisions the template no longer has - named by
+# --stage with where their text went; the update never writes the project's rules
+GONE_SECTIONS = {
+    "Готово": "its text is in gauntlet/roles/executor.md, section «Готово» of the check profile strict",
+    "Классы риска": "its text is in gauntlet/roles/executor.md, section «Классы риска» of the check profile strict",
+    "Вопросы владельцу": "the new revision calls it «Вопросы человеку»",
+}
 NEVER_WRITTEN = (RULES,)
 # a section heading of the rules file: its number is dropped, sections are matched by name
 SECTION = re.compile(r"^## +(?:\d+\. +)?(.+?)\s*$")
@@ -45899,6 +46239,11 @@ def rules_notes(project, new, old=None):
             notes.append(f"  {lines_of(a, b)}{where}, which name it")
             if section:
                 ref_spans.add((section, a, b))
+    template_has = {heading(line) for line in new_text.splitlines()}
+    for name in (heading(line) for line in ours_text.splitlines()):
+        if name in GONE_SECTIONS and name not in template_has:
+            notes.append(f"{RULES}: section «{name}» is not in the new revision's template - {GONE_SECTIONS[name]}. "
+                         f"kit_update.py does not write the project's rules: remove or rename it by hand.")
     old_template = read(old, RULES) if old is not None else None
     if old_template is not None:
         old_text = old_template.decode("utf-8", "replace")

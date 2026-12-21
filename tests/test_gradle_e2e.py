@@ -5577,6 +5577,91 @@ class CheckProfileOnGradle(GradleCase):
 
 
 
+PIT_PROBE = """package com.example.service;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+
+public final class PitProbe {
+    private PitProbe() {
+    }
+
+    public static void mark(String path) {
+        boolean underPit = Arrays.stream(Thread.currentThread().getStackTrace())
+                .anyMatch(frame -> frame.getClassName().startsWith("org.pitest"));
+        if (!underPit) {
+            return;
+        }
+        try {
+            Files.writeString(Path.of(path), "ran");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}
+"""
+
+FEES = """package com.example.service.domain;
+
+public class Fees {
+    private static final int FEE = 30;
+
+    public int withFee(int amount) {
+        return amount + FEE;
+    }
+}
+"""
+
+FEES_TEST = """package %(package)s;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.example.service.PitProbe;
+import com.example.service.domain.Fees;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+%(tags)sclass %(name)s {
+    @Test
+    void addsTheFee() {
+        PitProbe.mark("%(marker)s");
+        assertEquals(130, new Fees().withFee(100));
+    }
+}
+"""
+
+
+class TesterBlackboxOnGradle(GradleCase):
+    """5.4.0, contract section 12: the tester's black-box tests live in src/test, package blackbox, with
+    @Tag("blackbox") and @Tag("no-mutate"). The task test and gauntletFast run them and testCensus counts them; PIT
+    leaves them out of its runs (pit.excludedGroups, no-mutate by default), while it runs a test without the tags."""
+
+    def test_a_black_box_test_runs_in_the_gate_and_the_census_but_not_in_pit(self):
+        self.project()
+        markers = {name: os.path.join(self.tmp, f"pit-ran-{name}") for name in ("plain", "blackbox")}
+        self.file("src/test/java/com/example/service/PitProbe.java", PIT_PROBE)
+        self.file(DOMAIN + "Fees.java", FEES)
+        self.file(DOMAIN_TEST + "FeesTest.java", FEES_TEST % {
+            "package": "com.example.service.domain", "tags": "", "name": "FeesTest", "marker": markers["plain"]})
+        self.file("src/test/java/com/example/service/blackbox/FeesBlackboxTest.java", FEES_TEST % {
+            "package": "com.example.service.blackbox", "tags": '@Tag("blackbox")\n@Tag("no-mutate")\n',
+            "name": "FeesBlackboxTest", "marker": markers["blackbox"]})
+        self.commit("fees with a black-box test")
+        r = self.gradle("gauntletFast")
+        self.assert_build(r, True)
+        ran = {t["task"]: t["outcome"] for t in self.journal() if "task" in t}
+        self.assertEqual((ran.get(":test"), ran.get(":testCensus")), ("EXECUTED", "EXECUTED"))
+        self.assertTrue(os.path.isfile(os.path.join(
+            self.lab, "build/test-results/test/TEST-com.example.service.blackbox.FeesBlackboxTest.xml")))
+        r = self.gradle("pitest")
+        self.assertRegex(r.out, r">> Generated [1-9]\d* mutations")
+        self.assertTrue(os.path.isfile(markers["plain"]), "PIT ran no test: the probe sees nothing")
+        self.assertFalse(os.path.exists(markers["blackbox"]), "PIT ran the black-box test")
+
+
 class ForksCensusMatchTest(unittest.TestCase):
     """Exact census-line matching for the forks race in GherkinHarness (revision 4.21.0, review r14 item 4)."""
 

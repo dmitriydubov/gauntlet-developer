@@ -154,7 +154,9 @@ class FreshInstall(InstallCase):
         # contract 14.12: the hooks call mode.sh, the root CLAUDE.md imports RULES.md - without them the settings
         # would be live and broken
         for rel in ("gauntlet/hooks/mode.sh", "gauntlet/hooks/session_start.sh", "gauntlet/RULES.md",
-                    "gauntlet/REFACTOR.md", "gauntlet/prompts/task-card.md", "gauntlet/prompts/review.md",
+                    "gauntlet/REFACTOR.md", "gauntlet/roles/coordinator.md", "gauntlet/roles/executor.md",
+                    "gauntlet/roles/reviewer.md", "gauntlet/roles/reviewer-checklist.md", "gauntlet/roles/tester.md",
+                    "gauntlet/hooks/check_profile.py", "gauntlet/hooks/diff_digest.py",
                     "gauntlet/templates/task-card.md", "gauntlet/templates/pr-body.md", "gauntlet/templates/CODEOWNERS"):
             with self.subTest(missing=rel):
                 p = Project(tempfile.mkdtemp(dir=self.tmp.name))
@@ -497,10 +499,12 @@ class KitUpdate(InstallCase):
     # gauntlet/RULES.md of 5.0 as its bundle shipped it (tests/fixtures/kit-5.0.0): no section «Классы риска» yet
     RULES_5_0 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "kit-5.0.0", "gauntlet",
                              "RULES.md")
-    # gauntlet/RULES.md of 5.2.0 as its bundle shipped it (tests/fixtures/kit-5.2.0): «Готово» item 4 lacks not-started
+    # gauntlet/RULES.md of 5.2.0 as its bundle shipped it (tests/fixtures/kit-5.2.0): «Готово» item 4 lacks not-started;
+    # 5.4.0: rule 4 of «Жёсткие правила» lacks the clause of the check profile
     RULES_5_2_0 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "kit-5.2.0", "gauntlet",
                                "RULES.md")
-    FIVE_ZERO = ("gauntlet/RULES.md", "gauntlet/REFACTOR.md", "gauntlet/hooks/mode.sh", "gauntlet/prompts",
+    # 5.4.0: gauntlet/prompts of 5.0 is gone from the kit (its text lives in gauntlet/roles/), so it is not removed here
+    FIVE_ZERO = ("gauntlet/RULES.md", "gauntlet/REFACTOR.md", "gauntlet/hooks/mode.sh",
                  "gauntlet/templates/CODEOWNERS", "gauntlet/templates/task-card.md", "gauntlet/templates/pr-body.md",
                  "gauntlet/tools/kit_update.py", "gauntlet/PROCESS.md")
     KIT_NEW = "scope=changed\n"
@@ -677,9 +681,11 @@ class KitUpdate(InstallCase):
         self.assertIn("kept   gauntlet/RULES.md (the project's)", r.out)
 
     def test_rules_of_5_0_get_the_missing_section_named_with_the_lines_to_copy(self):
-        # contract 18.10: the update keeps the project's rules file, and that of 5.0 has no section «Классы риска»:
-        # --stage names it with the lines of the new template to copy - the section and the item of «Готово» that
-        # names it; the sections 5.0 has are not named, and the rules file is not written
+        # contract 18.10: the update keeps the project's rules file; --stage names a section of the template the
+        # project's file lacks with the lines of the new template to copy, and the rules file is not written.
+        # 5.4.0 (contract sections 3, 4 and 15): the template has no «Готово» and no «Классы риска» any more - their
+        # text is in gauntlet/roles/executor.md - and calls «Вопросы владельцу» «Вопросы человеку». The missing
+        # section is named with its lines, a section of 5.0 the template dropped with where its text went.
         rules = kit.read(self.RULES_5_0).replace("<2–4 строки: что делает сервис, для кого, главные интеграции.>",
                                                  "Сервис заказов: приём, оплата и выдача заказов магазина.")
         kit.write(self.path("gauntlet/RULES.md"), rules)
@@ -688,20 +694,16 @@ class KitUpdate(InstallCase):
         self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), rules)
         template = os.path.join(self.new, "gauntlet/RULES.md")
         lines = kit.read(template).splitlines()
-        heads = [n for n, line in enumerate(lines, 1) if line.startswith("## ")]
-        first = next(n for n in heads if lines[n - 1].endswith(" Классы риска"))
-        last = heads[heads.index(first) + 1] - 2          # the line before the blank line of the next heading
-        self.assertTrue(lines[last - 1].strip())
-        item = next(n for n, line in enumerate(lines, 1) if line.startswith("1. Каждый критерий приёмки"))
-        self.assertIn("по разделу «Классы риска»", lines[item])       # the item goes on in its next line
-        self.assertTrue(lines[item + 1].startswith("2. "))
-        self.assertIn(f"gauntlet/RULES.md has no section «Классы риска» of the new revision. kit_update.py does not "
+        first = next(n for n, line in enumerate(lines, 1) if line.startswith("## ") and line.endswith(" Вопросы человеку"))
+        last = max(n for n, line in enumerate(lines, 1) if line.strip())     # the last section of the template
+        self.assertIn(f"gauntlet/RULES.md has no section «Вопросы человеку» of the new revision. kit_update.py does not "
                       f"write the project's rules: copy from the template of the new revision, {template}, keeping "
-                      f"the project's own rules:\n  the section «Классы риска», lines {first}-{last}\n"
-                      f"  lines {item}-{item + 1} of the section «Готово», which name it\n", r.out + "\n")
-        # 5.4.0, contract section 3: «Вопросы владельцу» of the project's rules is «Вопросы человеку» in the template
-        self.assertIn("gauntlet/RULES.md has no section «Вопросы человеку» of the new revision", r.out)
-        self.assertEqual(r.out.count("has no section"), 2, r)
+                      f"the project's own rules:\n  the section «Вопросы человеку», lines {first}-{last}\n", r.out + "\n")
+        self.assertEqual(r.out.count("has no section"), 1, r)
+        for name, where in (("Готово", "its text is in gauntlet/roles/executor.md, section «Готово»"),
+                            ("Вопросы владельцу", "the new revision calls it «Вопросы человеку»")):
+            self.assertIn(f"gauntlet/RULES.md: section «{name}» is not in the new revision's template - {where}", r.out)
+        self.assertNotIn("section «Классы риска» is not in", r.out)              # 5.0 has no such section
 
     def test_rules_with_every_section_of_the_template_get_no_note(self):
         # contract 18.10: a section is found by its title, whatever its number
@@ -713,9 +715,11 @@ class KitUpdate(InstallCase):
         self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), rules)
 
     def test_rules_of_5_2_0_get_changed_section_note_for_done_item_4(self):
-        # 5.2.1 R1 (12.5, Astra add 2): upgrading from 5.2.0 to 5.2.1 keeps gauntlet/RULES.md untouched,
-        # and --stage prints a targeted hint naming section «Готово» and the changed template lines (item 4:
-        # ci_status.py / not-started), omitting the hint once the project's file already has the updated items.
+        # 5.2.1 R1 (12.5, Astra add 2): upgrading from 5.2.0 keeps gauntlet/RULES.md untouched, and --stage prints a
+        # targeted hint naming a changed section and the changed template lines, omitting the hint once the project's
+        # file already has the updated items. 5.4.0: «Готово» is no section of the template any more (contract
+        # section 4) - the changed section of this upgrade is «Жёсткие правила», whose rule 4 got the clause of the
+        # check profile; «Готово», «Классы риска» and «Вопросы владельцу» are named as sections the template dropped.
         old_520 = os.path.join(self.tmp.name, "kit-5.2.0")
         shutil.copytree(self.new, old_520, ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copyfile(self.RULES_5_2_0, os.path.join(old_520, "gauntlet/RULES.md"))
@@ -733,21 +737,19 @@ class KitUpdate(InstallCase):
         self.assertEqual(r.out.count("has no section"), 1, r)
         template = os.path.join(self.new, "gauntlet/RULES.md")
         tpl_lines = kit.read(template).splitlines()
-        item4 = next(n for n, line in enumerate(tpl_lines, 1) if line.startswith("4. CI `gauntlet`"))
-        item4_end = item4
-        while item4_end < len(tpl_lines) and tpl_lines[item4_end].startswith(" "):
-            item4_end += 1
-        span = f"line {item4}" if item4 == item4_end else f"lines {item4}-{item4_end}"
-        self.assertIn("section «Готово» changed", r.out)
+        rule4 = next(n for n, line in enumerate(tpl_lines, 1) if line.startswith("4. **TDD**"))
+        rule4_end = rule4
+        while rule4_end < len(tpl_lines) and tpl_lines[rule4_end].startswith(" "):
+            rule4_end += 1
+        span = f"line {rule4}" if rule4 == rule4_end else f"lines {rule4}-{rule4_end}"
+        self.assertIn("section «Жёсткие правила» changed", r.out)
         self.assertIn(template, r.out)
         self.assertIn(span, r.out)
-        self.assertIn("ci_status.py", r.out)
-        self.assertIn("not-started", r.out)
-        # 5.4.0: «Жёсткие правила» and «Классы риска» name the human instead of the owner - changed sections too
-        for unchanged in ("«Проект»",):
-            self.assertNotIn(f"section {unchanged} changed", r.out)
+        self.assertIn("в профиле проверок `strict`", r.out)
+        for name in ("Готово", "Классы риска", "Вопросы владельцу"):
+            self.assertIn(f"gauntlet/RULES.md: section «{name}» is not in the new revision's template", r.out)
 
-        # Once the project copies the updated «Готово» section (even without section numbers), the hint disappears.
+        # Once the project copies the updated template (even without section numbers), the hints disappear.
         new_rules = re.sub(r"(?m)^## \d+\. ", "## ", kit.read(template)).replace(
             "<2–4 строки: что делает сервис, для кого, главные интеграции.>",
             "Сервис заказов: приём, оплата и выдача заказов магазина.",
@@ -756,7 +758,8 @@ class KitUpdate(InstallCase):
         stage_clean = os.path.join(self.tmp.name, "stage-520-clean")
         r2 = self.kit_update("--stage", stage_clean, "--old", old_520, "--new", self.new)
         self.assertEqual(r2.code, 0, r2)
-        self.assertNotIn("section «Готово» changed", r2.out)
+        self.assertNotIn("section «Жёсткие правила» changed", r2.out)
+        self.assertNotIn("is not in the new revision's template", r2.out)
 
     def test_13_4_stage_with_5_2_0_rules_succeeds_under_c_locale_without_isolated_flag(self):
         # 5.2.1 R2 (13.4, Astra R2 #7): INSTALL.md runs kit_update.py without -I; under LC_ALL=C
@@ -775,9 +778,9 @@ class KitUpdate(InstallCase):
         out = p.stdout.decode("utf-8", "replace")
         self.assertEqual(p.returncode, 0, out)
         self.assertNotIn("UnicodeEncodeError", out)
-        self.assertIn("section «Готово» changed", out)
-        self.assertIn("ci_status.py", out)
-        self.assertIn("not-started", out)
+        self.assertIn("section «Жёсткие правила» changed", out)          # 5.4.0: «Готово» left the template
+        self.assertIn("в профиле проверок `strict`", out)
+        self.assertIn("section «Классы риска» is not in the new revision's template", out)
 
     def test_14_3_apply_hint_preserves_cyrillic_path_and_quotes_args_under_c_locale(self):
         # 5.2.1 R3 (14.3, Astra R3 #5): under LC_ALL=C PYTHONUTF8=0 PYTHONCOERCECLOCALE=0, a stage/project path
@@ -811,7 +814,7 @@ class KitUpdate(InstallCase):
         self.assertEqual(ps.returncode, 0, out)
         self.assertNotIn("????", out)
         self.assertIn("этап тест", out)
-        self.assertIn("section «Готово» changed", out)
+        self.assertIn("section «Жёсткие правила» changed", out)          # 5.4.0: «Готово» left the template
         marker = "Next: "
         self.assertIn(marker, out)
         apply_cmd = out.split(marker, 1)[1].splitlines()[0].strip()

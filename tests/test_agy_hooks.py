@@ -1047,7 +1047,8 @@ class AgyHooksTests(unittest.TestCase):
         self.assertIsNotNone(reference, ready)
         self.assertLessEqual(len(reference.group(0).encode("utf-8")), 300)
         flat_reference = " ".join(reference.group(0).split())
-        for needle in ("`gauntlet/RULES.md` («Классы риска»)", "`gauntlet/risks.md`",
+        # 5.4.0, contract section 4: «Классы риска» moved from gauntlet/RULES.md to gauntlet/roles/executor.md
+        for needle in ("`gauntlet/roles/executor.md` («Классы риска»)", "`gauntlet/risks.md`",
                        "`riskCensus` и `riskProbes` входят в `gauntletFast`"):
             self.assertIn(needle, flat_reference)
         flat_ready = " ".join(ready.split())
@@ -1058,11 +1059,11 @@ class AgyHooksTests(unittest.TestCase):
                       flat_ready)
         self.assertNotIn("> Task", ready)
         gemini = " ".join(kit.read(os.path.join(adapter, "project", "GEMINI.md")).split())
-        for needle in ("`gauntlet/RULES.md`", "«Классы риска»", "`gauntlet/risks.md`", "`riskCensus`", "`riskProbes`",
-                       "`gauntletFast`"):
+        for needle in ("`gauntlet/RULES.md`", "`roles/executor.md` («Классы риска»)", "`gauntlet/risks.md`",
+                       "`riskCensus`", "`riskProbes`", "`gauntletFast`"):
             self.assertIn(needle, gemini)
-        rules = kit.read(os.path.join(kit.kit(), "gauntlet", "RULES.md"))
-        self.assertIn("\n## 5. Классы риска\n", rules)
+        executor = kit.read(os.path.join(kit.kit(), "gauntlet", "roles", "executor.md"))
+        self.assertIn("\n#### Классы риска\n", executor)
         coordinator = " ".join(kit.read(os.path.join(adapter, "coordinator.md")).split())
         prompt = coordinator.split("## 4. Промпт сессии задачи", 1)[1].split(" ## ", 1)[0]
         for needle in ("раздел «Риски» карточки шага (`gauntlet/templates/task-card.md`)",
@@ -1070,7 +1071,7 @@ class AgyHooksTests(unittest.TestCase):
                        "(в монорепозитории — из корня с `--module <модуль>` для каждой затрагиваемой сборки)",
                        '`@Tag("risk-<класс>")`',
                        "«не применимо» с причиной", "классы без следа в коде",
-                       "`gauntlet/RULES.md`, раздел «Классы риска»: тестом с меткой или строкой `risk-waivers.txt`"):
+                       "`gauntlet/roles/executor.md`, раздел «Классы риска»: тестом с меткой или строкой `risk-waivers.txt`"):
             self.assertIn(needle, prompt)
 
     def test_daily_gemini_md_budget_and_links_to_refactor_md(self):
@@ -1102,7 +1103,7 @@ class AgyHooksTests(unittest.TestCase):
             "`gh pr checks --watch`",
             "`gauntlet/templates/pr-body.md`",
             "risk_map.py --metric",
-            "`gauntlet/prompts/review.md`",
+            "`gauntlet/roles/reviewer.md`",          # 5.4.0: the review prompt moved to the reviewer's role
             "Ответ Antigravity (<модель>) на комментарий <ревьюер>",
         ):
             self.assertIn(needle, gemini)
@@ -1299,7 +1300,7 @@ class AgyHooksTests(unittest.TestCase):
 
     def test_daily_process_six_steps_and_precedence_over_rules_md(self):
         # 5.2.0, contract item 5 & 13.7: project/GEMINI.md defines the 6-step daily session process with explicit
-        # precedence over gauntlet/RULES.md («Готово»), while RULES.md itself stays vendor-neutral and unchanged.
+        # precedence over «Готово» (5.4.0: gauntlet/roles/executor.md), while RULES.md stays vendor-neutral.
         p = self.proj
         gemini_path = os.path.join(p.adapter, "project", "GEMINI.md")
         with open(gemini_path, "rb") as f:
@@ -1309,7 +1310,7 @@ class AgyHooksTests(unittest.TestCase):
         sec1 = re.sub(r"\s+", " ", text.split("## 1. Процесс сессии `daily`\n", 1)[1].split("\n## 2. ", 1)[0])
         for needle in (
             "Старшинство в `agy`:",
-            "`gauntlet/RULES.md` («Готово»)",
+            "`gauntlet/roles/executor.md` («Готово»)",
             "1. **Карточка задачи**",
             "2. **TDD и риски**",
             "python3 gauntlet/tools/risk_map.py",
@@ -1327,7 +1328,7 @@ class AgyHooksTests(unittest.TestCase):
             "gauntlet/templates/pr-body.md",
             "python3 gauntlet/tools/risk_map.py --metric --first <sha>",
             "6. **Ревью:**",
-            "gauntlet/prompts/review.md",
+            "gauntlet/roles/reviewer.md",
             "Ответ Antigravity (<модель>) на комментарий <ревьюер>",
             "Не больше двух раундов",
         ):

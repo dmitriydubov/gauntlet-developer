@@ -830,8 +830,8 @@
 ## 15. Установка и обновление
 
 - `INSTALL.md` и `install.sh` ставят файлы ролей, чек-лист, правила текстов и шаблоны. В списке обязательных файлов
-  `install.sh` файлы ролей заменяют `gauntlet/prompts/`, добавляется `gauntlet/hooks/check_profile.py`. Шаблон `gauntlet.properties` несёт `profile=light` и ключи
-  разделов 6.1, 7.1 и 9 без значений.
+  `install.sh` файлы ролей заменяют `gauntlet/prompts/`, добавляется `gauntlet/hooks/check_profile.py`. Шаблон
+  `gauntlet.properties` несёт `profile=light` и ключи разделов 6.1, 7.1 и 9 без значений.
 - Значения ключей координатор называет в инструкции по настройке или вносит PR установки. Файл остаётся файлом
   человека.
 - `kit_update.py` с 5.3.1:

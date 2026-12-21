@@ -42,11 +42,14 @@ def green_gradlew(prefix=":"):
     named in the file left-out ("*" = all) - and exits 0."""
     gate = kit.stop_gate()
     lines = ["#!/usr/bin/env bash", kit.journal_sh(), 'echo "$*" >> gradle-calls', "task=$1", "declare -A excluded",
-             "prev="]
+             "prev=", "profile=strict"]
     lines += ['for a in "$@"; do [ "$prev" != -x ] || excluded[$a]=1; prev=$a; done']
-    lines += ["case $task in"]
-    for name in gate.GATE_TASKS:
-        lines += [f"  {name}) names='{' '.join(gate.gate_tasks(name))}' ;;"]
+    # 5.4.0: the check profile the hook hands to Gradle decides the composition, as in gauntlet.gradle
+    lines += ['for a in "$@"; do [ "$a" != -Pgauntlet.profile=light ] || profile=light; done']
+    lines += ["case $profile/$task in"]
+    for profile in ("light", "strict"):
+        for name in gate.GATE_TASKS:
+            lines += [f"  {profile}/{name}) names='{' '.join(gate.gate_tasks(name, profile))}' ;;"]
     lines += ["  *) names=$task ;;", "esac"]
     lines += ["j_start", "for n in $names; do",
               "  [ -z \"${excluded[$n]}\" ] || continue",
@@ -781,6 +784,8 @@ class GateTasksOfTheKit(unittest.TestCase):
                 names = {n for found in lists for n in re.findall(r"'(\w+)'", found)}
                 self.assertTrue(names, f"{task} depends on nothing in gauntlet.gradle")
                 self.assertLessEqual(names, set(self.gate.gate_tasks(task)))
+                # 5.4.0: the light composition is the strict one without the risk census and the tasks only it brings
+                self.assertLessEqual(names - set(self.gate.LIGHT_LEFT_OUT), set(self.gate.gate_tasks(task, "light")))
 
     def test_5_2_2_r6_kit_tasks_are_the_tasks_the_kit_registers(self):
         # contract 16.4 (Astra-3 27): KIT_TASKS against the kit's tasks.register; acceptanceTest, archTest and cpdReport
@@ -1406,6 +1411,147 @@ class StampCase(HookCase):
         event = {"session_id": "s", "hook_event_name": "SubagentStop", "agent_type": "hardener", "agent_id": "h1",
                  "stop_hook_active": False}
         return p.hook(event, "--task", "mutationGate", "--max-attempts", "2", "--timeout", "60")
+
+
+LIGHT_FIXTURE = os.path.join(kit.JOURNAL_FIXTURES, "gradle-8.14.3-light.jsonl")
+
+
+def light_journal(root):
+    """The journal a real Gradle 8.14.3 wrote with the kit's service for a green gauntletFast in the check profile light
+    (tests/fixtures/journal, test_gradle_e2e checks it against a run), moved to the build in `root`."""
+    records = [json.loads(line) for line in kit.read(LIGHT_FIXTURE).splitlines()]
+    return kit.journal_text([dict(r, root=os.path.realpath(root)) if "root" in r else r for r in records])
+
+
+def files_gradlew(profile):
+    """A Gradle that runs the task it is given in the composition of `profile` whatever profile the hook hands it - as
+    a build whose own files decide (gauntlet.gradle reads the key): green, with the journal of the run."""
+    gate = kit.stop_gate()
+    lines = ["#!/usr/bin/env bash", kit.journal_sh(), 'echo "$*" >> gradle-calls', "case $1 in"]
+    lines += [f"  {name}) names='{' '.join(gate.gate_tasks(name, profile))}' ;;" for name in gate.GATE_TASKS]
+    lines += ["  *) names=$1 ;;", "esac", "j_start", 'for n in $names; do echo "> Task :$n"; j_task ":$n"; done',
+              "j_end", "echo 'BUILD SUCCESSFUL in 1s'", "exit 0", ""]
+    return "\n".join(lines)
+
+
+class CheckProfile(StampCase):
+    """5.4.0, contract section 5: the check profile of a build - `profile` of gauntlet.properties - decides what
+    gauntletFast is. light leaves out the risk census and the tasks that enter Gradle's graph only through it; strict,
+    no key and an empty value are the gate of 5.3.1. --profile of stop_gate.py first, then the module's key, then the
+    common one; an empty key of the module leaves the common one. The hook hands the profile it judges by to Gradle and
+    keeps it in the stamp of --run-logged: a green run in light is no run of a build in strict."""
+
+    LEFT_OUT = {"riskCensus", "riskCoverage", "riskTest", "riskAcceptanceTest"}
+
+    def judge(self, cwd, *args):
+        return subprocess.run([sys.executable, "-B", os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"), *args],
+                              cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+    def test_light_leaves_the_census_and_the_tasks_only_it_brings_out_of_gauntletFast_and_gauntlet(self):
+        gate = kit.stop_gate()
+        for task in ("gauntletFast", "gauntlet"):
+            strict = gate.gate_tasks(task, "strict")
+            self.assertEqual(strict, gate.gate_tasks(task))           # without a profile: the gate of 5.3.1
+            self.assertLessEqual(self.LEFT_OUT, set(strict))
+            self.assertEqual(gate.gate_tasks(task, "light"), [n for n in strict if n not in self.LEFT_OUT])
+        self.assertIn("riskProbes", gate.gate_tasks("gauntletFast", "light"))
+        for task in ("gauntletQuick", "mutationGate", "gherkinMutation"):
+            self.assertEqual(gate.gate_tasks(task, "light"), gate.gate_tasks(task, "strict"))
+
+    def test_the_stop_hook_judges_by_the_profile_of_the_build_and_hands_it_to_gradle(self):
+        for n, (value, profile) in enumerate((("light", "light"), ("strict", "strict"), ("", "strict"),
+                                              (None, "strict"))):
+            with self.subTest(profile=value):
+                p = Project(self.subdir(str(n)))
+                if value is not None:
+                    kit.set_property(p.root, "profile", value)
+                p.gradlew(files_gradlew(profile))
+                p.change()
+                r = p.stop(first=True)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertTrue(self.calls(p), "Gradle did not run")
+                self.assertTrue(all(c.endswith(f"-Pgauntlet.profile={profile}") for c in self.calls(p)), self.calls(p))
+
+    def test_a_build_that_runs_light_while_its_profile_is_strict_is_red(self):
+        p = self.project()                                              # no key: strict
+        p.gradlew(files_gradlew("light"))
+        r = p.stop(first=True)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("without running riskTest, riskAcceptanceTest, riskCoverage, riskCensus", r.stderr)
+
+    def test_the_module_key_replaces_the_common_one_and_an_empty_one_leaves_it(self):
+        for n, (common, own, profile) in enumerate((("strict", "light", "light"), ("light", "strict", "strict"),
+                                                    ("light", "", "light"), ("", "", "strict"),
+                                                    (None, "light", "light"))):
+            with self.subTest(common=common, module=own):
+                p = Project(self.subdir(str(n)), module="core")
+                if common is not None:
+                    kit.set_property(p.root, "profile", common)
+                kit.set_property(p.root, "profile", own, module="core")
+                p.gradlew(files_gradlew(profile))
+                p.change()
+                r = p.stop(first=True)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertTrue(all(c.endswith(f"-Pgauntlet.profile={profile}") for c in self.calls(p)), self.calls(p))
+
+    def test_a_value_that_is_no_check_profile_is_red_with_the_key_and_the_file_before_gradle(self):
+        for n, (module, where, value) in enumerate((("", "gauntlet/config/gauntlet.properties", "lite"),
+                                                    ("core", "gauntlet/config/core/gauntlet.properties", "Light"))):
+            with self.subTest(where=where):
+                p = Project(self.subdir(str(n)), module=module)
+                kit.set_property(p.root, "profile", value, module=module or None)
+                p.gradlew(green_gradlew())
+                p.change()
+                r = p.stop(first=True)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn(f"gauntlet: profile '{value}' in {where} is not a check profile", r.stderr)
+                self.assertEqual(self.calls(p), [])
+
+    def test_verify_ran_and_classify_run_judge_by_the_profile_they_are_given(self):
+        root = self.subdir("ci")
+        journal = kit.write(os.path.join(root, "light.jsonl"), light_journal(root))
+        r = self.judge(root, "--verify-ran", "gauntletFast", "--profile", "light", "--journal", journal)
+        self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+        for args in (("--profile", "strict"), ()):                      # outside git without --profile: strict
+            r = self.judge(root, "--verify-ran", "gauntletFast", *args, "--journal", journal)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn("without running riskTest, riskAcceptanceTest, riskCoverage, riskCensus", r.stdout)
+        log = kit.write(os.path.join(root, "out.log"), "> Task :gauntletFast\nBUILD SUCCESSFUL in 1s\n")
+        for profile, verdict in (("light", "pass"), ("strict", "infra_error")):
+            r = self.judge(root, "--classify-run", "gauntletFast", "--profile", profile, "--exit-code", "0", "--log", log,
+                           "--journal", journal)
+            self.assertEqual(r.stdout.strip(), verdict, r.stderr)
+        r = self.judge(root, "--verify-ran", "gauntletFast", "--profile", "lite", "--journal", journal)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("--profile 'lite' is not a check profile", r.stderr)
+        # without --profile, inside a repository: the profile of the build in the current directory
+        p = Project(self.subdir("repo"))
+        kit.set_property(p.root, "profile", "light")
+        journal = kit.write(os.path.join(self.tmp.name, "repo.jsonl"), light_journal(p.root))
+        r = self.judge(p.root, "--verify-ran", "gauntletFast", "--journal", journal)
+        self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+
+    def test_a_green_run_logged_in_light_is_no_run_of_the_build_in_strict(self):
+        p = self.project()                                              # no key: strict
+        log = os.path.join(self.tmp.name, "light.log")
+        r = self.judge(p.root, "--run-logged", "gauntletFast", "--log", log, "--profile", "light")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(json.loads(kit.read(log + ".stamp.json"))["profile"], "light")
+        self.assertTrue(self.calls(p)[-1].endswith("-Pgauntlet.profile=light"), self.calls(p))
+        ran = len(self.calls(p))
+        r = p.stop(first=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertGreater(len(self.calls(p)), ran, "the stamp of a light run counted for the build in strict")
+        self.assertTrue(self.calls(p)[-1].endswith("-Pgauntlet.profile=strict"), self.calls(p))
+        r = self.judge(p.root, "--verify-green", "gauntletFast", "--log", log)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        # the stamp of a run in the build's own profile is the gate's run
+        kit.write(p.path("src/main/java/x/Fee.java"), "package x; class Fee {}\n")
+        r = self.logged(p, "gauntletFast")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        ran = len(self.calls(p))
+        r = p.stop(first=True)
+        self.assertEqual((r.returncode, len(self.calls(p))), (0, ran), r.stderr)    # the stamp taken: no Gradle
 
 
 class JournalOfTheRun(StampCase):

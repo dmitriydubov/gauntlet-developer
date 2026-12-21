@@ -5428,6 +5428,125 @@ public class StampSteps {
         self.assertIn('read the output of riskProbes: "riskProbes: the probe test failed before the probe"', r.out)
 
 
+class CheckProfileOnGradle(GradleCase):
+    """5.4.0, contract section 5, on a real Gradle: the check profile of the build decides what gauntletFast and the
+    whole gauntlet run. light leaves out riskCensus and the tasks that enter the graph only through it; strict, no key
+    and an empty value are the graph of 5.3.1. -Pgauntlet.profile wins over the files, the module's key over the
+    common one, and an empty module key leaves the common one. A value that is no check profile stops the build with
+    the key. The verdicts of stop_gate.py go by the same profile."""
+
+    LEFT_OUT = {"riskCensus", "riskCoverage", "riskTest", "riskAcceptanceTest"}
+
+    def planned(self, task, *args):
+        r = self.gradle(task, "--dry-run", *args)
+        self.assert_build(r, True)
+        return set(re.findall(r"(?m)^:(\w+) SKIPPED$", r.out))
+
+    def stop_gate(self, *args):
+        env = kit.java_env()
+        for name in ("CI", "GITHUB_ACTIONS", "GAUNTLET_TASK_JOURNAL"):
+            env.pop(name, None)
+        return kit.run([sys.executable, "-B", os.path.join(self.lab, "gauntlet", "hooks", "stop_gate.py"), *args],
+                       cwd=self.lab, env=env)
+
+    def test_light_runs_gauntletFast_without_the_risk_census_and_the_judges_agree(self):
+        gate = kit.stop_gate()
+        self.project()
+        kit.set_property(self.lab, "profile", "light")
+        graph = self.planned("gauntletFast") & set(gate.gate_tasks("gauntletFast"))
+        self.assertEqual(graph, set(gate.gate_tasks("gauntletFast", "light")))
+        self.assertIn("riskProbes", graph)
+        r = self.gradle("gauntletFast")
+        self.assert_build(r, True)
+        ran = {t["task"] for t in self.journal() if "task" in t}
+        self.assertFalse({t.rsplit(":", 1)[-1] for t in ran} & self.LEFT_OUT, ran)
+        # the journal the unit tests judge (tests/fixtures/journal/gradle-8.14.3-light.jsonl) is the record of this run
+        fixture = [json.loads(line) for line in kit.read(os.path.join(kit.JOURNAL_FIXTURES,
+                                                                      "gradle-8.14.3-light.jsonl")).splitlines()]
+        self.assertEqual({r["task"] for r in fixture if "task" in r}, ran)
+        r = self.stop_gate("--verify-ran", "gauntletFast", "--journal", self.journal_path)
+        self.assertEqual((r.code, r.out), (0, ""))
+        r = self.stop_gate("--verify-ran", "gauntletFast", "--profile", "strict", "--journal", self.journal_path)
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("without running riskTest, riskAcceptanceTest, riskCoverage, riskCensus", r.out)
+        # the hook's own run: --run-logged hands the profile to Gradle and stamps a green run of light
+        log = os.path.join(self.tmp, "light.log")
+        r = self.stop_gate("--run-logged", "gauntletFast", "--log", log, "--timeout", "0")
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(json.loads(kit.read(log + ".stamp.json"))["profile"], "light")
+        self.assertIn("check profile: light (config/gauntlet.properties)", self.gradle("gauntletInfo").out)
+
+    def test_strict_no_key_and_an_empty_value_run_the_graph_of_5_3_1(self):
+        gate = kit.stop_gate()
+        strict = set(gate.gate_tasks("gauntletFast", "strict"))
+        self.project()
+        for value, source in ((None, "no profile key"), ("strict", "config/gauntlet.properties"), ("", "no profile key")):
+            with self.subTest(profile=value):
+                if value is not None:
+                    kit.set_property(self.lab, "profile", value)
+                self.assertEqual(self.planned("gauntletFast") & strict, strict)
+                self.assertIn(f"check profile: strict ({source})", self.gradle("gauntletInfo").out)
+
+    def test_the_parameter_wins_over_the_file(self):
+        # a pull request that changes `profile` runs by the base's value, which CI hands every build as -P
+        self.project()
+        for file_value, given, census in (("light", "strict", True), ("strict", "light", False), ("light", "", False)):
+            with self.subTest(file=file_value, given=given):
+                kit.set_property(self.lab, "profile", file_value)
+                self.assertEqual("riskCensus" in self.planned("gauntletFast", f"-Pgauntlet.profile={given}"), census)
+
+    def test_a_value_that_is_no_check_profile_stops_the_build_with_the_key(self):
+        self.project()
+        kit.set_property(self.lab, "profile", "lite")
+        r = self.gradle("gauntletInfo")
+        self.assert_build(r, False)
+        self.assertIn("gauntlet: profile 'lite' (config/gauntlet.properties) is not a check profile", r.out)
+        kit.set_property(self.lab, "profile", "light")
+        r = self.gradle("gauntletInfo", "-Pgauntlet.profile=Strict")
+        self.assert_build(r, False)
+        self.assertIn("gauntlet: profile 'Strict' (-Pgauntlet.profile) is not a check profile", r.out)
+
+    def test_the_whole_gauntlet_in_light_is_the_light_fast_gate_and_the_mutations(self):
+        # the nightly run and the release run of a project in light: no risk census anywhere
+        gate = kit.stop_gate()
+        self.project()
+        kit.set_property(self.lab, "profile", "light")
+        graph = self.planned("gauntlet", "-Pgauntlet.scope=all")
+        self.assertLessEqual(set(gate.gate_tasks("gauntlet", "light")), graph)
+        self.assertFalse(graph & self.LEFT_OUT, graph)
+
+    def test_monorepo_each_build_takes_its_own_profile(self):
+        shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(self.lab, "gauntlet"))
+        for key, value in (("module", "core,adapter"), ("acceptance.spring", "false"), ("cucumber.version", CUCUMBER)):
+            kit.set_property(self.lab, key, value)
+        for module in ("core", "adapter"):
+            self.file(f"{module}/settings.gradle", f"rootProject.name = '{module}'\n")
+            self.file(f"{module}/build.gradle", BUILD.format(junit=JUNIT, extra="").replace("'gauntlet/", "'../gauntlet/"))
+            self.file(f"{module}/" + DOMAIN + "Orders.java", ORDERS)
+        root = self.lab
+        cases = (("strict", "light", {"core": "light", "adapter": "strict"}),
+                 ("light", "strict", {"core": "strict", "adapter": "light"}),
+                 ("light", "", {"core": "light", "adapter": "light"}))
+        for common, own, expected in cases:
+            with self.subTest(common=common, core=own):
+                kit.set_property(root, "profile", common)
+                kit.set_property(root, "profile", own, module="core")
+                for module, profile in expected.items():
+                    self.lab = os.path.join(root, module)
+                    try:
+                        self.assertEqual("riskCensus" in self.planned("gauntletFast"), profile == "strict", module)
+                    finally:
+                        self.lab = root
+        kit.set_property(root, "profile", "lite", module="core")
+        self.lab = os.path.join(root, "core")
+        try:
+            r = self.gradle("gauntletInfo")
+        finally:
+            self.lab = root
+        self.assert_build(r, False)
+        self.assertIn("gauntlet: profile 'lite' (config/core/gauntlet.properties) is not a check profile", r.out)
+
+
 
 class ForksCensusMatchTest(unittest.TestCase):
     """Exact census-line matching for the forks race in GherkinHarness (revision 4.21.0, review r14 item 4)."""

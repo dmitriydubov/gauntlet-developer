@@ -29,19 +29,27 @@ PARITY_AGGREGATE = "Verify accelerator parity across all guarded builds"
 # every gate task - except the names listed in the file left-out (a build script that left them out of the graph; "*" =
 # all of them). The variable each command got goes to $CALLS.journal
 JOURNALED = "#!/usr/bin/env bash\n" + kit.journal_sh()
+# 5.4.0: like gauntlet.gradle, the wrapper runs the gate of the check profile it is given (-Pgauntlet.profile)
 GRADLEW = JOURNALED + """cat >/dev/null
 echo "$(basename "$PWD")|$*|JAVA_HOME=$JAVA_HOME|GATE=$GAUNTLET_GATE_JAVA_HOME|java=$(command -v java)" >> "$CALLS"
 echo "$1|${GAUNTLET_TASK_JOURNAL:-}" >> "$CALLS.journal"
 [ ! -f fail ] || exit 1
-if [ "$1" = gauntlet ]; then
+profile=strict
+for a in "$@"; do [ "$a" != -Pgauntlet.profile=light ] || profile=light; done
+case $profile/$1 in
+%s
+  *) names= ;;
+esac
+if [ -n "$names" ]; then
   j_start
-  for task in %s; do
+  for task in $names; do
     grep -qxF -e "$task" -e '*' left-out 2>/dev/null || { echo "> Task :$task"; j_task ":$task"; }
   done
   j_end
   echo 'BUILD SUCCESSFUL in 1s'
 fi
-""".replace("%s", " ".join(kit.stop_gate().gate_tasks("gauntlet")), 1)
+""".replace("%s", "\n".join(f"  {p}/{t}) names='{' '.join(kit.stop_gate().gate_tasks(t, p))}' ;;"
+                            for p in ("light", "strict") for t in ("gauntlet", "gauntletFast")), 1)
 
 
 def workflow(name="gauntlet.yml"):
@@ -410,9 +418,11 @@ class RunStep(unittest.TestCase):
         jdk17, jdk21 = ws.jdk(17), ws.jdk(21)
         calls = ws.called()
         self.assertEqual(len(calls), 6, calls)       # --version, gauntletInfo, gauntlet in both builds
-        self.assertEqual(calls[2], f"core|gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main|"
+        self.assertEqual(calls[2], f"core|gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main "
+                                   f"-Pgauntlet.profile=strict|"
                                    f"JAVA_HOME={jdk17}|GATE={jdk21}|java={jdk17}/bin/java")
-        self.assertEqual(calls[5], f"adapter|gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main|"
+        self.assertEqual(calls[5], f"adapter|gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main "
+                                   f"-Pgauntlet.profile=strict|"
                                    f"JAVA_HOME={jdk21}|GATE={jdk17}|java={jdk21}/bin/java")
 
     def test_plain_java_on_the_path_is_the_application_jvm(self):
@@ -580,9 +590,9 @@ class MatrixAndAggregatorTests(unittest.TestCase):
         include = self.matrix_of(ws)
         self.assertEqual(include, [
             {"dir": "core", "project": "17", "gate": "21", "java": "17\n21",
-             "shards": "", "artifact": "1-core"},
+             "shards": "", "profile": "strict", "artifact": "1-core"},
             {"dir": "adapter", "project": "21", "gate": "21", "java": "21",
-             "shards": "1", "artifact": "2-adapter"},
+             "shards": "1", "profile": "strict", "artifact": "2-adapter"},
         ])
 
     def git_repo(self, ws):
@@ -745,13 +755,13 @@ class MatrixAndAggregatorTests(unittest.TestCase):
                                 ("workflow_dispatch", "all", "wd-all")):
             with self.subTest(event=event, input_scope=inp):
                 calls = self.run_with_event(event, inp, tag, cpus="4", shards="3")
-                expected_flags = "-Pgauntlet.baseRef=origin/main -Pgauntlet.scope=all -Pgauntlet.gherkinShards=1|"
+                expected_flags = "-Pgauntlet.baseRef=origin/main -Pgauntlet.scope=all -Pgauntlet.gherkinShards=1 -Pgauntlet.profile=strict|"
                 self.assertIn("gauntletInfo " + expected_flags, calls[1])
                 self.assertIn("gauntlet --continue --console=plain " + expected_flags, calls[2])
 
         changed_calls = self.run_with_event("workflow_dispatch", "changed", "wd-changed", cpus="2")
-        self.assertIn("gauntletInfo -Pgauntlet.baseRef=origin/main -Pgauntlet.scope=changed|", changed_calls[1])
-        self.assertIn("gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main -Pgauntlet.scope=changed|",
+        self.assertIn("gauntletInfo -Pgauntlet.baseRef=origin/main -Pgauntlet.scope=changed -Pgauntlet.profile=strict|", changed_calls[1])
+        self.assertIn("gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main -Pgauntlet.scope=changed -Pgauntlet.profile=strict|",
                       changed_calls[2])
 
         for event in ("pull_request", ""):
@@ -788,7 +798,7 @@ class MatrixAndAggregatorTests(unittest.TestCase):
         self.assertEqual(r4.code, 0, r4)
         calls4 = ws.called()
         self.assertEqual(len(calls4), 3, calls4)
-        self.assertIn("gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main -Pgauntlet.gherkinShards=2|", calls4[2])
+        self.assertIn("gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main -Pgauntlet.gherkinShards=2 -Pgauntlet.profile=strict|", calls4[2])
 
         # 2-vCPU private runner keeps single-shard execution by default
         os.remove(ws.calls)
@@ -825,7 +835,7 @@ class MatrixAndAggregatorTests(unittest.TestCase):
                          PATH=fake_bin + ":" + base_env["PATH"])
             self.assertEqual(rn.code, 0, rn)
             if expect_flag:
-                self.assertIn("-Pgauntlet.gherkinShards=2|", ws.called()[2])
+                self.assertIn("-Pgauntlet.gherkinShards=2 -Pgauntlet.profile=strict|", ws.called()[2])
             else:
                 self.assertNotIn("gherkinShards", ws.called()[2])
 
@@ -1456,6 +1466,112 @@ fi
         r_agg = ws.step(PARITY_AGGREGATE, PLAN_RESULT="success", MATRIX_JSON=matrix_json,
                         COMMIT_SHA=head_sha, EVENT_NAME="schedule")
         self.assertEqual(r_agg.code, 0, r_agg)
+
+
+class CheckProfileInCi(unittest.TestCase):
+    """5.4.0, contract section 5: the plan resolves the check profile of every build - a pull request from the files of
+    its base branch, other runs from their own tree; the module's key replaces the common one, an empty value is no key,
+    none is strict, a value that is no check profile stops the job (in the head of a pull request too). Every build
+    gets it as -Pgauntlet.profile and --profile; a pull request in light runs gauntletFast, every other run the whole
+    gauntlet, and the command and both judgements of the journal name one task."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def workspace(self, name, modules="", base=None, base_overlay=None, head=None, head_overlay=None, kit_in_base=True):
+        """A repository whose base branch origin/develop holds the `profile` lines base / base_overlay (the module core)
+        and whose working tree - the head - holds head / head_overlay; None leaves the key out."""
+        ws = Workspace(os.path.join(self.tmp.name, name), modules)
+        common = kit.read(os.path.join(ws.root, "gauntlet/config/gauntlet.properties"))
+
+        def profile_files(root_value, overlay_value):
+            ws.properties(common + (f"profile={root_value}\n" if root_value is not None else ""))
+            path = os.path.join(ws.root, "gauntlet/config/core/gauntlet.properties")
+            if overlay_value is not None:
+                ws.properties(f"profile={overlay_value}\n", "core")
+            elif os.path.exists(path):
+                os.remove(path)
+        profile_files(base, base_overlay)
+        git = ["git", "-C", ws.root]
+        commands = [["git", "init", "-q", "-b", "develop", ws.root]]
+        if not kit_in_base:
+            commands.append(git + ["commit", "-q", "--allow-empty", "-m", "base without the kit"])
+        else:
+            commands += [git + ["add", "."], git + ["commit", "-q", "-m", "base"]]
+        commands.append(git + ["update-ref", "refs/remotes/origin/develop", "HEAD"])
+        for command in commands:
+            r = kit.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *command[1:]])
+            self.assertEqual(r.code, 0, (command, r))
+        profile_files(head, head_overlay)
+        return ws
+
+    def planned(self, ws, event="pull_request"):
+        r = ws.step(PLAN, GAUNTLET_EVENT_NAME=event, GAUNTLET_BASE_REF="origin/develop")
+        return r, ({row["dir"]: row["profile"] for row in MatrixAndAggregatorTests.matrix_of(ws)} if r.code == 0 else None)
+
+    def test_a_pull_request_goes_by_the_profile_of_its_base(self):
+        for n, (base, head, expected) in enumerate((("strict", "light", "strict"), ("light", "strict", "light"),
+                                                    (None, "light", "strict"), ("", "light", "strict"))):
+            with self.subTest(base=base, head=head):
+                r, profiles = self.planned(self.workspace(str(n), base=base, head=head))
+                self.assertEqual(r.code, 0, r)
+                self.assertEqual(profiles, {".": expected})
+        r, profiles = self.planned(self.workspace("no-kit", head="light", kit_in_base=False))
+        self.assertEqual((r.code, profiles), (0, {".": "strict"}), r)
+
+    def test_other_runs_go_by_their_own_tree(self):
+        for event in ("schedule", "workflow_dispatch"):
+            with self.subTest(event=event):
+                r, profiles = self.planned(self.workspace(event, base="strict", head="light"), event)
+                self.assertEqual((r.code, profiles), (0, {".": "light"}), r)
+
+    def test_the_module_key_replaces_the_common_one_and_an_empty_one_leaves_it(self):
+        for n, (common, own, expected) in enumerate((("strict", "light", {"core": "light", "adapter": "strict"}),
+                                                     ("light", "strict", {"core": "strict", "adapter": "light"}),
+                                                     ("light", "", {"core": "light", "adapter": "light"}))):
+            with self.subTest(common=common, core=own):
+                ws = self.workspace(str(n), "core,adapter", base=common, base_overlay=own, head="strict",
+                                    head_overlay="strict")
+                r, profiles = self.planned(ws)
+                self.assertEqual((r.code, profiles), (0, expected), r)
+
+    def test_a_value_that_is_no_check_profile_stops_the_plan_in_the_base_and_in_the_head(self):
+        for name, base, head, where in (("base", "lite", "light", "of the base origin/develop"),
+                                        ("head", "light", "lite", "of the head")):
+            with self.subTest(name):
+                r, _ = self.planned(self.workspace(name, base=base, head=head))
+                self.assertEqual(r.code, 1, r)
+                self.assertIn(f"::error::profile 'lite' in gauntlet/config/gauntlet.properties {where} is not a check "
+                              f"profile", r.out)
+
+    def test_each_run_names_one_task_for_the_build_and_for_both_judgements_of_the_journal(self):
+        text = step_script(RUN)
+        self.assertIn('./gradlew "$gate_task" --continue', text)
+        self.assertIn('--classify-run "$gate_task" --profile "$profile"', text)
+        self.assertIn('--verify-ran "$gate_task" --profile "$profile"', text)
+        for n, (event, profile, task) in enumerate((("pull_request", "light", "gauntletFast"),
+                                                    ("pull_request", "strict", "gauntlet"),
+                                                    ("schedule", "light", "gauntlet"),
+                                                    ("workflow_dispatch", "light", "gauntlet"),
+                                                    ("pull_request", "", "gauntlet"))):
+            with self.subTest(event=event, profile=profile):
+                ws = Workspace(os.path.join(self.tmp.name, str(n)))
+                r = ws.step(RUN, GAUNTLET_BASE_REF="origin/develop", GAUNTLET_EVENT_NAME=event, GAUNTLET_MATRIX_DIR=".",
+                            GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
+                            GAUNTLET_MATRIX_PROFILE=profile)
+                self.assertEqual(r.code, 0, r)              # --verify-ran judged the journal of that very task
+                gate = [c for c in ws.called() if "--continue" in c]
+                self.assertEqual(len(gate), 1, ws.called())
+                args = gate[0].split("|")[1].split()
+                self.assertEqual(args[0], task)
+                self.assertEqual(args[-1], f"-Pgauntlet.profile={profile or 'strict'}")
+                self.assertIn(f"-Pgauntlet.profile={profile or 'strict'}", ws.called()[1])     # gauntletInfo
+
+    def test_the_parity_runs_keep_the_profile_of_the_build(self):
+        text = step_script(PARITY_RUN)
+        self.assertEqual(text.count('-Pgauntlet.profile="$profile" </dev/null'), 4)
+        self.assertEqual(text.count('--classify-run gauntlet --profile "$profile"'), 2)
 
 
 if __name__ == "__main__":

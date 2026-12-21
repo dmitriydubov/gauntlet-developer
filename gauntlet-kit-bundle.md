@@ -67,7 +67,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.claude/agents/specifier.md` (7639 байт)
 - `.claude/settings.json` (4735 байт)
 - `.github/workflows/gauntlet-kit.yml` (11925 байт)
-- `.github/workflows/gauntlet.yml` (57872 байт)
+- `.github/workflows/gauntlet.yml` (62087 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (45576 байт)
 - `gauntlet/PROCESS.md` (21577 байт)
@@ -106,8 +106,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/config/risk-baseline.txt` (878 байт)
 - `gauntlet/config/risks.properties` (2114 байт)
-- `gauntlet/gauntlet.gradle` (27121 байт)
-- `gauntlet/gradle/checks.gradle` (17145 байт)
+- `gauntlet/gauntlet.gradle` (29087 байт)
+- `gauntlet/gradle/checks.gradle` (17219 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (19077 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
 - `gauntlet/gradle/journal.gradle` (8054 байт)
@@ -123,9 +123,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/guard.py` (310256 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
-- `gauntlet/hooks/selftest.py` (307629 байт)
+- `gauntlet/hooks/selftest.py` (310430 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (124972 байт)
+- `gauntlet/hooks/stop_gate.py` (129607 байт)
 - `gauntlet/install.sh` (41757 байт)
 - `gauntlet/prompts/review.md` (6338 байт)
 - `gauntlet/prompts/task-card.md` (4530 байт)
@@ -1139,6 +1139,7 @@ jobs:
       - name: Resolve the guarded builds and their Java versions
         id: plan
         env:
+          GAUNTLET_BASE_REF: ${{ steps.base.outputs.ref }}
           GAUNTLET_EVENT_NAME: ${{ github.event_name }}
           GAUNTLET_EVENT_SCHEDULE: ${{ github.event.schedule }}
           GAUNTLET_INPUT_SCOPE: ${{ inputs.scope }}
@@ -1278,6 +1279,47 @@ jobs:
           raw_mods = [item.strip().strip("/") for item in common_props.get("module", "").split(",") if item.strip().strip("/")]
           dirs = raw_mods or ["."]
 
+          # 5.4.0, contract section 5: the check profile of every build. A pull request goes by the files of its base
+          # branch - a PR that changes `profile` is checked by the base's, the new value acts after the merge; a base
+          # without the kit or the key is strict. Other events go by their own tree. The module's key replaces the common
+          # one, an empty value is no key (unlike scope: an empty module key leaves the common one), none - strict. A
+          # value that is not a check profile stops the job, in the head of a pull request too.
+          import subprocess, tempfile
+          def base_file_props(path):
+              shown = subprocess.run(["git", "show", f"{os.environ.get('GAUNTLET_BASE_REF', '')}:{path}"],
+                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+              if shown.returncode != 0:
+                  return {}
+              with tempfile.NamedTemporaryFile("wb", suffix=".properties", delete=False) as tmp:
+                  tmp.write(shown.stdout)
+              try:
+                  return parse_java_props(tmp.name)
+              finally:
+                  os.remove(tmp.name)
+
+          def check_profile_of(d, read, where):
+              nd = norm_mod(d)
+              for path in ([f"gauntlet/config/{nd}/gauntlet.properties"] if nd != "." else []) + [props_path]:
+                  props = read(path)
+                  if props is None:
+                      print(f"::error::Cannot parse {path}{where} as Java Properties")
+                      sys.exit(1)
+                  value = props.get("profile", "").strip()
+                  if value:
+                      if value not in ("light", "strict"):
+                          print(f"::error::profile '{value}' in {path}{where} is not a check profile: write profile=light "
+                                f"or profile=strict (no key or an empty one is strict)")
+                          sys.exit(1)
+                      return value
+              return "strict"
+
+          pull_request = os.environ.get("GAUNTLET_EVENT_NAME", "") == "pull_request"
+          profiles = {}
+          for d in dirs:
+              own = check_profile_of(d, parse_java_props, " of the head" if pull_request else "")
+              profiles[d] = (check_profile_of(d, base_file_props, f" of the base {os.environ.get('GAUNTLET_BASE_REF', '')}")
+                             if pull_request else own)
+
           jdks, asked = [], []
           one_version = re.compile(r"^[0-9][^\s|]*$")
           def need_jdk(setting_name, build_dir, raw_ver):
@@ -1314,7 +1356,7 @@ jobs:
               java = proj if proj == gate else f"{proj}\n{gate}"
               slug = "root" if d == "." else (re.sub(r"[^A-Za-z0-9_.-]+", "-", d).strip("-") or "module")
               include.append({"dir": d, "project": proj, "gate": gate, "java": java,
-                              "shards": shards, "artifact": f"{idx}-{slug}"[:80]})
+                              "shards": shards, "profile": profiles[d], "artifact": f"{idx}-{slug}"[:80]})
 
           plan_file = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "gauntlet-plan")
           with open(plan_file, "w", encoding="utf-8") as pf:
@@ -1513,6 +1555,7 @@ jobs:
           GAUNTLET_MATRIX_PROJECT_JAVA: ${{ matrix.project }}
           GAUNTLET_MATRIX_GATE_JAVA: ${{ matrix.gate }}
           GAUNTLET_MATRIX_SHARDS: ${{ matrix.shards }}
+          GAUNTLET_MATRIX_PROFILE: ${{ matrix.profile }}
           GAUNTLET_MATRIX_ARTIFACT: ${{ matrix.artifact }}
           GAUNTLET_COMMIT_SHA: ${{ github.sha }}
           GAUNTLET_EVENT_NAME: ${{ github.event_name }}
@@ -1526,8 +1569,10 @@ jobs:
             [ -n "$var" ] && [ -x "${!var}/bin/java" ] && printf '%s' "${!var}"
           }
           plan_file="$RUNNER_TEMP/gauntlet-plan"
+          # the check profile (never empty) goes before the shards, which may be: read with IFS=tab folds an empty
+          # field between two tabs into one separator
           if [ -n "${GAUNTLET_MATRIX_DIR:-}" ]; then
-            printf '%s\t%s\t%s\t%s\n' "$GAUNTLET_MATRIX_DIR" "$GAUNTLET_MATRIX_PROJECT_JAVA" "$GAUNTLET_MATRIX_GATE_JAVA" "${GAUNTLET_MATRIX_SHARDS:-}" > "$plan_file"
+            printf '%s\t%s\t%s\t%s\t%s\n' "$GAUNTLET_MATRIX_DIR" "$GAUNTLET_MATRIX_PROJECT_JAVA" "$GAUNTLET_MATRIX_GATE_JAVA" "${GAUNTLET_MATRIX_PROFILE:-strict}" "${GAUNTLET_MATRIX_SHARDS:-}" > "$plan_file"
           fi
           full_dir="$RUNNER_TEMP/gauntlet-full-verdict"
           mkdir -p "$full_dir"
@@ -1538,9 +1583,12 @@ jobs:
           # task outcomes of the run (gauntlet/gradle/journal.gradle) must show every gate task of `gauntlet` as run - the
           # Stop hook's judgement, gauntlet/hooks/stop_gate.py. The variable that names the journal goes on the command of
           # the gate alone: on the subshell, gauntletInfo would write its own block into the same file.
+          # 5.4.0, contract section 5: every build gets the check profile the plan resolved for it (-Pgauntlet.profile,
+          # stop_gate.py --profile; none - strict). A pull request in light runs gauntletFast, every other run the whole
+          # gauntlet; the command and both judgements of the journal name one task.
           verify="$PWD/gauntlet/hooks/stop_gate.py"
           # fd 3: Gradle must not read the plan from stdin and swallow the remaining builds
-          while IFS=$'\t' read -r dir project gate shards <&3; do
+          while IFS=$'\t' read -r dir project gate profile shards <&3; do
             ran=$((ran + 1))
             verdict_tmp="$RUNNER_TEMP/gauntlet-verdict-$ran"
             printf 'infra_error' > "$verdict_tmp"
@@ -1559,6 +1607,15 @@ jobs:
                 if [ "$runner_cpus" -ge 4 ]; then
                   default_shards=2
                 fi
+              fi
+              profile="${profile:-strict}"
+              case "$profile" in
+                light|strict) ;;
+                *) echo "::error::check profile '$profile' of '$dir' is not light or strict"; exit 1 ;;
+              esac
+              gate_task=gauntlet
+              if [ "${GAUNTLET_EVENT_NAME:-}" = "pull_request" ] && [ "$profile" = light ]; then
+                gate_task=gauntletFast
               fi
               extra_args=()
               effective_scope=""
@@ -1582,16 +1639,17 @@ jobs:
               if [ "$effective_scope" != "all" ] && [ -z "${shards:-}" ] && [ -n "$default_shards" ]; then
                 extra_args+=("-Pgauntlet.gherkinShards=$default_shards")
               fi
+              extra_args+=("-Pgauntlet.profile=$profile")
               ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" "${extra_args[@]}" </dev/null || exit 1
               output=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-output.XXXXXX")
               journal="${RUNNER_TEMP:-/tmp}/gauntlet-journal-$ran.jsonl"
               rm -f -- "$journal"
-              GAUNTLET_TASK_JOURNAL="$journal" ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" "${extra_args[@]}" </dev/null | tee "$output"
+              GAUNTLET_TASK_JOURNAL="$journal" ./gradlew "$gate_task" --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" "${extra_args[@]}" </dev/null | tee "$output"
               gradle_rc="${PIPESTATUS[0]}"
-              python3 "$verify" --classify-run gauntlet --exit-code "$gradle_rc" --log "$output" --journal "$journal" > "$verdict_tmp"
+              python3 "$verify" --classify-run "$gate_task" --profile "$profile" --exit-code "$gradle_rc" --log "$output" --journal "$journal" > "$verdict_tmp"
               [ "$gradle_rc" -eq 0 ] || exit 1
-              python3 "$verify" --verify-ran gauntlet --journal "$journal" ||
-                { printf 'infra_error' > "$verdict_tmp"; echo "::error::gauntlet in '$dir': Gradle did not run every gate task (the line above names them)"; exit 1; }
+              python3 "$verify" --verify-ran "$gate_task" --profile "$profile" --journal "$journal" ||
+                { printf 'infra_error' > "$verdict_tmp"; echo "::error::$gate_task in '$dir': Gradle did not run every gate task (the line above names them)"; exit 1; }
             ); then
               full_verdict="pass"
             else
@@ -1800,6 +1858,7 @@ jobs:
           GAUNTLET_MATRIX_PROJECT_JAVA: ${{ matrix.project }}
           GAUNTLET_MATRIX_GATE_JAVA: ${{ matrix.gate }}
           GAUNTLET_MATRIX_SHARDS: ${{ matrix.shards }}
+          GAUNTLET_MATRIX_PROFILE: ${{ matrix.profile }}
           GAUNTLET_MATRIX_ARTIFACT: ${{ matrix.artifact }}
           GAUNTLET_COMMIT_SHA: ${{ github.sha }}
         run: |
@@ -1808,8 +1867,10 @@ jobs:
             [ -n "$var" ] && [ -x "${!var}/bin/java" ] && printf '%s' "${!var}"
           }
           plan_file="$RUNNER_TEMP/gauntlet-parity-plan"
+          # the check profile (never empty) goes before the shards, which may be: read with IFS=tab folds an empty
+          # field between two tabs into one separator
           if [ -n "${GAUNTLET_MATRIX_DIR:-}" ]; then
-            printf '%s\t%s\t%s\t%s\n' "$GAUNTLET_MATRIX_DIR" "$GAUNTLET_MATRIX_PROJECT_JAVA" "$GAUNTLET_MATRIX_GATE_JAVA" "${GAUNTLET_MATRIX_SHARDS:-}" > "$plan_file"
+            printf '%s\t%s\t%s\t%s\t%s\n' "$GAUNTLET_MATRIX_DIR" "$GAUNTLET_MATRIX_PROJECT_JAVA" "$GAUNTLET_MATRIX_GATE_JAVA" "${GAUNTLET_MATRIX_PROFILE:-strict}" "${GAUNTLET_MATRIX_SHARDS:-}" > "$plan_file"
           elif [ -f "$RUNNER_TEMP/gauntlet-plan" ]; then
             cp "$RUNNER_TEMP/gauntlet-plan" "$plan_file"
           else
@@ -1822,8 +1883,9 @@ jobs:
           verify="$repo_root/gauntlet/hooks/stop_gate.py"
           parent_sha=$(git rev-parse --verify HEAD^1 2>/dev/null || true)
           idx=0
-          while IFS=$'\t' read -r dir project gate shards <&3; do
+          while IFS=$'\t' read -r dir project gate profile shards <&3; do
             idx=$((idx + 1))
+            profile="${profile:-strict}"        # 5.4.0: the check profile of the build, as the authoritative run has it
             case "${shards:-}" in
               ''|*[!0-9]*) parity_shards=2 ;;
               *) [ "$shards" -ge 2 ] && parity_shards="$shards" || parity_shards=2 ;;
@@ -1844,14 +1906,14 @@ jobs:
               GAUNTLET_GATE_JAVA_HOME=$(jdk "$gate") || exit 1
               export JAVA_HOME GAUNTLET_GATE_JAVA_HOME
               export PATH="$JAVA_HOME/bin:$PATH"
-              ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false </dev/null || exit 1
+              ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false -Pgauntlet.profile="$profile" </dev/null || exit 1
               sharded_start_ns=$(python3 -I -c 'import time; print(time.time_ns())')
               out_sharded=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-parity-sharded.XXXXXX")
               journal_sharded="${RUNNER_TEMP:-/tmp}/gauntlet-journal-parity-sharded-$idx.jsonl"
               rm -f -- "$journal_sharded"
-              GAUNTLET_TASK_JOURNAL="$journal_sharded" ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false </dev/null | tee "$out_sharded"
+              GAUNTLET_TASK_JOURNAL="$journal_sharded" ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false -Pgauntlet.profile="$profile" </dev/null | tee "$out_sharded"
               sharded_rc="${PIPESTATUS[0]}"
-              python3 "$verify" --classify-run gauntlet --exit-code "$sharded_rc" --log "$out_sharded" --journal "$journal_sharded" > "$sharded_res_file"
+              python3 "$verify" --classify-run gauntlet --profile "$profile" --exit-code "$sharded_rc" --log "$out_sharded" --journal "$journal_sharded" > "$sharded_res_file"
               GAUNTLET_WT="$wt_sharded" GAUNTLET_MOD_DIR="$dir" GAUNTLET_START_NS="$sharded_start_ns" python3 -I - <<'PY' > "$shard_stats_file"
           import os, subprocess
           wt = os.path.abspath(os.environ["GAUNTLET_WT"])
@@ -1912,13 +1974,13 @@ jobs:
                 GAUNTLET_GATE_JAVA_HOME=$(jdk "$gate") || exit 1
                 export JAVA_HOME GAUNTLET_GATE_JAVA_HOME
                 export PATH="$JAVA_HOME/bin:$PATH"
-                ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false </dev/null || exit 1
+                ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false -Pgauntlet.profile="$profile" </dev/null || exit 1
                 out_changed=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-parity-changed.XXXXXX")
                 journal_changed="${RUNNER_TEMP:-/tmp}/gauntlet-journal-parity-changed-$idx.jsonl"
                 rm -f -- "$journal_changed"
-                GAUNTLET_TASK_JOURNAL="$journal_changed" ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false </dev/null | tee "$out_changed"
+                GAUNTLET_TASK_JOURNAL="$journal_changed" ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false -Pgauntlet.profile="$profile" </dev/null | tee "$out_changed"
                 changed_rc="${PIPESTATUS[0]}"
-                python3 "$verify" --classify-run gauntlet --exit-code "$changed_rc" --log "$out_changed" --journal "$journal_changed" > "$changed_res_file"
+                python3 "$verify" --classify-run gauntlet --profile "$profile" --exit-code "$changed_rc" --log "$out_changed" --journal "$journal_changed" > "$changed_res_file"
               ) || true
               git worktree remove --force "$wt_changed" 2>/dev/null || rm -rf "$wt_changed"
               changed_verdict=$(tr -d '\r\n' < "$changed_res_file" 2>/dev/null || echo infra_error)
@@ -3335,7 +3397,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 3958 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 3970 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main` (с 4.15 guard вызывается в процессе selftest — новое
@@ -9281,6 +9343,36 @@ def warnCeiling = { Task task, List<String> checkArgs ->
 
 def scope = (findProperty('gauntlet.scope') ?: setting('scope', 'changed')).toString()
 def baseRef = (findProperty('gauntlet.baseRef') ?: setting('baseRef', 'origin/main')).toString()
+// 5.4.0, contract section 5: the check profile of this build - light runs gauntletFast without the risk census and the
+// tasks that exist only for it, strict is the process of 5.3.1. -Pgauntlet.profile first, then the module's key, then
+// the common key. An empty value is no key: an empty key of the module leaves the common one (unlike scope, whose empty
+// module key is the default). No key anywhere - strict. A value that is not a check profile stops the build.
+def checkProfileOf = { ->
+    def given = (findProperty('gauntlet.profile') ?: '').toString().trim()
+    if (given) {
+        return [given, '-Pgauntlet.profile']
+    }
+    def keyOf = { File file ->
+        if (file == null || !file.exists()) {
+            return ''
+        }
+        def props = new Properties()
+        file.withReader('UTF-8') { props.load(it) }
+        (props.getProperty('profile') ?: '').trim()
+    }
+    def own = keyOf(moduleProperties)
+    if (own) {
+        return [own, "config/${moduleName}/gauntlet.properties"]
+    }
+    def common = keyOf(gauntletFile('config/gauntlet.properties'))
+    common ? [common, 'config/gauntlet.properties'] : ['strict', 'no profile key']
+}
+def (checkProfile, checkProfileSource) = checkProfileOf()
+if (!(checkProfile in ['light', 'strict'])) {
+    throw new GradleException("gauntlet: profile '${checkProfile}' (${checkProfileSource}) is not a check profile: write " +
+            "profile=light or profile=strict in gauntlet/config/gauntlet.properties or the module's overlay (no key or " +
+            "an empty one is strict)")
+}
 def featuresPath = setting('acceptance.features', 'src/acceptanceTest/resources/features')
 def featuresDir = file(featuresPath)
 def featuresNorm = featuresDir.toPath().toAbsolutePath().normalize()
@@ -9482,6 +9574,8 @@ def g = [
         listSetting          : listSetting,
         scope                : scope,
         baseRef              : baseRef,
+        checkProfile         : checkProfile,
+        checkProfileSource   : checkProfileSource,
         featuresPath         : featuresPath,
         featuresDir          : featuresDir,
         glue                 : glue,
@@ -9541,9 +9635,14 @@ tasks.register('gauntletQuick') {
 tasks.register('gauntletFast') {
     group = 'gauntlet'
     description = 'Integrity, checkstyle, PMD, unit, architecture and acceptance tests, the test census, CRAP, DRY, ' +
-            'the risk census and the risk probes.'
+            'the risk census (the check profile strict) and the risk probes.'
     dependsOn 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'pmdGate', 'test', 'archTest', 'testCensus',
             'acceptanceTest', 'acceptanceCheck', 'crapGate', 'dryGate', 'riskCensus', 'riskProbes'
+    // 5.4.0: the profile light leaves the risk census out; riskCoverage, riskTest and riskAcceptanceTest enter the
+    // graph only through it (gauntlet/hooks/stop_gate.py, LIGHT_LEFT_OUT)
+    if (checkProfile == 'light') {
+        setDependsOn(dependsOn - 'riskCensus')
+    }
 }
 
 tasks.register('gauntlet') {
@@ -9665,6 +9764,7 @@ tasks.register('gauntletInfo') {
                     "${gauntletDir.toPath().relativize(configFile('pit-runerror-allowlist.txt').toPath())}",
             "basePackage  : ${basePackage ?: '(not set)'}    glue: ${glue ?: '(not set)'}",
             "cucumber     : ${setting('cucumber.version', '7.23.0')}    scope: ${scope}    baseRef: ${baseRef}",
+            "check profile: ${g.checkProfile} (${g.checkProfileSource})",
             "parallelism  : gherkin.shards=${resolveGherkinShards()}, pit.threads=${resolvePitThreads()}",
             "accelerators : pit.history=${(!inCi && scope != 'all') ? resolvePitHistory() : 'false (' + (inCi ? 'CI' : 'scope=all') + ')'}, " +
                     "pit.methodImpact=${(!inCi && scope != 'all') ? resolvePitMethodImpact() : 'false (' + (inCi ? 'CI' : 'scope=all') + ')'}, " +
@@ -21405,8 +21505,8 @@ M = ""                # prefix of the module the shared tests work in ("" or "co
 FEATURES = FEATURES_REL
 
 
-def gate_tasks():
-    """What the Stop hook demands a run of after a green exit (stop_gate.GATE_TASKS), by task."""
+def gate_tasks(profile="strict"):
+    """What the Stop hook demands a run of after a green exit (stop_gate.GATE_TASKS), by task, in a check profile."""
     import importlib.util
     saved, sys.dont_write_bytecode = sys.dont_write_bytecode, True      # the kit stays as it is
     try:
@@ -21415,7 +21515,7 @@ def gate_tasks():
         spec.loader.exec_module(sg)
     finally:
         sys.dont_write_bytecode = saved
-    return {task: sg.gate_tasks(task) for task in sg.GATE_TASKS}
+    return {task: sg.gate_tasks(task, profile) for task in sg.GATE_TASKS}
 
 
 # A task of gauntletFast that enters Gradle's graph only through another: left out with it (-x), Gradle drops it too.
@@ -21424,16 +21524,19 @@ def gate_tasks():
 ONLY_THROUGH = (("riskCoverage", "riskCensus"), ("riskTest", "riskCoverage"), ("riskAcceptanceTest", "riskCoverage"))
 # Green, it names every task it ran the way Gradle does with --console=plain: "> Task :<name>" - but those left out
 # with -x and those that enter the graph only through one of them. 5.3.1: and it writes the journal of task outcomes
-# into $GAUNTLET_TASK_JOURNAL as the kit's service does (gradle/journal.gradle) - the Stop hook judges that
+# into $GAUNTLET_TASK_JOURNAL as the kit's service does (gradle/journal.gradle) - the Stop hook judges that. 5.4.0: the
+# composition of the check profile the hook hands it (-Pgauntlet.profile), as gauntlet.gradle wires gauntletFast
 FAKE_GRADLEW = ("#!/bin/sh\ncode=$(cat build/gauntlet/fake-exit 2>/dev/null || echo 0)\n"
                 "echo \"fake gradle $*\"\n"
                 "J=$GAUNTLET_TASK_JOURNAL; P=${J:+$J.part}; [ -z \"$P\" ] || rm -f \"$P\"; tasks=0\n"
                 "j() { [ -z \"$2\" ] || printf '%s\\n' \"{\\\"run\\\":\\\"fake-$$\\\",$1}\" >> \"$2\"; }\n"
-                "task=$1\nleft=' '\nprev=\n"
-                "for a in \"$@\"; do [ \"$prev\" != -x ] || left=\"$left$a \"; prev=$a; done\n"
+                "task=$1\nleft=' '\nprev=\nprofile=strict\n"
+                "for a in \"$@\"; do [ \"$prev\" != -x ] || left=\"$left$a \"; prev=$a; "
+                "[ \"$a\" != -Pgauntlet.profile=light ] || profile=light; done\n"
                 + "".join(f"case $left in *' {via} '*) left=\"${{left}}{name} \" ;; esac\n" for name, via in ONLY_THROUGH)
-                + "if [ \"$code\" = 0 ]; then\n  case $task in\n"
-                + "".join(f"    {task}) names='{' '.join(names)}' ;;\n" for task, names in gate_tasks().items())
+                + "if [ \"$code\" = 0 ]; then\n  case $profile/$task in\n"
+                + "".join(f"    {profile}/{task}) names='{' '.join(names)}' ;;\n" for profile in ("light", "strict")
+                          for task, names in gate_tasks(profile).items())
                 + "    *) names=$task ;;\n  esac\n"
                 "  for n in $names; do case $left in *\" $n \"*) ;; *) echo \"> Task :$n\"; tasks=$((tasks + 1))\n"
                 "    j \"\\\"task\\\":\\\":$n\\\",\\\"outcome\\\":\\\"EXECUTED\\\"\" \"$P\" ;; esac; done\n"
@@ -24972,6 +25075,46 @@ def baseline_revert_tests(repo):
           r.stdout + r.stderr)
 
 
+def check_profile_stop_tests(repo):
+    """5.4.0, contract section 5: the Stop hook judges gauntletFast by the check profile of the build and hands it to
+    Gradle - light without the risk census and the tasks only it brings, no key or an empty one as strict (5.3.1); a
+    value that is no check profile is red, with the key and the file, before Gradle."""
+    git(repo, "reset", "--hard", "-q", "main")
+    git(repo, "clean", "-fdq")
+    git(repo, "checkout", "-q", "-b", "claude/check-profile")
+    props = os.path.join(repo, "gauntlet/config/gauntlet.properties")
+    with open(props) as f:
+        common = f.read()
+    log = os.path.join(repo, M + "build/gauntlet/gauntletFast-hook.log")
+    for session, value, profile in (("s-light", "light", "light"), ("s-empty", "", "strict"),
+                                    ("s-strict", "strict", "strict"), ("s-wrong", "lite", None)):
+        if os.path.exists(log):
+            os.remove(log)
+        run_hook(repo, "stop_gate.py", {"session_id": session, "cwd": repo, "hook_event_name": "SessionStart"},
+                 args=("--record-start",))
+        write(repo, "gauntlet/config/gauntlet.properties", common + f"profile={value}\n")
+        write(repo, M + "src/main/java/com/example/service/domain/Order.java",
+              f"package x; class Order {{ int {session.replace('-', '_')}; }}\n")
+        event = {"session_id": session, "cwd": repo, "hook_event_name": "Stop", "stop_hook_active": False}
+        r = run_hook(repo, "stop_gate.py", event, args=("--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"))
+        text = r.stdout + r.stderr
+        try:
+            with open(log) as f:
+                text += f.read()
+        except OSError:
+            pass
+        if profile is None:
+            check("check profile not light or strict -> red with the key and the file, Gradle not started",
+                  r.returncode == 2 and "profile 'lite' in gauntlet/config/gauntlet.properties" in text
+                  and "fake gradle" not in text, text)
+            continue
+        check(f"profile={value} -> gauntletFast of the check profile {profile}, green",
+              r.returncode == 0 and f"-Pgauntlet.profile={profile}" in text
+              and ("> Task :riskCensus" in text) == (profile == "strict")
+              and "without running" not in text, text)
+    write(repo, "gauntlet/config/gauntlet.properties", common)
+
+
 def build_logic_tests(repo):
     """buildSrc is build logic that IntegrityCheck scans: a change only there must reach the Stop gate too."""
     git(repo, "reset", "--hard", "-q", "main")
@@ -25424,6 +25567,7 @@ def run_single_layout(mods, keys_out=None):
         session_start_tests(repo)
         stop_tests(repo)
         logged_green_tests(repo)
+        check_profile_stop_tests(repo)
         baseline_revert_tests(repo)
         build_logic_tests(repo)
         continuation_window_tests(repo)
@@ -25733,6 +25877,14 @@ An agent may not finish while the gauntlet is red.
   stop_gate.py --diff-digest <base> [--since <rev>] [--list]  # read-only M=<count> sha256=<16 hex> (+ delta/paths)
   stop_gate.py --verify-ran gauntlet --journal <journal>  # CI: did Gradle run every gate task?
   stop_gate.py --classify-run gauntlet --exit-code <rc> --log <output> --journal <journal>  # CI: pass|fail|infra_error
+  ... [--profile light|strict]                             # the check profile of the build (else its settings)
+
+5.4.0: the check profile of a build (`profile` of gauntlet.properties, contract section 5) decides what gauntletFast
+runs: light leaves out the risk census and the tasks that enter Gradle's graph only through it (LIGHT_LEFT_OUT),
+strict is the process of 5.3.1. --profile first, then the module's key, then the common key; an empty value is no key
+(an empty key of the module leaves the common one); no key - strict. The hook hands the profile it judges by to Gradle
+(-Pgauntlet.profile), and a green --run-logged stamp carries it: a run in light is no run of a build in strict. It is
+not the guard's profile of the hook event (`profile`: daily).
 
 The gate runs only when the content of the working tree differs from what it was when the session
 started (the developer's pre-existing uncommitted work does not count, and committing it changes
@@ -25824,6 +25976,11 @@ GATE_TASKS = {
     "gherkinMutation": ["gauntletScope", "acceptanceTest", "gherkinMutants", "gherkinMutantsRun"],
     "gauntlet": ["gauntletFast", "mutationGate", "gherkinMutation"],
 }
+# 5.4.0, contract section 5: the check profiles. light leaves out of gauntletFast the risk census and the tasks that
+# exist only for it - Gradle drops riskCoverage, riskTest and riskAcceptanceTest with riskCensus (gauntlet.gradle)
+CHECK_PROFILES = ("light", "strict")
+LIGHT_LEFT_OUT = ("riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus")
+PROFILE_ARG = None      # --profile of this call: the check profile of every build it runs or judges
 # 5.3.1: the variable that names a run's journal; the outcomes of a task's record
 JOURNAL_VAR = "GAUNTLET_TASK_JOURNAL"
 OUTCOMES = {"EXECUTED", "UP-TO-DATE", "FROM-CACHE", "SKIPPED", "NO-SOURCE", "FAILED"}
@@ -25916,9 +26073,16 @@ def main():
     ap.add_argument("--classify-run", metavar="TASK", help="classify the Gradle run in --log into pass, fail or infra_error")
     ap.add_argument("--exit-code", type=int, default=0, help="the exit code of Gradle for --classify-run")
     ap.add_argument("--journal", help="the journal of the run --verify-ran / --classify-run judge")
+    ap.add_argument("--profile", default="",
+                    help="the check profile of the build, light or strict (5.4.0); empty - the build's settings")
     ap.add_argument("--log", action=GivenOnce,
                     help="the Gradle output that --run-logged / --verify-green / --verify-ran / --classify-run uses")
     opts = ap.parse_args()
+    global PROFILE_ARG
+    PROFILE_ARG = opts.profile.strip() or None
+    if PROFILE_ARG and PROFILE_ARG not in CHECK_PROFILES:
+        sys.stderr.write(f"gauntlet: --profile '{PROFILE_ARG}' is not a check profile: light or strict\n")
+        return 2
     if opts.list and opts.diff_digest is None:
         sys.stderr.write("gauntlet: --list requires --diff-digest <base>\n")
         return 2
@@ -26476,10 +26640,16 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
                logged_run=False, log_dir_fd=None):
     gradle = gradle_program(module)
     lock_wait = LOCK_WAIT_S if timeout is None else max(1, min(LOCK_WAIT_S, timeout // 2))
+    try:
+        profile = check_profile(module)
+    except ProfileError as e:
+        # a value that is no check profile: red with the key and the file, before Gradle - as gauntlet.gradle refuses it
+        return 2, custom_log or log_file(module, report_task or task), str(e)
     cmd = [gradle, task, "--continue", "--console=plain", f"-Pgauntlet.lockWaitSeconds={lock_wait}"]
     for name in excluded:
         cmd += ["-x", name]
     cmd += os.environ.get("GAUNTLET_GRADLE_ARGS", "").split()
+    cmd += [f"-Pgauntlet.profile={profile}"]       # 5.4.0: Gradle runs the composition the hook judges by
     shown_task = report_task or task
     log_path = custom_log or log_file(module, shown_task)
     started = clock_ns()
@@ -26525,7 +26695,7 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
             own_dfd = open_hook_log_dir_fd(module, custom_log)
             dfd = own_dfd
         journal, why, raw = journal_of(env[JOURNAL_VAR], code, module, dfd)
-        missing = not_run(task, journal, excluded) if code == 0 and journal else []
+        missing = not_run(task, journal, excluded, profile) if code == 0 and journal else []
         if why:
             code, output = code or 1, output + "\n" + cannot_judge(shown_task, why)
         elif missing:
@@ -26593,7 +26763,8 @@ def gradle_environment(module):
     project declares as test inputs, the program that runs (the wrapper of the module or the gradle of PATH, by its
     real path), the java it starts with (JAVA_HOME, else PATH: real path and what `java -version` says), the java of
     GAUNTLET_GATE_JAVA_HOME the same way, and the host profiles gauntlet.gradle reads (host.properties of the user and
-    of the repository). DOCKER_HOST is not part of it: the hook sets it itself for the pause shim."""
+    of the repository). DOCKER_HOST is not part of it: the hook sets it itself for the pause shim. 5.4.0: and the check
+    profile the run goes by - a green run in light is no run of the build in strict."""
     env = gradle_env()
     program = gradle_program(module)
     if program == "gradle":
@@ -26605,7 +26776,11 @@ def gradle_environment(module):
     shown = sorted((k, v) for k, v in env.items() if GRADLE_ENVIRONMENT.match(k) or k in declared)
     gate_home = env.get("GAUNTLET_GATE_JAVA_HOME", "").strip()
     gate_java = java_identity(dict(env, JAVA_HOME=gate_home)) if gate_home else []     # the JVM of the gate's forks
-    parts = [os.path.realpath(program), shown, java_identity(env), gate_java, host_profiles(env)]
+    try:
+        profile = check_profile(module)
+    except ProfileError as e:
+        profile = str(e)
+    parts = [os.path.realpath(program), shown, java_identity(env), gate_java, host_profiles(env), profile]
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
@@ -26718,12 +26893,49 @@ def summarize(output, limit=12000):
     return text if len(text) <= limit else text[:limit] + "\n[...truncated]"
 
 
-def gate_tasks(task):
-    """The task and every gauntlet task under it (GATE_TASKS), each once. A task path (:app:gauntletFast) is its name."""
+def gate_tasks(task, profile="strict"):
+    """The task and every gauntlet task under it (GATE_TASKS), each once. A task path (:app:gauntletFast) is its name.
+    5.4.0: in the check profile light without LIGHT_LEFT_OUT, as gauntlet.gradle wires gauntletFast there."""
     names = [task.rsplit(":", 1)[-1]]
     for name in names:                      # the list grows while it is read: a breadth-first walk
         names += [n for n in GATE_TASKS.get(name, []) if n not in names]
+    if profile == "light":
+        names = names[:1] + [n for n in names[1:] if n not in LIGHT_LEFT_OUT]
     return names
+
+
+class ProfileError(Exception):
+    """A value of `profile` that is not a check profile: the message names the key and the file."""
+
+
+def check_profile(module=".", root="."):
+    """The check profile of the build `module` (5.4.0, contract section 5): --profile of this call, else the key
+    `profile` of the module's overlay, else of the common file (`root`/gauntlet/config). An empty value is no key: an
+    empty key of the overlay leaves the common one, unlike scope. No key - strict. ProfileError for any other value."""
+    if PROFILE_ARG:
+        return PROFILE_ARG
+    overlay = [os.path.join("gauntlet", "config", module, "gauntlet.properties")] if module not in ("", ".") else []
+    for rel in overlay + [PROPERTIES]:
+        value = parse_properties(read(os.path.join(root, rel))).get("profile", "").strip()
+        if value:
+            if value not in CHECK_PROFILES:
+                raise ProfileError(f"gauntlet: profile '{value}' in {rel} is not a check profile: write profile=light or "
+                                   f"profile=strict (no key or an empty one is strict)")
+            return value
+    return "strict"
+
+
+def profile_here():
+    """The check profile of the build in the current directory, for --verify-ran and --classify-run: --profile, else
+    its settings by the repository's top level; outside git, strict. The current directory is kept."""
+    if PROFILE_ARG:
+        return PROFILE_ARG
+    here = os.getcwd()
+    try:
+        ctx = resolve_cli_context()
+        return check_profile(ctx[2]) if ctx else "strict"
+    finally:
+        os.chdir(here)
 
 
 def read_journal(raw, code, root):
@@ -26764,13 +26976,13 @@ def journal_of(path, code, root, dir_fd=None):
     return (*read_journal(raw, code, root), raw)
 
 
-def not_run(task, journal, excluded=()):
+def not_run(task, journal, excluded=(), profile="strict"):
     """The gate tasks of `task` the journal does not show run, but those the hook left out: no record, or an outcome
     that says the build switched the gate off (MUST_EXECUTE, KIT_SKIPS). 5.2.2 (14.4, 16.4): by the full path; a project
     that ran a task only the kit creates (KIT_TASKS) runs every gate task; one gives the names, several the paths. 5.3.1:
     so does the project of a task path (No 25); a skip of the kit without the path in the tree (Gradle < 8.3, No 28)
     counts for the root build only."""
-    names = gate_tasks(task)
+    names = gate_tasks(task, profile)
     kit_skipped = {r["kitSkip"] for r in journal if "kitSkip" in r and (r.get("tree") or r.get("rootBuild"))}
     own = ":" + task[:len(task) - len(names[0])].lstrip(":") if ":" in task else ""
     ran, guarded = ({own: set()}, {own}) if own else ({}, set())
@@ -26814,8 +27026,13 @@ def cannot_judge(task, why):
 
 def verify_ran(task, journal_path):
     """CI: the hook's judgement of a green run by its journal (the build in the current directory). 0 = all ran."""
+    try:
+        profile = profile_here()
+    except ProfileError as e:
+        print(str(e))
+        return 1
     journal, why, _ = journal_of(journal_path, 0, os.getcwd())
-    missing = why or not_run(task, journal)
+    missing = why or not_run(task, journal, profile=profile)
     if missing:
         print(cannot_judge(task, why) if why else not_run_message(task, missing, journal))
         return 1
@@ -26830,11 +27047,15 @@ def classify_run(task, exit_code, log, journal_path):
     except (OSError, TypeError):
         output = None
     journal = journal_of(journal_path, exit_code, os.getcwd())[0]
-    if output is None or journal is None:
+    try:
+        profile = profile_here()
+    except ProfileError:
+        profile = None
+    if output is None or journal is None or profile is None:
         print("infra_error")
         return 0
     if exit_code == 0:
-        print("pass" if not not_run(task, journal) else "infra_error")
+        print("pass" if not not_run(task, journal, profile=profile) else "infra_error")
         return 0
     if INFRA_ERROR_LINE.search(output):
         print("infra_error")
@@ -26852,9 +27073,9 @@ def stamp_path_for(log_path):
     return log_path + ".stamp.json"
 
 
-def is_green_gate_output(task, exit_code, output, journal):
+def is_green_gate_output(task, exit_code, output, journal, profile="strict"):
     """5.3.1: no BUILD SUCCESSFUL in it - the quiet log level hides that line too."""
-    if exit_code != 0 or not journal or not_run(task, journal) or INFRA_ERROR_LINE.search(output):
+    if exit_code != 0 or not journal or not_run(task, journal, profile=profile) or INFRA_ERROR_LINE.search(output):
         return False
     return not any(r.get("outcome") == "FAILED" for r in journal)
 
@@ -27088,7 +27309,12 @@ def record_gate_stamp(log_path, task, repo_common, module, code, output, tree_be
                       *, log_dir_fd=None, raise_on_error=False, journal=(None, b"", None)):
     sp = stamp_path_for(log_path)
     log_name, stamp_name = os.path.basename(log_path), os.path.basename(sp)
-    green = tree_before and tree_before == tree_after and is_green_gate_output(task, code, output, journal[2])
+    try:
+        profile = check_profile(module)
+    except ProfileError:
+        profile = None
+    green = (profile is not None and tree_before and tree_before == tree_after
+             and is_green_gate_output(task, code, output, journal[2], profile))
     own_fd = log_dir_fd is None
     dfd = log_dir_fd
     try:
@@ -27111,6 +27337,7 @@ def record_gate_stamp(log_path, task, repo_common, module, code, output, tree_be
                 "log_sha256": hashlib.sha256(raw_written).hexdigest(),
                 "journal": journal[0],
                 "journal_sha256": hashlib.sha256(journal[1]).hexdigest(),
+                "profile": profile,
             }
             write_regular_no_follow(dfd, stamp_name, json.dumps(payload).encode("utf-8"))
             return payload
@@ -27682,7 +27909,8 @@ def verify_green(task, log_arg=None, module_arg=None):
             jraw = _read_candidate_log(jp, uid, nofollow_parent=nofollow_parent) if stamp["journal"] == jp else None
             journal, why = read_journal(jraw or b"", 0, os.path.join(real_top, module))
             if (not why and hashlib.sha256(jraw).hexdigest() == stamp["journal_sha256"]
-                    and is_green_gate_output(covering, 0, raw.decode("utf-8", "replace"), journal)):
+                    and stamp.get("profile") in CHECK_PROFILES
+                    and is_green_gate_output(covering, 0, raw.decode("utf-8", "replace"), journal, stamp["profile"])):
                 print(f"gauntlet: verified green {clean_task} log for {module} ({candidate})")
                 return 0
     print(no_match)

@@ -1742,6 +1742,89 @@ class HookTest(Base):
                 self.assertEqual(r_err.returncode, 2, r_err.stdout + r_err.stderr)
 
 
+class ReviewerFormOfTheRole(unittest.TestCase):
+    """5.4.0, contract section 24.11: the line «Осмотрено» of the form block of gauntlet/roles/reviewer.md, taken from
+    the kit's text with the paths put in, passes report_check.py --reviewer at N = M; at N < M the tail that the
+    sentence after the block gives passes with CHANGES REQUESTED (probes/reviewer_form_1.py, reviewer_form_2.py)."""
+
+    BODY = """
+## Чек-лист
+
+| № | Значение | Доказательство |
+|---|---|---|
+| 1 | да | AC-1: `OrderTest.total`, строки 1-1, assertEquals упадёт |
+| 2 | не применимо | в PR нет таблицы статусов |
+
+## Находки
+
+Нет.
+
+## Правила
+
+Нет.
+
+## Отброшенные гипотезы
+
+- Поле `n` пишут два потока — снято чтением `src/main/java/x/Order.java:1`: класс не используется.
+
+## Не проверено
+
+- Нет.
+
+## Риски решений карточки
+
+- Нет.
+
+## Покрытие
+
+- Целиком: `src/main/java/x/Order.java`, `src/test/java/x/OrderTest.java`.
+- Частично: нет. Не открыты: нет.
+"""
+    PATHS = ("src/main/java/x/Order.java", "src/test/java/x/OrderTest.java")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = kit.copy_kit(os.path.join(self.tmp.name, "service"))
+        kit.set_property(self.root, "module", "")
+        kit.write(os.path.join(self.root, self.PATHS[0]), "package x; class Order {}\n")
+        self.git("init", "-q", "-b", "main")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("checkout", "-q", "-b", "feat/task")
+        kit.write(os.path.join(self.root, self.PATHS[0]), "package x; class Order { int n; }\n")
+        kit.write(os.path.join(self.root, self.PATHS[1]), "package x; class OrderTest {}\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "change")
+        form = kit.read(os.path.join(kit.kit(), "gauntlet", "roles", "reviewer.md")).split("## Форма результата", 1)[1]
+        block, self.after = form.split("```text\n", 1)[1].split("```", 1)
+        self.line = next(line for line in block.splitlines() if line.startswith("Осмотрено:"))
+
+    def git(self, *args):
+        r = kit.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *args], cwd=self.root)
+        self.assertEqual(r.code, 0, r)
+
+    def check(self, verdict, seen):
+        path = kit.write(os.path.join(self.tmp.name, "report.md"),
+                         f"VERDICT: {verdict}\n{seen}\nResidual risks: нет новых — дифф меняет одно поле — ничем\n"
+                         + self.BODY)
+        return kit.run([sys.executable, "-B", "gauntlet/tools/report_check.py", "--reviewer", path], cwd=self.root)
+
+    def test_the_line_of_the_form_block_passes_with_the_paths_put_in(self):
+        seen = self.line.replace("N из M", "2 из 2").replace("<пути>", ", ".join(self.PATHS))
+        r = self.check("APPROVED", seen)
+        self.assertEqual(r.code, 0, (seen, r.out))
+
+    def test_at_n_below_m_the_tail_of_the_sentence_after_the_block_passes(self):
+        tail = re.search(r"`(; не прочитаны: <пути>)`", self.after)
+        self.assertIsNotNone(tail, self.after[:300])
+        seen = (self.line.replace("N из M", "1 из 2").replace("<пути>", self.PATHS[0])
+                + tail.group(1).replace("<пути>", self.PATHS[1]))
+        r = self.check("CHANGES REQUESTED", seen)
+        self.assertEqual(r.code, 0, (seen, r.out))
+
+
 class ReviewerGitTest(unittest.TestCase):
     """--reviewer against git. Without --repo, inside a git work tree «Осмотрено» is verified against the current one
     exactly as with --repo <top level>; outside git only the form is checked. The reference is always the configured

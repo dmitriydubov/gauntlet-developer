@@ -106,7 +106,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/config/risk-baseline.txt` (878 байт)
 - `gauntlet/config/risks.properties` (2114 байт)
-- `gauntlet/gauntlet.gradle` (29087 байт)
+- `gauntlet/gauntlet.gradle` (29123 байт)
 - `gauntlet/gradle/checks.gradle` (17219 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (19077 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
@@ -9471,7 +9471,7 @@ def baseRef = (findProperty('gauntlet.baseRef') ?: setting('baseRef', 'origin/ma
 // the common key. An empty value is no key: an empty key of the module leaves the common one (unlike scope, whose empty
 // module key is the default). No key anywhere - strict. A value that is not a check profile stops the build.
 def checkProfileOf = { ->
-    def given = (findProperty('gauntlet.profile') ?: '').toString().trim()
+    def given = (cliProps.get('gauntlet.profile') ?: '').toString().trim()     // the command line only (24.4)
     if (given) {
         return [given, '-Pgauntlet.profile']
     }

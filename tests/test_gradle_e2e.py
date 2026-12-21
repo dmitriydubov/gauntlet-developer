@@ -5498,6 +5498,50 @@ class CheckProfileOnGradle(GradleCase):
                 kit.set_property(self.lab, "profile", file_value)
                 self.assertEqual("riskCensus" in self.planned("gauntletFast", f"-Pgauntlet.profile={given}"), census)
 
+    def test_the_parameter_is_the_one_of_the_command_line(self):
+        # 5.4.0, contract section 24.4: the parameter of the profile is -Pgauntlet.profile of the command line (the root
+        # build's start parameter), not gradle.properties or ORG_GRADLE_PROJECT_gauntlet.profile, which findProperty
+        # would also read - a project without the key stays strict
+        self.project()
+        self.file("gradle.properties", "gauntlet.profile=light\n")
+        r = self.gradle("gauntletInfo")
+        self.assert_build(r, True)
+        self.assertIn("check profile: strict (no profile key)", r.out)
+        self.assertIn("riskCensus", self.planned("gauntletFast"))
+        os.remove(os.path.join(self.lab, "gradle.properties"))
+        env = {"ORG_GRADLE_PROJECT_gauntlet.profile": "light"}
+        r = self.gradle("gauntletInfo", env=env)
+        self.assert_build(r, True)
+        self.assertIn("check profile: strict (no profile key)", r.out)
+        r = self.gradle("gauntletFast", "--dry-run", env=env)
+        self.assert_build(r, True)
+        self.assertIn("riskCensus", set(re.findall(r"(?m)^:(\w+) SKIPPED$", r.out)))
+        r = self.gradle("gauntletInfo", "-Pgauntlet.profile=light")
+        self.assert_build(r, True)
+        self.assertIn("check profile: light (-Pgauntlet.profile)", r.out)
+
+    def test_an_included_build_with_the_kit_takes_the_parameter_of_the_root(self):
+        # contract section 24.4: an included build with the kit, light by its files - the parameter given to the root
+        # names its profile too (Carbon's finding 3, part 2, did not hold: probes/f3_included_build.py)
+        self.project(example=False)
+        lib = os.path.join(self.lab, "lib")
+        shutil.copytree(os.path.join(self.lab, "gauntlet"), os.path.join(lib, "gauntlet"))
+        self.file("lib/settings.gradle", "rootProject.name = 'lib'\n")
+        self.file("lib/build.gradle", BUILD.format(junit=JUNIT, extra=""))
+        self.file("lib/" + DOMAIN + "Orders.java", ORDERS)
+        self.file("settings.gradle", "rootProject.name = 'lab'\nincludeBuild('lib')\n")
+        for root in (self.lab, lib):
+            kit.set_property(root, "profile", "light")
+        self.commit("an included build with the kit, both light by the files")
+        for args, expected in (((), "light (config/gauntlet.properties)"),
+                               (("-Pgauntlet.profile=strict",), "strict (-Pgauntlet.profile)")):
+            with self.subTest(args=args):
+                r = self.gradle("gauntletInfo", ":lib:gauntletInfo", *args)
+                self.assert_build(r, True)
+                shown = {m.group(1): re.search(r"(?m)^check profile: (.*)$", m.group(2)).group(1)
+                         for m in re.finditer(r"(?ms)^> Task (:\S*gauntletInfo)\n(.*?)(?=^> Task |\Z)", r.out)}
+                self.assertEqual(shown, {":gauntletInfo": expected, ":lib:gauntletInfo": expected}, r.out[-3000:])
+
     def test_a_value_that_is_no_check_profile_stops_the_build_with_the_key(self):
         self.project()
         kit.set_property(self.lab, "profile", "lite")

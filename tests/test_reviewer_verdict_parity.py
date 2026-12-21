@@ -30,6 +30,8 @@ CODEX_HOOKS = os.path.join(ADAPTERS, "codex", "codex_hooks.py")
 GROK_HOOKS = os.path.join(ADAPTERS, "grok", "grok_hooks.py")
 REPORT_CHECK_REL = ("gauntlet", "tools", "report_check.py")
 STOP_GATE_REL = ("gauntlet", "hooks", "stop_gate.py")
+# 5.4.0: the modules stop_gate.py loads - the profile and the --diff-digest calculation (contract, edition 9)
+HOOK_MODULES_REL = (("gauntlet", "hooks", "check_profile.py"), ("gauntlet", "hooks", "diff_digest.py"))
 UNCHECKED = "отчёт не проверен"
 UNCOUNTED = "возвраты считать негде"              # the note of a report let go at once: no state directory to count in
 GROK_BLOCK = "[gauntlet] Отчёт не по форме (возврат 1 из 2): "
@@ -166,14 +168,15 @@ def small_corpus(g):
 
 
 class Project:
-    """A project with the kit's report_check.py and stop_gate.py. A git work tree on branch feat with
+    """A project with the kit's report_check.py and stop_gate.py with its hook modules (5.4.0: check_profile.py and
+    diff_digest.py, contract section 4, edition 9). A git work tree on branch feat with
     refs/remotes/origin/main = base (the kit files): base <- side (src/S0, S1) <- round 1 (src/F0..F15) <- round 2 (F0
     changed, F16 added) - 19 changed files, 17 of them against HEAD~2; with small=True base <- one commit of four
     files. Or, with git=False, a plain copy of the files outside git."""
 
     def __init__(self, root, git=True, small=False):
         self.root, self.git_repo = root, git
-        for rel in (REPORT_CHECK_REL, STOP_GATE_REL):
+        for rel in (REPORT_CHECK_REL, STOP_GATE_REL, *HOOK_MODULES_REL):
             os.makedirs(os.path.join(root, *rel[:-1]), exist_ok=True)
             shutil.copy2(os.path.join(kit.kit(), *rel), os.path.join(root, *rel))
         if not git:

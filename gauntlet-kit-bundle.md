@@ -22,8 +22,8 @@ Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES
 - Адаптер Antigravity (`gauntlet/adapters/antigravity/`: `agy_hooks.py`, `agy_card_check.py`, `refactor.md`,
   `coordinator.md`, `settings.permissions.json` и шаблоны корня `project/{GEMINI.md,.agents/**}`) адаптируется под стек вместе с набором
   (`run.sh` и пути стека вместо Gradle; раздел 8.1 инструкции); в корень проекта файлы `project/` копирует только
-  владелец своим PR (`cp` + `agy_hooks.py verify`), `install.sh` их не ставит.
-- Контур рисков (5.1): каталог классов `gauntlet/risks.md`, файлы владельца `config/risks.properties` и
+  человек своим PR (`cp` + `agy_hooks.py verify`), `install.sh` их не ставит.
+- Контур рисков (5.1): каталог классов `gauntlet/risks.md`, файлы человека `config/risks.properties` и
   `config/risk-baseline.txt` (базовый список долга, шаблон без записей) и карта `tools/risk_map.py` (Python 3 и git)
   переносятся; триггеры классов, корни исходников, чтение схемы и метки тестов в карте адаптируются под стек, перепись
   `riskCensus` читает записи тестов с метками и отчёт покрытия стека. Слушатель записей
@@ -69,31 +69,31 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (11925 байт)
 - `.github/workflows/gauntlet.yml` (57872 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (45587 байт)
-- `gauntlet/PROCESS.md` (21597 байт)
-- `gauntlet/README.md` (236527 байт)
-- `gauntlet/REFACTOR.md` (7489 байт)
+- `gauntlet/INSTALL.md` (45576 байт)
+- `gauntlet/PROCESS.md` (21577 байт)
+- `gauntlet/README.md` (236513 байт)
+- `gauntlet/REFACTOR.md` (7475 байт)
 - `gauntlet/REFERENCE.md` (101903 байт)
-- `gauntlet/RULES.md` (9102 байт)
-- `gauntlet/SOURCES.md` (16980 байт)
-- `gauntlet/adapters/antigravity/README.md` (66688 байт)
+- `gauntlet/RULES.md` (9090 байт)
+- `gauntlet/SOURCES.md` (16978 байт)
+- `gauntlet/adapters/antigravity/README.md` (66646 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (66635 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (28109 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (66633 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (28057 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5720 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5133 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4379 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` (5408 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` (4923 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` (4625 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` (4123 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` (4115 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (7873 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json` (2719 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4429 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4427 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2721 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7466 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (7975 байт)
-- `gauntlet/adapters/antigravity/refactor.md` (23962 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (7967 байт)
+- `gauntlet/adapters/antigravity/refactor.md` (23948 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4320 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/census/GauntletCensusListener.java` (6431 байт)
@@ -127,8 +127,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (12523 байт)
 - `gauntlet/hooks/stop_gate.py` (124972 байт)
 - `gauntlet/install.sh` (41757 байт)
-- `gauntlet/prompts/review.md` (6344 байт)
-- `gauntlet/prompts/task-card.md` (4540 байт)
+- `gauntlet/prompts/review.md` (6338 байт)
+- `gauntlet/prompts/task-card.md` (4530 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (15610 байт)
 - `gauntlet/risk/probe/Endpoints.java` (13618 байт)
 - `gauntlet/risk/probe/Fixtures.java` (4191 байт)
@@ -139,13 +139,13 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (4639 байт)
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
-- `gauntlet/risks.md` (23777 байт)
-- `gauntlet/subagents.md` (98517 байт)
+- `gauntlet/risks.md` (23767 байт)
+- `gauntlet/subagents.md` (98421 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/templates/pr-body.md` (2313 байт)
-- `gauntlet/templates/task-card.md` (4008 байт)
+- `gauntlet/templates/task-card.md` (4004 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
@@ -176,7 +176,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/report_check.py` (138038 байт)
 - `gauntlet/tools/risk_map.py` (178053 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
-- `gauntlet/tools/turbo.py` (72898 байт)
+- `gauntlet/tools/turbo.py` (72896 байт)
 
 ## Файлы
 
@@ -2142,7 +2142,7 @@ jobs:
 
 Порядок важен: хуки становятся активны в момент появления `.claude/settings.json` (шаг 7) в режиме `refactor`
 (`GAUNTLET_MODE=refactor`) — тогда `gauntlet/` для агентов доступен только на чтение. В ежедневном режиме хуки
-выключены, файлы владельца охраняют проверки GitHub. Вся настройка делается до шага 7.
+выключены, файлы человека охраняют проверки GitHub. Вся настройка делается до шага 7.
 
 ## 0. Какие сборки охраняет gauntlet
 Если в корне репозитория лежит `build.gradle(.kts)` и `gradlew` — это и есть сборка, `module` остаётся
@@ -2207,19 +2207,19 @@ jobs:
   версии, зафиксированные после реального прогона. Например, Boot 3.5 с JUnit 5.12 → Cucumber 7.23.0;
   Boot 4 с JUnit 6 → Cucumber 8.0.1. Это примеры, не разрешение менять зависимости проекта.
 - Не обновляй JUnit, Spring Boot, Java, Gradle или другие зависимости приложения для совместимости гейтов.
-  Если подходящей связки нет, остановись и вынеси владельцу варианты отдельным решением и отдельной задачей.
+  Если подходящей связки нет, остановись и вынеси человеку варианты отдельным решением и отдельной задачей.
 - `exclude.classes` — добавь маски тонких IO-адаптеров, которых достигают только интеграционные тесты
   (`*Repository`, `*Client`, `*Listener`, `*Publisher`…): их не мутируем и не считаем в CRAP.
   Не добавляй туда классы с бизнес-логикой.
 - `spec.approval` оставь `chat`.
 - `gherkin.shards` и `pit.threads` в `gauntlet.properties` оставь на дефолтах шаблона (`1` и `4`): мощность конкретной
   машины в git не пишется. В отчёте установки (шаг 8) покажи замер `python3 gauntlet/hooks/host_sizing.py` и предложи
-  владельцу один раз сохранить локальный профиль вне git (`${XDG_CONFIG_HOME:-~/.config}/gauntlet/host.properties` на всю
+  человеку один раз сохранить локальный профиль вне git (`${XDG_CONFIG_HOME:-~/.config}/gauntlet/host.properties` на всю
   машину или `<git-common-dir>/gauntlet-hook/host.properties` для всех `git worktree` репозитория; в CI эти файлы
   игнорируются, а от записи агентом закрыты в `guard.py`; разовое переопределение — `-Pgauntlet.gherkinShards=K` и
   `-Pgauntlet.pitThreads=N`).
 - `subagents.route` оставь `ask`: кто исполняет карточки сабагентов только для чтения — свои сабагенты или CLI
-  другого вендора, которому уйдёт код, — решает владелец, ответом на вопрос в задаче или правкой этого ключа
+  другого вендора, которому уйдёт код, — решает человек, ответом на вопрос в задаче или правкой этого ключа
   (`gauntlet/subagents.md`, раздел 5). Агент сам внешний маршрут не включает.
 
 ## 3. `gauntlet/config/architecture.properties` (при нескольких модулях — `gauntlet/config/<module>/architecture.properties`, общий файл тогда не используется)
@@ -2329,7 +2329,7 @@ DRY, PIT и Gherkin-мутация проверят пустое множест�
   не создаст `origin/main`); если клон shallow — сначала `git fetch --unshallow origin`.
 Повторяй до зелёного. В отчёт выпиши фактически проверенную матрицу `project.*`, `gate.java.*` и версий
 инструментов. Просмотри diff манифестов сборки: там только подключение Gauntlet, никаких обновлений версий
-приложения или его зависимостей. Такое обновление прекращает установку и уходит владельцу отдельным решением.
+приложения или его зависимостей. Такое обновление прекращает установку и уходит человеку отдельным решением.
 
 **Базовый список старого долга рисков.** На существующем коде полный прогон (`scope=all`) проверит все триггеры
 рисков и пробы старого кода. Чтобы зафиксировать старый долг в базовом списке до первого PR, выполни в каталоге
@@ -2337,10 +2337,10 @@ DRY, PIT и Gherkin-мутация проверят пустое множест�
 `python3 gauntlet/tools/risk_map.py --baseline` (в монорепо для каждого модуля:
 `python3 gauntlet/tools/risk_map.py --baseline --module <модуль>`). Список пишется в
 `gauntlet/config/risk-baseline.txt` (для модуля — `gauntlet/config/<модуль>/risk-baseline.txt`): это **файл
-владельца**, он коммитится в PR установки (проверить число записей: `./gradlew gauntletInfo`). Перед `--baseline`
+человека**, он коммитится в PR установки (проверить число записей: `./gradlew gauntletInfo`). Перед `--baseline`
 прочитай вывод `riskProbes`: строка `riskProbes: the probe test failed before the probe` значит, что тест пробы не
 поднял контекст (профиль, база, Testcontainers). Задай `risk.probe.base` в `gauntlet/config/risks.properties` — базовый
-класс или аннотацию тестов проекта — или, по решению владельца, `risk.probes=off` с `risk.probes.reason` и повтори
+класс или аннотацию тестов проекта — или, по решению человека, `risk.probes=off` с `risk.probes.reason` и повтори
 прогон. Без отчёта `riskProbes` того же прогона Gradle `risk_map.py --baseline` отказывает с этой подсказкой.
 
 ## 7. Правила, документы и подключение — последним
@@ -2355,12 +2355,12 @@ Gherkin не ставится (шаг 5).
 
 **Подключение.** Обнови строки `gauntlet/SOURCES.md` под фактические версии стека из шага 1 (и приложи предметные источники в раздел
 «Предметная область» `gauntlet/PROCESS.md`). Сначала `python3 gauntlet/hooks/selftest.py` — самопроверка хуков на этой VM, ожидается `0 failed`.
-Затем `GAUNTLET_CODEOWNER=@<владелец> bash gauntlet/install.sh` (`@user` или `@org/team` из запроса владельца; не
+Затем `GAUNTLET_CODEOWNER=@<логин> bash gauntlet/install.sh` (`@user` или `@org/team` из запроса человека; не
 назван — спроси). Скрипт создаст `.claude/settings.json` (включая `SubagentStop` для `hardener` и
 `report_check.py --hook` на `PreToolUse` `SubagentHandback` и `SubagentStop` для `checker`), `.claude/agents/` (роли specifier,
 hardener, reviewer и `checker` — она исполняет карточки сабагентов только для чтения),
 `.github/workflows/gauntlet.yml`, `.github/workflows/gauntlet-kit.yml`, `.github/CODEOWNERS` из
-`gauntlet/templates/CODEOWNERS` (владелец путей набора и агентов; если `CODEOWNERS` уже есть в `.github/`, в корне
+`gauntlet/templates/CODEOWNERS` (обязательный ревьюер путей набора и агентов; если `CODEOWNERS` уже есть в `.github/`, в корне
 или в `docs/` — рядом с ним `CODEOWNERS.gauntlet.new`: слей строки в существующий файл и удали копию) и добавит
 `@gauntlet/RULES.md` первой строкой корневого `CLAUDE.md` — вне любого блока кода (строку `@gauntlet/CLAUDE.md` набора 4.x
 заменит на месте, действующий импорт вне блоков кода и фрагментов в обратных кавычках не повторит); существующие роли/workflow не перезаписывает: при отличиях создаёт `*.gauntlet.new`;
@@ -2379,7 +2379,7 @@ hardener, reviewer и `checker` — она исполняет карточки �
 `gauntlet/README.md`, раздел 5) не редактируй: в режиме `refactor` их охраняет guard, в ежедневном —
 `gauntlet kit unchanged` и `CODEOWNERS`.
 
-**Облачные среды** (настраивает владелец, в отчёт — что настроить): основная — без `GAUNTLET_MODE` (ежедневный
+**Облачные среды** (настраивает человек, в отчёт — что настроить): основная — без `GAUNTLET_MODE` (ежедневный
 режим) и `<repo> refactor` — с `GAUNTLET_MODE=refactor` (`gauntlet/REFACTOR.md`). В обеих —
 `ORG_GRADLE_PROJECT_publicRepositories=true`, если сборка читает это свойство (`gauntlet/REFERENCE.md`, раздел 1).
 
@@ -2394,17 +2394,17 @@ hardener, reviewer и `checker` — она исполняет карточки �
 - integrity-исключения с причинами;
 - файлы других агентных инструментов, которые уже есть в проекте: после merge их меняет только человек, а PR,
   который их меняет, красный на `gauntlet kit unchanged`;
-- замер ресурсов этой машины (`python3 gauntlet/hooks/host_sizing.py`) и однократный вопрос владельцу, сохранять ли
+- замер ресурсов этой машины (`python3 gauntlet/hooks/host_sizing.py`) и однократный вопрос человеку, сохранять ли
   рекомендованный профиль `gherkin.shards`/`pit.threads` вне git (`${XDG_CONFIG_HOME:-~/.config}/gauntlet/host.properties`
   или `<git-common-dir>/gauntlet-hook/host.properties`);
-- облачные среды для владельца: основная и `<repo> refactor`, их переменные окружения;
-- защита основной ветки для владельца (`gauntlet/README.md`, раздел 5): обязательные проверки `gauntlet` и
+- облачные среды для человека: основная и `<repo> refactor`, их переменные окружения;
+- защита основной ветки для человека (`gauntlet/README.md`, раздел 5): обязательные проверки `gauntlet` и
   `gauntlet kit unchanged` с источником GitHub Actions, «Require review from Code Owners», без прямых push;
-  владелец `CODEOWNERS` и слияние `CODEOWNERS.gauntlet.new`, если он создан. Защита веток есть у публичного
+  логин человека в `CODEOWNERS` и слияние `CODEOWNERS.gauntlet.new`, если он создан. Защита веток есть у публичного
   репозитория на любом тарифе, у приватного — на GitHub Pro, Team и Enterprise. На GitHub Free у приватного
   репозитория `GET repos/<owner>/<repo>/branches/main/protection` и `.../rulesets` отвечают 403 «Upgrade to GitHub Pro
   or make this repository public»: мерж не блокируется, и код-владельцы не работают вовсе — у приватного репозитория
-  они есть с GitHub Pro (GitHub Docs, «About code owners»), `CODEOWNERS` ревьюера не назначает. Владелец сам смотрит
+  они есть с GitHub Pro (GitHub Docs, «About code owners»), `CODEOWNERS` ревьюера не назначает. Человек сам смотрит
   PR и перед мержем — `python3 gauntlet/tools/ci_status.py --pr <номер>` (итог `passed`);
 - что не удалось прогнать и почему.
 
@@ -2418,7 +2418,7 @@ PR установки проверки `gauntlet kit unchanged` не показ�
 по событию `pull_request_target` (принудительно с 2026-12-02): без своей политики прогон `gauntlet kit` падает со
 `startup_failure`, и обязательная проверка `gauntlet kit unchanged` не появляется на PR. В приватных и внутренних
 репозиториях эта политика не действует. Переводить `.github/workflows/gauntlet-kit.yml` на `pull_request` нельзя: PR
-смог бы отключить проверку правкой файла; сам `gauntlet-kit.yml` код PR не запускает. Владелец разрешает запуск одним
+смог бы отключить проверку правкой файла; сам `gauntlet-kit.yml` код PR не запускает. Человек разрешает запуск одним
 из двух способов:
 - в интерфейсе GitHub: **Settings → Actions → Policies** → активная политика с областью
   `.github/workflows/gauntlet-kit.yml` и правилом событий (`restrict_action_events`), разрешающим
@@ -2454,7 +2454,7 @@ PR установки проверки `gauntlet kit unchanged` не показ�
 ## Обновление набора
 На проекте с набором 4.x хуки 4.22 вызывают guard напрямую: до перевода хуков на проверку режима он отказывает
 любой записи в `gauntlet/`, `.claude/` и `CLAUDE.md`, в том числе сессии этой инструкции.
-- **Шаг 0 — владелец.** Файлы набора не заменяются распаковкой бандла поверх проекта: она затёрла бы
+- **Шаг 0 — человек.** Файлы набора не заменяются распаковкой бандла поверх проекта: она затёрла бы
   `.claude/settings.json`, корневой `CLAUDE.md` и проектные правки файлов набора. В ветке обновления:
   1. Распакуй во временные каталоги вне репозитория новый бандл (`<tmp>/new`) и бандл установленной ревизии
      (`<tmp>/old`) — `gauntlet-kit-bundle.md` из `gauntlet-developer` на коммите этой ревизии; для 4.x её называет PR
@@ -2477,7 +2477,7 @@ PR установки проверки `gauntlet kit unchanged` не показ�
   4. Если `--stage` назвал раздел шаблона новой ревизии, которого нет в существующем `gauntlet/RULES.md` (при
      обновлении с 5.0 — «Классы риска»), перенеси в файл этот раздел и названные строки других разделов из
      `<tmp>/new/gauntlet/RULES.md`, сохранив проектные правила.
-  5. `GAUNTLET_BUNDLE=<новый бандл> GAUNTLET_CODEOWNER=@<владелец> bash gauntlet/install.sh` (`GAUNTLET_BUNDLE` —
+  5. `GAUNTLET_BUNDLE=<новый бандл> GAUNTLET_CODEOWNER=@<логин> bash gauntlet/install.sh` (`GAUNTLET_BUNDLE` —
      запись ревизии для следующего обновления) из терминала или из сессии облачной среды с
      `GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`. Скрипт заменяет хуки 4.x командами за проверкой режима без
      второй копии, сохраняя хуки пользователя, строку `@gauntlet/CLAUDE.md` корневого `CLAUDE.md` — строкой
@@ -2486,10 +2486,10 @@ PR установки проверки `gauntlet kit unchanged` не показ�
   6. При обновлении до 5.1+, если базовый список старого долга `gauntlet/config/risk-baseline.txt` (в монорепо —
      `gauntlet/config/<модуль>/risk-baseline.txt`) пуст (`kit_update.py --apply` печатает этот шаг), выполни в
      каталоге сборки `./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue`, затем из корня
-     `python3 gauntlet/tools/risk_map.py --baseline` (для модуля — `--module <модуль>`). Список — **файл владельца**,
+     `python3 gauntlet/tools/risk_map.py --baseline` (для модуля — `--module <модуль>`). Список — **файл человека**,
      включи его в коммит PR обновления (число записей показывает `./gradlew gauntletInfo`). Строка
      `riskProbes: the probe test failed before the probe` в выводе — задай `risk.probe.base` по тестам проекта или, по
-     решению владельца, `risk.probes=off` с `risk.probes.reason` и повтори прогон: без отчёта `riskProbes` того же
+     решению человека, `risk.probes=off` с `risk.probes.reason` и повтори прогон: без отчёта `riskProbes` того же
      прогона `--baseline` отказывает.
   7. Закоммить и запушь.
 - Дальше — после шага 0, в сессии `daily` (среда без `GAUNTLET_MODE`) по запросу «выполни gauntlet/INSTALL.md»:
@@ -2513,7 +2513,7 @@ PR установки проверки `gauntlet kit unchanged` не показ�
 - Для публичного репозитория проверь политику Actions из шага 8 для `.github/workflows/gauntlet-kit.yml`
   (разрешение `pull_request_target` в Settings → Actions → Policies или REST): без неё `gauntlet kit` завершается со
   `startup_failure` и проверка `gauntlet kit unchanged` не появляется на PR.
-- PR обновления меняет файлы набора и красный на `gauntlet kit unchanged` — так задумано: мержит владелец, при защите
+- PR обновления меняет файлы набора и красный на `gauntlet kit unchanged` — так задумано: мержит человек, при защите
   ветки — обходом администратора.
 
 ===== END FILE gauntlet/INSTALL.md =====
@@ -2582,7 +2582,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
    его промпт). Проверь цитаты `file:line` и
    команды (`subagents.md`, 4.5); `APPROVED` — только с `Осмотрено: файлы диффа N из N`, сверенным по
    `stop_gate.py --diff-digest <база>` (формы `M`, `sha256`, `since` и 2-й раунд — `REFERENCE.md`, 2). Классы: **«дефект»** (чинить в коде) и
-   **«правило»** (списком «ответьте здесь» владельцу с остановкой, без раунда правок). `CHANGES REQUESTED` — при
+   **«правило»** (списком «ответьте здесь» человеку с остановкой, без раунда правок). `CHANGES REQUESTED` — при
    `blocker`, `major` или «правило» (исправь `blocker`/`major` «дефект», повтори гейт и ревью); только `minor` «дефект»
    (читаемость, имена, таблицы доки без смены поведения) дают `APPROVED`. **Максимум 2 раунда** (возврат за
    доказательствами — не раунд); после 2-го `CHANGES REQUESTED` с остатком остановись. После `APPROVED` закрой `minor`
@@ -2595,7 +2595,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 ### Отчёт (в описании PR)
 - **Гейты**: статусы всех гейтов; max CRAP; PIT (убито / выжило / без покрытия); Gherkin-мутанты.
 - **Спецификация**: файлы и сценарии.
-- **Ревьюер**: вердикт, раунды, что исправлено; находки «правило» — отдельно (ждут владельца, без правок кода).
+- **Ревьюер**: вердикт, раунды, что исправлено; находки «правило» — отдельно (ждут человека, без правок кода).
 - **Сабагенты**: маршрут, число карточек, возвраты и непринятые отчёты.
 - **Сверка по документации**: утверждение → источник (URL с версией или jar и класс) → версия; отдельно — только байткод.
 - **Перенос в контур**: новые зависимости/плагины (`group:artifact:version`), удалённые/переименованные файлы, новые переменные окружения и умолчания.
@@ -2603,13 +2603,13 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 - **Оценка**: план Jira против факта и причина расхождения.
 - **Остаточные риски**.
 
-### Правила владельца
-- **Задача для Jira** (задача владельца в трекере, не задание сессии) — координатор пишет её по правилу 15 до начала
-  работы и открывает сессию шага только после апрува владельца; уже в промпте сессии — не пиши заново (`REFERENCE.md`, 2).
+### Правила человека
+- **Задача для Jira** (задача человека в трекере, не задание сессии) — координатор пишет её по правилу 15 до начала
+  работы и открывает сессию шага только после апрува человека; уже в промпте сессии — не пиши заново (`REFERENCE.md`, 2).
 - **Внешний независимый ревьюер** — проверяй каждый комментарий по коду и источникам (прав — исправь и запушь; не прав —
-  ответь в треде; против спецификации — к владельцу); раунды и начало ответа — `REFERENCE.md`, 2.
+  ответь в треде; против спецификации — к человеку); раунды и начало ответа — `REFERENCE.md`, 2.
 - **Модели сессий.** Координатор — Fable 5.1 max (без ультракода); шаг — Opus 5.5 xhigh (тонкая семантика фреймворка,
-  транзакций, брокера — Fable 5.1 xhigh), без многоагентных воркфлоу поверх gauntlet. Решает владелец.
+  транзакций, брокера — Fable 5.1 xhigh), без многоагентных воркфлоу поверх gauntlet. Решает человек.
 - **Сабагенты и маршрут.** Read-only карточки ведёт `checker` (`subagents.md`); маршрут — `subagents.route` в
   `gauntlet.properties` (пишущие роли и сессия без маршрута в промпте — свои).
   Вопрос о Турбо (`subagents.turbo`) — тем же пунктом (`subagents.md`, 5).
@@ -2646,7 +2646,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 11. **SOLID по каждому принципу** (SRP, OCP, LSP, ISP, DIP; детали — `REFERENCE.md`, 3).
 12. **Сверяйся с официальной документацией версии из сборки** (разрешённые версии — `./gradlew dependencies`;
     `project.*` в `gauntletInfo` — ориентиры из `gauntlet.properties`) по `SOURCES.md`. Нет подтверждения — остановись.
-    Обновлять версии языка, сборщика, фреймворков и библиотек приложения ради гейта без решения владельца и отдельной
+    Обновлять версии языка, сборщика, фреймворков и библиотек приложения ради гейта без решения человека и отдельной
     задачи запрещено.
 13. **Антипаттерны запрещены**: god class, логика в контроллере/листенере/планировщике, магические литералы,
     boolean-флаг, `null` вместо `Optional`/пустой коллекции, проглоченные исключения, `catch (Exception)` вне границы
@@ -2660,13 +2660,13 @@ merge PR в GitHub. Работа сделана, только когда `./grad
     воды, канцелярита, тяжёлой страдательности и списков с жирным заголовком вместо абзацев. В затронутых файлах
     обнови старые комментарии; правку только
     комментариев конфигов докажи сравнением дерева. **Никаких следов вне контура** (PR, GitHub, веток, gauntlet, гейтов,
-    сессий, ролей, шагов плана, «решения владельца»).
+    сессий, ролей, шагов плана, «решения человека»).
 
 ## Источники документации
 Источники для правила 12 и офлайн-замены — `SOURCES.md`. Блоги, Stack Overflow и
 память — не источник.
 
-**Предметная область** (бизнес-правила только отсюда; при противоречии — остановись и спроси владельца):
+**Предметная область** (бизнес-правила только отсюда; при противоречии — остановись и спроси человека):
 
 | Что | Источник |
 |---|---|
@@ -2687,7 +2687,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 # gauntlet/ — агентная разработка с детерминированными гейтами качества: Java 21 + Gradle + Spring Boot + Claude Code
 
 Принципы SOLID и чистой архитектуры Р. Мартина и дисциплина TDD, переложенные на обычный Spring-сервис и веб-версию
-Claude Code (claude.ai/code). Вы — владелец требований, архитектуры и контура проверки: утверждаете карточку задачи с
+Claude Code (claude.ai/code). Вы отвечаете за требования, архитектуру и контур проверки: утверждаете карточку задачи с
 критериями приёмки, решаете бизнес-развилки и принимаете результат кнопкой merge. Код пишет агент, качество держат
 гейты сборки, CI, защита файлов набора на GitHub и независимое ревью. Терминал не нужен.
 
@@ -2709,7 +2709,7 @@ Claude Code (claude.ai/code). Вы — владелец требований, а
    - **Claude Code:** облачная среда без `GAUNTLET_MODE`; исполнитель пишет тест на каждый критерий и код по TDD,
      добивается зелёного `./gradlew gauntletFast`, пушит ветку и открывает PR по `gauntlet/templates/pr-body.md`.
    - **Antigravity (`agy`):** сессия `agy` запускается из корня рабочей копии с `--settings <файл>` от
-     `agy_hooks.py settings --repo <копия>`; модель и уровень — решение владельца (`gauntlet/adapters/antigravity/README.md`).
+     `agy_hooks.py settings --repo <копия>`; модель и уровень — решение человека (`gauntlet/adapters/antigravity/README.md`).
      В `daily` работают облегчённый guard, Stop на `gauntletFast`, `mutationGate` перед PR и ожидание CI
      (`gh pr checks --watch`) с правкой красного в той же сессии.
 3. CI `gauntlet` повторяет гейты вне сессии, `gauntlet kit unchanged` краснеет, если PR меняет файлы набора и агентов,
@@ -2750,7 +2750,7 @@ gauntlet/
   gradle/                 модульные скрипты гейтов (scope, jvm, checks, tests, metrics, pit-impact, pit, gherkin-env, gherkin-tasks, lock, risks)
   config/                 пороги (gauntlet.properties), архитектура, checkstyle.xml, pmd-ruleset.xml, allowlist'ы,
                           risks.properties (расширение каталога рисков) и risk-baseline.txt (базовый список
-                          долга старого кода), файлы владельца;
+                          долга старого кода), файлы человека;
                           config/<module>/ — то, что у модуля монорепо своё
   tools/                  IntegrityCheck, TestCensus, CrapGate, DryGate, PitSummary, GherkinMutator + tools/gherkin/*
                           и tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory} (Java); report_check.py (Python 3
@@ -2782,7 +2782,7 @@ gauntlet/
                           умолчанию и refactor): прослойка agy_hooks.py (verify и selftest обоих режимов, settings с
                           risk_map.py), двухшаговая приёмка карточек agy_card_check.py, refactor.md (полный процесс),
                           coordinator.md, шаблон разрешений и шаблоны корня project/{GEMINI.md (≤ 8 КБ),.agents/** (с
-                          fail-closed обёрткой PreToolUse)} (в корень копирует владелец своим PR)
+                          fail-closed обёрткой PreToolUse)} (в корень копирует человек своим PR)
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
 
@@ -2832,7 +2832,7 @@ gauntlet/
 Если плагин или init-скрипт зафиксировал launcher задачи гейта раньше набора, задача при старте называет
 JVM, на которой пошла бы, и падает. На JVM проекта она молча не работает.
 Обновление зависимостей приложения — только отдельным решением
-владельца и отдельной задачей, не часть установки Gauntlet.
+человека и отдельной задачей, не часть установки Gauntlet.
 
 **Монорепо.** Если в репозитории несколько независимых Gradle-сборок (у каждой свой `build.gradle` и
 `gradlew` в подкаталоге), в `config/gauntlet.properties` перечисляются охраняемые:
@@ -2883,11 +2883,11 @@ JVM, на которой пошла бы, и падает. На JVM проект
 `<класс> <путь>:<строка, метод или сигнатура> # <причина>` в `risk-waivers.txt`; пишет исполнитель, вердикт даёт
 ревьюер. Сигнатура — имя метода и простые имена типов параметров: `parse(char[])`, `sum(List, int...)`. Если триггеры
 класса есть в нескольких перегрузках метода, отказ по имени не закрывает ни одну из них: перепись пишет «перегруженный
-метод: укажите строку или сигнатуру». Класс для всего проекта отключает только владелец:
+метод: укажите строку или сигнатуру». Класс для всего проекта отключает только человек:
 `risk.<класс>.off=<причина>` в `config/risks.properties`. Находку пробы закрывает правка кода: проверка ввода до
 записи, обработчик ошибок БД.
 
-Базовый список. Старый код при `scope=all` даёт сотни открытых триггеров и находки проб. Этот долг владелец пишет в
+Базовый список. Старый код при `scope=all` даёт сотни открытых триггеров и находки проб. Этот долг человек пишет в
 `config/risk-baseline.txt` (модуль монорепозитория — `config/<модуль>/risk-baseline.txt`): после `./gradlew riskCensus
 riskProbes -Pgauntlet.scope=all --continue` команда `python3 gauntlet/tools/risk_map.py --baseline` из корня репозитория
 (у модуля — с `--module <модуль>`) переписывает файл из того, что прогон того же коммита оставил открытым
@@ -2900,7 +2900,7 @@ riskProbes -Pgauntlet.scope=all --continue` команда `python3 gauntlet/too
 такой триггер — «долг (базовый список)»; при `scope=changed` список не читается. Команда `python3
 gauntlet/tools/risk_map.py --baseline-prune` после того же прогона только удаляет записи, которые прогон закрыл тестом
 или отказом или не нашёл в карте, и новых не добавляет; остальные строки файла не меняются, записи пробы, пропущенной
-набором, остаются. Запуск `--baseline` и `--baseline-prune` guard отклоняет всем агентам: файл принадлежит владельцу.
+набором, остаются. Запуск `--baseline` и `--baseline-prune` guard отклоняет всем агентам: файл принадлежит человеку.
 
 Как читать вывод. `riskCensus: OK - N triggers in K classes closed, W by a waiver` — всё закрыто;
 `riskCensus: FAILED - M of N triggers are not closed` — за строкой идёт список незакрытых триггеров с причиной и
@@ -3023,7 +3023,7 @@ run может только GitHub App, здесь — токен workflow (`che
 - обязательные проверки `gauntlet` и `gauntlet kit unchanged` с источником GitHub Actions (выше);
 - «Require a pull request before merging» → «Require review from Code Owners»: PR, который меняет путь из
   `CODEOWNERS`, ждёт вашего ревью. `install.sh` создаёт `.github/CODEOWNERS` из `gauntlet/templates/CODEOWNERS` с
-  владельцем `GAUNTLET_CODEOWNER`; если `CODEOWNERS` уже есть в `.github/`, в корне или в `docs/`, рядом с ним
+  логином `GAUNTLET_CODEOWNER`; если `CODEOWNERS` уже есть в `.github/`, в корне или в `docs/`, рядом с ним
   появляется `CODEOWNERS.gauntlet.new` — слейте его строки в свой файл (GitHub читает первый найденный из трёх);
 - без прямых push в основную ветку.
 
@@ -3076,10 +3076,10 @@ Auto-fix (кнопка в CI status bar сессии): на упавший CI и
    Claude определит по файлам проекта и зафиксирует версии языка, сборщика, фреймворков и тестовых
    библиотек (`project.*`), подберёт и проверит совместимые инструменты, настроит `basePackage` и архитектуру,
    подключит скрипт в `build.gradle.kts`, добьётся зелёного прогона на текущем коде, заполнит
-   `gauntlet/RULES.md` фактами проекта, подключит хуки и `CODEOWNERS` (владельца назовите в промпте: `@user` или
+   `gauntlet/RULES.md` фактами проекта, подключит хуки и `CODEOWNERS` (логин человека назовите в промпте: `@user` или
    `@org/team`) и откроет PR с отчётом.
 4. Прочитайте отчёт (исключения для старого кода, рёбра архитектуры против направления) — merge.
-5. Настройте то, что может только владелец (отчёт PR установки перечисляет): защиту основной ветки (раздел 5) и две
+5. Настройте то, что может только человек (отчёт PR установки перечисляет): защиту основной ветки (раздел 5) и две
    облачные среды — основную без `GAUNTLET_MODE` и `<repo> refactor` с `GAUNTLET_MODE=refactor`; в обеих
    `ORG_GRADLE_PROJECT_publicRepositories=true`, если сборка читает это свойство. Обновление установленного набора —
    `gauntlet/INSTALL.md`, раздел «Обновление набора».
@@ -3092,7 +3092,7 @@ Auto-fix (кнопка в CI status bar сессии): на упавший CI и
 Каталог `gauntlet/adapters/antigravity/` переносит процесс, роли, хуки и приёмку карточек набора в Google Antigravity
 (`agy` CLI, проверено на `1.5.22`, и приложение Antigravity 2.x; модели Gemini 4 Carbon `High` и Gemini 4 Neon
 `High`/`XHigh`) без правки хуков, инструментов и ролей базового набора. Набор, `install.sh` и агенты корневые файлы не
-ставят: шаблоны `project/GEMINI.md` и `project/.agents/` в корень репозитория копирует только владелец отдельным PR
+ставят: шаблоны `project/GEMINI.md` и `project/.agents/` в корень репозитория копирует только человек отдельным PR
 (`cp gauntlet/adapters/antigravity/project/GEMINI.md GEMINI.md && mkdir -p .agents && cp -R
 gauntlet/adapters/antigravity/project/.agents/. .agents/` — одноимённые файлы в `.agents/` перезапишутся — и `env -u
 GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify`, сверяющий 13 файлов шаблона; проверка
@@ -3250,7 +3250,7 @@ macOS, 2026-12-02, `tests/agy_live.py`, сценарии `L0–L12` + ручно
 - Stop-хук: зелёный `--run-logged` возвращает штампы связанных задач, красный и оборванный прогон — нет; прогон,
   который обогнал другой `--run-logged` той же сборки, не оставляет и своего штампа.
 
-Живой прогон владельца (`docs/drafts/turbo/pilot/turbo-smoke.sh` репозитория дистрибутива, Grok Build 1.0.97, macOS,
+Живой прогон человека (`docs/drafts/turbo/pilot/turbo-smoke.sh` репозитория дистрибутива, Grok Build 1.0.97, macOS,
 2026-12-01, до правок по ревью): `probe` — `turbo: grok 1.0.97, ask`; `run` — код 0, три пункта приняты (карточка 4.1 и
 второй ревьюер с первого раза, карточка с намеренным пробелом формы — после одного возврата); 250,8 с при сумме по
 пунктам 715,2 с (`parallel` 3); 933 270 токенов, $1,157; копии убраны, `git status` пуст. Не проверено: `--deny MCPTool`
@@ -3625,7 +3625,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mutationGate`, SubagentStop для hardener'а,
 блокировка одного прогона Gradle на `build/`, Docker из SessionStart, закрытые обходы guard. Ревизия 4 (ещё
 десять задач серии): роль hardener при пустой области PIT, правка замороженной спецификации только человеком или
-его делегатом, строки allowlist RUN_ERROR через PR владельца набора после его собственного прогона, правило «без
+его делегатом, строки allowlist RUN_ERROR через PR сопровождающего набора после его собственного прогона, правило «без
 следов внешнего контура» в коде и документах, ревизия источников документации по фактической доступности.
 
 ## 9. Ограничения
@@ -3703,7 +3703,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   Такой фильтр виден в diff скрипта сборки, который читает человек.
 - `testCensus` с 5.3.0 судит метод по записи слушателя JUnit Platform набора, по эффекту: фильтр по классу, методу,
   тегу и движку в любом написании (T6), пропуск и прерывание (T7), `ignoreFailures` (T8). Поэтому ложный успех B1, B2 и
-  T1–T5 для `test` и `archTest` — не находка ревью (решение владельца 5.3.0, 13.1), ложный отказ — minor; ошибками
+  T1–T5 для `test` и `archTest` — не находка ревью (решение человека 5.3.0, 13.1), ложный отказ — minor; ошибками
   `integrityCheck` они остаются. Тексту остаются выключение задач вне `test` и `archTest` и фильтры их задач. Исходники
   вне компиляции перепись сверяет только для `.java`: тест на Kotlin или Groovy, исключённый из компиляции, не виден.
   Dry run JUnit Platform (`junit.platform.execution.dryRun.enabled=true`) отчитывается о каждом тесте как о
@@ -3930,7 +3930,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   этих ролей не судит: `fetch`, `remote`, `config` (кроме ключей человека), `gc`, `prune`, `reflog expire`,
   `format-patch`, `bundle create`, `archive -o`, `diff --output`.
 - **Режим Турбо** (`tools/turbo.py`; `subagents.md`, раздел 5). Проверен тестами с поддельным CLI
-  (`tests/test_turbo.py` репозитория дистрибутива), пилотом и одним живым прогоном владельца на Grok Build 1.0.97
+  (`tests/test_turbo.py` репозитория дистрибутива), пилотом и одним живым прогоном человека на Grok Build 1.0.97
   (macOS; раздел 8). На Linux и на другой версии CLI первый запуск считайте пробным.
   Известные пределы:
   - «Только чтение» держат слои, а не один механизм: песочница ОС `read-only`, закрытый список инструментов со
@@ -3940,7 +3940,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   - MCP. Встроенные инструменты ограничивают список и песочница, а MCP-серверы из пользовательских настроек Grok
     действуют по сети, мимо песочницы файловой системы. Их держат правило `--deny MCPTool` (отклоняет вызов внутри
     процесса Grok — по исходникам CLI; пилот подтвердил только, что флаг принят) и завершение процесса на событии
-    вызова `use_tool`. Событие приходит до исполнения, но гонку это не исключает: если в настройках Grok владельца
+    вызова `use_tool`. Событие приходит до исполнения, но гонку это не исключает: если в настройках Grok человека
     есть MCP-серверы с записью, включайте Турбо с учётом этого.
   - Linux. Пилот шёл на macOS; что профиль `read-only` на Linux читает весь диск и закрывает сеть командам, взято из
     исходников CLI. Сеть у команд копии там закрыта: карточка, которой нужен `gh` или `curl`, не выполнится.
@@ -3956,8 +3956,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
     переменной (`python3 $T run`), копию скрипта под другим именем, запуск через другую программу (`npx grok …`,
     `strace grok …`). Эту эвристику так обойти можно. Имя программы из шаблона, переменной или подстановки `{}` у
     `find -exec` (`gro[k] -p …`, `$CLI -p …`) — собранное имя команды: отказ всем ролям. Решение о Турбо держит ключ
-    владельца, `owner_approved` при `ask` записывает его ответ — запись решения, а не замок, как и `subagents.route`,
-    — а код наружу не выпускает окружение владельца: без ключа и адреса вендора внешний маршрут не работает.
+    человека, `owner_approved` при `ask` записывает его ответ — запись решения, а не замок, как и `subagents.route`,
+    — а код наружу не выпускает окружение человека: без ключа и адреса вендора внешний маршрут не работает.
   - Процесс CLI, переживший `kill -9` самого `turbo.py`, работает до своего конца; его копию убирает следующий
     запуск.
 - Внешний маршрут сабагентов (`subagents.md`, раздел 5) и списки файлов и настроек других агентных инструментов
@@ -4104,7 +4104,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 ===== BEGIN FILE gauntlet/REFACTOR.md =====
 # Рефакторинг под правила
 
-Глубокий рефакторинг написанного кода без смены наблюдаемого поведения. Первое сообщение владельца в этом режиме —
+Глубокий рефакторинг написанного кода без смены наблюдаемого поведения. Первое сообщение человека в этом режиме —
 «выполни gauntlet/REFACTOR.md».
 
 ## 1. Включение
@@ -4112,8 +4112,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 - Режим включает переменная окружения `GAUNTLET_MODE=refactor`: облачная среда `<repo> refactor` с этой переменной
   или запуск CLI `GAUNTLET_MODE=refactor claude`. Строка статуса сессии кончается на
   `mode: refactor; process: gauntlet/REFACTOR.md`; строка `[gauntlet] daily` значит, что режим не включён, —
-  остановись и скажи владельцу.
-- Хуки и роли — как в процессе `gauntlet/PROCESS.md`: guard охраняет файлы владельца и фичи, Stop-хук держит
+  остановись и скажи человеку.
+- Хуки и роли — как в процессе `gauntlet/PROCESS.md`: guard охраняет файлы человека и фичи, Stop-хук держит
   `gauntletFast`, `hardener` и `reviewer` работают по `gauntlet/subagents.md`.
 - Процесс — `gauntlet/PROCESS.md` для правок без смены поведения: шаги 1, 5–8. Спецификации, утверждения и заморозки
   фич (шаги 2–4) нет.
@@ -4149,15 +4149,15 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 1. Архитектура: циклы пакетов и обратные рёбра (`architecture.properties`).
 2. Классы риска: `risk-infra-errors`, `risk-storage`, `risk-atomicity`, `risk-race`, `risk-order`, далее остальные.
    Триггер закрывает тест с меткой на нынешнее поведение или отказ с причиной; находка пробы и край, который не
-   закрыть без смены поведения, — владельцу по разделу 4. Закрытый триггер уходит из базового списка: гейты называют
-   его запись строкой `warning - … closed or gone`, ты перечисляешь эти записи в PR, владелец удаляет их из списка
+   закрыть без смены поведения, — человеку по разделу 4. Закрытый триггер уходит из базового списка: гейты называют
+   его запись строкой `warning - … closed or gone`, ты перечисляешь эти записи в PR, человек удаляет их из списка
    (`python3 gauntlet/tools/risk_map.py --baseline-prune`, в монорепозитории — с `--module <модуль>`).
 3. Размер и сложность: Checkstyle, PMD, CRAP.
 4. Дубли: CPD (`DRY gate`).
 5. Выжившие мутанты: тесты на наблюдаемый исход, без правки `src/main` ради мутанта.
 6. Документация и имена: `README.md` модулей, `docs/`, правило 15.
 
-Следующий вид долга — после того, как предыдущий в выбранном пакете закрыт или описан владельцу.
+Следующий вид долга — после того, как предыдущий в выбранном пакете закрыт или описан человеку.
 
 ## 4. Границы PR
 
@@ -4165,7 +4165,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 - Наблюдаемое поведение не меняется: тесты и сценарии не ослабляются и не удаляются, публичный контракт (HTTP,
   сообщения, схема БД) прежний. Перенос и разбиение тестов вслед за кодом допустимы, если каждый assert сохранён.
 - Пороги, allowlist и конфиги гейтов не меняются.
-- Нарушение, которое не убрать без смены поведения или контракта, — остановись и опиши владельцу: файл, правило,
+- Нарушение, которое не убрать без смены поведения или контракта, — остановись и опиши человеку: файл, правило,
   почему не убрать, варианты.
 
 ## 5. Описание PR
@@ -4274,13 +4274,13 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `<каталог>/gauntlet-<uid>/<12 hex sha256 абсолютного пути модуля>/<safe(задача)>-<8 hex sha256 задачи>.log`, где
   `<каталог>` — `$XDG_RUNTIME_DIR` (если это существующий нессылочный каталог пользователя с правами `0700` вне
   репозитория и `USER_CONFIG`), иначе `/tmp`; каталоги создаются через дескрипторы с `O_NOFOLLOW` и `0700` (если
-  `gauntlet-<uid>` или подкаталог — ссылка, не каталог, чужого владельца или с иными правами, либо старый соседний штамп
+  `gauntlet-<uid>` или подкаталог — ссылка, не каталог, другого пользователя или с иными правами, либо старый соседний штамп
   нельзя удалить, возвращается код 2 до запуска Gradle). Первой строкой вывода печатается путь лога, после прогона —
   строка `gauntletScope`, строки `skipped by the kit`, итоговая `BUILD …` и `exit code: …` (полный вывод Gradle — только
   в файле лога). Лог — только файл вне репозитория, `.git` и пользовательской конфигурации агентов, в существующем
   каталоге (при явном `--log` guard судит `--log` как запись, а слово `--log` из переменной или подстановки отклоняет
   для всех ролей: путь пиши целиком); лог и соседний штамп пишутся через `O_NOFOLLOW` с проверкой `fstat` (обычный файл,
-  `st_nlink == 1`, владелец) без следования ссылкам. Если лог или соседний штамп `--run-logged` не удалось записать,
+  `st_nlink == 1`, файл этого пользователя) без следования ссылкам. Если лог или соседний штамп `--run-logged` не удалось записать,
   команда завершается с кодом 2 (`gauntlet: cannot write the log|stamp …: …. The run does not count` в stderr и
   `exit code: 2` в stdout), штампы не создаются и удержанные штампы не возвращаются.
   Каждый запуск Gradle Stop-хука и `--run-logged` получает свой журнал исходов задач рядом с логом:
@@ -4358,7 +4358,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   профиль `<git-common-dir>/gauntlet-hook/host.properties` (общий для всех `git worktree` репозитория) →
   `${XDG_CONFIG_HOME:-~/.config}/gauntlet/host.properties` (общий на машину) → `gauntlet/config/gauntlet.properties` (+
   оверлей модуля) → дефолты (`gherkin.shards=1`, `pit.threads=4`). Файлы `host.properties` и
-  `~/.gradle/{gradle.properties,init.gradle,init.gradle.kts,init.d}` охраняет `guard.py` (на диск пишет только владелец
+  `~/.gradle/{gradle.properties,init.gradle,init.gradle.kts,init.d}` охраняет `guard.py` (на диск пишет только человек
   атомарной командой `Save` через `--emit-properties --target-layer user|repo > ….tmp && mv ….tmp …`); при ручном превышении потолка памяти `gherkinMutants`
   и `pitest` печатают в лог `gauntlet: WARNING: …`. В одиночной сессии шага отсутствие `host.properties` не прерывает
   шаг 1 (`sizing:` в строке статуса `SessionStart` или `host_sizing.py --json`): до шага 3 мутационные гейты не запускаются, а при `prompt_recommended: true` (`safe.gherkinShards > 1` вне CI)
@@ -4469,7 +4469,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 - **`startup_failure` на `gauntlet kit` в публичном репозитории**: с 2026-12-02 GitHub по умолчанию блокирует запуск
   workflow по `pull_request_target` в публичных репозиториях без собственной политики Actions (приватные и внутренние
   репозитории не затронуты), поэтому `gauntlet kit unchanged` не появляется на PR, а `ci_status.py` печатает
-  `not-started`. Владелец создаёт активную политику в Settings → Actions → Policies (или REST, `gauntlet/INSTALL.md`,
+  `not-started`. Человек создаёт активную политику в Settings → Actions → Policies (или REST, `gauntlet/INSTALL.md`,
   шаг 8) для `.github/workflows/gauntlet-kit.yml` с правилом `restrict_action_events`, разрешающим
   `pull_request_target`. Переводить `gauntlet-kit.yml` на `pull_request` нельзя.
 - **Невидимые и спорные символы в тексте, который пишет инструмент.** Агентный CLI передаёт escape-запись в параметре
@@ -4480,18 +4480,18 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 ## 2. Рабочий контур, адресация вопросов и внешний ревьюер
 
 ### Внешний независимый ревьюер
-- ИИ-ревьюер, которого выбрал владелец, читает каждый PR и сам ничего не правит. Замечания приходят комментариями от
-  бота или с аккаунта владельца; ревьюеров может быть несколько, правило касается каждого.
+- ИИ-ревьюер, которого выбрал человек, читает каждый PR и сам ничего не правит. Замечания приходят комментариями от
+  бота или с аккаунта человека; ревьюеров может быть несколько, правило касается каждого.
 - Комментарий ревьюера — не истина и не шум: автор PR (сессия шага — на своём PR, координатор — на своём) проверяет
   каждое замечание по коду и источникам; прав — исправить и запушить; не прав — ответить в том же треде со ссылкой на
-  код или документацию. Молчать нельзя. Замечание против утверждённой спецификации или решения владельца — вопрос
-  владельцу, а не правка.
+  код или документацию. Молчать нельзя. Замечание против утверждённой спецификации или решения человека — вопрос
+  человеку, а не правка.
 - С третьего раунда замечаний на PR в нём правятся только находки в коде, который добавила или изменила последняя
   правка; замечание, воспроизводимое на базе PR, — ответ в треде и issue бэклога, а не правка в этом PR.
 - Каждый ответ в GitHub начинается строкой `Ответ Claude Code на комментарий <ревьюер>` с номером или датой комментария
   (агент другого вендора подставляет своё имя по адаптеру). Ревьюер назван так, как подписано замечание (имя бота или
-  имя из текста ревью с аккаунта владельца); подписи нет — имя не угадывать: `Ответ Claude Code на комментарий внешнего
-  ревьюера`. Неясно, ревью это или решение самого владельца, — вопрос владельцу.
+  имя из текста ревью с аккаунта человека); подписи нет — имя не угадывать: `Ответ Claude Code на комментарий внешнего
+  ревьюера`. Неясно, ревью это или решение самого человека, — вопрос человеку.
 
 ### Адресация вопросов: «ответьте здесь» против «переслать координатору»
 - **Переслать координатору**: всё, что меняет план за пределами шага (состав, оценки или порядок других шагов, новый
@@ -4499,9 +4499,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   архитектуры, allowlist'ы, исключения из PIT, эквивалентные мутанты); контракты с соседними сервисами и внешними
   системами и вопросы к их разработчикам; дефекты и долг, найденные вне файлов шага; модель, уровень рассуждений и
   лимиты; всё, что затрагивает другую идущую сессию или цепочку общих файлов.
-- **Ответьте здесь (владелец отвечает сам)**: выбор варианта спецификации и критериев приёмки своего шага,
+- **Ответьте здесь (человек отвечает сам)**: выбор варианта спецификации и критериев приёмки своего шага,
   бизнес-правила из ТЗ в объёме шага, утверждение спецификации, допустимые остаточные риски шага, замечания внешнего
-  ревьюера, противоречащие спецификации или решению владельца. Вопрос вне обоих списков — «переслать координатору».
+  ревьюера, противоречащие спецификации или решению человека. Вопрос вне обоих списков — «переслать координатору».
 
 ### Сверка `Осмотрено` ревьюера (к шагу 7)
 - `APPROVED` принимается только с `Осмотрено: файлы диффа N из N`, сверенным по `stop_gate.py --diff-digest <база>`: при
@@ -4513,9 +4513,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   новой глобальной конфигурации (сериализация, обработчик ошибок) — находка `reviewer` класса «правило» со списком
   затронутых эндпоинтов.
 
-### Задача для Jira (к правилам владельца)
-- Задачу владельца в рабочем трекере координатор пишет в свой чат по правилу 15 — сухо, без нейрослопа и канцелярита:
-  тема, что и зачем, критерии приёмки, трудозатраты. Сессию шага он открывает только после апрува владельца; если задача
+### Задача для Jira (к правилам человека)
+- Задачу человека в рабочем трекере координатор пишет в свой чат по правилу 15 — сухо, без нейрослопа и канцелярита:
+  тема, что и зачем, критерии приёмки, трудозатраты. Сессию шага он открывает только после апрува человека; если задача
   уже в промпте сессии, заново её не пишут.
 
 ### Проектные правила ролей
@@ -4562,11 +4562,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 
 ### Режим Турбо: ключи, строка статуса, `summary.json`
 Порядок работы — `gauntlet/subagents.md`, раздел 5, «Режим Турбо»; здесь — справка по ключам и файлам.
-- **Ключи `gauntlet.properties`** (решение владельца; в файле набора — закомментированные умолчания):
+- **Ключи `gauntlet.properties`** (решение человека; в файле набора — закомментированные умолчания):
 
   | Ключ | Значения | Что задаёт |
   |---|---|---|
-  | `subagents.turbo` | `ask` (умолчание), `on`, `off` | `ask` — вопрос владельцу раз на задачу, запуску нужен `"owner_approved": true` в плане; `on` — без вопроса; `off` — не предлагается. Значение не из списка — `ask` |
+  | `subagents.turbo` | `ask` (умолчание), `on`, `off` | `ask` — вопрос человеку раз на задачу, запуску нужен `"owner_approved": true` в плане; `on` — без вопроса; `off` — не предлагается. Значение не из списка — `ask` |
   | `subagents.turbo.vendor` | `grok` | исполнитель; другого нет |
   | `subagents.turbo.parallel` | целое от 1, умолчание `4` | сколько пунктов идёт одновременно; план может просить меньше, не больше |
   | `subagents.turbo.reviewer` | `on` (умолчание), `off` | можно ли добавить второго ревьюера на шаге 7 |
@@ -4653,7 +4653,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `gauntlet (scope=all)` именно на нужном SHA основной ветки:
   `gh api repos/<owner>/<repo>/commits/<SHA>/check-runs`).
 - Если приложение живёт в закрытой корпоративной сети (без GitHub, интернета и Claude; иначе пункт удаляется при
-  установке), зависимости и образы там берутся только из корпоративного реестра (Nexus, Artifactory), а правки владелец
+  установке), зависимости и образы там берутся только из корпоративного реестра (Nexus, Artifactory), а правки человек
   переносит вручную:
   - сборка сама выбирает репозитории (`settings.gradle` модуля): в облаке (`CLAUDE_CODE_REMOTE=true`) и в GitHub Actions —
     публичные, иначе — корпоративный реестр; набор подключается, только когда рядом лежит `gauntlet/` и репозитории
@@ -4831,7 +4831,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
     конфигурации (`application.yml`, `Dockerfile`, `docker-compose.yml`, changeSet'ы миграций, скрипты сборки) — 1–2
     фразы, зачем значение и что сломается без него; правка только комментариев доказывается сравнением конфигурации до и
     после (дерево YAML, `docker compose config`, строки `Dockerfile` без комментариев). Никаких следов разработки вне
-    контура (PR, GitHub, веток, gauntlet, гейтов, сессий, ролей, шагов плана, «решения владельца»).
+    контура (PR, GitHub, веток, gauntlet, гейтов, сессий, ролей, шагов плана, «решения человека»).
 
 ## 4. Источники документации
 
@@ -4846,7 +4846,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 ===== BEGIN FILE gauntlet/RULES.md =====
 # Правила работы в репозитории
 
-Читается в каждой сессии; меняет только владелец, проектные строки — при установке.
+Читается в каждой сессии; меняет только человек, проектные строки — при установке.
 
 ## 1. Проект
 
@@ -4866,11 +4866,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 4. CI `gauntlet` (`ci_status.py`): `passed`; `failed` — чини; `not-started` — локальный `gauntlet --timeout 0`
    (монорепо: `--module`; `REFERENCE.md`, «CI не запустился»).
 
-PR не мержи — решает владелец.
+PR не мержи — решает человек.
 
 ## 3. Жёсткие правила
 
-1. **Файлы набора и агентов — владельца**: `gauntlet/`, `.claude/`, `CLAUDE.md`, workflow набора, `CODEOWNERS`, файлы
+1. **Файлы набора и агентов — человека**: `gauntlet/`, `.claude/`, `CLAUDE.md`, workflow набора, `CODEOWNERS`, файлы
    других агентов (`AGENTS.md`, `GEMINI.md`, `.agents/`, `.codex/`, `.mcp.json` и др.). PR с ними красный на
    `gauntlet kit unchanged`. Нужна правка — остановись и опиши.
 2. **Не ослабляй проверки**: никаких `@Disabled`/`@Ignore`, `assume*`, `CHECKSTYLE:OFF`/`NOPMD`/`@SuppressWarnings`
@@ -4891,7 +4891,7 @@ PR не мержи — решает владелец.
     `checkout -B`, `push --force`, push в базовую ветку и `--no-verify`.
 11. **SOLID** по каждому принципу: SRP, OCP, LSP, ISP, DIP.
 12. **Документация версии из сборки**: версии — из `./gradlew dependencies`, API сверяй с официальной документацией этой
-    версии и указывай источник. Нет подтверждения — вопрос владельцу. Версии зависимостей ради гейта не обновляй.
+    версии и указывай источник. Нет подтверждения — вопрос человеку. Версии зависимостей ради гейта не обновляй.
 13. **Антипаттерны запрещены**: god class, логика в контроллере или листенере, магические литералы, boolean-флаг,
     `null` вместо `Optional`, проглоченные исключения, `catch (Exception)` вне границы, мутабельная статика.
 14. **Надёжный дизайн**: идемпотентность, транзакции без внешних вызовов внутри, таймауты и ретраи, валидация на
@@ -4923,9 +4923,9 @@ PR не мержи — решает владелец.
 3. `gauntletFast` включает `riskCensus` (карта против тестов с метками и отказов; семь классов каталога, остальные —
    у ревьюера) и `riskProbes` (граничные входы эндпоинтов диффа и обработчик ошибок БД). Красный — чини код или
    тест, а не карту.
-4. Раздел «Риски» карточки закрывается так же. Класс для всего проекта отключает только владелец.
+4. Раздел «Риски» карточки закрывается так же. Класс для всего проекта отключает только человек.
 
-## 6. Вопросы владельцу
+## 6. Вопросы человеку
 
 Только бизнес-развилки, которые не решают карточка, документы и код: нумерованным списком, у каждого — варианты и
 рекомендация. Технические решения принимай сам и пиши в описание PR.
@@ -4946,7 +4946,7 @@ Spring Boot 4.0.7, при установке таблица приводится
 `<версия>` — версия артефакта из `./gradlew dependencies`. Адреса проверены запросом из облачной сессии эталона
 2026-09-30, ревизия 2026-10-05 (при установке повторить проверку из своего окружения); пометка «закрыт» — домен не
 пропускает сетевая политика окружения (прокси отвечает `CONNECT tunnel failed, response 403`), тогда сразу переходи на
-запасной путь. Домены, которые стоит открыть в Network access окружения (решение владельца): `docs.liquibase.com`,
+запасной путь. Домены, которые стоит открыть в Network access окружения (решение человека): `docs.liquibase.com`,
 `prometheus.io`, `docs.docker.com`, `git-scm.com`, `docs.github.com`; по желанию — `search.maven.org`,
 `central.sonatype.com` и `api.osv.dev`.
 
@@ -5019,7 +5019,7 @@ Antigravity (`agy` CLI и приложение Antigravity 2.x / расшире�
 4.22 по `gauntlet/adapters/antigravity/refactor.md` и `gauntlet/PROCESS.md`. Где в Antigravity нет механизма Claude
 Code, действует явный запасной путь и механическая проверка.
 
-## 1. Раскладка и установка владельцем
+## 1. Раскладка и установка человеком
 
 Все файлы адаптера поставляются внутри `gauntlet/adapters/antigravity/` (19 файлов в манифесте бандла):
 
@@ -5038,7 +5038,7 @@ Code, действует явный запасной путь и механич�
 
 **Кто ставит корневые файлы.** Ни сам набор, ни `gauntlet/install.sh`, ни агенты корневые файлы не создают (при наличии
 корневого `GEMINI.md` или `.agents/` `install.sh` печатает напоминание скопировать `project/` и выполнить `verify`, сам
-их не трогая). В корень проекта шаблоны копирует только владелец отдельным собственным PR из корня репозитория:
+их не трогая). В корень проекта шаблоны копирует только человек отдельным собственным PR из корня репозитория:
 
 ```bash
 cp gauntlet/adapters/antigravity/project/GEMINI.md GEMINI.md
@@ -5046,13 +5046,13 @@ mkdir -p .agents && cp -R gauntlet/adapters/antigravity/project/.agents/. .agent
 env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify
 ```
 
-Копирование в `.agents/` не удаляет существующий каталог владельца, но **перезаписывает одноимённые файлы шаблона**.
+Копирование в `.agents/` не удаляет существующий каталог человека, но **перезаписывает одноимённые файлы шаблона**.
 Подкоманда `verify` ничего не пишет: она побайтно сверяет **13 файлов шаблона** `project/` с корнем (а не весь каталог
 `.agents/`), предупреждает при наличии `AGENTS.md` в корне (Antigravity читает оба файла) и запускает `selftest`
 прослойки **в обоих режимах (`refactor` и `daily`)**, включая проверку fail-closed обёртки `PreToolUse`, временно
 снимая `GAUNTLET_GUARD`, `GAUNTLET_STOP_HOOK` и `GAUNTLET_MODE` в дочерней проверке (код `0` при полном совпадении,
 `1` при любом расхождении с выводом путей). CI-проверка `gauntlet kit unchanged` покрывает
-`gauntlet/`, `GEMINI.md`, `AGENTS.md`, `.agents/` и `.gemini/`: на PR владельца с установкой адаптера она красная
+`gauntlet/`, `GEMINI.md`, `AGENTS.md`, `.agents/` и `.gemini/`: на PR человека с установкой адаптера она красная
 намеренно. Без скопированных корневых файлов поведение проекта совпадает с базовым набором, и сессии Claude Code адаптер
 не видят.
 
@@ -5080,7 +5080,7 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
    В шаблоне задан `"toolPermission": "proceed-in-sandbox"`: в фоновых read-only прогонах с `--sandbox` (карточки и
    внешнее ревью на копии) команды песочницы, не попавшие в `deny` и не отклонённые хуком, выполняются без ручного
    подтверждения; в сессии задачи без песочницы любая команда вне `permissions.allow` в интерактивном `agy` ждёт
-   подтверждения владельца, а в фоновом прогоне (`agy -p`) без `--sandbox` отклоняется автоматически (и обрывает ход этой
+   подтверждения человека, а в фоновом прогоне (`agy -p`) без `--sandbox` отклоняется автоматически (и обрывает ход этой
    беседы с кодом `0`, `denied_actions` и без запуска её `Stop`-хука). Флаг `--sandbox` используется **только** в фоновых
    прогонах только для чтения (карточки без прогонов и ревьюер на копии): в песочнице терминала нет сети и не виден сокет
    Docker, поэтому Gradle и Testcontainers в `--sandbox` не работают (карточка `4.6` / `review-repro` с воспроизведением на
@@ -5102,12 +5102,12 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
    `GAUNTLET_MODE=refactor` — полный процесс; любое другое значение — `refactor` с предупреждением `WARNING` в первой
    строке `agy-session-status.txt`. Координатор серии и фоновые прогоны `agy -p --agent …` запускаются только с
    `GAUNTLET_MODE=refactor`. `ORG_GRADLE_PROJECT_publicRepositories=true`; `GAUNTLET_GUARD` и `GAUNTLET_STOP_HOOK` не
-   заданы (кроме админ-окружения владельца; при `GAUNTLET_GUARD=off` в `daily` строка статуса показывает `guard: off`).
+   заданы (кроме админ-окружения человека; при `GAUNTLET_GUARD=off` в `daily` строка статуса показывает `guard: off`).
    Для более позднего автосжатия можно задать `AGY_CLI_AUTO_COMPACT_OVERRIDE=80%`.
-5. **Модели и уровни (решение 2.4).** В `daily` модель и уровень выбирает владелец (вживую на `agy 1.5.28` проверены
+5. **Модели и уровни (решение 2.4).** В `daily` модель и уровень выбирает человек (вживую на `agy 1.5.28` проверены
    Gemini 4 Neon `XHigh` на стенде и Gemini 4 Carbon `High` на `tests/agy_live.py`). В `refactor` координатор и карточки
    пред-проверки — Gemini 4 Carbon (`High`), сессии шагов — Gemini 4 Carbon (`High`) или Gemini 4 Neon (`High` / `XHigh`)
-   по решению владельца. Режимы `Orchestrator`, уровни `Low` и `Medium`, а также `--dangerously-skip-permissions`,
+   по решению человека. Режимы `Orchestrator`, уровни `Low` и `Medium`, а также `--dangerously-skip-permissions`,
    `/learn` и `/swarm` никогда не используются. Модель и уровень карточки координатор передаёт явно флагами `--model` и
    `--effort`.
 6. **Переиспользование файлов набора.** В `daily` короткий корневой `GEMINI.md` (≤ 8 000 байт) требует прочитать
@@ -5123,16 +5123,16 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
    прозы — через `symbol_map.py`, `risk_map.py`, `prose_check.py`, `docs_registry.py`.
 7. **Маршрут `agy` для координатора Claude Code и карточки координатора в `agy` (`GAUNTLET_MODE=refactor`, решения 2.9,
    2.15).** В `daily` внешних маршрутов нет (`VENDOR_CLIS` и `turbo.py` отклоняются и основному агенту — ревью другого
-   вендора запускает владелец на PR). Внешний маршрут `agy` из Claude Code (режим `refactor`) открыт только при
+   вендора запускает человек на PR). Внешний маршрут `agy` из Claude Code (режим `refactor`) открыт только при
    одновременном выполнении двух условий: (1) `env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py
    verify` завершается с кодом `0`; (2) рабочая копия карточки находится в доверенной папке и `agy -p "/hooks"` в ней
    показывает группу `gauntlet` (иначе — отказ маршрута, `gauntlet/subagents.md`, п. 5.4). В сессии координатора
    вызовы `agy -p --agent … --settings <файл>` наследуют `GAUNTLET_MODE=refactor` среды сессии без присваивания в
-   команде (иначе смену `GAUNTLET_MODE` отклоняет guard); при ручном запуске владельцем из чистого терминала задаются
+   команде (иначе смену `GAUNTLET_MODE` отклоняет guard); при ручном запуске человеком из чистого терминала задаются
    оба элемента — `GAUNTLET_MODE=refactor` и `--settings <файл>` рабочей копии. Когда сам координатор работает внутри
    `agy` (`GAUNTLET_MODE=refactor`),
    вложенный `agy -p` из `run_command` падает в песочнице терминала (`open ~/.gemini/antigravity-cli/installation_id:
-   operation not permitted`, код `1`): стартовые `/hooks` и `/permissions --settings <файл>` владелец выполняет в
+   operation not permitted`, код `1`): стартовые `/hooks` и `/permissions --settings <файл>` человек выполняет в
    отдельном терминале до запуска координатора, а карточки координатор вызывает через `invoke_subagent` (`precheck-*` и
    `review-repro` со списком `tools:` без записи и ролевым хуком `../reviewer/hooks.json`), сохраняет итоговый текст в
    `<план>/precheck/step-<N>/<имя>.report.md` и принимает `report_check.py --run` (шага `agy_card_check.py` здесь нет,
@@ -5143,7 +5143,7 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 
 | Режим | Поведение в сессии на `agy 1.5.22` |
 |---|---|
-| `default` | правка файла и команда `run_command` вне `permissions.allow` ждут подтверждения владельца; запрос фонового сабагента ждёт 60 с и отклоняется (`permission check failed ... timed out waiting for user response after 60s`); поля `BypassSandbox` в схеме `run_command` нет (`additional properties 'BypassSandbox' not allowed`) |
+| `default` | правка файла и команда `run_command` вне `permissions.allow` ждут подтверждения человека; запрос фонового сабагента ждёт 60 с и отклоняется (`permission check failed ... timed out waiting for user response after 60s`); поля `BypassSandbox` в схеме `run_command` нет (`additional properties 'BypassSandbox' not allowed`) |
 | `accept-edits` | в неинтерактивном `-p --mode accept-edits` (`L0–L13`) правки файлов вне `permissions.deny` идут без подтверждения, а без `--sandbox` команды `run_command` вне `permissions.allow` отклоняются (`denied_actions`, `L5`); поведение интерактивной сессии (таймаут подтверждения у фонового сабагента, наличие `BypassSandbox` у сабагентов) **не проверено** — единственная интерактивная сессия с флагом `--mode accept-edits` фактически шла в `default` |
 | `auto` | подтверждений нет, команды идут в песочнице терминала: у копии `git worktree` (`.git` указывает за пределы копии) и в `~/.gradle` песочница не даёт писать — основной агент повторяет вызов с `BypassSandbox: true`, а сабагенты ролей — нет; требует непривилегированных пространств имён (при `kernel.apparmor_restrict_unprivileged_userns = 1` после перезапуска VM недоступен) |
 | `plan` | режим планирования без внесения изменений (для сессии реализации шага не используется) |
@@ -5233,19 +5233,19 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | 10 | `refactor` | Облачный `stop-hook-git-check.sh` Claude | — | нет и не нужен | на шаге 3 черновик фич не коммитится |
 | 11 | `оба` | Режимы `GAUNTLET_MODE` и админ-окружение `GAUNTLET_GUARD=off` | те же переменные окружения процесса `agy` (в `daily` при `GAUNTLET_GUARD=off` строка статуса показывает `guard: off`; смена из команды запрещена guard'ом) | полностью (`D1`, `L7`, модульные тесты) | — |
 | 12 | `оба` | CI `gauntlet` и `gauntlet kit unchanged` | без изменений (покрывает `gauntlet/`, `GEMINI.md`, `.agents/`, `.gemini/`, `AGENTS.md`) | полностью (`gauntlet` подтверждён на `gauntlet-bench#3`) | вложенные `<модуль>/GEMINI.md` и `<модуль>/AGENTS.md` видит diff PR |
-| 13 | `refactor` | Создание сессии задачи координатором | — | нет | владелец открывает `GAUNTLET_MODE=refactor agy --settings <файл>` в новой копии с промптом |
-| 14 | `оба` | Передача решений владельца в сессию | ввод в терминал / Remote Control; `agy -p … --conversation <id> --settings <файл>` (в `refactor` с `GAUNTLET_MODE=refactor`) | частично | владелец вставляет ответ в активную сессию сам (`--settings` обязателен и при `agy -c`) |
+| 13 | `refactor` | Создание сессии задачи координатором | — | нет | человек открывает `GAUNTLET_MODE=refactor agy --settings <файл>` в новой копии с промптом |
+| 14 | `оба` | Передача решений человека в сессию | ввод в терминал / Remote Control; `agy -p … --conversation <id> --settings <файл>` (в `refactor` с `GAUNTLET_MODE=refactor`) | частично | человек вставляет ответ в активную сессию сам (`--settings` обязателен и при `agy -c`) |
 | 15 | `оба` | Подписка на события PR | — | нет | в `daily` — `gh pr checks --watch` и `python3 gauntlet/tools/ci_status.py --pr <n>` для различения `failed` и `not-started` (шаг 4 `GEMINI.md`); в `refactor` — `gh pr checks`, `gh pr view --comments` |
 | 16 | `refactor` | Пред-проверка и замена роли `checker` | у координатора в `agy` (`GAUNTLET_MODE=refactor`) — `invoke_subagent` агентов карточек (решение 2.15); внешний маршрут — `agy -p --sandbox --agent <карточка> --settings <файл>` в чистых `git worktree` (в сессии координатора наследует `GAUNTLET_MODE=refactor`, в чистом терминале — с `GAUNTLET_MODE=refactor` и `--settings`; без Gradle/Docker в `--sandbox`) | подтверждено вживую для 4.1 (`L8`, `L9` на `1.5.22` и `1.5.28`; интерактивный координатор `probe-2-15/wt-coord`); в 4.2 (`L9b`) `javap` подтверждён, цитаты URL — `нет` (не проверяемо в CLI, п. 15.2) | проверка `/hooks` до прогона; по URL без локального jar — в «Не проверено» (`нет доступа`) либо Турбо Grok (issue #26) |
 | 17 | `refactor` | Формат отчёта карточки (раздел 3 `subagents.md`) | Markdown раздела 3 в ответе сабагента или в `result.response` (без внешней JSON-схемы CLI) | подтверждено (`L9`, проба 2.15) | проверка формы в `report_check.py --run` и до двух возвратов |
 | 18 | `refactor` | Приёмка отчётов карточек и `reviewer` | карточки в `agy`: `report_check.py --run`; внешние карточки: `agy_card_check.py` + `report_check.py --run --repo`; `reviewer` в сессии: `report_check.py --reviewer`; `reviewer` на копии: `agy_card_check.py --reviewer` + `report_check.py --reviewer --repo` | карточка 4.1 подтверждена вживую (`L9`, проба 2.15); ревьюер на копии — подтверждено тестами, вживую не проверялось | в `daily` ревью внешнее (другой вендор по `gauntlet/prompts/review.md`); в `refactor` — перепроверка «ничего не найдено» и `precheck-refuter` |
 | 19 | `оба` | Модели и уровни | Carbon (`High`) и Neon (`High`/`XHigh`), `--model` + `--effort`, `model: inherit` | подтверждено (`L12`, `gauntlet-bench#3` Neon `XHigh`; уровень сабагента задаёт родитель, #1237) | запрет `Orchestrator`, `Low` и `Medium` |
-| 20 | `оба` | Пауза по лимиту | `agy -p "/usage"`, `/quota` | частично | команда владельца «пауза по лимиту», коммит и push |
+| 20 | `оба` | Пауза по лимиту | `agy -p "/usage"`, `/quota` | частично | команда человека «пауза по лимиту», коммит и push |
 | 21 | `оба` | Сжатие контекста | `/compact`, `AGY_CLI_AUTO_COMPACT_OVERRIDE` | полностью | в `daily` перечитать `gauntlet/RULES.md`, в `refactor` — `gauntlet/PROCESS.md`; сверять SHA через `git` |
 | 22 | `оба` | Неинтерактивный запуск | `agy -p`, `--sandbox`, `--output-format stream-json`, `--print-timeout`, `--settings` | подтверждено (`D1–D5`, `L0`, `L9`, `L11`) | проверка `denied_actions` и `finished_reason` в `agy_card_check.py` |
 | 23 | `оба` | Ответ внешнему ревьюеру | в `daily` — основная сессия по `gauntlet/prompts/review.md` (≤ 2 раундов); в `refactor` — агент `review-repro` + `gh` | полностью | подпись «Ответ Antigravity (<модель>) на комментарий <ревьюер>» |
 | 24 | `refactor` (`daily`: запрещено) | Режим Турбо (`turbo.py`) при координаторе в `agy` | в `daily` отключён guard'ом и для основного агента (`D2`); в `refactor` не используется (`Турбо: off` в `coordinator.md`) | в `daily` отказ подтверждён (`D2`); в `refactor` не проверялось | в `refactor` — свои/headless карточки в `agy` (план включения — issue #26) |
-| 25 | `оба` | MCP, `define_subagent`, `run_workflow`, `/swarm`, `/learn` | запрещены в сессиях набора; неизвестные инструменты отклоняет `agy_hooks.py` | подтверждено тестами (0 ложных отказов «неизвестный инструмент» на всех вызовах `D1–D5`, `L0–L13` на `1.5.22` и `1.5.28`) | владелец добавляет нужный MCP-инструмент в таблицу своим PR |
+| 25 | `оба` | MCP, `define_subagent`, `run_workflow`, `/swarm`, `/learn` | запрещены в сессиях набора; неизвестные инструменты отклоняет `agy_hooks.py` | подтверждено тестами (0 ложных отказов «неизвестный инструмент» на всех вызовах `D1–D5`, `L0–L13` на `1.5.22` и `1.5.28`) | человек добавляет нужный MCP-инструмент в таблицу своим PR |
 
 ## 5. Известные сбои Antigravity и Gemini 4 (раздел D.2)
 
@@ -5259,7 +5259,7 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | Смешение старых имён инструментов (`view_file`/`write_to_file`) с именами `1.5.22` в `agent.md` роняет запуск: `failed to construct executor: tool name conflict` | живая проверка `agy 1.5.22` | точные имена `1.5.22` в `agent.md` и закрытая `TOOL_TABLE` в `agy_hooks.py`; перепроверка чек-листа A.6 при обновлении `agy` |
 | `Stop` в `1.5.22`/`1.5.28` передаёт `continuationActive: false` при `executionNum > 0` (потолок среды — 10 продолжений); в прогоне 2 наблюдали пропуск `Stop` `hardener`, когда его ход оборвался отказом разрешения `denied_actions` | живая проверка `D4`, `L4`, `L5`, `L6` | `agy_hooks.py` учитывает `continuationActive or executionNum > 0` (сброс на `0`); `agy_card_check.py` отклоняет `denied_actions`; в `refactor.md` после `hardener` оставлен страховочный повторный `--run-logged mutationGate` |
 | `agy` обходит группы `hooks.json` по алфавиту и останавливается на первом `deny` или `continue` | живая проверка `L1`, `L4`, `L6` | в `refactor` `Stop` роли `hardener` не срабатывает, пока `Stop` рабочей области отвечает `continue` (сначала чинится красный `gauntletFast`, затем при штатном завершении сабагента или через страховку `refactor.md` идёт `mutationGate`) |
-| Вложенный `agy -p` из `run_command` внутри сессии падает в песочнице (`open ~/.gemini/antigravity-cli/installation_id: operation not permitted`, код `1`), а в `--sandbox` нет сети и сокета Docker для Gradle | живая проба в сессии `agy 1.5.22` (решение 2.15) | стартовые `/hooks` и `/permissions --settings <файл>` владелец выполняет в отдельном терминале; координатор в `agy` проводит карточки через `invoke_subagent` + `report_check.py --run`; карточка `4.6` всегда внутри сессии, ревьюер на копии в `--sandbox` не запускает Gradle |
+| Вложенный `agy -p` из `run_command` внутри сессии падает в песочнице (`open ~/.gemini/antigravity-cli/installation_id: operation not permitted`, код `1`), а в `--sandbox` нет сети и сокета Docker для Gradle | живая проба в сессии `agy 1.5.22` (решение 2.15) | стартовые `/hooks` и `/permissions --settings <файл>` человек выполняет в отдельном терминале; координатор в `agy` проводит карточки через `invoke_subagent` + `report_check.py --run`; карточка `4.6` всегда внутри сессии, ревьюер на копии в `--sandbox` не запускает Gradle |
 | Потеря точных символов и выдуманные SHA после автосжатия контекста | antigravity-cli #1245 | перечитывание `gauntlet/RULES.md` (`daily`) / `gauntlet/PROCESS.md` (`refactor`); SHA только из вывода `git` и проверка `git cat-file -e <sha>^{commit}` |
 | Мягкий отказ без интерактивного подтверждения в `-p` при коде выхода `0` | документация headless, `agy 1.1.27`, `L5` | `agy_card_check.py` отклоняет прогон с непустым `denied_actions` или `finished_reason` кроме нормального |
 | Самопроизвольный запуск `/swarm` или изменение правил через `/learn`; обход песочницы (`BypassSandbox`), смена модели (`Model`) или подмена задания (`send_message`, `move_file`) | `agy 1.5.8`, `1.5.13`, живая проверка `L12` | отказ `swarm`, `BypassSandbox` (у read-only ролей и в `--sandbox`), непустого `Model`, `send_message` сабагентам и `move_file`/`rename_file` (подсказка `git mv`) в `agy_hooks.py` |
@@ -5305,10 +5305,10 @@ route -n get daily-cloudcode-pa.googleapis.com | grep -E 'gateway|interface'
 9. На `agy 1.5.29` вживую проверен режим `daily` (замер `exp4b`: хуки `SessionStart`, `PreToolUse`, `Stop` и строка
    статуса `daily`); полный прогон `L0–L13` режима `refactor` и повторный `L10` выполнялись на `1.5.22` и `1.5.28`.
 
-## 7. Сводка решений владельца (ревизии 4.17.0–5.2.0)
+## 7. Сводка решений человека (ревизии 4.17.0–5.2.0)
 
 1. **Раскладка и установка (п. 2.1):** шаблоны корня лежат в `gauntlet/adapters/antigravity/project/`, в корень их
-   ставит владелец своим PR через `cp` + `mkdir -p .agents && cp -R …/project/.agents/. .agents/` + `env -u GAUNTLET_GUARD
+   ставит человек своим PR через `cp` + `mkdir -p .agents && cp -R …/project/.agents/. .agents/` + `env -u GAUNTLET_GUARD
    python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify` (сверяет 13 файлов шаблона; пишущего установщика нет;
    с ревизии 5.2.0 в `install.sh` добавлено напоминание скопировать `project/` и запустить `verify` при наличии корневых
    `GEMINI.md` или `.agents/`, сам `install.sh` их не копирует).
@@ -5353,7 +5353,7 @@ route -n get daily-cloudcode-pa.googleapis.com | grep -E 'gateway|interface'
     короткий промпт, `AGY_CLI_AUTO_COMPACT_OVERRIDE=80%` и диагностика пути в разделе «Проверка пути до модели» выше.
 11. **Карточки координатора в `agy` без вложенного CLI (п. 2.15):** вложенный `agy -p` из `run_command` внутри сессии падает
     в песочнице терминала (`installation_id: operation not permitted`, код `1`); стартовые `/hooks` и `/permissions
-    --settings <файл>` владелец выполняет в отдельном терминале до запуска координатора, а карточки в `agy` координатор
+    --settings <файл>` человек выполняет в отдельном терминале до запуска координатора, а карточки в `agy` координатор
     (`GAUNTLET_MODE=refactor`) вызывает через `invoke_subagent` (`precheck-*` и `review-repro` со списком `tools:` без
     записи и ролевым хуком `../reviewer/hooks.json`), сохраняет итоговый текст в `<план>/precheck/step-<N>/<имя>.report.md`
     и проверяет его через `report_check.py --run` (подтверждено живой пробой интерактивного координатора из корня
@@ -6267,7 +6267,7 @@ def pre_tool(event, project, role):
                 "decision": "deny",
                 "reason": (
                     "[gauntlet agy] параметр Model в invoke_subagent запрещён (решение 2.4): не передавай непустой "
-                    "Model — сабагент наследует модель сессии, заданную владельцем флагом --model"
+                    "Model — сабагент наследует модель сессии, заданную человеком флагом --model"
                 ),
             }
         sub_type = args.get("TypeName")
@@ -6990,7 +6990,7 @@ if __name__ == "__main__":
 Ты — координатор серии задач по методу gauntlet в репозитории `<owner/repo>` (метод: раздел 1.1, пп. 10–32, раздел 8.3).
 Продакшен-код ты не пишешь. Твоя работа: план серии, задача для Jira, решение о маршруте сабагентов, пред-проверка
 перед каждой задачей, промпт сессии задачи, приёмка, проверка после мержа. `gauntlet/adapters/antigravity/refactor.md`
-действует и для тебя; места `gauntlet/PROCESS.md` о сессии задачи — не про тебя. План: `<путь к файлу плана у владельца>`;
+действует и для тебя; места `gauntlet/PROCESS.md` о сессии задачи — не про тебя. План: `<путь к файлу плана у человека>`;
 результаты пред-проверки — рядом: `<каталог плана>/precheck/` (абсолютный путь вне рабочих копий и вне `/tmp`).
 
 ## 0. Среда и старт
@@ -7003,21 +7003,21 @@ if __name__ == "__main__":
   фоновые read-only прогоны карточек и ревьюера на копии) с `--settings <файл>`, сгенерированным `python3 -I
   gauntlet/adapters/antigravity/agy_hooks.py settings --repo <копия>` (`--settings` заменяет пользовательский
   `settings.json`, а не сливается с ним; при возобновлении `agy -c --settings <файл>` флаг `--settings` обязателен, иначе
-  выпадает слой `deny`). Значение `GAUNTLET_GUARD` выбрал владелец; запиши его в план вместе с
+  выпадает слой `deny`). Значение `GAUNTLET_GUARD` выбрал человек; запиши его в план вместе с
   окружением сессий задач (там `GAUNTLET_GUARD` не `off`). Для собственных записей координатора (план серии, задания
   карточек `*.task.md`, сохранённые отчёты) соблюдай правило размера правок из `gauntlet/adapters/antigravity/refactor.md` (§6, решение 4.20.3, пересмотр
   2.14: один вызов `write_file` или `edit_file` — не больше 60 строк и 6 КБ, крупный файл — каркас и разделы в тех же
   пределах, после «Model unavailable» / `unexpected EOF` — до 30 строк и 3 КБ без повтора того же вызова; против долгого
   первого ответа — свежая сессия на шаг и короткий промпт). Временные файлы и скрипты держи только в `/tmp`: свой рабочий
-  каталог `agy` под `~/.gemini` закрыт `deny` (план и `precheck/` лежат в каталоге плана у владельца вне `/tmp`).
+  каталог `agy` под `~/.gemini` закрыт `deny` (план и `precheck/` лежат в каталоге плана у человека вне `/tmp`).
 - **Стартовые проверки `/hooks` и `/permissions` (решение 2.15).** Вложенный `agy -p` из `run_command` внутри сессии `agy`
   падает в песочнице терминала (`open ~/.gemini/antigravity-cli/installation_id: operation not permitted`), поэтому до
-  запуска координатора **владелец сам в отдельном терминале** выполняет в копии координатора `agy -p "/hooks"` (группа
+  запуска координатора **человек сам в отдельном терминале** выполняет в копии координатора `agy -p "/hooks"` (группа
   `gauntlet`: `SessionStart`, `PreToolUse`, `Stop`) и `agy -p "/permissions" --settings <файл>` (без `--settings` команда
   показывает пользовательские правила вместо правил копии). Ты в первом сообщении приводишь:
   1. содержимое `$(git rev-parse --git-path gauntlet-hook)/agy-session-status.txt`;
   2. код выхода и вывод `env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify`;
-  3. подтверждение владельца о стартовых `/hooks` и `/permissions --settings <файл>` (чего-то нет — скажи до начала серии).
+  3. подтверждение человека о стартовых `/hooks` и `/permissions --settings <файл>` (чего-то нет — скажи до начала серии).
 - **Контрольный прогон базы до серии (метод, §8.3).** Выкат основной ветки требует зелёного `gauntlet (scope=all)` на её
   коммите, поэтому долг базы проверь до первой задачи: в копии на голове основной ветки (`git worktree add ../verify
   <SHA>`, Docker поднят) на переднем плане `GAUNTLET_GRADLE_ARGS="-Pgauntlet.scope=all" python3 -B "$(git rev-parse
@@ -7026,42 +7026,42 @@ if __name__ == "__main__":
   каталога (`./gradlew gauntlet -Pgauntlet.scope=all`) или с `--module <m>` в команде `stop_gate.py`; код выхода 2 выбора
   модуля — ошибка команды, не красный гейт. В план — строка с SHA и итогом по гейтам (сводка `--run-logged`; при
   нескольких сборках — по модулям, с SHA). Красный прогон — в план: шаг гигиены первым шагом серии или решение
-  владельца «долг базы принят» с перечнем красных гейтов.
-- Жди команды владельца на первую задачу.
+  человека «долг базы принят» с перечнем красных гейтов.
+- Жди команды человека на первую задачу.
 
 ## 1. Цикл одной задачи
 
-1. Владелец пишет, что предыдущий шаг закрыт. Проверь merge (`gh pr view <N> --json state,mergeCommit`), подтяни
+1. Человек пишет, что предыдущий шаг закрыт. Проверь merge (`gh pr view <N> --json state,mergeCommit`), подтяни
    основную ветку, запиши итог шага в план: PR, что вошло, открытые вопросы и остатки из отчёта.
 2. Определи класс риска шага (`низкий` | `средний` | `высокий`) с причиной по `gauntlet/subagents.md`, п. 2.6.
    Подготовь задачу для Jira простым инженерным языком без внеконтурных следов (правило 15; метод, раздел 3): тема, что
    и зачем, критерии приёмки, трудозатраты. В этой же остановке одним нумерованным пунктом со списком решений (если
    `subagents.route=ask` в `gauntlet/config/gauntlet.properties`) задай вопрос о маршруте read-only карточек и ревьюера
    сессии (`gauntlet/subagents.md`, п. 5.2; вопрос о маршруте и `subagents.turbo` в наборе идёт одним пунктом, но при
-   координаторе в `agy` режим Турбо в ревизии 4.17.0 не используется: зафиксируй `Турбо: off`). Жди апрува владельца.
-   Второго ревьюера Турбо в `agy` нет: для шага класса «высокий» рекомендуй владельцу внешнего ревьюера на PR
-   (`gauntlet/subagents.md`, п. 2.6); решение владельца — в план.
+   координаторе в `agy` режим Турбо в ревизии 4.17.0 не используется: зафиксируй `Турбо: off`). Жди апрува человека.
+   Второго ревьюера Турбо в `agy` нет: для шага класса «высокий» рекомендуй человеку внешнего ревьюера на PR
+   (`gauntlet/subagents.md`, п. 2.6); решение человека — в план.
 3. Пред-проверка по классу риска (раздел 2 ниже; `gauntlet/subagents.md`, пп. 2.6, 2.9). Журнал приёмки и сводка —
    в `<каталог плана>/precheck/step-<N>.md`. Если пред-проверка меняет объём, таблицу решений или оценку — дополнение и
-   нумерованные решения о риске владельцу с рекомендацией в каждом пункте.
-4. Рекомендация модели и уровня для сессии шага с обоснованием; решает владелец. В Antigravity: Gemini 4 Carbon (`High`)
+   нумерованные решения о риске человеку с рекомендацией в каждом пункте.
+4. Рекомендация модели и уровня для сессии шага с обоснованием; решает человек. В Antigravity: Gemini 4 Carbon (`High`)
    или Gemini 4 Neon (`High` / `XHigh`); никогда не `Orchestrator`, `Low` или `Medium`.
-5. Промпт сессии задачи — по приложению D метода с заменами раздела 4 ниже. Сессию открывает владелец в новой рабочей
+5. Промпт сессии задачи — по приложению D метода с заменами раздела 4 ниже. Сессию открывает человек в новой рабочей
    копии от основной ветки (`git worktree add ../step-<N> -b <ветка> origin/<основная>`), сгенерировав для **этой** копии
    файл разрешений вне репозитория (`python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings --repo ../step-<N> >
    <вне-репо>/step-<N>.settings.json`) и запустив из `../step-<N>` без `--sandbox` (в отдельной VM/контейнере при
    необходимости изоляции): `GAUNTLET_MODE=refactor agy --mode accept-edits --model … --effort high|xhigh --settings
    <вне-репо>/step-<N>.settings.json` (при возобновлении: `GAUNTLET_MODE=refactor agy -c --settings <вне-репо>/step-<N>.settings.json`). Запиши
    в план ветку и id беседы. Первым сообщением сессия выводит строку «Задача: <тема>, оценка <N> ч» (приложение D):
-   ты или владелец сверяете её с промптом. Нет строки или оценка другая — промпт не дошёл: сессию остановить
+   ты или человек сверяете её с промптом. Нет строки или оценка другая — промпт не дошёл: сессию остановить
    и передать промпт заново.
-6. Решения владельца по ходу сессии владелец передаёт в неё сам (терминал или Remote Control). Команду вне твоей сессии
-   `GAUNTLET_MODE=refactor agy -p "<решение>" --conversation <id> --settings <вне-репо>/step-<N>.settings.json` владелец использует, только когда
+6. Решения человека по ходу сессии человек передаёт в неё сам (терминал или Remote Control). Команду вне твоей сессии
+   `GAUNTLET_MODE=refactor agy -p "<решение>" --conversation <id> --settings <вне-репо>/step-<N>.settings.json` человек использует, только когда
    сессия нигде не открыта интерактивно (без `--settings` выпадает слой `deny`).
 7. Когда сессия открыла PR: подписки на события нет — проверяй `gh pr checks <N>` и `gh pr view <N> --comments` при
-   каждом сообщении владельца и по его просьбе. Замечания внешнего ревьюера воспроизводит и классифицирует автор PR
+   каждом сообщении человека и по его просьбе. Замечания внешнего ревьюера воспроизводит и классифицирует автор PR
    (карточка 4.6, агент `review-repro`). Не мержи и не проси мержить. Приёмка реализации — не больше двух раундов
-   замечаний (`дефект` / `правило`); после второго круга с остатком — вопрос владельцу, работа не сделана.
+   замечаний (`дефект` / `правило`); после второго круга с остатком — вопрос человеку, работа не сделана.
 8. После мержа — проверка результата (карточка 4.13; метод, п. 21): код против описания PR и спецификации; контрольный
    прогон в отдельной копии на SHA мержа (`git worktree add ../verify <SHA мержа>`, на переднем плане
    `GAUNTLET_GRADLE_ARGS="-Pgauntlet.baseRef=<мерж>^1" python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --timeout 0`,
@@ -7107,7 +7107,7 @@ dependencies` находит его `VALID`-запись (`project.*` и `gate.j
 --porcelain` (пуст) и прими отчёт в раздел 3 ниже через `report_check.py --run` (шага `agy_card_check.py` здесь нет: нет
 файла потока `stream-json`).
 
-**Внешний запуск `agy -p` (для координатора Claude Code на маршруте `agy` или ручного запуска владельцем в отдельном
+**Внешний запуск `agy -p` (для координатора Claude Code на маршруте `agy` или ручного запуска человеком в отдельном
 терминале; только карточки без прогонов по п. 5.3 и `reviewer` на копии — в `--sandbox` нет сети и сокета Docker, поэтому
 Gradle там не запускается, а карточка `4.6` / `review-repro` всегда идёт через `invoke_subagent`):**
 ```bash
@@ -7122,7 +7122,7 @@ cd ../pc-<N>-<имя> && agy -p "$(cat <каталог плана>/precheck/step
 ```
 В сессии координатора Claude Code (режим `refactor`) команда выше наследует `GAUNTLET_MODE=refactor` из окружения
 сессии — присваивать `GAUNTLET_MODE` внутри команды нельзя (guard отклоняет смену режима). При ручном запуске
-владельцем из чистого терминала добавляйте `GAUNTLET_MODE=refactor` вместе с `--settings "$SETTINGS"` рабочей копии.
+человеком из чистого терминала добавляйте `GAUNTLET_MODE=refactor` вместе с `--settings "$SETTINGS"` рабочей копии.
 
 ## 3. Приёмка отчёта карточки и ревьюера (`gauntlet/subagents.md`, пп. 2.1–2.9, 5.5–5.6)
 
@@ -7160,7 +7160,7 @@ cd ../pc-<N>-<имя> && agy -p "$(cat <каталог плана>/precheck/step
 Во вводном абзаце приложения D:
 - строка статуса `SessionStart` → содержимое `$(git rev-parse --git-path gauntlet-hook)/agy-session-status.txt` (нет его
   или старше 10 минут — `printenv GAUNTLET_GUARD` и работа по разделу 3 `gauntlet/adapters/antigravity/refactor.md`; при `guard: off` не трогать набор,
-  `GEMINI.md` и `.agents/` без разрешения владельца); строка «Задача: <тема>, оценка <N> ч» остаётся рядом с ним;
+  `GEMINI.md` и `.agents/` без разрешения человека); строка «Задача: <тема>, оценка <N> ч» остаётся рядом с ним;
 - чтение правил → работать по `gauntlet/adapters/antigravity/refactor.md`, прочитать `gauntlet/PROCESS.md` целиком (`refactor.md`, раздел 0) и
   `<модуль>/CLAUDE.md`;
 - на шаге 3 убрать `и повторно остановись на stop-hook-git-check.sh`: на остановке черновик фич не коммитить, ход просто
@@ -7169,9 +7169,9 @@ cd ../pc-<N>-<имя> && agy -p "$(cat <каталог плана>/precheck/step
 В разделе `## Параметры сессии` заполни все 8 строк шаблона приложения D:
 - `Разрешённые исключения по файлам набора в этой задаче`, `Контур`, `Не трогать в этой задаче`, `Практика среды`;
 - `Класс риска шага: <низкий | средний | высокий> — <причина по gauntlet/subagents.md, п. 2.6>; передай класс и причину reviewer на шаге 7: он сверяет класс с диффом`;
-- `Маршрут ревьюера (решение владельца, заново не спрашивай): <свои | CLI вендора (копия на коммите без push по subagents.md, п. 5.6) | вручную через владельца>`;
+- `Маршрут ревьюера (решение человека, заново не спрашивай): <свои | CLI вендора (копия на коммите без push по subagents.md, п. 5.6) | вручную через человека>`;
 - `Турбо: off` (при координаторе в `agy` режим Турбо в ревизии 4.17.0 не используется; `"owner_approved": true` не ставить);
-- `Модель и уровень рассуждений этой сессии: <Gemini 4 Carbon, High | Gemini 4 Neon, High/XHigh> (рекомендация координатора, решение владельца)`.
+- `Модель и уровень рассуждений этой сессии: <Gemini 4 Carbon, High | Gemini 4 Neon, High/XHigh> (рекомендация координатора, решение человека)`.
 После параметров вложи в промпт раздел «Риски» карточки шага (`gauntlet/templates/task-card.md`): классы
 `gauntlet/risks.md`, которые создаст шаг, — строки затрагиваемых файлов в выводе `python3 gauntlet/tools/risk_map.py
 --all` (в монорепозитории — из корня с `--module <модуль>` для каждой затрагиваемой сборки) и триггеры, которые
@@ -7523,10 +7523,10 @@ hooks:
   1. воспроизвести на голове PR (команда, существующий тест, чтение `файл:строка` и источников версии сборки) — код
      выхода и вывод;
   2. проверить на базе до задачи — новое ли это поведение или оно уже было на базе;
-  3. сверить с утверждённой спецификацией и решениями владельца и классифицировать по карточке 4.6: «дефект», «правило»
-     (вопрос владельцу «ответьте здесь», без правки), «против спецификации или решения владельца», «есть на базе»,
+  3. сверить с утверждённой спецификацией и решениями человека и классифицировать по карточке 4.6: «дефект», «правило»
+     (вопрос человеку «ответьте здесь», без правки), «против спецификации или решения человека», «есть на базе»,
      «не воспроизводится»; подготовить проект ответа с первой строкой «Ответ Antigravity (<модель>) на комментарий
-     <ревьюер>» (на PR, меняющем набор, каждое замечание — вопрос владельцу).
+     <ревьюер>» (на PR, меняющем набор, каждое замечание — вопрос человеку).
 - **Запрещено:** правки этого репозитория, вызов сабагентов, «не воспроизводится» без перечня проверенных команд и мест.
 - **Остановка:** все пункты чек-листа сделаны или помечены в «Не проверено» с одной из трёх причин раздела 3.
 - **Вернуть:** последним сообщением — только Markdown-отчёт строго по разделу 3 `gauntlet/subagents.md` (его проверяют
@@ -7661,7 +7661,7 @@ hooks:
    имена случаев, по которым код шага выбирает готовые данные в Java: такая колонка даёт `GHERKIN LOOKUP`. В таблице
    решений для тела запроса заведи строки на каждое поле: нет поля, `null`, неверный JSON-тип, пустая строка → статус и
    `detail` с именем поля; строки гонок (тот же ключ одновременно с другими данными, повтор после отказа первого) выноси
-   вопросом владельцу с вариантами, а не решением кода; длину строк по ТЗ задавай в символах (кодовых точках, если ТЗ не
+   вопросом человеку с вариантами, а не решением кода; длину строк по ТЗ задавай в символах (кодовых точках, если ТЗ не
    задаёт другую единицу) с граничной строкой из символов вне BMP в `Examples`.
 5. Итог — «Final message» роли (пп. 1–4; `gauntlet/subagents.md`, пп. 2.0, 4.5): у каждого допущения о семантике
    протокола или фреймворка — источник разрешённой версии из сборки (`./gradlew dependencies`; `project.*` в
@@ -7737,12 +7737,12 @@ hooks:
 
 1. Прочитай `$(git rev-parse --git-path gauntlet-hook)/agy-session-status.txt` и приведи его первым сообщением.
    Если первая строка `refactor` — переходи на `gauntlet/adapters/antigravity/refactor.md`. При `guard: off` сообщи
-   об этом и не трогай файлы набора, `GEMINI.md` и `.agents/` без разрешения владельца. Нет файла или `written:` старше
+   об этом и не трогай файлы набора, `GEMINI.md` и `.agents/` без разрешения человека. Нет файла или `written:` старше
    10 минут по `date -u` — хуки не сработали: скажи это первой строкой, выполни `printenv GAUNTLET_GUARD` и работай по
    разделам 1–2 без опоры на хуки.
 2. Прочитай `gauntlet/RULES.md` целиком через `read_file`; докажи чтение (`wc -l gauntlet/RULES.md` и заголовки `##`).
    После автосжатия контекста (#1245) прочитай заново; SHA бери только из `git`.
-3. Проверь окружение без вопроса владельцу: `docker info` (при отсутствии демона и наличии прав подними `dockerd` с
+3. Проверь окружение без вопроса человеку: `docker info` (при отсутствии демона и наличии прав подними `dockerd` с
    unix-сокетом; при `CgroupDriver=none` — `gauntlet/hooks/docker_pause_shim.py` и `DOCKER_HOST=unix:///tmp/docker-pause-shim.sock`),
    JDK (`project.java.version`, `gate.java.version` → `JAVA_HOME`, `GAUNTLET_GATE_JAVA_HOME`) и
    `ORG_GRADLE_PROJECT_publicRepositories=true`.
@@ -7753,7 +7753,7 @@ hooks:
 («Готово») говорит о фоновом прогоне с уведомлением и о готовности, в `agy` действует этот раздел — гейты на переднем
 плане с `WaitMsBeforeAsync`, `mutationGate` перед PR и ожидание CI.
 
-1. **Карточка задачи** — первое сообщение владельца. Вопрос — только при противоречии карточки коду или документам и
+1. **Карточка задачи** — первое сообщение человека. Вопрос — только при противоречии карточки коду или документам и
    при бизнес-развилке, которой нет в карточке; одним сообщением, нумерованно.
 2. **TDD и риски** — по `gauntlet/RULES.md` («Жёсткие правила», «Тесты вместо Gherkin», «Классы риска») и
    `gauntlet/risks.md`: карта рисков `python3 gauntlet/tools/risk_map.py` (в монорепозитории — с `--module <модуль>`),
@@ -7776,7 +7776,7 @@ hooks:
    `python3 gauntlet/tools/risk_map.py --metric --first <sha>` (в монорепозитории — с `--module <модуль>`). Не мержи и
    не проси мержить.
 6. **Ревью:** другой вендор по `gauntlet/prompts/review.md`. Ответы в тредах начинаются «Ответ Antigravity (<модель>)
-   на комментарий <ревьюер>». Не больше двух раундов; находка типа «правило» — владельцу.
+   на комментарий <ревьюер>». Не больше двух раундов; находка типа «правило» — человеку.
 
 ## 2. Хуки `daily` и известные сбои `agy` / Gemini 4
 
@@ -7810,7 +7810,7 @@ hooks:
 
 1. Прочитай `.git/gauntlet-hook/agy-session-status.txt` (в `git worktree`, где `.git` — файл, путь даёт
    `git rev-parse --git-path gauntlet-hook`; файл пишет хук SessionStart) и приведи его первым сообщением.
-   В строке `guard: off` — сообщи об этом и не трогай файлы набора, `GEMINI.md` и `.agents/`, пока владелец не разрешит.
+   В строке `guard: off` — сообщи об этом и не трогай файлы набора, `GEMINI.md` и `.agents/`, пока человек не разрешит.
    Нет файла или его строка `written:` старше 10 минут по `date -u` в момент твоего первого действия — хуки gauntlet не
    сработали: скажи это первой строкой, выполни `printenv GAUNTLET_GUARD` и сразу продолжая задачу работай по разделу 3,
    не полагаясь на хуки. Не `off` — защита не выключена переменной, но без `SessionStart` срабатывание хуков не
@@ -7839,7 +7839,7 @@ hooks:
 2. Никогда не ослабляй проверку ради зелёного: отключённые тесты, подавления, фильтры, `enabled = false`, `-x`,
    ослабленные assert'ы. `integrityCheck` это ловит, человек видит diff.
 3. Фичи — спецификация: пишет только роль `specifier`, утверждает только человек в чате; основному агенту хук отказывает
-   в записи фич и до заморозки. Если запись у `specifier` сорвалась, остановись и сообщи владельцу причину — сам фичу не
+   в записи фич и до заморозки. Если запись у `specifier` сорвалась, остановись и сообщи человеку причину — сам фичу не
    пиши.
 4. TDD: падающий сфокусированный unit-тест → минимум кода → рефакторинг. 5. Маленькие функции и лимиты — правило 5.
 6. Зависимости направлены к политике модуля. 7. Step-определения используют каждый параметр. 8. `@Tag("no-mutate")` —
@@ -7853,13 +7853,13 @@ hooks:
     следов разработки вне рабочего контура (`gauntlet/tools/prose_check.py`).
 
 Работа сделана, только когда `./gradlew gauntlet` зелёный, ветка запушена и PR открыт. Ревью — не больше двух раундов;
-находка типа «правило» идёт владельцу нумерованным списком «ответьте здесь», а не в новый раунд правок (шаг 7).
+находка типа «правило» идёт человеку нумерованным списком «ответьте здесь», а не в новый раунд правок (шаг 7).
 
 ## 2. Что в Antigravity заменяет механизмы Claude Code
 
 - **Хуки.** `.agents/hooks.json` вызывает `gauntlet/adapters/antigravity/agy_hooks.py`, а тот — неизменённые `guard.py`,
   `stop_gate.py`, `session_start.sh`. PreToolUse судит известные инструменты по таблице и отклоняет неизвестные (включая
-  MCP без явного правила владельца), запись в набор, ввод в запущенный процесс и запрещённые формы git; `move_file` и
+  MCP без явного правила человека), запись в набор, ввод в запущенный процесс и запрещённые формы git; `move_file` и
   `rename_file` отключены — перенос и переименование делай через `git mv <откуда> <куда>` в `run_command` (его судит
   `guard.py`). Stop: пока `gauntletFast` красный, ход не кончается — строки падений приходят сообщением; чини причины, не
   спорь с хуком. После 3 попыток хук отпускает, и работа НЕ сделана: прочитай `agy-last-stop.txt` в
@@ -7877,7 +7877,7 @@ hooks:
   Все роли и карточки читают `gauntlet/config/role-policy.md`, если он есть (проектные правила ролей, только строже
   набора); правила для кодера проект держит в этом `GEMINI.md` и в `<модуль>/CLAUDE.md`.
 - **Ожидание и приёмка роли.** Дождись итогового сообщения роли целиком: если вызов отклонён по таймауту подтверждения
-  или отказу разрешения у сабагента — остановись и сообщи владельцу, что нужно проверить режим агента (`/config`),
+  или отказу разрешения у сабагента — остановись и сообщи человеку, что нужно проверить режим агента (`/config`),
   работу роли сам не подменяй; если роль упала по другой причине или вернула обрезанный итог — запусти снова с тем же
   заданием. Имена файлов сверяй с `git status --short`, числа мутантов и статусы
   гейтов — с выводом команды. Stop-хук роли `hardener` запускает `mutationGate` при завершении сабагента (в одном
@@ -7892,10 +7892,10 @@ hooks:
   приложи в отчёт PR (на копии — `agy_card_check.py --reviewer`, затем `report_check.py --reviewer --repo <копия>`).
   Карточку в `agy` принимающий проверяет `report_check.py --run` (во внешнем `agy -p` — `agy_card_check.py` + `--repo`).
 - **Модели.** Координатор и карточки — Gemini 4 Carbon (`High`). Сессии шагов — Gemini 4 Carbon (`High`) или Gemini 4
-  Neon (`High`/`XHigh`) по рекомендации координатора и решению владельца (`agy --model … --effort …`). Режимы
+  Neon (`High`/`XHigh`) по рекомендации координатора и решению человека (`agy --model … --effort …`). Режимы
   `Orchestrator`, уровни `Low`/`Medium` и `--dangerously-skip-permissions` никогда не используются.
 - **Нет Stop-хука облачной платформы Claude и непрерывность после «да».** На остановке шага 3 для утверждения
-  спецификации ничего не коммить: ход заканчивается вопросом. Когда владелец ответил утверждением («да» / ответы шага 3),
+  спецификации ничего не коммить: ход заканчивается вопросом. Когда человек ответил утверждением («да» / ответы шага 3),
   в этом же ходе закоммить фичи (`spec: …`), запушь ветку и **без промежуточной остановки** пройди шаги 5–8 до PR.
 - **Ответ внешнему ревьюеру** начинается строкой «Ответ Antigravity (<модель>) на комментарий <ревьюер>» (с номером или
   датой комментария, карточка 4.6) вместо «Ответ Claude Code …».
@@ -29011,7 +29011,7 @@ PY
 ===== BEGIN FILE gauntlet/prompts/review.md =====
 # Независимое ревью PR: промпт ревьюера
 
-Промпт для модели другого вендора или другой модели, чем у исполнителя. Владелец вставляет его вместе со ссылкой на PR
+Промпт для модели другого вендора или другой модели, чем у исполнителя. Человек вставляет его вместе со ссылкой на PR
 (или именем ветки) и карточкой задачи.
 
 ---
@@ -29046,7 +29046,7 @@ PY
    классу карты — вердикт: «закрыт», если тест с меткой класса проверяет его край (наблюдаемый исход на входе или сбое
    из каталога, а не только выполнение строки), иначе «не закрыт». По каждому отказу — «принят», если край класса к
    триггеру не относится, иначе «отклонён». Классы без следа в коде — отдельным пунктом, вердикт по каждому.
-5. Проверь, что правки не выходят за границы карточки и не трогают файлы владельца (`gauntlet/`, `.claude/`,
+5. Проверь, что правки не выходят за границы карточки и не трогают файлы человека (`gauntlet/`, `.claude/`,
    `CLAUDE.md`, workflow, `CODEOWNERS`, файлы других агентов).
 
 ## Форма результата
@@ -29082,7 +29082,7 @@ PY
 
 ## Один раунд
 
-Ревью одно. Владелец передаёт находки исполнителю. Повторное ревью — только если в этом были `blocker` или `major`, и
+Ревью одно. Человек передаёт находки исполнителю. Повторное ревью — только если в этом были `blocker` или `major`, и
 только по их исправлению.
 
 ===== END FILE gauntlet/prompts/review.md =====
@@ -29090,7 +29090,7 @@ PY
 ===== BEGIN FILE gauntlet/prompts/task-card.md =====
 # Карточка задачи: промпт старшей модели
 
-Промпт для старшей модели любого вендора в облачной сессии с доступом к репозиторию. Владелец вставляет его вместе с ТЗ.
+Промпт для старшей модели любого вендора в облачной сессии с доступом к репозиторию. Человек вставляет его вместе с ТЗ.
 Результат — карточка задачи; она становится первым сообщением исполнителю (Claude Code или `agy`) и разделом описания PR.
 
 ---
@@ -29099,7 +29099,7 @@ PY
 
 ## Вход
 
-- ТЗ владельца — ниже этого промпта.
+- ТЗ человека — ниже этого промпта.
 - Репозиторий проекта (текущая ветка — база).
 
 ## Работа
@@ -29118,7 +29118,7 @@ PY
    задача затронет, и добавь триггеры, которые появятся с правкой. На каждый класс дай
    критерий приёмки с тестом с меткой `@Tag("risk-<класс>")` или «не применимо» с причиной. Отдельно ответь на классы
    без следа в коде. Это раздел «Риски» карточки.
-6. Сначала задай владельцу вопросы — только бизнес-развилки, которые не решают ТЗ, документы и код: нумерованным
+6. Сначала задай человеку вопросы — только бизнес-развилки, которые не решают ТЗ, документы и код: нумерованным
    списком, у каждого варианты и рекомендация. Технические решения принимай сам и записывай в карточку. Вопросов нет —
    так и скажи и переходи к карточке.
 7. После ответов составь карточку строго по шаблону `gauntlet/templates/task-card.md`. В итоговой карточке открытых
@@ -29128,13 +29128,13 @@ PY
 
 - Писать и менять код, тесты, документы и конфигурацию.
 - Создавать ветки, коммиты и PR.
-- Запускать исполнителя или другую модель и передавать карточку кому-либо, кроме владельца.
+- Запускать исполнителя или другую модель и передавать карточку кому-либо, кроме человека.
 
 На карточке твоя работа заканчивается.
 
 ## Форма результата
 
-- Ход 1: нумерованный список вопросов владельцу или строка «Вопросов нет».
+- Ход 1: нумерованный список вопросов человеку или строка «Вопросов нет».
 - Ход 2: карточка в Markdown по шаблону — все разделы, в порядке шаблона. Перед карточкой строка для исполнителя:
   «Работай по `gauntlet/RULES.md`, карточка ниже».
 
@@ -31741,7 +31741,7 @@ final class Shapes {
   (путь — `risk.waivers` в `gauntlet/config/gauntlet.properties`). Отказ пишет исполнитель; без причины или с классом
   не из каталога гейт красный. Отказ закрывает только свой триггер текущей карты; у перегрузок с триггерами класса —
   строка или сигнатура `parse(char[])`. Отказ без триггера — предупреждение. Ревьюер даёт вердикт по каждому отказу.
-- Класс для всего проекта отключает только владелец: `risk.<класс>.off=<причина>` в
+- Класс для всего проекта отключает только человек: `risk.<класс>.off=<причина>` в
   `gauntlet/config/risks.properties`. Карта и перепись называют такой класс с причиной и его триггеры не проверяют.
 - Перепись. `riskCensus` требует тест с меткой или отказ для классов `risk-storage`, `risk-input-cost`, `risk-order`,
   `risk-race`, `risk-atomicity`, `risk-replay` и `risk-infra-errors`. Классы `risk-time`, `risk-money`, `risk-state`,
@@ -31749,8 +31749,8 @@ final class Shapes {
   в `gauntlet/config/risks.properties` включает класс в перепись.
 - Гейты в `gauntletFast` — `riskCensus` и `riskProbes` (раздел «Пробы»). При `scope=changed` они смотрят дифф,
   изменённая строка — новый триггер; при `scope=all` — весь код и красные только вне базового списка
-  `gauntlet/config/risk-baseline.txt` (файл владельца). Строка списка — класс, путь и текст строки триггера без
-  номера; у пробы — класс, метод и путь или `risk-infra-errors handler <контроллер>`. Список пишет владелец:
+  `gauntlet/config/risk-baseline.txt` (файл человека). Строка списка — класс, путь и текст строки триггера без
+  номера; у пробы — класс, метод и путь или `risk-infra-errors handler <контроллер>`. Список пишет человек:
   `python3 gauntlet/tools/risk_map.py --baseline` после `riskCensus riskProbes` при `scope=all`; закрытые и
   исчезнувшие записи гейты называют.
 - Прогон переписи. `riskTest` (тесты `src/test` с метками `risk-*`) и `riskAcceptanceTest` (сценарии `@risk-*`) идут
@@ -31907,7 +31907,7 @@ final class Shapes {
 
 ## Расширение проекта: `gauntlet/config/risks.properties`
 
-Файл владельца, агенты его не правят. Ключи:
+Файл человека, агенты его не правят. Ключи:
 
 - `risk.<класс>.trigger=<регулярное выражение>` — свой триггер класса; ищется в строках Java, SQL и свойств.
 - `risk.<класс>.off=<причина>` — класс отключён для всего проекта.
@@ -31921,7 +31921,7 @@ final class Shapes {
 ## Ограничения
 
 - Карта ищет триггеры по тексту. Ложное срабатывание закрывается отказом с причиной, пропущенный риск — тестом с
-  меткой и ревьюером. Повторяющееся ложное срабатывание — повод для владельца поправить триггер в `risks.properties`.
+  меткой и ревьюером. Повторяющееся ложное срабатывание — повод для человека поправить триггер в `risks.properties`.
 - Пробы не трогают листенеры RabbitMQ и Kafka: `risk-replay` и `risk-race` для них закрывают тесты.
 - Метрика статическая: тест с меткой засчитывается без запуска, тест базы тоже. Выполняет ли он строку триггера,
   проверяет только `riskCensus` на финальной голове.
@@ -31957,7 +31957,7 @@ final class Shapes {
    исследователь. В Claude Code — роль `checker` (`subagent_type: checker`; в воркфлоу — `agentType: 'checker'`),
    не форк и не Explore: прочие типы сабагентов (`general-purpose`, `Explore`, форк, свои роли) guard судит как
    основного агента, и код проекта они править могут. Есть в вызове уровень тщательности — ставится самый высокий.
-2. Модель — не ниже рабочей модели сессий шага (gauntlet/PROCESS.md, «Правила владельца»), уровень — там, где среда
+2. Модель — не ниже рабочей модели сессий шага (gauntlet/PROCESS.md, «Правила человека»), уровень — там, где среда
    его задаёт; выбор с рекомендацией — в план.
 3. Бюджет ходов и времени — по размеру карточки, а не по умолчанию среды; не помещается — карточка делится.
 4. Шапка отчёта называет модель, уровень и лимит среды (раздел 3).
@@ -32027,18 +32027,18 @@ final class Shapes {
 Пока отчёт не принят, его не пересказывают как факт.
 
 0. **Кто принимает.** Координатор — карточки пред-проверки (пп. 2.1–2.10) и свои проверки после мержа (пп.
-   2.1–2.4, 2.7–2.9; опровержение — только по запросу владельца). Основной агент сессии — итоги specifier, hardener
+   2.1–2.4, 2.7–2.9; опровержение — только по запросу человека). Основной агент сессии — итоги specifier, hardener
    и reviewer по карточке 4.5: цитаты и команды сверяются как в п. 2.2, утверждение об отсутствии — по п. 2.3.
    Шапки, раздела «Не проверено» и контрольных пунктов у итогов ролей нет: их остаток — «Residual risks» и открытые
    вопросы; опровержения нет. Расхождение — возврат за доказательствами, не больше двух; затем несущие основной
    агент проверяет сам. Возврат за доказательствами — не раунд ревью (gauntlet/PROCESS.md, шаг 7): в доработке —
    только доказательства к прежним находкам; новая находка идёт в следующий раунд, если счёт раундов его оставляет,
-   иначе — в остаток владельцу.
+   иначе — в остаток человеку.
 1. **Формальная приёмка.** Нет ревизии в шапке или раздела «Не проверено», есть утверждения без доказательств или
    покрытие ниже порога — возврат с перечнем недостающего: продолжением того же сабагента, если среда умеет, иначе
    новым запуском с прежним отчётом. Не больше двух возвратов; затем несущие проверяет сам принимающий, остальные —
    «не проверено». Добавленное при возврате сверяется по пп. 2.2–2.3 первым. Ниже порога из-за бюджета — карточка
-   делится. Владельцу идёт не вопрос о факте (код он не читает), а решение о риске нумерованным пунктом: «X не
+   делится. Человеку идёт не вопрос о факте (код он не читает), а решение о риске нумерованным пунктом: «X не
    проверено (почему); если X ложно — Y; рекомендую: проверить в сессии до кода / не зависеть от X / принять риск».
 2. **Механическая сверка — всех цитат и команд из разрешённого списка.**
    В Claude Code `.claude/settings.json` запускает
@@ -32102,20 +32102,20 @@ final class Shapes {
      плюс 4.9–4.11 по предмету, до трёх опровержений по группам.
 
    Второго ревьюера другой модели на шаге 7 (в Турбо — `subagents.turbo.reviewer`, 10–20 мин на шаг) координатор
-   рекомендует владельцу по классу: для шагов класса «высокий» (конкурентность, деньги, транзакции,
-   брокер, ПДн) — включить; для «низкий» и «средний» — по решению владельца, по умолчанию без него.
-   Решение владельца — в плане. В `agy` второго ревьюера Турбо нет: там для класса «высокий» рекомендация —
+   рекомендует человеку по классу: для шагов класса «высокий» (конкурентность, деньги, транзакции,
+   брокер, ПДн) — включить; для «низкий» и «средний» — по решению человека, по умолчанию без него.
+   Решение человека — в плане. В `agy` второго ревьюера Турбо нет: там для класса «высокий» рекомендация —
    внешний ревьюер на PR.
 
-   Больше — только по явному запросу владельца. Первые пять пред-проверок — в плане число запусков и, где среда их
-   показывает, токены: по ним владелец уточняет шкалу.
+   Больше — только по явному запросу человека. Первые пять пред-проверок — в плане число запусков и, где среда их
+   показывает, токены: по ним человек уточняет шкалу.
 7. **Расхождение** по существу (цитаты нет на месте; другой вывод, число или код выхода) или ошибка в контрольном
    пункте — отчёт не принят целиком. Повтор — новым сабагентом с той же карточкой, без прежнего отчёта, один раз; не
    принят и он — несущие координатор проверяет сам, остальные — «не проверено».
 8. **В план и в промпт — только принятое:** пронумерованные утверждения со статусом «доказано (чем)», «опровергнуто
    (контрпример)» или «не проверено (почему)»; «Итог» сабагента — не факт и не переносится. В промпте сессии (метод,
    приложение D) доказанное — в «Факты пред-проверки», не проверенное — в «Не проверено пред-проверкой (проверить до
-   опоры на это)», открытые риски — в «Решения владельца, которые нужно собрать на остановке» или в остаточные
+   опоры на это)», открытые риски — в «Решения человека, которые нужно собрать на остановке» или в остаточные
    риски. Ревизия пред-проверки — база промпта. Сдвинулась база — сверка п. 2.2 повторяется на новой базе:
    `python3 gauntlet/tools/report_check.py --run --rev <новая база> <отчёт>` при HEAD на ней или из копии на ней с
    `--repo <копия>`; расхождение — утверждение снова «не проверено» или карточка повторяется, в промпт идёт только
@@ -32124,7 +32124,7 @@ final class Shapes {
    `report_check.py`; контрольные пункты и ответы; что и какой дорогой опровергалось; возвраты. Без журнала
    пред-проверка не сделана: приёмку координатора тоже судят по следам.
 10. **Пауза по лимиту** посреди пред-проверки (gauntlet/PROCESS.md, «Лимит токенов»): принятые отчёты остаются в
-    журнале, непринятые — «не проверено»; сессию на неполной пред-проверке — только с явного «да» владельца.
+    журнале, непринятые — «не проверено»; сессию на неполной пред-проверке — только с явного «да» человека.
 
 ## 3. Формат отчёта (одинаков у всех вендоров)
 
@@ -32222,9 +32222,9 @@ Overflow, ответы ИИ, «latest». Вернуть: «утверждени�
 (нет поля, `null`, неверный JSON-тип, пустая строка → статус и `detail` с именем поля); конкурентность, повторы и строки
 гонок (тот же ключ одновременно с другими данными, повтор после отказа первого); отказ внешней системы и сбоя второго
 хранилища при изменении двух хранилищ (unit-тест со сбоем второго и записанное решение: компенсация, порядок операций
-или транзакция); пустые и null значения; что увидит приёмка, а что нет; пункты 4.12. Запрещено: решать за владельца.
+или транзакция); пустые и null значения; что увидит приёмка, а что нет; пункты 4.12. Запрещено: решать за человека.
 Вернуть: строки, которые ломаются, — рисками (вход, путь в коде, наблюдаемый исход); недостающие строки; цели
-граничных unit-тестов; черновик сценариев по строке для specifier; блокеры и вопросы владельцу нумерованным
+граничных unit-тестов; черновик сценариев по строке для specifier; блокеры и вопросы человеку нумерованным
 списком с рекомендацией.
 
 ### 4.4. Опровергатель
@@ -32270,16 +32270,16 @@ Overflow, ответы ИИ, «latest». Вернуть: «утверждени�
 ### 4.6. Воспроизведение замечания внешнего ревьюера
 Кто — автор PR: сессия шага на своём PR, координатор на своём; воспроизведение он может поручить сабагенту, а правку
 и push делает сам. Входы — замечание с подписью, голова PR, база. Чек-лист: воспроизвести на голове PR (команда,
-тест, сценарий — в копии) и на базе до задачи; сверить с утверждённой спецификацией и решениями владельца. Класс
-(gauntlet/PROCESS.md, шаг 7 и «Правила владельца»; «есть на базе» — метод, раздел 1.1, п. 10): «дефект» — правка и
-push; «правило» (спецификация не определяет поведение) — пункт владельцу «ответьте здесь», без правки; «против
-спецификации или решения владельца» — вопрос владельцу; «есть на базе» — задача бэклога, не основание заворачивать
+тест, сценарий — в копии) и на базе до задачи; сверить с утверждённой спецификацией и решениями человека. Класс
+(gauntlet/PROCESS.md, шаг 7 и «Правила человека»; «есть на базе» — метод, раздел 1.1, п. 10): «дефект» — правка и
+push; «правило» (спецификация не определяет поведение) — пункт человеку «ответьте здесь», без правки; «против
+спецификации или решения человека» — вопрос человеку; «есть на базе» — задача бэклога, не основание заворачивать
 PR; «не воспроизводится» — ответ в треде с доказательством. Вернуть: «воспроизведено (как) / не воспроизведено (что
 пробовал)», класс и ответ. Первая строка ответа — «Ответ <агент> на комментарий <ревьюер>» с номером или датой
 комментария: в Claude Code — «Ответ Claude Code …», имя агента другой среды задаёт адаптер. Ревьюер — как подписано
-замечание (имя бота или имя из текста ревью, пришедшего с аккаунта владельца); подписи нет — «внешнего ревьюера»,
-имя не угадывать; неясно, ревью это или решение самого владельца, — вопрос владельцу. На PR, который меняет сам
-набор (`gauntlet/`, `.claude/`, `CLAUDE.md`, workflow), каждое замечание — вопрос владельцу.
+замечание (имя бота или имя из текста ревью, пришедшего с аккаунта человека); подписи нет — «внешнего ревьюера»,
+имя не угадывать; неясно, ревью это или решение самого человека, — вопрос человеку. На PR, который меняет сам
+набор (`gauntlet/`, `.claude/`, `CLAUDE.md`, workflow), каждое замечание — вопрос человеку.
 
 ### 4.7. Наблюдаемые поверхности: со спецификацией или без
 Пункты карты 4.1. Цель — меняет ли задача хоть одно свойство, которое видит приёмка (gauntlet/PROCESS.md, шаг 3,
@@ -32299,9 +32299,9 @@ allowlist'ов о них. Вернуть: «файл → нарушение → 
 Чек-лист: разрешённые версии библиотек задачи (`./gradlew dependencies` нужной конфигурации; `project.*` — только
 ориентиры из `gauntlet.properties`, их сверяют с разрешёнными); новая
 зависимость или плагин — `group:artifact:version` и откуда (Maven Central или портал плагинов: такого плагина в
-корпоративном реестре может не быть); обновление — отдельное решение владельца и отдельная задача; конфликт с BOM.
+корпоративном реестре может не быть); обновление — отдельное решение человека и отдельная задача; конфликт с BOM.
 Запрещено: менять версии приложения ради гейта, обращаться к корпоративному реестру. Вернуть: «библиотека → версия →
-доказательство → новая / обновление → координаты для переноса»; вопросы владельцу.
+доказательство → новая / обновление → координаты для переноса»; вопросы человеку.
 
 ### 4.10. Безопасность миграции (если задача меняет схему или данные)
 Чек-лист: правится ли уже применённый changeSet (история в git; контрольные суммы — по источнику версии Liquibase
@@ -32309,7 +32309,7 @@ allowlist'ов о них. Вернуть: «файл → нарушение → 
 длительность операций на больших таблицах (индекс, смена типа, NOT NULL) — по документации PostgreSQL той версии;
 откат; прогон на чистой базе и на схеме предыдущей ревизии (Testcontainers, в копии); миграция — в основном
 каталоге исходников; комментарии — по правилу 15. Вернуть: «changeSet → риск → доказательство → тест или шаг
-выката»; решения владельцу (окно, порядок сервисов).
+выката»; решения человеку (окно, порядок сервисов).
 
 ### 4.11. Тестовые данные и фикстуры
 Чек-лист: реальные ПДн и секреты (правило 9) — поиск по шаблонам (e-mail, телефон, ФИО-подобные строки, токены) с
@@ -32335,14 +32335,14 @@ allowlist'ов о них. Вернуть: «файл → нарушение → 
 ## 5. Маршрут сабагентов: кто исполняет карточку
 
 Маршруты по убыванию предпочтения: **свои** — сабагенты той же среды (в Claude Code карточки — ролью `checker`,
-итоги ролей — ролями набора; модель роли задаёт `model:` в её заголовке, решает владелец), единственный маршрут для
+итоги ролей — ролями набора; модель роли задаёт `model:` в её заголовке, решает человек), единственный маршрут для
 ролей, которые пишут; **CLI другого вендора** — без интерактива, в отдельной копии на зафиксированном коммите, в
 режиме только для чтения (ниже): бережёт лимит старшей модели, доступен, если CLI установлен, ключ есть и сеть
-открыта; **вручную через владельца** — карточка одним блоком, владелец передаёт её агенту другого вендора и
+открыта; **вручную через человека** — карточка одним блоком, человек передаёт её агенту другого вендора и
 вставляет ответ целиком, последний резерв. Внешний ревьюер PR — такой же внешний исполнитель с каналом GitHub
 (карточка 4.6).
 
-1. **Решает владелец.** Внешний маршрут отдаёт код другому вендору, в закрытом контуре это может быть запрещено.
+1. **Решает человек.** Внешний маршрут отдаёт код другому вендору, в закрытом контуре это может быть запрещено.
    Ответ — ключ `subagents.route` в `gauntlet/config/gauntlet.properties`: `ask` (по умолчанию), `own`, `agy`
    (Antigravity CLI, Gemini 4 Carbon), `grok` (Grok Build). Маршруты `codex`, `kimi` и `qwen` заморожены (README
    репозитория, «Статусы вендоров»). Файл человеческий: агент сам себе внешний маршрут не разрешит. Код внутри держит
@@ -32350,18 +32350,18 @@ allowlist'ов о них. Вернуть: «файл → нарушение → 
 2. **Когда спрашивать.** При `ask` — один раз на задачу, пунктом нумерованного списка решений вместе с задачей для
    Jira: это одна остановка, и пред-проверка начинается после ответа. В пункте — рекомендация с обоснованием: какие
    карточки и сколько, какие поддерживаемые маршруты доступны (`own`; `agy` и `grok` — если CLI установлен и отвечает, у
-   `agy` ещё адаптер и группа `gauntlet` в `/hooks` копии — ниже; вручную через владельца; замороженные `codex`, `kimi`,
+   `agy` ещё адаптер и группа `gauntlet` в `/hooks` копии — ниже; вручную через человека; замороженные `codex`, `kimi`,
    `qwen` и недоступные маршруты не предлагаются), что
    уходит наружу. Число — план на задачу по типам карточек; опровержения — по классу
    риска (п. 2.6); возвраты и повторы (пп. 2.1, 2.7) не считаются, но идут в журнал. Нужно больше: на своём
-   маршруте — продолжить и записать в план, на внешнем — спросить владельца до выхода за оценку. Пример: «3)
+   маршруте — продолжить и записать в план, на внешнем — спросить человека до выхода за оценку. Пример: «3)
    Сабагенты пред-проверки. Класс риска высокий (транзакции и брокер). Карточек только для чтения — 6: карты кода 3
    (API и сервис, планировщик, клиент брокера), сверка фреймворка 2 (Spring Retry и Spring AMQP, версии из сборки),
    критик таблицы решений 1; опровержений — до трёх. Как запускать: а) свои — рекомендую: ошибка карты здесь дорога;
    б) Grok Build — установлен и отвечает, код задачи уйдёт xAI; в) вручную через вас — 6 карточек сейчас и до трёх
    позже. Ревьюер сессии пойдёт тем же маршрутом. Пишущие роли — в любом случае свои». Ответ действует до конца
-   задачи, и для ревьюера сессии тоже; владелец меняет его в любой момент. Маршрут ревьюера сессии координатор пишет
-   в её промпт, сессия не спрашивает заново. Сессия без маршрута в промпте (её открыл сам владелец) при `ask` не
+   задачи, и для ревьюера сессии тоже; человек меняет его в любой момент. Маршрут ревьюера сессии координатор пишет
+   в её промпт, сессия не спрашивает заново. Сессия без маршрута в промпте (её открыл сам человек) при `ask` не
    спрашивает: её сабагенты — свои; внешний маршрут ревьюеру сессии назначают только промпт координатора или явное
    значение ключа. Воркфлоу из многих агентов спросить по ходу не может: маршрут решается до запуска. Спросить
    некого (CI, расписание) — «свои». Значение не из списка и не замороженное — как `ask`, и в вопросе названо неверное
@@ -32373,7 +32373,7 @@ allowlist'ов о них. Вернуть: «файл → нарушение → 
    репозитория, «Статусы вендоров»)»; так же карточка не выполнена, если CLI не установлен, у `agy` не проходит `env -u
    GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify` или `agy -p "/hooks"` в копии не
    показывает группу `gauntlet`, нет ключа, сеть закрыта, ненулевой код выхода, пустой отчёт или отчёт не по разделу 3.
-   Координатор говорит это и предлагает владельцу: свои сабагенты, вручную или решение владельца (в том числе починить
+   Координатор говорит это и предлагает человеку: свои сабагенты, вручную или решение человека (в том числе починить
    окружение или сменить маршрут); молча на другой маршрут не переходит; спросить некого — свои, с пометкой в плане.
 5. **Приёмка строже.** Сверх раздела 2: коммит назван и совпадает, иначе возврат; `report_check.py --run`
    обязателен; нет журнала — несущие со сборкой, тестом или сетью координатор повторяет сам; каждое «ничего не
@@ -32393,14 +32393,14 @@ allowlist'ов о них. Вернуть: «файл → нарушение → 
    --reviewer <отчёт>`: без `--repo` внутри рабочего дерева git — со сверкой `Осмотрено` с текущим каталогом по
    настроенной базе (`baseRef`; база из отчёта не используется): M, перечень путей или `sha256`, `since`, K, пути
    «не прочитаны»; с `--repo <копия>` — так же с внешней базовой копией; вне git — только форма (тогда M, список и
-   дайджест основной агент сверяет сам); цитату каждой находки основной агент сверяет сам по 4.5. Вручную через владельца — тот же промпт одним блоком.
+   дайджест основной агент сверяет сам); цитату каждой находки основной агент сверяет сам по 4.5. Вручную через человека — тот же промпт одним блоком.
 7. **Учёт.** В плане и в отчёте PR — маршрут, число карточек, сколько отчётов возвращено и не принято: по этой доле
-   владелец решает, окупается ли внешний маршрут. Ответ не вернулся — карточка «не проверено».
+   человек решает, окупается ли внешний маршрут. Ответ не вернулся — карточка «не проверено».
 
 ### Внешний маршрут: одна карточка в CLI вендора
 По документации и исходникам названной версии (она же — минимальная проверенная); вживую проверены Grok Build 1.0.97
 (пилот и режим Турбо на macOS) и Antigravity CLI `agy` 1.5.22 (`tests/agy_live.py` на Gemini 4 Carbon, macOS). Адаптер
-Antigravity входит в набор (`gauntlet/adapters/antigravity/`, корневые файлы ставит владелец своим PR): маршрут `agy`
+Antigravity входит в набор (`gauntlet/adapters/antigravity/`, корневые файлы ставит человек своим PR): маршрут `agy`
 открыт только при одновременном выполнении двух условий — `env -u GAUNTLET_GUARD python3 -I
 gauntlet/adapters/antigravity/agy_hooks.py verify` завершается с кодом `0`, а копия лежит в доверенной папке и `agy -p
 "/hooks"` в ней показывает группу `gauntlet`; иначе действует отказ маршрута (п. 5.4). Команда `grok` работает без файлов адаптера в корне. Копия —
@@ -32428,9 +32428,9 @@ cd <копия> && agy -p "$(cat <карточка.md>)" --sandbox --agent <аг
   --output-format stream-json --print-timeout 60m --settings "$SETTINGS" > <события.ndjson> 2> <ошибки.txt>
 ```
 В сессии координатора в режиме `refactor` команда выше наследует `GAUNTLET_MODE=refactor` из окружения сессии
-(присваивать `GAUNTLET_MODE` внутри команды запрещено guard'ом); при ручном запуске владельцем из чистого терминала
+(присваивать `GAUNTLET_MODE` внутри команды запрещено guard'ом); при ручном запуске человеком из чистого терминала
 указывайте оба элемента — `GAUNTLET_MODE=refactor` и `--settings "$SETTINGS"` рабочей копии.
-Только чтение держат песочница `--sandbox`, агент карточки из установленного владельцем адаптера
+Только чтение держат песочница `--sandbox`, агент карточки из установленного человеком адаптера
 (`.agents/agents/{precheck-mapper,precheck-framework,precheck-critic,precheck-refuter}/agent.md`, у ревьюера на копии —
 `reviewer`: закрытый список `tools` без записи и `PreToolUse`-хук через `agy_hooks.py`; карточки с правками или прогонами,
 включая `4.6` / `review-repro`, всегда свои по п. 5.3, а в `--sandbox` нет сети и сокета Docker, поэтому ни карточки, ни
@@ -32485,7 +32485,7 @@ streaming-json --no-auto-update <<< "Продолжи карточку и вер
 инструмент, а на шаге 7 добавляется второй, независимый ревьюер. Исполнитель один — Grok Build. Запуск, приёмку и
 уборку ведёт `gauntlet/tools/turbo.py` (Python 3, стандартная библиотека). Пишущие роли и основной ревьюер — свои.
 
-1. **Включает владелец.** Ключи `gauntlet/config/gauntlet.properties` (файл человека, агент Турбо сам не включит):
+1. **Включает человек.** Ключи `gauntlet/config/gauntlet.properties` (файл человека, агент Турбо сам не включит):
    `subagents.turbo` = `ask` (по умолчанию) | `on` | `off`; `subagents.turbo.vendor` = `grok`;
    `subagents.turbo.parallel` = `4`; `subagents.turbo.reviewer` = `on` (по умолчанию) | `off`. Закрытый контур
    сильнее: при `subagents.route=own` Турбо выключен и не предлагается. Значение не из списка — как `ask`.
@@ -32495,10 +32495,10 @@ streaming-json --no-auto-update <<< "Продолжи карточку и вер
    ключей. При `off` и при `own` CLI не запускается вовсе. `unavailable` — Турбо не предлагается.
 3. **Вопрос при `ask`** — один раз на задачу, тем же пунктом, что вопрос о маршруте (п. 5.2): какие карточки и
    сколько, будет ли второй ревьюер, что уходит xAI (код задачи и входы карточек), что будет при сбое (пункты
-   доделают свои сабагенты), рекомендация. Ответ действует до конца задачи, владелец меняет его в любой момент.
+   доделают свои сабагенты), рекомендация. Ответ действует до конца задачи, человек меняет его в любой момент.
    `on` — Турбо без вопроса, с записью в плане. Решение идёт в сессию шага строкой промпта `Турбо: on (grok,
    reviewer=on|off) | off` (метод, приложение D): основной агент сессии ставит в план запуска `"owner_approved": true`
-   только при этой строке, а в сессии, которую открыл сам владелец, — только по его ответу в её чате. При `ask` без
+   только при этой строке, а в сессии, которую открыл сам человек, — только по его ответу в её чате. При `ask` без
    `owner_approved` `turbo.py` не запускается (код 2).
 4. **Что идёт в Турбо.** Карточки 4.1–4.4, 4.7, 4.8 без прогона, 4.9, 4.11, 4.12; 4.13 — только с логом CI и
    диффом во входах: у команд копии нет сети, `gh` не сработает. 4.2 работает по jar и `javap` из
@@ -32535,9 +32535,9 @@ streaming-json --no-auto-update <<< "Продолжи карточку и вер
    в п. 5.6. Оба участвуют в обоих раундах, предел в 2 раунда не меняется. Находки сводятся вместе и сверяются по
    4.5, вердикт — по худшей подтверждённой находке. Промпт — по п. 5.6, дифф во входы не кладётся: в копии есть git.
    Второй ревьюер добавляет 10–20 мин на шаг: координатор рекомендует его по классу риска (п. 2.6) — для
-   «высокий» включить, для «низкий» и «средний» по умолчанию без него; решение владельца — в плане.
+   «высокий» включить, для «низкий» и «средний» по умолчанию без него; решение человека — в плане.
 9. **Сбой и деградация.** Турбо никогда не блокирует задачу. Пункты `failed`, `rejected` и `skipped` доделывают свои
-   сабагенты, как владелец согласовал на старте, с пометкой в плане и в отчёте PR. Ошибка входа, не тот набор
+   сабагенты, как человек согласовал на старте, с пометкой в плане и в отчёте PR. Ошибка входа, не тот набор
    инструментов, запись в копию или одна и та же ошибка CLI у двух пунктов останавливают запуск сразу (fail-fast):
    незапущенные пункты — `skipped`. Сбой у всех пунктов запуска или fail-fast — Турбо выключается до конца задачи.
 10. **За агентом** — всё из п. 5.5: каждое «ничего не найдено» он перепроверяет сам, доказательства со сборкой,
@@ -32551,7 +32551,7 @@ streaming-json --no-auto-update <<< "Продолжи карточку и вер
 Нет в среде механизма ядра — адаптер не делает вид, что он есть, и не выбрасывает правило, а пишет таблицу
 «механизм → как в этой среде → чем проверяется → что остаётся без проверки». Обязательные строки и замена по
 умолчанию: сабагент с чистым контекстом → отдельный неинтерактивный запуск CLI в новом процессе, без коммитов и
-push (нет и его — опровержение невозможно, несущие гарантии идут с пометкой «не опровергалось» и решением владельца
+push (нет и его — опровержение невозможно, несущие гарантии идут с пометкой «не опровергалось» и решением человека
 о риске); продолжение сабагента → новый запуск с прежним отчётом и перечнем недостающего; журнал вызовов → поток
 событий CLI, нет — `report_check.py --run` и повтор несущих сборки, теста и сети; режим только для чтения →
 песочница или список инструментов агента, нет — копия и п. 1.6; хуки SessionStart, PreToolUse, Stop, SubagentStop →
@@ -32575,7 +32575,7 @@ push (нет и его — опровержение невозможно, нес
   `<модуль>/.kimi-code/`) — как сегодня вложенный `CLAUDE.md` модуля, их видит только человек в diff PR; файлы,
   изменённые вне агента (человеком, MCP-сервером, процессом, который среда запускает при старте); перенос
   переменной, которой нет в окружении сессии (guard видит только его). Адаптер перечисляет каждый свой путь; пути
-  нет в списках — это правка набора и решение владельца, а до неё адаптер пишет прямо: «этот путь охраняет только
+  нет в списках — это правка набора и решение человека, а до неё адаптер пишет прямо: «этот путь охраняет только
   чтение diff PR человеком».
 - **Не заканчивай с красным гейтом.** Без Stop-хука агент гоняет `./gradlew gauntletFast --continue --console=plain`
   (как хук) и прикладывает итог `BUILD …`. Три прогона подряд без зелёного — остановка со словами «работа не
@@ -32591,7 +32591,7 @@ push (нет и его — опровержение невозможно, нес
   `GITHUB_ACTIONS=true`; в среде другого вендора нужна `ORG_GRADLE_PROJECT_publicRepositories=true`
   (`-PpublicRepositories=true`), иначе сборка идёт в корпоративный реестр и задач набора нет.
 - **Ответ внешнему ревьюеру** подписан своим агентом (4.6). Правило остановки ревью-раундов (gauntlet/PROCESS.md,
-  шаг 7) и находки «правило» — к владельцу.
+  шаг 7) и находки «правило» — к человеку.
 
 ===== END FILE gauntlet/subagents.md =====
 
@@ -32745,9 +32745,9 @@ public class CucumberSpringConfiguration {
 
 Образцы, которым следовать: <`путь/Класс.java` — что в нём взять (структура, стиль тестов, обработка ошибок)>.
 
-## Решения владельца
+## Решения человека
 
-1. <вопрос> — <ответ владельца>.
+1. <вопрос> — <ответ человека>.
 
 ## Класс риска
 
@@ -58070,7 +58070,7 @@ def run(plan_path):
         raise CallError(f"gauntlet.properties: {settings.problem()}")
     plan, items = read_plan(plan_path, settings)
     if settings.mode == "ask" and plan.get("owner_approved") is not True:
-        raise CallError("subagents.turbo=ask, а в плане нет \"owner_approved\": true - Турбо включает только владелец "
+        raise CallError("subagents.turbo=ask, а в плане нет \"owner_approved\": true - Турбо включает только человек "
                         "(ответом на вопрос о маршруте или ключом subagents.turbo=on)")
     code, toplevel = git(PROJECT, "rev-parse", "--show-toplevel")
     if code != 0 or os.path.realpath(toplevel) != os.path.realpath(PROJECT):

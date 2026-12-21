@@ -252,7 +252,7 @@ class BundleContainer(unittest.TestCase):
         self.assertIn("gauntlet/SOURCES.md", claude)
         self.assertIn("gauntlet/SOURCES.md", reference)
         self.assertIn("Правила проверки источников по версии", sources)
-        self.assertIn("после апрува владельца", claude)
+        self.assertIn("после апрува человека", claude)
         self.assertIn("`gauntlet (scope=all)`", claude)
         self.assertIn("инженерный русский язык", claude)
         self.assertIn("host_sizing.py", claude)
@@ -298,11 +298,11 @@ class BundleContainer(unittest.TestCase):
         flat = re.sub(r"\s+", " ", rules)
         headings = re.findall(r"(?m)^## (.+)$", rules)
         self.assertEqual(headings, ["1. Проект", "2. Готово", "3. Жёсткие правила", "4. Тесты вместо Gherkin",
-                                    "5. Классы риска", "6. Вопросы владельцу"])
+                                    "5. Классы риска", "6. Вопросы человеку"])
         section = rules.split("## 3. Жёсткие правила\n", 1)[1].split("\n## ", 1)[0]
         self.assertEqual([int(n) for n in re.findall(r"(?m)^(\d+)\. \*\*", section)], list(range(1, 16)))
         key_phrases = {
-            1: "Файлы набора и агентов — владельца", 2: "Не ослабляй проверки", 3: "новых `.feature` не пиши",
+            1: "Файлы набора и агентов — человека", 2: "Не ослабляй проверки", 3: "новых `.feature` не пиши",
             4: "TDD", 5: "Лимиты размера", 6: "architecture.properties", 7: "Тесты проверяют наблюдаемый исход",
             8: '`@Tag("no-mutate")`', 9: "Без секретов и ПДн", 10: "Git — только новые коммиты", 11: "SOLID",
             12: "Документация версии из сборки", 13: "Антипаттерны запрещены", 14: "Надёжный дизайн",
@@ -332,7 +332,7 @@ class BundleContainer(unittest.TestCase):
                        'тестом с меткой `@Tag("risk-<класс>")`, который проходит и выполняет строку триггера',
                        "отказом в `risk-waivers.txt`: `<класс> <путь>:<строка, метод или сигнатура> # <причина>`",
                        "ревьюер даёт вердикт по каждому", "`gauntletFast` включает `riskCensus`", "`riskProbes`",
-                       "Раздел «Риски» карточки", "отключает только владелец"):
+                       "Раздел «Риски» карточки", "отключает только человек"):
             self.assertIn(needle, risks)
         tests = rules.split("## 4. Тесты вместо Gherkin\n", 1)[1].split("\n## ", 1)[0]
         for needle in ("Критерий — тест", "модульный", "интеграционный через настоящий HTTP и БД", "`AC-3: …`",
@@ -362,7 +362,7 @@ class BundleContainer(unittest.TestCase):
     def test_task_card_prompt_and_template(self):
         # 5.0, contract item 4: the elder model's prompt (any vendor) and the sections of the card it writes
         prompt = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/prompts/task-card.md"]))
-        for needle in ("## Вход", "ТЗ владельца", "Репозиторий проекта", "`gauntlet/RULES.md`", "`README.md`",
+        for needle in ("## Вход", "ТЗ человека", "Репозиторий проекта", "`gauntlet/RULES.md`", "`README.md`",
                        "`CLAUDE.md` модулей", "официальной документации этой версии", "нумерованным списком",
                        "`gauntlet/templates/task-card.md`", "открытых вопросов нет",
                        "## Запрещено", "Писать и менять код", "коммиты", "Запускать исполнителя",
@@ -376,7 +376,7 @@ class BundleContainer(unittest.TestCase):
             self.assertIn(needle, prompt)
         card = kit.read(self.files["gauntlet/templates/task-card.md"])
         self.assertEqual(re.findall(r"(?m)^## (.+)$", card), [
-            "Задача", "Задача для Jira и оценка", "Контекст и карта кода", "Решения владельца", "Класс риска",
+            "Задача", "Задача для Jira и оценка", "Контекст и карта кода", "Решения человека", "Класс риска",
             "Границы правок", "Критерии приёмки", "Риски", "Проверки готовности", "Вне задачи", "Источники"])
         for needle in ("низкий | средний | высокий", "Не трогать", "Общие файлы", "Образцы", "AC-1", "Чёрный ящик",
                        "транзакции, конкурентность, слои, деньги и время", "модульный", "интеграционный",
@@ -452,7 +452,7 @@ class BundleContainer(unittest.TestCase):
             "`agy`",
             "`--settings",
             "из корня",
-            "модель и уровень — решение владельца",
+            "модель и уровень — решение человека",
             "`mutationGate`",
             "`gauntlet/adapters/antigravity/refactor.md`",
         ):
@@ -495,21 +495,21 @@ class BundleContainer(unittest.TestCase):
                        "`scope=all`", "`gh api", "`./gradlew gauntletFast -Pgauntlet.scope=all --continue`",
                        "`mutationGate` по пакету", "Один PR — один пакет или один вид нарушения",
                        "тесты и сценарии не ослабляются и не удаляются", "публичный контракт (HTTP, сообщения, схема БД)",
-                       "остановись и опиши владельцу", "| Гейт | До | После |",
+                       "остановись и опиши человеку", "| Гейт | До | После |",
                        # 5.1, contract item 8: the risk debt of all the code and the order of the classes
                        "`python3 gauntlet/tools/risk_map.py --all`",
                        # contract 20.4: monorepo --module and module baseline path
                        "(в монорепозитории — из корня с `--module <модуль>` для каждой сборки",
                        "`riskCensus` с `riskProbes` при `scope=all`",
                        "гейт или класс риска", "тест с меткой на нынешнее поведение или отказ с причиной",
-                       "находка пробы и край, который не закрыть без смены поведения, — владельцу по разделу 4",
+                       "находка пробы и край, который не закрыть без смены поведения, — человеку по разделу 4",
                        "| Классы риска (незакрытые триггеры, находки проб) | | |",
                        # contract 16.1: the owner's baseline is debt too; a closed entry is named in the PR
                        "Записи базового списка `gauntlet/config/risk-baseline.txt` — тот же долг",
                        "`gauntlet/config/<модуль>/risk-baseline.txt`",
                        "Закрытый триггер уходит из базового списка", "`warning - … closed or gone`",
                        # contract 17.3: the owner drops them with --baseline-prune, which adds no entry
-                       "ты перечисляешь эти записи в PR, владелец удаляет их из списка "
+                       "ты перечисляешь эти записи в PR, человек удаляет их из списка "
                        "(`python3 gauntlet/tools/risk_map.py --baseline-prune`, в монорепозитории — с `--module "
                        "<модуль>`)"):
             self.assertIn(needle, flat)
@@ -530,12 +530,12 @@ class BundleContainer(unittest.TestCase):
         step7 = re.sub(r"\s+", " ", text.split("\n## 7. ", 1)[1].split("\n## 8. ", 1)[0])
         for needle in ("`gauntlet/RULES.md`", "фактами проекта", "6 000 символов", "**Новый проект**", "`README.md` (пакеты, соглашения, HTTP API)",
                        "`docs/operations.md`", "каркас пакетов по `architecture.properties`",
-                       "`GAUNTLET_CODEOWNER=@<владелец> bash gauntlet/install.sh`", "`.github/CODEOWNERS`",
+                       "`GAUNTLET_CODEOWNER=@<логин> bash gauntlet/install.sh`", "`.github/CODEOWNERS`",
                        "`CODEOWNERS.gauntlet.new`", "`@gauntlet/RULES.md`", "**Облачные среды**", "без `GAUNTLET_MODE`",
                        "`<repo> refactor` — с `GAUNTLET_MODE=refactor`", "`ORG_GRADLE_PROJECT_publicRepositories=true`"):
             self.assertIn(needle, step7)
         step8 = re.sub(r"\s+", " ", text.split("\n## 8. ", 1)[1].split("\n## ", 1)[0])
-        for needle in ("облачные среды для владельца", "защита основной ветки для владельца", "«Require review from Code Owners»"):
+        for needle in ("облачные среды для человека", "защита основной ветки для человека", "«Require review from Code Owners»"):
             self.assertIn(needle, step8)
         self.assertIn("\n## Обновление набора\n", text)
         upgrade = re.sub(r"\s+", " ", text.split("\n## Обновление набора\n", 1)[1])
@@ -590,7 +590,7 @@ class BundleContainer(unittest.TestCase):
         upgrade = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/INSTALL.md"]).split("\n## Обновление набора\n", 1)[1])
         for needle in ("Шаг 0", "хуки 4.22 вызывают guard напрямую", "bash gauntlet/install.sh`", "из терминала",
                        "`GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`", "после шага 0", "в сессии `daily`",
-                       "красный на `gauntlet kit unchanged`", "мержит владелец",
+                       "красный на `gauntlet kit unchanged`", "мержит человек",
                        # contract 15.1: the update merges instead of unpacking the bundle over the project
                        "не заменяются распаковкой бандла поверх проекта",
                        "сливается трёхсторонне", "ничего не меняет в проекте", "перечисляет, а не удаляет",
@@ -894,7 +894,7 @@ class RevisionMarks(unittest.TestCase):
         guide = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
         contents = re.sub(r"\s+", " ", guide.split("## 2. ", 1)[1].split("\n## 3. ", 1)[0])
         self.assertIn("risks.properties (расширение каталога рисков) и risk-baseline.txt (базовый список долга старого "
-                      "кода), файлы владельца", contents)
+                      "кода), файлы человека", contents)
         section = re.sub(r"\s+", " ", guide.split("### Контур рисков (5.1)\n", 1)[1].split("\n## ", 1)[0])
         for needle in ("Базовый список.", "`config/<модуль>/risk-baseline.txt`",
                        "`./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue`",
@@ -1049,12 +1049,12 @@ class RevisionMarks(unittest.TestCase):
         for needle in ("./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue",
                        "python3 gauntlet/tools/risk_map.py --baseline",
                        "gauntlet/config/risk-baseline.txt",
-                       "файл владельца", "gauntletInfo"):
+                       "файл человека", "gauntletInfo"):
             self.assertIn(needle, step6)
         upgrade = re.sub(r"\s+", " ", install.split("\n## Обновление набора", 1)[1])
         for needle in ("5.1+", "./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue",
                        "python3 gauntlet/tools/risk_map.py --baseline",
-                       "gauntlet/config/risk-baseline.txt", "файл владельца"):
+                       "gauntlet/config/risk-baseline.txt", "файл человека"):
             self.assertIn(needle, upgrade)
 
     def test_5_2_2_install_guide_probe_base_branch_protection_and_frozen_vendor_files(self):
@@ -1134,6 +1134,49 @@ class RevisionMarks(unittest.TestCase):
         self.assertNotIn("reports.junitXml.required = false", kit_readme)
         self.assertNotIn("T6 у каждого класса", kit_readme)
         self.assertNotIn("`DryGate`, `TestCensus` и `GherkinMutator`", kit_readme)
+
+
+class TheHumanNotTheOwner(unittest.TestCase):
+    """5.4.0, contract section 3: the one who approves the card, answers the questions and presses merge is «человек» in
+    every text of the kit - the files of the bundle, its preamble and the method. The word «владел…» stays only in the
+    exact phrases below: the words of the prose_check.py trace rule, which must still catch old traces in a project's
+    documents, the role names of GitHub, and a quoted word of the method's history of traps."""
+
+    EXCEPTIONS = {
+        "gauntlet/tools/prose_check.py": ("«решение владельца»", "`владельца счёта`, `владельца процесса`",
+                                          "упоминание «решения владельца»", r"\s+владельца(?!\w)"),
+        "gauntlet/INSTALL.md": ("код-владельцы",),
+        "gauntlet/README.md": ("код-владельцы", "кодовладелец"),
+        "gauntlet-method-universal.md": ("PR, «владелец», ветку",),
+    }
+
+    def texts(self):
+        bundle = kit.read(kit.BUNDLE)
+        texts = {rel: kit.read(path) for rel, path in unpacked_files(kit.kit()).items()}
+        texts["gauntlet-kit-bundle.md (preamble)"] = bundle.split("\n## Как распаковать", 1)[0]
+        texts["gauntlet-method-universal.md"] = kit.read(kit.METHOD)
+        return texts
+
+    def test_no_owner_word_outside_the_exceptions(self):
+        found = []
+        for rel, text in sorted(self.texts().items()):
+            for phrase in self.EXCEPTIONS.get(rel, ()):
+                self.assertIn(phrase, text, f"{rel}: the exception is gone - drop it from the list")
+                text = text.replace(phrase, "")
+            found += [f"{rel}:{n}: {line.strip()[:80]}" for n, line in enumerate(text.splitlines(), 1)
+                      if re.search("владел", line, re.I)]
+        self.assertEqual(found, [], f"{len(found)} lines name the owner")
+
+    def test_the_trace_rule_still_catches_the_owner_s_decision_in_a_project_document(self):
+        # contract section 3: the rule's words are not replaced - old traces must be caught until 5.4.1 adds the new one
+        prose = kit.read(os.path.join(kit.kit(), "gauntlet", "tools", "prose_check.py"))
+        self.assertIn('"out-of-contour:owner-decision"', prose)
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = kit.write(os.path.join(tmp, "docs", "a.md"), "# Сервис\n\nЛимит поднят по решению владельца.\n")
+            r = kit.run([sys.executable, "-I", os.path.join(kit.kit(), "gauntlet", "tools", "prose_check.py"),
+                         "--repo", tmp, doc])
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("out-of-contour:owner-decision", r.out)
 
 
 if __name__ == "__main__":

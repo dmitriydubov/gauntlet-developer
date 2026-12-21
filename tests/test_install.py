@@ -699,7 +699,9 @@ class KitUpdate(InstallCase):
                       f"write the project's rules: copy from the template of the new revision, {template}, keeping "
                       f"the project's own rules:\n  the section «Классы риска», lines {first}-{last}\n"
                       f"  lines {item}-{item + 1} of the section «Готово», which name it\n", r.out + "\n")
-        self.assertEqual(r.out.count("has no section"), 1, r)
+        # 5.4.0, contract section 3: «Вопросы владельцу» of the project's rules is «Вопросы человеку» in the template
+        self.assertIn("gauntlet/RULES.md has no section «Вопросы человеку» of the new revision", r.out)
+        self.assertEqual(r.out.count("has no section"), 2, r)
 
     def test_rules_with_every_section_of_the_template_get_no_note(self):
         # contract 18.10: a section is found by its title, whatever its number
@@ -726,7 +728,9 @@ class KitUpdate(InstallCase):
         r = self.kit_update("--stage", stage_520, "--old", old_520, "--new", self.new)
         self.assertEqual(r.code, 0, r)
         self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), rules_520)
-        self.assertNotIn("has no section", r.out)
+        # 5.4.0, contract section 3: the template names «Вопросы человеку» - the one section 5.2.0 has under another name
+        self.assertIn("has no section «Вопросы человеку»", r.out)
+        self.assertEqual(r.out.count("has no section"), 1, r)
         template = os.path.join(self.new, "gauntlet/RULES.md")
         tpl_lines = kit.read(template).splitlines()
         item4 = next(n for n, line in enumerate(tpl_lines, 1) if line.startswith("4. CI `gauntlet`"))
@@ -739,7 +743,8 @@ class KitUpdate(InstallCase):
         self.assertIn(span, r.out)
         self.assertIn("ci_status.py", r.out)
         self.assertIn("not-started", r.out)
-        for unchanged in ("«Проект»", "«Жёсткие правила»", "«Классы риска»"):
+        # 5.4.0: «Жёсткие правила» and «Классы риска» name the human instead of the owner - changed sections too
+        for unchanged in ("«Проект»",):
             self.assertNotIn(f"section {unchanged} changed", r.out)
 
         # Once the project copies the updated «Готово» section (even without section numbers), the hint disappears.

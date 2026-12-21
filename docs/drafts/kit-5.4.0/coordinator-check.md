@@ -26,6 +26,7 @@
 | Форма отчёта ревьюера | 10 отчётов через `report_check.py --reviewer` | форма без хвоста проходит; буквальная строка формы — нет: находка 1 |
 | Обновление копии проекта с 5.3.1 | `kit_update.py --stage`, `--apply`, `install.sh` на копии rvl-online | конфликты только в `REFERENCE.md` и `SOURCES.md`; настройки слиты без конфликта, 15 новых ключей пустые, строки `profile` нет, `RULES.md` не тронут, манифест — 5.4.0 |
 | Граф `gauntletFast` на копии | `--dry-run`, сборка `data-reference` | 5.3.1 и 5.4.0 без ключа — один список из 35 задач; в `light` — 30, ушли `riskAcceptanceTest`, `riskCensus`, `riskCoverage`, `riskListener`, `riskTest` |
+| Полный `gauntletFast` в `light` на копии | `stop_gate.py --run-logged gauntletFast --module data-reference` после строки `profile=light` | зелёный за 21 мин 37 с; в журналах двух этапов 23 и 30 задач, из задач рисков — только `riskProbeClasses` и `riskProbes`; штамп несёт `light`; `--verify-green` принимает его, с `--profile strict` — отказывает |
 | Тесты набора | `python3 tests/run.py` на голове | 1 678 тестов, 5 падений, 209 пропусков; все 5 — `PublicRepoPolicyNoticeTests`, красные в этой среде и на `main` |
 | Сценарии профиля на Gradle | `python3 tests/run.py --gradle -k CheckProfileOnGradle` | 7 тестов, все зелёные |
 | CI | `check-runs` головы | `integrity-diffs` — зелёный; `tests` — идёт на момент записи |
@@ -67,7 +68,7 @@
 | Без ключа список задач как на 5.3.1 | воспроизведено там же по `--dry-run` |
 | Конфликты обновления rvl-online — только `REFERENCE.md` и `SOURCES.md` | воспроизведено; оба — абзацы проекта, в которых набор заменил «владельца» |
 | Блок новых ключей в начале шаблона сливается без конфликта | воспроизведено на копии rvl-online; medius не повторял |
-| Зелёный `gauntletFast` в `light` на копиях | свой прогон на копии rvl-online, сборка `data-reference`, — идёт на момент записи |
+| Зелёный `gauntletFast` в `light` на копиях, 53 задачи | свой прогон на копии rvl-online, сборка `data-reference`: зелёный, 23 + 30 задач; `contract-service`, medius и medsi-integration не повторял |
 | 1 678 тестов, 7 падений от среды | свой прогон без `--gradle`: те же 1 678 и 5 падений; сценарии Gradle — по CI |
 | medius и medsi-integration | не повторял |
 

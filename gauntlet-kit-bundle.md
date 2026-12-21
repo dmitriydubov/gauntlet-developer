@@ -69,7 +69,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (11925 байт)
 - `.github/workflows/gauntlet.yml` (61359 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (45502 байт)
+- `gauntlet/INSTALL.md` (45853 байт)
 - `gauntlet/PROCESS.md` (21577 байт)
 - `gauntlet/README.md` (238198 байт)
 - `gauntlet/REFACTOR.md` (7475 байт)
@@ -100,7 +100,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/architecture.properties` (1436 байт)
 - `gauntlet/config/checkstyle.xml` (4946 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (15916 байт)
+- `gauntlet/config/gauntlet.properties` (17170 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1782 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
@@ -125,7 +125,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/guard.py` (310442 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
-- `gauntlet/hooks/selftest.py` (310430 байт)
+- `gauntlet/hooks/selftest.py` (310522 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
 - `gauntlet/hooks/stop_gate.py` (119562 байт)
 - `gauntlet/install.sh` (41944 байт)
@@ -183,7 +183,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (37103 байт)
+- `gauntlet/tools/kit_update.py` (39315 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48980 байт)
@@ -2536,6 +2536,8 @@ PR установки проверки `gauntlet kit unchanged` не показ�
      отказ без изменений.
   4. Если `--stage` назвал раздел шаблона новой ревизии, которого нет в существующем `gauntlet/RULES.md`, перенеси в
      файл этот раздел и названные строки других разделов из `<tmp>/new/gauntlet/RULES.md`, сохранив проектные правила.
+     Раздел, которого в шаблоне больше нет, и другие ручные правки из вывода `--stage` вносит PR обновления
+     отдельными коммитами. Без них `gauntlet/RULES.md` остаётся рабочим: `strict` идёт по прежним разделам.
   5. `GAUNTLET_BUNDLE=<новый бандл> GAUNTLET_CODEOWNER=@<логин> bash gauntlet/install.sh` (`GAUNTLET_BUNDLE` —
      запись ревизии для следующего обновления) из терминала или из сессии облачной среды с
      `GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`. Скрипт заменяет хуки 4.x командами за проверкой режима без
@@ -8775,6 +8777,24 @@ subagents.route=ask
 #           that mechanism the status line names the export). No fork of the hooks is needed for it.
 #   false = nothing is set (default); locally and in other vendors' CLIs the variable is set by hand as before.
 remote.publicRepositories=false
+
+# --- check profile and coordinator (5.4.0) ------------------------------------------
+# The check profile of the build (gauntlet/hooks/check_profile.py): light leaves the risk census and the tasks that
+# enter Gradle's graph only through it out of gauntletFast, strict is the gate of 5.3.1. A module's overlay may set its
+# own, -Pgauntlet.profile wins over both; an empty value or no key is strict. A new install starts in light, and
+# kit_update.py does not carry this line into a project it updates: such a project stays strict until the human adds it.
+profile=light
+# The answers to the coordinator's first questions (gauntlet/roles/coordinator.md); an empty value means "not asked yet",
+# not false - the coordinator asks before the first card.
+#   contour           inside | outside - the work goes inside the closed working contour or outside it
+#   contour.transfer  true | false - the result is transferred into the closed contour
+#   jira.tasks        true | false - the card carries the task for Jira
+#   registry.dir      the coordinator's state - the plan, the journal of tasks, the registry of facts, the cards; out of
+#                     the working contour (empty - docs/registry)
+contour=
+contour.transfer=
+jira.tasks=
+registry.dir=
 
 # --- standards (5.4.0) -------------------------------------------------------
 # The catalog of standards the coordinator shows the human at start and scan (gauntlet/roles/coordinator.md). For each
@@ -22020,10 +22040,11 @@ def make_repo():
     git(repo, "config", "user.email", "t@example.com")
     git(repo, "config", "user.name", "t")
     shutil.copytree(KIT, os.path.join(repo, "gauntlet"), ignore=shutil.ignore_patterns("__pycache__"))
-    # the layout under test decides `module`, not the installed kit's value (a monorepo install sets it)
+    # the layout under test decides `module`, not the installed kit's value (a monorepo install sets it); 5.4.0: and
+    # the check profile - no key, strict, unless a check sets one
     props = os.path.join(repo, "gauntlet/config/gauntlet.properties")
     with open(props) as f:
-        lines = [line for line in f.read().splitlines() if not line.strip().startswith("module=")]
+        lines = [line for line in f.read().splitlines() if not line.strip().startswith(("module=", "profile="))]
     with open(props, "w") as f:
         f.write("\n".join(lines) + f"\nmodule={','.join(MODULES)}\n")
     for prefix in [m + "/" for m in MODULES] or [""]:
@@ -46968,6 +46989,8 @@ new bundle:
   new rules template the project's rules file lacks or whose template lines changed from the installed revision is
   named by --stage with the lines of the new template to copy by hand, and so is a section of an earlier revision the
   template no longer has (5.4.0: «Готово» and «Классы риска» moved to gauntlet/roles/executor.md).
+- 5.4.0: the line profile of the template's gauntlet.properties is not merged into the project's file - the project
+  stays strict until the human adds profile=light; --stage says so and names the new keys that come without values.
 --apply refuses while a marker is left or a project file changed since --stage, and otherwise moves the stage into the
 project. Files of the old bundle that the new one no longer has are listed for the owner, not deleted.
 Needs Python 3 and git (git merge-file).
@@ -46989,6 +47012,11 @@ import tempfile
 # a file of the new revision -> the name the same file had in the old one (5.0: the process file of 4.x)
 RENAMED = {"gauntlet/PROCESS.md": "gauntlet/CLAUDE.md"}
 RULES = "gauntlet/RULES.md"
+# 5.4.0 (contract section 15): the check profile of the template is no line of an updated project - it stays strict, the
+# gate of its installed revision, until the human adds profile=light; the keys the revision adds come without values
+COMMON_PROPERTIES = "gauntlet/config/gauntlet.properties"
+PROFILE_LINE = re.compile(rb"(?m)^[ \t\f]*profile[ \t\f]*[=:][^\n]*(?:\n|$)")
+KEY_LINE = re.compile(r"(?m)^[ \t\f]*([^#!\s=:][^=:\s]*)[ \t\f]*[=:]?[ \t\f]*(.*)$")
 # 5.4.0 (contract section 15): sections of the rules of earlier revisions the template no longer has - named by
 # --stage with where their text went; the update never writes the project's rules
 GONE_SECTIONS = {
@@ -47205,6 +47233,26 @@ def rules_notes(project, new, old=None):
     return notes
 
 
+def properties_notes(project, old, new, stage_dir):
+    """What the update of gauntlet/config/gauntlet.properties leaves to the human (5.4.0, contract section 15): the
+    check profile it does not carry over, and the keys of the new revision that come without values."""
+    def keys(data):
+        return {m.group(1): m.group(2).strip() for m in KEY_LINE.finditer((data or b"").decode("utf-8", "replace"))}
+    staged = read(os.path.join(stage_dir, FILES), COMMON_PROPERTIES)
+    after = keys(staged if staged is not None else read(project, COMMON_PROPERTIES))
+    before = keys(read(old, COMMON_PROPERTIES))
+    notes = []
+    if not after.get("profile"):
+        notes.append(f"{COMMON_PROPERTIES}: no check profile (profile) - the project stays strict, the gate of its "
+                     f"installed revision; for light add profile=light by hand")
+    fresh = [key for key, value in keys(read(new, COMMON_PROPERTIES)).items()
+             if key not in before and key != "profile" and not value]
+    if fresh:
+        notes.append(f"{COMMON_PROPERTIES}: new keys without values - {', '.join(fresh)}: an empty value means "
+                     f"\"not asked yet\", the coordinator asks the human before the first card")
+    return notes
+
+
 def renamed_text(data):
     """The text with the names of renamed files as the new revision spells them."""
     for new, old in RENAMED.items():
@@ -47231,6 +47279,8 @@ def decide(rel, old, new, project, work):
     """What --stage does with one file of the new bundle: (target, data or None, mode, ours_rel, note, conflict)."""
     target = target_of(rel)
     theirs = read(new, rel)
+    if rel == COMMON_PROPERTIES and theirs is not None and not PROFILE_LINE.search(read(old, rel) or b""):
+        theirs = PROFILE_LINE.sub(b"", theirs, count=1)       # 5.4.0: the template's profile stays out of the merge
     mode = stat.S_IMODE(os.stat(os.path.join(new, rel)).st_mode)
     managed = rel.startswith(MANAGED)
     ours_rel = rel if managed else target          # a role or workflow lives where install.sh put it
@@ -47406,7 +47456,7 @@ def stage(args):
             if found:
                 there = "left in place" if os.path.lexists(os.path.join(project, rel)) else "not in the project"
                 print(f"  {rel} ({there})\n    referred to in {', '.join(found)}")
-    for line in notes:
+    for line in notes + properties_notes(project, old, new, stage_dir):
         print(line)
     apply_cmd = (
         f"python3 {shlex.quote(os.path.abspath(__file__))} "

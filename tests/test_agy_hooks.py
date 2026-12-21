@@ -51,6 +51,7 @@ class AgyProject:
         self.root = os.path.join(tmp, "service")
         kit.copy_kit(self.root)
         kit.set_property(self.root, "module", "")
+        kit.drop_profile(self.root)          # 5.4.0: the template is light; these projects have no key, as in 5.3.1
         self.adapter = os.path.join(self.root, "gauntlet", "adapters", "antigravity")
         self.hooks_py = os.path.join(self.adapter, "agy_hooks.py")
         if install_root and os.path.isdir(os.path.join(self.adapter, "project")):

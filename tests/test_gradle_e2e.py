@@ -394,6 +394,7 @@ class GradleCase(unittest.TestCase):
     def project(self, build_extra="", steps_assert="assertEquals(expected, total)", example=True):
         """The kit's discount example as a single build at the repository root, on a feature branch."""
         shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(self.lab, "gauntlet"))
+        kit.drop_profile(self.lab)      # 5.4.0: the template is light; these builds have no key, the graph of 5.3.1
         for key, value in (("module", ""), ("acceptance.spring", "false"), ("cucumber.version", CUCUMBER)):
             kit.set_property(self.lab, key, value)
         arch = os.path.join(self.lab, "gauntlet/config/architecture.properties")
@@ -2637,6 +2638,7 @@ class Census(GradleCase):
         if (java_major(java) or 0) > 24:
             self.skipTest("the Kotlin Gradle plugin 2.0.21 does not run on a JDK newer than 24")
         shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(self.lab, "gauntlet"))
+        kit.drop_profile(self.lab)                                    # 5.4.0: no key, as in 5.3.1
         for key, value in (("module", "core"), ("acceptance.spring", "false"), ("cucumber.version", CUCUMBER)):
             kit.set_property(self.lab, key, value)
         arch = os.path.join(self.lab, "gauntlet/config/architecture.properties")
@@ -2873,6 +2875,7 @@ class CiPlan(GradleCase):
     def module(self, name):
         """A build in a module directory: gauntlet/ stays at the repository root."""
         shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(self.lab, "gauntlet"))
+        kit.drop_profile(self.lab)                                    # 5.4.0: no key, as in 5.3.1
         self.file(name + "/settings.gradle", f"rootProject.name = '{name}'\n")
         self.file(name + "/build.gradle", BUILD.format(junit=JUNIT, extra="").replace("'gauntlet/", "'../gauntlet/"))
 
@@ -5516,8 +5519,9 @@ class CheckProfileOnGradle(GradleCase):
         self.assertFalse(graph & self.LEFT_OUT, graph)
 
     def monorepo(self):
-        """The builds core and adapter of one repository, the kit at its root."""
+        """The builds core and adapter of one repository, the kit at its root, without a profile key."""
         shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(self.lab, "gauntlet"))
+        kit.drop_profile(self.lab)
         for key, value in (("module", "core,adapter"), ("acceptance.spring", "false"), ("cucumber.version", CUCUMBER)):
             kit.set_property(self.lab, key, value)
         for module in ("core", "adapter"):

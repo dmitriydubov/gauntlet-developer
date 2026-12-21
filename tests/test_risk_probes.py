@@ -864,6 +864,7 @@ class ProbesOfAService(GradleCase):
         """The service at the base: the application, the old plans endpoint with the defect of the credits; then a
         feature branch, with the credits endpoint when credits is a check."""
         shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(self.lab, "gauntlet"))
+        kit.drop_profile(self.lab)      # 5.4.0: the template is light; this service has no key, the graph of 5.3.1
         for key, value in (("module", ""), ("cucumber.version", CUCUMBER)):
             kit.set_property(self.lab, key, value)
         self.file("settings.gradle", "rootProject.name = 'lab'\n")

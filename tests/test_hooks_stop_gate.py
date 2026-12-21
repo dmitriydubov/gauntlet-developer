@@ -95,6 +95,7 @@ class Project:
         shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(self.root, "gauntlet"),
                         ignore=shutil.ignore_patterns("__pycache__"))
         kit.set_property(self.root, "module", module)
+        kit.drop_profile(self.root)          # 5.4.0: the template is light; these builds have no key, as in 5.3.1
         kit.write(self.path("build.gradle.kts"), "plugins { java }\n")
         kit.write(self.path("src/main/java/x/Order.java"), "package x; class Order {}\n")
         self.gradlew(RED_GRADLEW)

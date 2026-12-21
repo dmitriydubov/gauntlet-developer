@@ -198,7 +198,8 @@ def profile_files(root, common, overlay):
     """The files of a PROFILE_CASES case under `root`: its lines after the common settings as they were at the first
     case (no line of an earlier case survives), the overlay of the build core or none."""
     path = os.path.join(root, "gauntlet/config/gauntlet.properties")
-    settings = _state.setdefault(("profile settings", os.path.realpath(path)), read(path))
+    # 5.4.0: the template sets profile=light - a case starts from the settings without a profile line
+    settings = _state.setdefault(("profile settings", os.path.realpath(path)), without_profile(read(path)))
     write(path, settings + ("" if settings.endswith("\n") or not settings else "\n") + common)
     overlay_path = os.path.join(root, "gauntlet/config/core/gauntlet.properties")
     if overlay is None:
@@ -222,6 +223,18 @@ def copy_kit(target):
         if os.path.exists(source):
             shutil.copy(source, os.path.join(target, "gauntlet", "ci", workflow))
     return target
+
+
+def without_profile(text):
+    """The settings text without its line profile=... (5.4.0: the template of gauntlet.properties has profile=light;
+    a test of strict, of no key or of the projects of 5.3.1 starts from none)."""
+    return re.sub(r"(?m)^profile=.*(?:\n|$)", "", text)
+
+
+def drop_profile(project, module=None):
+    """Removes the line profile=... from gauntlet/config/gauntlet.properties (or from the module's overlay)."""
+    path = os.path.join(project, "gauntlet/config/" + (module + "/" if module else "") + "gauntlet.properties")
+    write(path, without_profile(read(path)))
 
 
 def set_property(project, key, value, module=None):

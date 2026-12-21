@@ -18,10 +18,11 @@ class CheckProfileModule(unittest.TestCase):
         self.cp = kit.check_profile()
 
     def repo(self, name):
-        """A repository root with the kit's common settings and the overlay directory of the build core."""
+        """A repository root with the kit's common settings without the template's profile line and the overlay
+        directory of the build core."""
         root = os.path.join(self.tmp.name, name)
         template = os.path.join(kit.kit(), "gauntlet", "config", "gauntlet.properties")
-        kit.write(os.path.join(root, "gauntlet/config/gauntlet.properties"), kit.read(template))
+        kit.write(os.path.join(root, "gauntlet/config/gauntlet.properties"), kit.without_profile(kit.read(template)))
         kit.set_property(root, "module", "core")
         return root
 

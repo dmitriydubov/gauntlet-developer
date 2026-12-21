@@ -1416,6 +1416,85 @@ class RolesOfTheKit(unittest.TestCase):
                                         r"«(?:Готово|Классы риска)»\)? `?(?:gauntlet/)?RULES\.md", flat), [], rel)
 
 
+class InstructionOfTheCoordinator(unittest.TestCase):
+    """5.4.0, contract sections 7.7 and 6.3: the protocols start, scan and coordinate of the instruction (8.1-8.3) with
+    the questions of the start, the series and its skeleton, the choice of scan; one budget of the module's
+    instruction in REFERENCE.md and in three places of the instruction."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.method = kit.read(kit.METHOD)
+        cls.files = unpacked_files(kit.kit())
+
+    def section(self, start, end):
+        return re.sub(r"\s+", " ", self.method.split(start, 1)[1].split(end, 1)[0])
+
+    def test_start_begins_with_the_questions_of_the_start_and_splits_the_series_before_the_skeleton(self):
+        start = self.section("### 8.1. ", "### 8.2. ")
+        for needle in ("новый проект с ТЗ всего проекта или установка набора внутри `scan`",
+                       "**Шаг 0. Вопросы начала.** До любой другой работы",
+                       "Работа ведётся в закрытом рабочем контуре или вне его", "Нужны ли задачи для Jira",
+                       "`contour=inside|outside`", "`contour.transfer=true|false`", "`jira.tasks=true|false`",
+                       "каталог стандартов, ключи `standards.*`", "`on`, `off` или `later`",
+                       "Ответ, который есть в ТЗ, координатор показывает на подтверждение, а не пропускает",
+                       "**Шаг 0а. Серия и каркас сборки** — только для нового проекта",
+                       "не больше 40 критериев приёмки", "`gauntlet/templates/series-plan.md`",
+                       "первая задача — каркас сборки", "вторая задача — первый сквозной путь",
+                       "таблица «раздел ТЗ → задача»", "Человек утверждает план",
+                       "без набора: `install.sh` требует корень проекта сборки",
+                       "Вопрос 11 задаётся, только если `contour=inside` или `contour.transfer=true`",
+                       "ответ на 11 нужен, только когда вопрос задан",
+                       "Ответ, который есть в ТЗ, показать на подтверждение, а не пропустить"):
+            self.assertIn(needle, start)
+        order = [start.index(s) for s in ("**Шаг 0. ", "**Шаг 0а. ", "**Шаг 1. ", "**Шаг 2. ", "**Шаг 3. ")]
+        self.assertEqual(order, sorted(order))
+
+    def test_scan_admits_a_project_without_the_kit_and_offers_work_or_a_review(self):
+        scan = self.section("### 8.2. ", "### 8.3. ")
+        for needle in ("Если набора в проекте нет, `scan` начинается с шага 0 раздела 8.1 и установки",
+                       "реестр фактов каждого модуля", "`gauntlet/templates/registry.md`",
+                       "`./gradlew gauntlet -Pgauntlet.scope=all` на голове основной ветки",
+                       "таблица действующих ограничений из конфигов", "если окружение не настроено",
+                       "**Шаг 3. Доработки или ревью проекта.**", "`gauntlet/templates/project-review.md`",
+                       "список задач с классом риска"):
+            self.assertIn(needle, scan)
+        self.assertNotIn("двухслойного плана", scan)
+        self.assertNotIn("Предложить первую серию задач", scan)
+
+    def test_coordinate_stays_the_protocol_of_refactor(self):
+        coordinate = self.section("### 8.3. ", "### 8.4. ")
+        for needle in ("Протокол полного процесса `refactor`.",
+                       "Ежедневный координатор работает по `gauntlet/roles/coordinator.md` и сам открывает сессию "
+                       "исполнителя после утверждения карточки",
+                       "В `coordinate` сессию задачи по-прежнему открывают по команде человека",
+                       "Старт по слову `coordinate`"):
+            self.assertIn(needle, coordinate)
+
+    def test_the_budget_of_the_module_instruction_is_one_in_four_places(self):
+        reference = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/REFERENCE.md"]))
+        method = re.sub(r"\s+", " ", self.method)
+        scan = self.section("### 8.2. ", "### 8.3. ")
+        coordinate = self.section("### 8.3. ", "### 8.4. ")
+        for text, needles in (
+                (reference, ("**Бюджет `<module>/CLAUDE.md` (≤ 10 000 байт)**: файл инструкции агенту в модуле — "
+                             "правила и карта документов",
+                             "прежние 24 000 байт держатся, пока не закрыта серия задач деления его документов",
+                             "Серия закрыта, когда инструкция модуля укладывается в 10 000 байт")),
+                (method, ("`<module>/CLAUDE.md` — не больше 10 000 байт (у действующего модуля — 24 000 до конца серии "
+                          "деления документов)",)),
+                (scan, ("`<module>/CLAUDE.md`, — правила и карта документов, не больше 10 000 байт",
+                        "прежний бюджет, 24 000 байт, держится, пока не закрыта серия задач деления его документов",
+                        "Серия закрыта, когда инструкция модуля укладывается в 10 000 байт")),
+                (coordinate, ("`<module>/CLAUDE.md` держится в бюджете раздела 8.2, шаг 3",))):
+            for needle in needles:
+                self.assertIn(needle, text)
+        # the budget of 5.3.1 is no rule of its own anywhere
+        for old in ("Бюджет `<module>/CLAUDE.md` (≤ 24 000 байт)", "`<module>/CLAUDE.md` удерживать ≤ 24 000 байт",
+                    "удерживается ≤ 24 КБ", "удерживается в пределах 24 000 байт"):
+            self.assertNotIn(old, reference)
+            self.assertNotIn(old, method)
+
+
 class TheHumanNotTheOwner(unittest.TestCase):
     """5.4.0, contract section 3: the one who approves the card, answers the questions and presses merge is «человек» in
     every text of the kit - the files of the bundle, its preamble and the method. The word «владел…» stays only in the

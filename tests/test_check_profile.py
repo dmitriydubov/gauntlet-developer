@@ -86,6 +86,40 @@ class CheckProfileModule(unittest.TestCase):
         self.assertIn("profile 'lite' in gauntlet/config/gauntlet.properties of the base HEAD is not a check profile",
                       r.stdout)
 
+    def commit_all(self, root, message):
+        git = ["git", "-C", root, "-c", "user.email=t@example.com", "-c", "user.name=t"]
+        if not os.path.isdir(os.path.join(root, ".git")):
+            self.assertEqual(kit.run(git + ["init", "-q", "-b", "develop"]).code, 0)
+        for command in (["add", "-A"], ["commit", "-q", "--allow-empty", "-m", message]):
+            self.assertEqual(kit.run(git + command).code, 0, command)
+
+    def test_a_byte_outside_utf_8_is_replaced_in_the_tree_as_in_the_commit(self):
+        # 5.4.0, contract section 24.7 (probes/f7_check_profile.py): a comment in CP1251 does not make the working tree
+        # a file without a key - the byte is replaced, as git show and the build do
+        for value, code, out in (("light", 0, "light\n"), ("wrong", 1, "profile 'wrong'")):
+            with self.subTest(profile=value):
+                root = self.repo("cp1251-" + value)
+                path = os.path.join(root, "gauntlet/config/gauntlet.properties")
+                with open(path, "ab") as f:
+                    f.write("# комментарий\n".encode("cp1251") + f"profile={value}\n".encode())
+                self.commit_all(root, "a comment in CP1251")
+                for args in ((), ("--ref", "HEAD")):
+                    r = self.cli(root, *args)
+                    self.assertEqual(r.returncode, code, (args, r))
+                    self.assertTrue(r.stdout.startswith(out), (args, r.stdout))
+
+    def test_the_module_is_read_as_a_path_in_the_tree_and_in_the_commit(self):
+        # contract section 24.7: --module is normalized as builds() normalizes `module`, so ./core and core/. name the
+        # overlay of core in git show too
+        root = self.repo("module")
+        kit.set_property(root, "profile", "strict")
+        kit.set_property(root, "profile", "light", module="core")
+        self.commit_all(root, "core is light")
+        for module in ("core", "./core", "core/.", "core/"):
+            for args in ((), ("--ref", "HEAD")):
+                with self.subTest(module=module, args=args):
+                    self.assertEqual(self.cli(root, "--module", module, *args).stdout, "light\n")
+
 
 if __name__ == "__main__":
     unittest.main()

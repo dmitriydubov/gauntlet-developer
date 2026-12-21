@@ -119,7 +119,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
-- `gauntlet/hooks/check_profile.py` (7219 байт)
+- `gauntlet/hooks/check_profile.py` (7433 байт)
 - `gauntlet/hooks/diff_digest.py` (9285 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (310442 байт)
@@ -14388,12 +14388,17 @@ def resolve(read, module=".", given="", where=""):
     return value
 
 
+def build_dir(entry):
+    """A build's directory as the hooks and CI read it: stripped of blanks and slashes and read as a path ("" for none,
+    "." for the root)."""
+    return os.path.normpath(entry.strip()).replace(os.sep, "/").strip("/") if entry.strip() else ""
+
+
 def builds(read):
     """The guarded builds of the repository as the hooks and CI read `module` of the common file: comma-separated
-    directories, each stripped of blanks and slashes and read as a path; ["."] for the build at the root."""
+    directories (build_dir); ["."] for the build at the root."""
     dirs = []
-    for entry in (value_of(read(COMMON), "module") or "").split(","):
-        d = os.path.normpath(entry.strip()).replace(os.sep, "/").strip("/") if entry.strip() else ""
+    for d in map(build_dir, (value_of(read(COMMON), "module") or "").split(",")):
         if d and d not in dirs:
             dirs.append(d)
     return [d for d in dirs if d != "."] or ["."]
@@ -14417,9 +14422,9 @@ def tree(root="."):
     """read() of the working tree under `root`."""
     def read(path):
         try:
-            with open(os.path.join(root, path), encoding="utf-8") as f:
-                return f.read()
-        except (OSError, UnicodeDecodeError):
+            with open(os.path.join(root, path), encoding="utf-8", errors="replace") as f:
+                return f.read()          # a byte outside UTF-8 is replaced, as in commit() and the build (24.7)
+        except OSError:
             return None
     return read
 
@@ -14453,7 +14458,7 @@ def main(argv=None):
     ap.add_argument("--profile", default="", help="the profile given to the build: it wins over the files")
     opts = ap.parse_args(argv)
     try:
-        print(resolve(commit(opts.ref) if opts.ref else tree(), opts.module.strip("/") or ".", opts.profile,
+        print(resolve(commit(opts.ref) if opts.ref else tree(), build_dir(opts.module) or ".", opts.profile,
                       opts.where))
     except ProfileError as e:
         print(e)

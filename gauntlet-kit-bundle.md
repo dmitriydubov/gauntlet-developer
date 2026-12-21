@@ -74,7 +74,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/README.md` (238198 байт)
 - `gauntlet/REFACTOR.md` (7475 байт)
 - `gauntlet/REFERENCE.md` (102264 байт)
-- `gauntlet/RULES.md` (9314 байт)
+- `gauntlet/RULES.md` (9341 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (67184 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -155,11 +155,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/templates/navigation.md` (863 байт)
 - `gauntlet/templates/pr-body.md` (3547 байт)
 - `gauntlet/templates/project-review.md` (1219 байт)
-- `gauntlet/templates/registry.md` (1637 байт)
+- `gauntlet/templates/registry.md` (2045 байт)
 - `gauntlet/templates/series-plan.md` (1540 байт)
-- `gauntlet/templates/task-card.md` (6536 байт)
+- `gauntlet/templates/task-card.md` (6625 байт)
 - `gauntlet/templates/task-report.md` (933 байт)
-- `gauntlet/templates/tester-report.md` (1513 байт)
+- `gauntlet/templates/tester-report.md` (1517 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
@@ -4973,7 +4973,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 - **Новых фич нет.** Сценарии в `src/acceptanceTest/resources/features/` — регрессия, `acceptanceTest` гоняет их в
   `gauntletFast`.
 - **Существующий сценарий** меняй, только если карточка меняет описанное им поведение. Тогда каждый параметр шага
-  попадает в проверку, а CI запускает `gherkinMutation` по изменённой фиче.
+  попадает в проверку, а CI запускает `gherkinMutation` по изменённой фиче: в `light` — ночью.
 - Удалённый или изменённый тест и сценарий — строка с причиной в описании PR.
 
 ## 4. Тексты
@@ -34254,13 +34254,17 @@ public class CucumberSpringConfiguration {
 отдельным PR только с документом. У каждого факта — `файл:строка` и коммит, на котором факт проверен. Перед опорой на
 факт координатор сверяет, что файл не менялся после этого коммита.
 
+Файл реестра — не больше 30 000 байт. Больший делится по темам на файлы `<модуль>-<тема>.md`, а `<модуль>.md` остаётся
+оглавлением.
+
 ## Устройство
 
 | Факт | Где | Коммит |
 |---|---|---|
 | <поток или планировщик; кто пишет таблицу; точка входа> | `<файл:строка>` | `<sha>` |
 | <кэш и его сброс; источник времени> | `<файл:строка>` | `<sha>` |
-| <предел запроса или таймаут; порядок выкатки> | `<файл:строка>` | `<sha>` |
+| <предел запроса и ответа из настройки сервера или теста; таймаут> | `<файл:строка>` | `<sha>` |
+| <порядок выкатки; работа двух версий сервиса одновременно> | `<файл:строка>` | `<sha>` |
 
 ## Факты фреймворков
 
@@ -34391,6 +34395,8 @@ public class CucumberSpringConfiguration {
 
 ## Проверки готовности
 
+Команды, которые исполнитель запускает перед PR:
+
 ```bash
 ./gradlew gauntletFast
 <команды, которые нужны задаче; класс «высокий» — mutationGate или riskCensus>
@@ -34463,7 +34469,7 @@ public class CucumberSpringConfiguration {
 
 | Тяжесть | Находка | Воспроизведение |
 |---|---|---|
-| <blocker / major / minor> | <что не так> | <тест или команда с выводом> |
+| <blocker, major или minor> | <что не так> | <тест или команда с выводом> |
 
 ## Не проверено
 

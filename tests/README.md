@@ -4,9 +4,10 @@
 в который набор ставят.
 
 ```bash
-python3 tests/run.py              # всё, чему достаточно python3, git, bash и JDK 21+ (около двух минут)
+python3 tests/run.py              # всё, чему достаточно python3, git, bash и JDK 21+, без сценариев на Gradle
 python3 tests/run.py --fast       # без самопроверки хуков (самая долгая часть)
 python3 tests/run.py --gradle     # плюс сценарии на настоящем Gradle (Gradle 8.14+, Maven Central; несколько минут)
+python3 tests/run.py --gradle-only   # только сценарии на настоящем Gradle
 python3 tests/run.py -k crap      # только тесты, в идентификаторе которых есть «crap»
 GAUNTLET_VENDORS=all python3 tests/run.py            # плюс тесты замороженных адаптеров (codex, kimi, qwen)
 GAUNTLET_VENDORS=codex,kimi,qwen python3 tests/run.py # выборочно по именам вендоров через запятую
@@ -18,8 +19,12 @@ GAUNTLET_VENDORS=codex,kimi,qwen python3 tests/run.py # выборочно по 
 которую `tests/run.py` выводит сводкой в конце прогона; тесты охраны путей и CLI, адаптера Antigravity и черновика Grok
 не пропускаются никогда.
 
-Код возврата: 0 — всё зелёное; 1 — есть падение или `-k` не выбрал ни одного теста; 2 — `--gradle` без `gradle`
-в `PATH`. Прогон, который ничего не проверил, зелёным не считается.
+Код возврата: 0 — всё зелёное; 1 — есть падение или `-k` не выбрал ни одного теста; 2 — `--gradle` или
+`--gradle-only` без `gradle` в `PATH`. Прогон, который ничего не проверил, зелёным не считается.
+
+CI набора (`.github/workflows/kit-tests.yml`) идёт двумя параллельными заданиями по 60 минут: `tests` запускает
+`python3 tests/run.py`, `gradle-scenarios` — `python3 tests/run.py --gradle-only`. Вместе они проходят все тесты
+`python3 tests/run.py --gradle`.
 
 Набор никогда не проверяет рабочую копию. `run.py` распаковывает `gauntlet-kit-bundle.md` скриптом из шапки
 самого бандла, компилирует Java-инструменты набора (`gauntlet/tools/**/*.java`) и гоняет тесты по этой копии: зелёный прогон относится

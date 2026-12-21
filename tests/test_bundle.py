@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import importlib.util
 import unittest
 import xml.dom.minidom
 
@@ -1516,6 +1517,38 @@ class RootReadmeOf540(unittest.TestCase):
                        "`profile`", "`light`", "без ключа действует `strict`"):
             self.assertIn(needle, how)
         self.assertNotIn("координатора серии нет", how)
+
+
+class KitCiJobs(unittest.TestCase):
+    """5.4.0, contract section 24.14: the kit's own CI runs the suite in two parallel jobs within 60 minutes each - the
+    tests without the real-Gradle scenarios (`tests/run.py`) and only those scenarios (`tests/run.py --gradle-only`).
+    Together they run every test of `tests/run.py --gradle`, and no test falls out of both."""
+
+    def runner(self):
+        spec = importlib.util.spec_from_file_location("kit_tests_run", os.path.join(kit.REPO, "tests", "run.py"))
+        run = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(run)
+        return run
+
+    def test_the_two_jobs_split_the_suite_and_lose_no_test(self):
+        run = self.runner()
+        here = os.path.join(kit.REPO, "tests")
+        suite = unittest.defaultTestLoader.discover(here, pattern="test_*.py", top_level_dir=here)
+        ids = {mode: [t.id() for t in run.flatten(run.select(suite, mode))] for mode in ("all", "plain", "gradle")}
+        self.assertTrue(ids["gradle"])
+        self.assertFalse(set(ids["plain"]) & set(ids["gradle"]))
+        self.assertEqual(sorted(ids["plain"] + ids["gradle"]), sorted(ids["all"]))
+        self.assertEqual({i.split(".", 1)[0] for i in ids["gradle"]}, {"test_gradle_e2e", "test_risk_probes"})
+
+    def test_the_workflow_runs_both_jobs_within_an_hour_each(self):
+        text = kit.read(os.path.join(kit.REPO, ".github", "workflows", "kit-tests.yml"))
+        jobs = dict(re.findall(r"(?ms)^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|^\S|\Z)", text.split("\njobs:\n", 1)[1]))
+        runs = {name: re.findall(r"(?m)^ +run: (python3 tests/run\.py.*)$", body) for name, body in jobs.items()}
+        self.assertEqual(runs["tests"], ["python3 tests/run.py"])
+        self.assertEqual(runs["gradle-scenarios"], ["python3 tests/run.py --gradle-only"])
+        for name in ("tests", "gradle-scenarios"):
+            self.assertIn("    timeout-minutes: 60\n", jobs[name], name)
+            self.assertNotIn("needs:", jobs[name], name)              # parallel, not one after the other
 
 
 class TheHumanNotTheOwner(unittest.TestCase):

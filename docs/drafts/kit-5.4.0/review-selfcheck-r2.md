@@ -24,4 +24,5 @@
 
 ---
 
-Человек пересылает `self-analysis.md` и `coverage.md` координатору.
+Человек пересылает координатору `self-analysis.md`, `coverage.md` и протокол сеанса `transcript_full.jsonl`:
+порядок выгрузки — `docs/drafts/review-container/README.md`.

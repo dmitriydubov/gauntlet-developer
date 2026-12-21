@@ -53,6 +53,23 @@ REVIEW_DIR=/tmp/review-531-carbon ./review-container.sh agy -c
 Флаг `-c` продолжает последний разговор. Если после ревью в том же контейнере открывались другие сеансы agy,
 запусти `agy` без `-c` и выбери разговор ревью командой `/resume`: иначе вопросы уйдут в чужой сеанс.
 
+Протокол сеанса — журнал вызовов инструментов, `transcript_full.jsonl`. По нему координатор сверяет покрытие и
+независимость ревью. Команда находит самый свежий протокол в контейнере и копирует его на Mac:
+
+```bash
+mkdir -p ~/Downloads/review && p=$(docker exec gauntlet-review sh -c 'find / -name transcript_full.jsonl -not -path "/proc/*" 2>/dev/null | xargs ls -t 2>/dev/null | head -1') && echo "$p" && docker cp "gauntlet-review:$p" ~/Downloads/review/
+```
+
+Самый свежий — тот сеанс, который работал последним: выгружай протокол сразу после самоанализа. В протоколе весь
+сеанс целиком, в репозиторий он не кладётся. Разбор:
+
+```bash
+python3 docs/drafts/review-container/transcript_report.py ~/Downloads/review/transcript_full.jsonl
+```
+
+Скрипт печатает время, расход токенов, записи в файлы, обращения к GitHub до и после публикации и покрытие чтения
+по файлам. Каталог ревьюера задаёт `--root`, по умолчанию `/tmp/review-540-carbon/`.
+
 Файлы ревью на Mac:
 
 ```bash

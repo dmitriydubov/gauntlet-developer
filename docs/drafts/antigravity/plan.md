@@ -92,11 +92,18 @@
    - однострочные скрипты запуска сессий `agy` и `grok` на macOS с локальным Docker/colima, изолированной копией без
      корневых файлов агентов для ревьюера и выгрузкой журналов сессий (`docs/drafts/antigravity/cloud-environments.md`
      — облачный аналог);
+   - запуск долгих гейтов (> 10 мин) в облачных `Remote Agents`: эмпирически подтверждено, что `run_command` с
+     `IsDaemon: false` в облачной ВМ убивает процесс через ~594 с (`exit code -1`), тогда как `IsDaemon: true` работает
+     без 10-минутного лимита и по завершении конечной команды присылает реактивное `<SYSTEM_MESSAGE> ... finished with
+     result`; в двухконтурном `GEMINI.md` для CLI оставить `IsDaemon: false` (`WaitMsBeforeAsync: 10000`), а для облака
+     разрешить `IsDaemon: true` строго для вызовов `stop_gate.py --run-logged` с проверкой кода возврата и
+     `stop_gate.py --verify-green`;
    - управление сжатием контекста по двум контурам: в облаке (`Remote Agents`, где счётчик токенов и `transcript.jsonl`
-     недоступны изнутри VM) — обязательный сброс всех решений, SHA и открытых вопросов в файлы состояния перед каждой
-     крупной фазой с выдачей человеку готовой строки `/compact <фокус>` после накопления объёмных чтений (человек
-     решает по индикатору `Context & Quota Indicator`); в `agy` CLI — `AGY_CLI_AUTO_COMPACT_OVERRIDE`, индикатор
-     `usageIndicators: ["context"]` и контроль по `statusLine` / `transcript_full.jsonl`.
+     недоступны изнутри VM, а ручной `/compact` и кольцо `Context and quota indicator` работают в Desktop App, но не в
+     браузерном Web-клиенте) — обязательный сброс всех решений, SHA и открытых вопросов в файлы состояния перед каждой
+     крупной фазой (и выдача готовой строки `/compact <фокус>` для Desktop App); в `agy` CLI —
+     `AGY_CLI_AUTO_COMPACT_OVERRIDE`, индикатор `usageIndicators: ["context"]` и контроль по `statusLine` /
+     `transcript_full.jsonl`.
 2. **Адаптер сессий Grok Build** на файлах ролей `5.4.0` (для прогонов `G-*` в `strict` и `light`).
 3. **Автоматические проверки раздела 17 контракта 5.4.0:**
    - гейты ключей `standards.*` (форматирование, null-безопасность, предупреждения компилятора, lock зависимостей, поиск

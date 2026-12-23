@@ -166,7 +166,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (84980 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (77280 байт)
-- `gauntlet/tools/ci_status.py` (52714 байт)
+- `gauntlet/tools/ci_status.py` (53811 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
@@ -40037,6 +40037,7 @@ def classify_entries(
     owners=None,
     pr=None,
     checks_api_forbidden=False,
+    mergeable_state=None,
 ):
     """Classifies latest check runs, workflow runs, and required kit checks into entries and verdict.
 
@@ -40234,6 +40235,20 @@ def classify_entries(
         verdict = "pending"
     else:
         verdict = "passed"
+    if checks_api_forbidden and verdict == "passed":
+        state_norm = mergeable_state.strip().lower() if isinstance(mergeable_state, str) else ""
+        if state_norm not in ("clean", "has_hooks"):
+            entries.append(
+                {
+                    "name": "non-Actions checks",
+                    "state": "pending",
+                    "detail": (
+                        f"check-runs API недоступен (HTTP 403 без checks:read), "
+                        f"mergeable_state={state_norm or 'unknown'} не подтверждает прохождение внешних проверок"
+                    ),
+                }
+            )
+            verdict = "pending"
     return entries, verdict
 
 
@@ -40395,6 +40410,12 @@ def fetch_pr_ci(repo, pr_number):
     mergeable = pr_after.get("mergeable")
     if mergeable is None:
         mergeable = pr_before.get("mergeable")
+    mergeable_state_raw = pr_after.get("mergeable_state") or pr_before.get("mergeable_state")
+    mergeable_state = (
+        mergeable_state_raw.strip().lower()
+        if isinstance(mergeable_state_raw, str) and mergeable_state_raw.strip()
+        else None
+    )
     return {
         "head_sha": head_sha,
         "check_runs": check_runs,
@@ -40404,6 +40425,7 @@ def fetch_pr_ci(repo, pr_number):
         "state_changed": state_changed,
         "head_changed": head_changed,
         "mergeable": mergeable,
+        "mergeable_state": mergeable_state,
         "base_ref": base_ref,
         "default_branch": default_branch,
         "owners": attribute_runs(runs_after, pr),
@@ -40443,6 +40465,7 @@ def main(argv=None):
         owners=pr_ci["owners"],
         pr=pr_ci["pr"],
         checks_api_forbidden=pr_ci.get("checks_api_forbidden", False),
+        mergeable_state=pr_ci.get("mergeable_state"),
     )
     print(f"PR #{args.pr} ({repo} @ {pr_ci['head_sha'][:12]}):")
     if pr_ci.get("checks_api_forbidden"):

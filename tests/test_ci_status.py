@@ -1398,8 +1398,13 @@ class CiStatusTests(unittest.TestCase):
             "runner_name": runner_name,
         }
 
-    def forbidden_routes(self, pr, branch_prs, runs, jobs_by_run):
-        routes = self.routes_522(pr, branch_prs, [], runs)
+    def forbidden_routes(self, pr, branch_prs, runs, jobs_by_run, mergeable_state="clean"):
+        pr_copy = dict(pr)
+        if mergeable_state is None:
+            pr_copy.pop("mergeable_state", None)
+        else:
+            pr_copy["mergeable_state"] = mergeable_state
+        routes = self.routes_522(pr_copy, branch_prs, [], runs)
         check_ep = f"repos/owner/repo/commits/{self.SHA}/check-runs?filter=all"
         routes.pop(check_ep, None)
         for rid, jobs in jobs_by_run.items():
@@ -1448,6 +1453,67 @@ class CiStatusTests(unittest.TestCase):
         self.assertEqual(r_rel.code, 0, r_rel)
         self.assertIn("gauntlet kit unchanged (release): passed (success)", r_rel.out)
         self.assertIn("ci_status: passed", r_rel.out)
+
+    def test_5_4_1_checks_403_mergeable_state_guard(self):
+        pr, branch_prs = self.one_pr()
+        runs_ok = [
+            self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+            self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"),
+        ]
+        jobs_ok = {
+            100: [self.actions_job(1001, "gauntlet", 100)],
+            101: [self.actions_job(1011, "kit files", 101)],
+        }
+        for state in ("clean", "has_hooks"):
+            with self.subTest(allowed_mergeable_state=state):
+                routes, fail_on = self.forbidden_routes(pr, branch_prs, runs_ok, jobs_ok, mergeable_state=state)
+                r = self.run_cli(routes, fail_on=fail_on)
+                self.assertEqual(r.code, 0, r)
+                self.assertIn("ci_status: passed", r.out)
+                self.assertNotIn("non-Actions checks", r.out)
+
+        for state, shown in (("unstable", "unstable"), ("blocked", "blocked"), ("unknown", "unknown"),
+                             ("behind", "behind"), (None, "unknown")):
+            with self.subTest(blocked_mergeable_state=state):
+                routes, fail_on = self.forbidden_routes(pr, branch_prs, runs_ok, jobs_ok, mergeable_state=state)
+                r = self.run_cli(routes, fail_on=fail_on)
+                self.assertEqual(r.code, 4, r)
+                self.assertIn(
+                    f"non-Actions checks: pending (check-runs API недоступен (HTTP 403 без checks:read), "
+                    f"mergeable_state={shown} не подтверждает прохождение внешних проверок)",
+                    r.out,
+                )
+                self.assertIn("ci_status: pending", r.out)
+
+        # Failed and not-started verdicts are never overwritten by mergeable_state
+        runs_fail = [
+            self.wf_run(100, "gauntlet", "pull_request", "failure", pr=7, base="main"),
+            self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"),
+        ]
+        jobs_fail = {
+            100: [self.actions_job(1001, "gauntlet", 100, conclusion="failure",
+                                   steps=[{"name": "Run gauntlet", "status": "completed", "conclusion": "failure"}])],
+            101: [self.actions_job(1011, "kit files", 101)],
+        }
+        routes_f, fail_f = self.forbidden_routes(pr, branch_prs, runs_fail, jobs_fail, mergeable_state="unstable")
+        r_f = self.run_cli(routes_f, fail_on=fail_f)
+        self.assertEqual(r_f.code, 1, r_f)
+        self.assertIn("ci_status: failed", r_f.out)
+        self.assertNotIn("non-Actions checks", r_f.out)
+
+        runs_ns = [
+            self.wf_run(100, "gauntlet", "pull_request", "failure", pr=7, base="main"),
+            self.wf_run(101, "gauntlet kit", "pull_request_target", "failure", pr=7, base="main"),
+        ]
+        jobs_ns = {
+            100: [self.actions_job(1001, "plan", 100, conclusion="failure", steps=[], runner_id=0, runner_name="")],
+            101: [self.actions_job(1011, "kit files", 101, conclusion="failure", steps=[], runner_id=0, runner_name="")],
+        }
+        routes_ns, fail_ns = self.forbidden_routes(pr, branch_prs, runs_ns, jobs_ns, mergeable_state="unstable")
+        r_ns = self.run_cli(routes_ns, fail_on=fail_ns)
+        self.assertEqual(r_ns.code, 3, r_ns)
+        self.assertIn("ci_status: not-started", r_ns.out)
+        self.assertNotIn("non-Actions checks", r_ns.out)
 
     def test_5_4_1_checks_403_failed_step_not_started_no_runner_and_pending_in_progress(self):
         pr, branch_prs = self.one_pr()

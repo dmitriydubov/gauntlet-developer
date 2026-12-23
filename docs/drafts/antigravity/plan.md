@@ -81,12 +81,19 @@
 1. **Облачный адаптер Antigravity (`Remote Agents`) и внешний ревьюер Grok на Mac:**
    - многоролевой корневой `GEMINI.md` с выбором всех 4 ролей `5.4.0` по первому сообщению (`coordinator`, `executor`,
      `reviewer`, `tester`) и штатной работой без `.agents/hooks.json` в облачных `Remote Agents`;
-   - общий read-only сабагент карточек `precheck-card` (`checker`) в `.agents/agents/` с `run_command` для карточек
-     `4.9`–`4.14` (включая `4.14` ревью карточки; встроенный `research` работает без `run_command`) и проверка маппинга
-     инструментов в облачном рантайме;
-   - лимит `run_command` в облачных `Remote Agents` (~594 с без `IsDaemon`): за счёт выноса долгих прогонов из цикла
-     исполнителя его проверки укладываются в штатный вызов `run_command`, а для длинного прогона `tester` (`release`) в
-     облаке документируется `IsDaemon: true` с реактивным уведомлением о завершении;
+   - общий read-only сабагент карточек `precheck-card` (`checker`) и обновление существующих `.agents/agents/*/agent.md`
+     (`reviewer`, `precheck-*`): **убрать жёсткий CLI-список `tools: [read_file, ...]`** из YAML-шапки, из-за которого
+     облачный рантайм `Remote Agents` падает с `no tool converter registered for read_file` (при опущенном `tools` по
+     `docs/subagents.md` сабагент получает нативные инструменты текущей среды — `view_file` в облаке и `read_file` в CLI,
+     а только-чтение держится промптом + проверкой `git status` в облаке и `hooks.json` в CLI);
+   - лимит `run_command` в облачных `Remote Agents` (~594 с без `IsDaemon`) и реактивное ожидание: убрать из `GEMINI.md`
+     §1.3 запрещённый в облаке поллинг `manage_task(status)` без завершения хода (завершать ход после ухода задачи в фон
+     и ждать реактивного уведомления); проверки исполнителя в `profile=light` (`:test` + `gauntletQuick` + `riskProbes`)
+     укладываются в штатный `run_command`, а для длинного прогона `tester` (`release`) и `profile=strict` в облаке
+     используется `IsDaemon: true`;
+   - в setup-скрипт облачных сред (`cloud-environments.md`) добавить установку `markdown` в активный `pyenv`-интерпретатор
+     (`python3 -m pip install -q markdown` наряду с `poppler-utils`), чтобы `python3 project_files/md2docx.py` не падал на
+     конфликте `/opt/pyenv/shims/python3` и системного `apt`; в `pr-body.md` пометить `risk_map.py --metric` как `strict`-only;
    - устойчивость к автосжатию контекста в облаке (без ручного `/compact` человека): (а) **перед каждым переходом к
      следующему шагу** координатор сбрасывает промежуточное состояние в `<registry.dir>/journal.md` и файлы задачи
      (номер шага цикла, активные ветки и точные SHA из `git`, счётчик раундов ревью, решения человека и технические

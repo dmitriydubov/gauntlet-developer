@@ -86,11 +86,12 @@
      облачный рантайм `Remote Agents` падает с `no tool converter registered for read_file` (при опущенном `tools` по
      `docs/subagents.md` сабагент получает нативные инструменты текущей среды — `view_file` в облаке и `read_file` в CLI,
      а только-чтение держится промптом + проверкой `git status` в облаке и `hooks.json` в CLI);
-   - лимит `run_command` в облачных `Remote Agents` (~594 с без `IsDaemon`) и реактивное ожидание: убрать из `GEMINI.md`
-     §1.3 запрещённый в облаке поллинг `manage_task(status)` без завершения хода (завершать ход после ухода задачи в фон
-     и ждать реактивного уведомления); проверки исполнителя в `profile=light` (`:test` + `gauntletQuick` + `riskProbes`)
-     укладываются в штатный `run_command`, а для длинного прогона `tester` (`release`) и `profile=strict` в облаке
-     используется `IsDaemon: true`;
+   - лимит `run_command` в облачных `Remote Agents` (~594 с без `IsDaemon`) и гибернация ВМ между ходами: убрать из
+     `GEMINI.md` §1.3 запрещённый в облаке поллинг `manage_task(status)`; проверки исполнителя в `profile=light`
+     (`:test` + `gauntletQuick` + `riskProbes`) укладываются в один штатный вызов `run_command` (< 10 мин), а для
+     прогонов > 10 мин в облаке (`profile=strict` при `not-started` или `tester` `release` перед тегом выпуска) процесс
+     стартует с `IsDaemon: true`, после чего агент удерживает ВМ от гибернации серией переднеплановых окон ожидания `PID`
+     по `≤ 300 с` внутри текущего хода (не завершая ход до выхода `PID`, так как завершение хода замораживает ВМ);
    - в setup-скрипт облачных сред (`cloud-environments.md`) добавить установку `markdown` в активный `pyenv`-интерпретатор
      (`python3 -m pip install -q markdown` наряду с `poppler-utils`), чтобы `python3 project_files/md2docx.py` не падал на
      конфликте `/opt/pyenv/shims/python3` и системного `apt`; в `pr-body.md` пометить `risk_map.py --metric` как `strict`-only;

@@ -24,17 +24,17 @@ Docker 29.10, `Cgroup Driver: systemd` v2).
 
 ## 2. Сравнение двух видов облачных проектов
 
-| Параметр | `Настройка Gauntlet` (`gauntlet-admin`) | `<Проект> — Исполнитель` (шаблон среды исполнителя / тестировщика) |
+| Параметр | `Координатор gauntlet-developer` (`gauntlet-admin`) | `<Сервис>` (единый проект рабочего сервиса) |
 |---|---|---|
-| **Кто работает** | Координатор набора, аналитика, подготовка контрактов и раскаток | Исполнитель (`executor.md`) и Тестировщик (`tester.md`) конкретного сервиса |
-| **Resources (GitHub)** | Все репозитории экосистемы (`gauntlet-developer`, `rvl-exp7-lab`, `gauntlet-bench`, `blind-eval`, `quorum-code`, `rvl-online`, `medius`, `medsi-integration`) | **Один** целевой репозиторий проекта (например, только `dmitriydubov/rvl-online`, или `dmitriydubov/medius`, или `dmitriydubov/medsi-integration`, или `dmitriydubov/rvl-history-run`) |
+| **Кто работает** | Координатор самого набора Gauntlet: разработка дистрибутива, аналитика, раскатка `kit_update.py`, правка `gauntlet.properties` | Все роли конкретного сервиса: Координатор сервиса (`coordinator.md`), Исполнитель (`executor.md`) и Тестировщик (`tester.md`) — каждая беседа внутри проекта получает отдельную изолированную VM |
+| **Resources (GitHub)** | Все репозитории экосистемы (`gauntlet-developer`, `rvl-exp7-lab`, `gauntlet-bench`, `blind-eval`, `quorum-code`, `rvl-online`, `medius`, `medsi-integration`) | **Один** целевой репозиторий сервиса (`dmitriydubov/rvl-online`, `dmitriydubov/medius`, `dmitriydubov/medsi-integration` или `dmitriydubov/rvl-history-run`) |
 | **Permission preset** | `Always proceed (Turbo)` | `Always proceed (Turbo)` |
-| **`GAUNTLET_GUARD`** | `off` (разрешена работа с файлами набора) | **НЕ задаётся** (защита набора не выключена; на PR также действует `gauntlet kit unchanged`) |
-| **Модель по умолчанию** | `Gemini 4 Carbon` (`High`) | `Gemini 4 Neon` (`Extra` / `XHigh`) |
+| **`GAUNTLET_GUARD`** | `off` (разрешена работа с файлами набора) | **НЕ задаётся** (ни координатор сервиса, ни исполнитель, ни тестировщик файлы `gauntlet/` не правят; на PR действует `gauntlet kit unchanged`) |
+| **Модели чатов** | `Gemini 4 Carbon` (`High`) | Координатор — `Gemini 4 Carbon` (`High`); Исполнитель и Тестировщик — `Gemini 4 Neon` (`Extra` / `XHigh`) |
 
 ---
 
-## 3. Готовый шаблон среды Исполнителя / Тестировщика
+## 3. Готовый шаблон облачного проекта рабочего сервиса
 
 ### 3.1. Environment variables (вставить в `.env` проекта исполнителя)
 

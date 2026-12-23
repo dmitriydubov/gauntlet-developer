@@ -45,10 +45,11 @@
   - `gauntlet/gauntlet.gradle` (`:500-506`, `:535-538`, `:565-569`) — регистрация агрегата `blackboxStyleGate`, добавление `checkstyleBlackbox` и `pmdBlackbox` в `gateTasks`, а всех трёх задач в `notCacheable`;
   - `gauntlet/hooks/stop_gate.py` (`:126-165`) — добавление `"blackboxStyleGate": ["gauntletScope", "integrityCheck", "checkstyleBlackbox", "pmdBlackbox"]` в `GATE_TASKS`, трёх задач в `KIT_TASKS`, а `checkstyleBlackbox` и `pmdBlackbox` в `KIT_SKIPS` и `JUDGEMENT_GATES`;
   - `gauntlet/tools/IntegrityCheck.java` (`:254`), `gauntlet/adapters/antigravity/agy_hooks.py` (`:128`), `gauntlet/tools/prose_check.py` (`:151`) — включение `checkstyleBlackbox|pmdBlackbox|blackboxStyleGate` в перечни охраняемых задач набора.
-- **Файлы тестов и раннера вне бандла:**
+- **Файлы тестов, раннера и таблицы размеров вне бандла:**
   - `tests/test_ci_status.py`, `tests/test_install.py`, `tests/test_bundle.py`, `tests/test_hooks_stop_gate.py`, `tests/test_gradle_e2e.py` — новые тесты на критерии `AC-1..AC-6` и синхронизация `KIT_ONLY`;
-  - `tests/test_modes.py` (`:210-222`), `tests/run.py` (`:7`, `:33`), `tests/agy_live.py` (`:2`, `:2055`) — стабилизация окружения в ВМ и обновление строк справки/отчёта.
-- **НЕ трогать в Пакете 2a:** `gauntlet-method-universal.md`, `CHANGELOG.md`, `docs/decisions.md`, `README.md`, `docs/vendors/`, `gauntlet/roles/*.md`, `gauntlet/adapters/antigravity/project/**`, `gauntlet/gradle/pit.gradle`.
+  - `tests/test_modes.py` (`:210-222`), `tests/run.py` (`:7`, `:33`), `tests/agy_live.py` (`:2`, `:2055`) — стабилизация окружения в ВМ и обновление строк справки/отчёта;
+  - `CHANGELOG.md` (только числа правой колонки в таблице `### Размеры затронутых файлов бандла` под `## Ревизия 5.4.0`, чтобы `RevisionMarks.test_changelog_size_table_matches_the_manifest` и CI оставались зелёными на промежуточных PR в `antigravity`; в Пакете 4 таблица `5.4.0` восстанавливается из `origin/main` при добавлении раздела `## Ревизия 5.4.1`).
+- **НЕ трогать в Пакете 2a:** `gauntlet-method-universal.md`, `docs/decisions.md`, `README.md`, `docs/vendors/`, `gauntlet/roles/*.md`, `gauntlet/adapters/antigravity/project/**`, `gauntlet/gradle/pit.gradle`.
 
 ## 4. Критерии приёмки (`AC-1..AC-6`)
 

@@ -102,12 +102,16 @@
      `# Resuming from a compaction`) агент первым действием приоритетно перечитывает эти файлы состояния и проверяет
      `git status` / `git log`, затем перечитывает свой файл роли и `gauntlet/RULES.md`, не доверяя пересказу SHA и
      номеров строк из `<summary>`;
-   - шаблон единого облачного проекта на рабочий сервис (`docs/drafts/antigravity/cloud-environments.md`) и
-     интерактивный запуск `Grok Build 4.7 (xhigh)` на Mac для второго чтения карточки и ревью после PR (одна команда
-     готовит изолированный `worktree`, кладёт полный пакет входа в `INPUT.md` на диск, копирует короткую стартовую
-     команду чтения `INPUT.md` в `pbcopy` и открывает интерактивный TUI `grok` с `GROK_CLAUDE_HOOKS_ENABLED=0`, где
-     человек переключает окно командой `/context-window` на `500k` вместо дефолтных `256k` с автосжатием на 80%,
-     нажимает `Cmd+V` и видит живой ход проверки).
+   - **единый каталог настройки вендоров `docs/vendors/`** (со ссылкой из корневого `README.md` и зеркалом краткой
+     памятки в `gauntlet/adapters/antigravity/README.md` бандла):
+     - `docs/vendors/README.md` — матрица вендоров, ролей (`coordinator`, `executor`, `tester`, `reviewer`) и контуров;
+     - `docs/vendors/antigravity/cloud.md` + `docs/vendors/antigravity/setup-cloud-vm.sh` — пошаговое руководство по
+       настройке Antigravity Cloud (`Remote Agents`): создание 1 админ-проекта и 1 проекта на рабочий сервис, подключение
+       GitHub, список разрешённых доменов (`allowed_hosts`), переменные среды и секреты, готовый исполняемый скрипт
+       облачной ВМ (`poppler-utils`, JDK 21/25, `pip install markdown` в `pyenv`, прогрев `mirror.gcr.io`, зеркало Maven
+       Central), выбор моделей по ролям (`Carbon High` / `Neon Extra`) и запуск долгих задач через `IsDaemon: true | tee`;
+     - `docs/vendors/grok-build/mac-reviewer.md` — пошаговая настройка интерактивного `Grok Build 4.7 (xhigh)` на Mac как
+       внешнего ревьюера и 2-го чтеца карточки для облачного контура (`/context-window` → `500k`, `GROK_CLAUDE_HOOKS_ENABLED=0`, `/copy`).
 2. **Упрощение цикла исполнителя и правки по живому прогону `5.4.0`:**
    - **убрать долгие прогоны из цикла исполнителя (`roles/executor.md`, шаблон карточки и профиль `light`)**: исполнитель
      решает только свою задачу, прогоняет тесты модуля/задачи (`test`, `AC-n`) и быстрые проверки по диффу
@@ -144,5 +148,10 @@
      между `Carbon High`, `Neon XHigh` и `Helium XHigh`);
    - управление сжатием и телеметрией в `agy` CLI (`AGY_CLI_AUTO_COMPACT_OVERRIDE`, `usageIndicators: ["context"]`,
      `statusLine`, выгрузка `transcript_full.jsonl`) и однострочные скрипты запуска сессий на macOS с Docker/colima.
-2. **Адаптер сессий Grok Build CLI** на файлах ролей `5.4.0`/`5.4.2` (с окном контекста `500k` вместо дефолтных `250k` —
+2. **Адаптер сессий Grok Build CLI** на файлах ролей `5.4.0`/`5.4.2` (с окном контекста `500k` вместо дефолтных `256k` —
    для локальных прогонов `G-*` в матрице гипотезы 3).
+3. **Пополнение каталога настройки вендоров `docs/vendors/` локальными CLI-руководствами:**
+   - `docs/vendors/antigravity/cli.md` — пошаговая инструкция по установке и запуску `agy` CLI на macOS (`--settings` от
+     `agy_hooks.py`, Docker/colima, управление автосжатием и индикатором контекста, пакетный раннер карточек);
+   - `docs/vendors/grok-build/cli.md` — пошаговая инструкция по настройке `Grok Build CLI` (`~/.grok/config.toml`,
+     песочница, `deny`-правила, окно `500k`, сессионный адаптер для всех ролей).

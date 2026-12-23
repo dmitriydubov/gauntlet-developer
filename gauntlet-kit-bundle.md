@@ -78,7 +78,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (67184 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (70361 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (70410 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (28066 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5720 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5133 байт)
@@ -106,8 +106,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/config/risk-baseline.txt` (878 байт)
 - `gauntlet/config/risks.properties` (2114 байт)
-- `gauntlet/gauntlet.gradle` (29123 байт)
-- `gauntlet/gradle/checks.gradle` (17219 байт)
+- `gauntlet/gauntlet.gradle` (29480 байт)
+- `gauntlet/gradle/checks.gradle` (19895 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (19077 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
 - `gauntlet/gradle/journal.gradle` (8054 байт)
@@ -117,7 +117,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29212 байт)
 - `gauntlet/gradle/risks.gradle` (29968 байт)
-- `gauntlet/gradle/scope.gradle` (21772 байт)
+- `gauntlet/gradle/scope.gradle` (23900 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/check_profile.py` (7433 байт)
 - `gauntlet/hooks/diff_digest.py` (9285 байт)
@@ -127,8 +127,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (310522 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (119654 байт)
-- `gauntlet/install.sh` (41944 байт)
+- `gauntlet/hooks/stop_gate.py` (119911 байт)
+- `gauntlet/install.sh` (42884 байт)
 - `gauntlet/prose-documents.md` (13462 байт)
 - `gauntlet/prose-rules.md` (29854 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (15610 байт)
@@ -163,10 +163,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84958 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84980 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (77280 байт)
-- `gauntlet/tools/ci_status.py` (47784 байт)
+- `gauntlet/tools/ci_status.py` (52714 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
@@ -183,10 +183,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (39315 байт)
+- `gauntlet/tools/kit_update.py` (40816 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
-- `gauntlet/tools/prose_check.py` (49234 байт)
+- `gauntlet/tools/prose_check.py` (49283 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
 - `gauntlet/tools/risk_map.py` (178053 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
@@ -5931,7 +5931,7 @@ GATE_MIN_WAIT_MS = 10000
 GATE_TASK_ANYWHERE_RE = re.compile(
     r"(?:^|[\s'\"(;`&|:])"
     r"(gauntlet(?!Info\b)[A-Za-z0-9_]*|mutationGate|gherkinMutation|gherkinMutants[A-Za-z0-9_]*|"
-    r"acceptanceTest|acceptanceCheck|checkstyleGate|pmdGate|crapGate|dryGate|integrityCheck|archTest|testCensus|test)"
+    r"acceptanceTest|acceptanceCheck|checkstyleGate|checkstyleBlackbox|pmdGate|pmdBlackbox|blackboxStyleGate|crapGate|dryGate|integrityCheck|archTest|testCensus|test)"
     r"(?=$|[\s'\");`&|])"
 )
 GRADLE_CMD_RE = re.compile(r"(?:^|[\s'\"(;`&|/\\])gradlew?(?:\.bat)?(?=$|[\s'\");`&|])")
@@ -9755,6 +9755,12 @@ tasks.register('gauntletQuick') {
             'crapGate', 'dryGate'
 }
 
+tasks.register('blackboxStyleGate') {
+    group = 'gauntlet'
+    description = 'Integrity, checkstyle and PMD for blackbox test sources (src/test/**/blackbox/**) in scope.'
+    dependsOn 'gauntletScope', 'integrityCheck', 'checkstyleBlackbox', 'pmdBlackbox'
+}
+
 tasks.register('gauntletFast') {
     group = 'gauntlet'
     description = 'Integrity, checkstyle, PMD, unit, architecture and acceptance tests, the test census, CRAP, DRY, ' +
@@ -9783,7 +9789,7 @@ tasks.register('gauntlet') {
 // one: so the gate JVM is set as well when a task is created (for what reads launchers in afterEvaluate - an IDE's
 // model builder, an init script) and after the project's own afterEvaluate actions (an action added from inside
 // afterEvaluate runs after all of them), over a launcher the project pinned there.
-def gateTasks = ['checkstyleGate', 'pmdGate', 'cpdReport', 'acceptanceTest', 'archTest', 'gherkinMutantsRun',
+def gateTasks = ['checkstyleGate', 'checkstyleBlackbox', 'pmdGate', 'pmdBlackbox', 'cpdReport', 'acceptanceTest', 'archTest', 'gherkinMutantsRun',
                  'integrityCheck', 'testCensus', 'acceptanceCheck', 'crapGate', 'dryGate', 'pitSummary', 'gherkinMutants',
                  'gherkinMutation', 'riskTest', 'riskAcceptanceTest', 'riskProbes']
 def gateJvmOfTasks = { ->
@@ -9813,10 +9819,11 @@ gradle.projectsEvaluated {
 // doFirst), which the cache forbids. They opt out explicitly (Task.notCompatibleWithConfigurationCache): a build
 // that runs any of them discards its cache entry instead of failing; the project's own builds keep the cache.
 def notCacheable = { Task task -> task.notCompatibleWithConfigurationCache('gauntlet tasks read the project at execution time') }
-['gauntletInfo', 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'pmdGate', 'archTest', 'testCensus', 'acceptanceTest',
- 'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate', 'riskListener', 'riskTest', 'riskAcceptanceTest', 'riskCoverage',
- 'riskCensus', 'riskProbeClasses', 'riskProbes', 'pitSummary', 'mutationGate', 'gherkinMutants', 'gherkinMutantsRun',
- 'gherkinMutation', 'gauntletQuick', 'gauntletFast', 'gauntlet'].each { tasks.named(it, notCacheable) }
+['gauntletInfo', 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'checkstyleBlackbox', 'pmdGate', 'pmdBlackbox',
+ 'blackboxStyleGate', 'archTest', 'testCensus', 'acceptanceTest', 'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate',
+ 'riskListener', 'riskTest', 'riskAcceptanceTest', 'riskCoverage', 'riskCensus', 'riskProbeClasses', 'riskProbes',
+ 'pitSummary', 'mutationGate', 'gherkinMutants', 'gherkinMutantsRun', 'gherkinMutation', 'gauntletQuick',
+ 'gauntletFast', 'gauntlet'].each { tasks.named(it, notCacheable) }
 plugins.withId('info.solidsoft.pitest') { tasks.named('pitest', notCacheable) }
 
 ===== END FILE gauntlet/gauntlet.gradle =====
@@ -9859,6 +9866,7 @@ def scopeProblem = g.scopeProblem
 def changedFiles = g.changedFiles
 def gitPaths = g.gitPaths
 def scanTargets = g.scanTargets
+def blackboxTargets = g.blackboxTargets
 def compileEncoding = g.compileEncoding
 def sourceEncoding = g.sourceEncoding
 def changedSources = g.changedSources
@@ -9986,6 +9994,66 @@ tasks.register('integrityCheck', Exec) {
     }
 }
 
+def verifyCheckstyleReport = { File report, ByteArrayOutputStream complaints, String label ->
+    def said = complaints.toString()
+    if (said.trim()) {
+        System.err.println(said.trim())
+    }
+    // One file Checkstyle cannot parse stops the whole run and leaves the report cut off.
+    def stopped = said =~ /(?m)^\S*CheckstyleException: Exception was thrown while processing (.+)$/
+    if (stopped.find()) {
+        def causes = said.readLines().findAll { it ==~ /Caused by: \S+: .+/ }
+        throw new GradleException("Checkstyle could not analyse ${relativePath(stopped.group(1))}" +
+                (causes ? " (${causes.last().replaceFirst(/^Caused by: \S+: /, '')})" : '') + " and stopped there, so no " +
+                "file is judged. Fix the file if it does not compile; if it does, Checkstyle " +
+                "${setting('checkstyle.version', '12.3.1')} cannot read it (checkstyle.version in " +
+                "gauntlet/config/gauntlet.properties).")
+    }
+    if (!report.exists()) {
+        throw new GradleException("Checkstyle did not produce ${report} - see the output above")
+    }
+    def files
+    try {
+        files = new groovy.xml.XmlSlurper().parse(report).file
+    } catch (org.xml.sax.SAXException ignored) {
+        throw new GradleException("Checkstyle did not finish ${report} - see the output above")
+    }
+    def violations = []
+    files.each { f ->
+        f.error.each { e ->
+            def check = e.@source.toString().tokenize('.').last().replaceAll(/Check$/, '')
+            violations << "[ERROR] ${f.@name}:${e.@line}: ${e.@message} [${check}]"
+        }
+    }
+    violations.each { println it }
+    if (violations) {
+        throw new GradleException("${label}: ${violations.size()} violation(s) of gauntlet/config/checkstyle.xml")
+    }
+    println "${label}: OK"
+}
+
+def verifyPmdReport = { File report, String label ->
+    if (!report.exists()) {
+        throw new GradleException("PMD did not produce ${report} - see the output above")
+    }
+    def root = new groovy.xml.XmlSlurper().parse(report)
+    def violations = []
+    root.file.each { f ->
+        f.violation.each { v -> violations << "[ERROR] ${f.@name}:${v.@beginline}: ${v.text().trim()} [${v.@rule}]" }
+    }
+    def rulesetSuppressions = ['xpath', 'regex']
+    root.suppressedviolation.findAll { !(it.@suppressiontype.text() in rulesetSuppressions) }.each { s ->
+        violations << "[ERROR] ${s.@filename}: suppressed (${s.@suppressiontype}) - ${s.@msg} [suppression]"
+    }
+    root.error.each { e -> violations << "[ERROR] ${e.@filename}: PMD could not analyse the file - ${e.@msg} [error]" }
+    root.configerror.each { e -> violations << "[ERROR] rule ${e.@rule}: ${e.@msg} [ruleset]" }
+    violations.each { println it }
+    if (violations) {
+        throw new GradleException("${label}: ${violations.size()} violation(s) of gauntlet/config/pmd-ruleset.xml")
+    }
+    println "${label}: OK"
+}
+
 // Checkstyle runs through its CLI on purpose: the Gradle checkstyle plugin would hook into `check`/`build`
 // and collide with a project's own Checkstyle setup.
 tasks.register('checkstyleGate', JavaExec) {
@@ -10021,43 +10089,31 @@ tasks.register('checkstyleGate', JavaExec) {
         report.delete()
         report.parentFile.mkdirs()
     }
-    doLast {
-        def said = complaints.toString()
-        if (said.trim()) {
-            System.err.println(said.trim())
-        }
-        // One file Checkstyle cannot parse stops the whole run and leaves the report cut off.
-        def stopped = said =~ /(?m)^\S*CheckstyleException: Exception was thrown while processing (.+)$/
-        if (stopped.find()) {
-            def causes = said.readLines().findAll { it ==~ /Caused by: \S+: .+/ }
-            throw new GradleException("Checkstyle could not analyse ${relativePath(stopped.group(1))}" +
-                    (causes ? " (${causes.last().replaceFirst(/^Caused by: \S+: /, '')})" : '') + " and stopped there, so no " +
-                    "file is judged. Fix the file if it does not compile; if it does, Checkstyle " +
-                    "${setting('checkstyle.version', '12.3.1')} cannot read it (checkstyle.version in " +
-                    "gauntlet/config/gauntlet.properties).")
-        }
-        if (!report.exists()) {
-            throw new GradleException("Checkstyle did not produce ${report} - see the output above")
-        }
-        def files
-        try {
-            files = new groovy.xml.XmlSlurper().parse(report).file
-        } catch (org.xml.sax.SAXException ignored) {
-            throw new GradleException("Checkstyle did not finish ${report} - see the output above")
-        }
-        def violations = []
-        files.each { f ->
-            f.error.each { e ->
-                def check = e.@source.toString().tokenize('.').last().replaceAll(/Check$/, '')
-                violations << "[ERROR] ${f.@name}:${e.@line}: ${e.@message} [${check}]"
-            }
-        }
-        violations.each { println it }
-        if (violations) {
-            throw new GradleException("Checkstyle: ${violations.size()} violation(s) of gauntlet/config/checkstyle.xml")
-        }
-        println 'Checkstyle: OK'
+    doLast { verifyCheckstyleReport(report, complaints, 'Checkstyle') }
+}
+
+tasks.register('checkstyleBlackbox', JavaExec) {
+    group = 'gauntlet'
+    description = 'Size and structure rules from gauntlet/config/checkstyle.xml (blackbox test sources in scope).'
+    dependsOn 'gauntletScope'
+    mustRunAfter 'integrityCheck'
+    classpath = configurations.gauntletCheckstyle
+    mainClass = 'com.puppycrawl.tools.checkstyle.Main'
+    systemProperty 'config_loc', configFile('checkstyle.xml').parentFile.absolutePath
+    def report = buildDirFile('reports/checkstyle/gauntlet-blackbox.xml')
+    args '-c', configFile('checkstyle.xml').absolutePath, '-f', 'xml', '-o', report.absolutePath,
+            '-x', '[/\\\\]' + Pattern.quote('module-info.java') + '$'
+    ignoreExitValue = true
+    def complaints = new ByteArrayOutputStream()
+    errorOutput = complaints
+    onlyIf { task -> !blackboxTargets().isEmpty() || skippedByTheKit(task, 'no blackbox test source in scope') }
+    doFirst {
+        args blackboxTargets()*.absolutePath
+        complaints.reset()
+        report.delete()
+        report.parentFile.mkdirs()
     }
+    doLast { verifyCheckstyleReport(report, complaints, 'Checkstyle (blackbox)') }
 }
 
 // PMD through the same CLI as CPD, for the same reason as Checkstyle. It needs the compiled classes and their
@@ -10093,27 +10149,33 @@ tasks.register('pmdGate', JavaExec) {
         report.delete()
         report.parentFile.mkdirs()
     }
-    doLast {
-        if (!report.exists()) {
-            throw new GradleException("PMD did not produce ${report} - see the output above")
-        }
-        def root = new groovy.xml.XmlSlurper().parse(report)
-        def violations = []
-        root.file.each { f ->
-            f.violation.each { v -> violations << "[ERROR] ${f.@name}:${v.@beginline}: ${v.text().trim()} [${v.@rule}]" }
-        }
-        def rulesetSuppressions = ['xpath', 'regex']
-        root.suppressedviolation.findAll { !(it.@suppressiontype.text() in rulesetSuppressions) }.each { s ->
-            violations << "[ERROR] ${s.@filename}: suppressed (${s.@suppressiontype}) - ${s.@msg} [suppression]"
-        }
-        root.error.each { e -> violations << "[ERROR] ${e.@filename}: PMD could not analyse the file - ${e.@msg} [error]" }
-        root.configerror.each { e -> violations << "[ERROR] rule ${e.@rule}: ${e.@msg} [ruleset]" }
-        violations.each { println it }
-        if (violations) {
-            throw new GradleException("PMD: ${violations.size()} violation(s) of gauntlet/config/pmd-ruleset.xml")
-        }
-        println 'PMD: OK'
+    doLast { verifyPmdReport(report, 'PMD') }
+}
+
+tasks.register('pmdBlackbox', JavaExec) {
+    group = 'gauntlet'
+    description = 'Anti-pattern rules from gauntlet/config/pmd-ruleset.xml (blackbox test sources in scope).'
+    dependsOn 'gauntletScope', 'testClasses'
+    mustRunAfter 'checkstyleBlackbox'
+    classpath = configurations.gauntletCpd
+    mainClass = 'net.sourceforge.pmd.cli.PmdCli'
+    def report = buildDirFile('reports/pmd/gauntlet-blackbox.xml')
+    args 'check', '--format', 'xml', '--report-file', report.absolutePath,
+            '--no-fail-on-violation', '--no-cache', '--no-progress', '--show-suppressed'
+    ignoreExitValue = true
+    onlyIf { task -> !blackboxTargets().isEmpty() || skippedByTheKit(task, 'no blackbox test source in scope') }
+    doFirst {
+        args(['--rulesets', relativeTo(workingDir, configFile('pmd-ruleset.xml')),
+              '--use-version', "java-${java.targetCompatibility.majorVersion}".toString(),
+              '--encoding', compileEncoding('compileTestJava') ?: sourceEncoding()])
+        def jdk = javaLauncher.get().metadata.installationPath.asFile
+        args '--aux-classpath', (sourceSets.test.compileClasspath + sourceSets.test.output.classesDirs +
+                sourceSets.main.output.classesDirs + files(new File(jdk, 'lib/jrt-fs.jar'))).asPath
+        args(['--'] + blackboxTargets().collect { relativeTo(workingDir, it) })
+        report.delete()
+        report.parentFile.mkdirs()
     }
+    doLast { verifyPmdReport(report, 'PMD (blackbox)') }
 }
 
 ===== END FILE gauntlet/gradle/checks.gradle =====
@@ -13617,6 +13679,55 @@ def scanTargets = { ->
     def changed = changedMainJava()
     (changed == null ? mainSourceRoots() : changed.collect { file(it) }).findAll { it.exists() }
 }
+// The roots of the test source set that hold sources to judge: inside this build's directory and not under build/.
+def testSourceRoots = { ->
+    def under = { File dir, File parent -> dir.toPath().toAbsolutePath().normalize().startsWith(parent.toPath().toAbsolutePath().normalize()) }
+    sourceSets.test.java.srcDirs.findAll { under(it, projectDir) && !under(it, layout.buildDirectory.get().asFile) }
+}.memoize()
+// Existing .java files (!= module-info.java) under testSourceRoots whose relative path contains a `blackbox` directory.
+def blackboxTargets = { ->
+    def isBlackbox = { java.nio.file.Path root, java.nio.file.Path p ->
+        if (!p.startsWith(root)) {
+            return false
+        }
+        def name = p.fileName?.toString()
+        if (!name || !name.endsWith('.java') || name == 'module-info.java') {
+            return false
+        }
+        def parent = root.relativize(p).parent
+        if (parent == null) {
+            return false
+        }
+        for (int i = 0; i < parent.nameCount; i++) {
+            if (parent.getName(i).toString() == 'blackbox') {
+                return true
+            }
+        }
+        return false
+    }
+    def roots = testSourceRoots()*.toPath()*.toAbsolutePath()*.normalize()
+    def found = []
+    def changed = changedFiles()
+    if (changed == null) {
+        roots.findAll { Files.isDirectory(it) }.each { root ->
+            Files.walk(root).withCloseable { paths ->
+                paths.filter { Files.isRegularFile(it) && isBlackbox(root, it.toAbsolutePath().normalize()) }
+                        .each { found << it.toFile() }
+            }
+        }
+    } else {
+        changed.each { rel ->
+            def f = file(rel)
+            if (f.isFile()) {
+                def p = f.toPath().toAbsolutePath().normalize()
+                if (roots.any { isBlackbox(it, p) }) {
+                    found << f
+                }
+            }
+        }
+    }
+    return found.unique { it.toPath().toAbsolutePath().normalize() }.sort { it.absolutePath }
+}.memoize()
 // The charset javac reads the sources of a compile task with (the order is checked on Gradle 8.14.3, JDK 21 and 25).
 // Gradle's compiler - in process, in its compiler daemon, on a toolchain - gives options.encoding to the compiler
 // API, which then ignores every -encoding argument; the arguments decide only when options.encoding is not set.
@@ -13945,6 +14056,8 @@ g.putAll([
         mainSourceRoots     : mainSourceRoots,
         changedMainJava     : changedMainJava,
         scanTargets         : scanTargets,
+        testSourceRoots     : testSourceRoots,
+        blackboxTargets     : blackboxTargets,
         compileEncoding     : compileEncoding,
         sourceEncoding      : sourceEncoding,
         changedSources      : changedSources,
@@ -26474,6 +26587,7 @@ CONTINUATION_MARGIN_S = 10 * 60   # added to the total run budget (modules * tim
 GATE_TASKS = {
     "gauntletQuick": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest",
                       "testCensus", "jacocoTestReport", "crapGate", "cpdReport", "dryGate"],
+    "blackboxStyleGate": ["gauntletScope", "integrityCheck", "checkstyleBlackbox", "pmdBlackbox"],
     "gauntletFast": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest", "testCensus",
                      "acceptanceTest", "acceptanceCheck", "jacocoTestReport", "crapGate", "cpdReport", "dryGate",
                      "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbes"],
@@ -26488,9 +26602,10 @@ OUTCOMES = {"EXECUTED", "UP-TO-DATE", "FROM-CACHE", "SKIPPED", "NO-SOURCE", "FAI
 # 5.2.2 (contract 15.4): the tasks only the kit creates - a project that printed one of them is guarded. test,
 # archTest, acceptanceTest, pitest, jacocoTestReport and cpdReport are names a build has without the kit too
 KIT_TASKS = {"gauntletScope", "integrityCheck", "testCensus", "acceptanceCheck", "crapGate", "dryGate", "checkstyleGate",
-             "pmdGate", "censusListener", "riskListener", "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus",
-             "riskProbeClasses", "riskProbes", "gherkinMutants", "gherkinMutantsRun", "gherkinMutation", "pitSummary",
-             "mutationGate", "gauntletPitImpact", "gauntletInfo", "gauntletQuick", "gauntletFast", "gauntlet"}
+             "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "blackboxStyleGate", "censusListener", "riskListener",
+             "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbeClasses", "riskProbes",
+             "gherkinMutants", "gherkinMutantsRun", "gherkinMutation", "pitSummary", "mutationGate",
+             "gauntletPitImpact", "gauntletInfo", "gauntletQuick", "gauntletFast", "gauntlet"}
 # Gates with no onlyIf of the kit's own and no outputs: Gradle executes them on every run. SKIPPED, NO-SOURCE,
 # UP-TO-DATE or FROM-CACHE there means the build switched them off - tasks.named('integrityCheck') { enabled = false }
 # after apply, an onlyIf of its own, an empty input that skips, outputs that are up to date - and the skipped
@@ -26498,8 +26613,9 @@ KIT_TASKS = {"gauntletScope", "integrityCheck", "testCensus", "acceptanceCheck",
 MUST_EXECUTE = {"gauntletScope", "integrityCheck", "testCensus", "acceptanceCheck", "crapGate", "dryGate",
                 "riskCensus", "gherkinMutants", "gherkinMutation"}
 # Gates the kit itself skips when there is nothing to judge: SKIPPED counts as run only with the kit's own line
-KIT_SKIPS = {"checkstyleGate", "pmdGate", "cpdReport", "acceptanceTest", "riskTest", "riskAcceptanceTest", "riskCoverage",
-             "riskProbes", "pitest", "pitSummary", "gherkinMutantsRun"}
+KIT_SKIPS = {"checkstyleGate", "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "cpdReport", "acceptanceTest",
+             "riskTest", "riskAcceptanceTest", "riskCoverage", "riskProbes", "pitest", "pitSummary",
+             "gherkinMutantsRun"}
 # 5.2.2: riskProbes has no output a gate reads (outputs.upToDateWhen { false }): NO-SOURCE (a filter on the task),
 # UP-TO-DATE, FROM-CACHE and SKIPPED count as run only with the kit's own line
 KIT_RUNS_ONLY = {"riskProbes"}
@@ -26507,9 +26623,9 @@ KIT_RUNS_ONLY = {"riskProbes"}
 # in gauntlet/gradle/risks.gradle) - a run; NO-SOURCE and SKIPPED count as run only with the kit's own line
 KIT_SKIPS_NO_SOURCE = {"riskTest", "riskAcceptanceTest", "riskCoverage"}
 NOT_A_RUN = {"NO-SOURCE", "UP-TO-DATE", "FROM-CACHE", "SKIPPED"}
-JUDGEMENT_GATES = {"integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest", "testCensus",
-                   "acceptanceTest", "acceptanceCheck", "crapGate", "dryGate", "riskTest", "riskAcceptanceTest",
-                   "riskCensus", "riskProbes", "pitest", "pitSummary",
+JUDGEMENT_GATES = {"integrityCheck", "checkstyleGate", "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "test",
+                   "archTest", "testCensus", "acceptanceTest", "acceptanceCheck", "crapGate", "dryGate", "riskTest",
+                   "riskAcceptanceTest", "riskCensus", "riskProbes", "pitest", "pitSummary",
                    "gherkinMutants", "gherkinMutantsRun", "gherkinMutation"}
 INFRA_ERROR_LINE = re.compile(
     r"(?:Could not resolve all (?:files|dependencies|artifacts|task dependencies) for configuration|"
@@ -29470,6 +29586,30 @@ fi
 chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/tools/prose_check.py gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/turbo.py gauntlet/tools/risk_map.py gauntlet/tools/ci_status.py gauntlet/install.sh 2>/dev/null || true
 rm -rf gauntlet/claude gauntlet/ci
 echo "  moved  gauntlet/claude and gauntlet/ci into place (sources removed)"
+python3 - <<'PY' || true
+import re, sys
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="surrogateescape")
+
+EXPECTED_RULES_SECTIONS = ("Проект", "Жёсткие правила", "Тесты вместо Gherkin", "Тексты", "Вопросы человеку")
+SECTION = re.compile(r"^## +(?:\d+\. +)?(.+?)\s*$")
+try:
+    with open("gauntlet/RULES.md", encoding="utf-8", errors="replace") as f:
+        text = f.read()
+except OSError:
+    text = ""
+have = set()
+for line in text.splitlines():
+    m = SECTION.match(line)
+    if m:
+        have.add(m.group(1))
+missing = [name for name in EXPECTED_RULES_SECTIONS if name not in have]
+if missing:
+    joined = ", ".join(f"«{name}»" for name in missing)
+    print(f"  WARNING: gauntlet/RULES.md lacks section(s) of this revision: {joined} "
+          "(update gauntlet/RULES.md by hand from the bundle template or RULES.md.proposed)")
+PY
 
 cat <<'NEXT'
 
@@ -36019,9 +36159,9 @@ public class IntegrityCheck {
                     + "|targetTests|classDirectories|cucumber\\.(filter|features|glue)|junit\\.platform\\.execution\\.dryRun",
                     false, "build script reconfigures a gate (gates live in gauntlet/gauntlet.gradle)"),
             rule("B4", Kind.BUILD, "tasks\\s*\\.\\s*(named|getByName|register)\\s*(<[^>]*>)?\\s*\\(\\s*[\"'](gauntlet\\w*"
-                    + "|crapGate|dryGate|integrityCheck|testCensus|archTest|acceptanceTest|acceptanceCheck|gherkin\\w+"
-                    + "|mutationGate|pitest|pitSummary|jacocoTestReport|checkstyleGate|pmdGate|cpdReport"
-                    + "|riskTest|riskAcceptanceTest|riskCoverage|riskCensus|riskProbeClasses|riskProbes)[\"']", false,
+                    + "|crapGate|dryGate|integrityCheck|testCensus|archTest|acceptance(?:Test|Check)|gherkin\\w+"
+                    + "|mutationGate|pitest|pitSummary|jacocoTestReport|checkstyle(?:Gate|Blackbox)|pmd(?:Gate|Blackbox)"
+                    + "|blackboxStyleGate|cpdReport|risk(?:Test|AcceptanceTest|Coverage|Census|ProbeClasses|Probes))[\"']", false,
                     "build script touches a gauntlet task"),
             rule("B5", Kind.BUILD, "afterEvaluate|taskGraph|whenReady|beforeTask|projectsEvaluated", false,
                     "late build configuration can override the gauntlet"),
@@ -39755,11 +39895,36 @@ def infra_not_started_message(annotations, output):
     return None
 
 
-def not_started_reason(check, annotations, output, jobs_by_id=None):
+NO_RUNNER_NOT_STARTED_REASON = (
+    "no runner allocated (0 steps executed; check-runs API unavailable without checks:read)"
+)
+CHECKS_API_FORBIDDEN_HTTP_RE = re.compile(r"\bhttp\s*403\b", re.I)
+
+
+def is_checks_api_forbidden(exc):
+    """True only when GitHub refused check-runs with HTTP 403 'Resource not accessible by integration'."""
+    text = str(exc)
+    return bool(CHECKS_API_FORBIDDEN_HTTP_RE.search(text)) and "resource not accessible by integration" in text.lower()
+
+
+def not_started_reason(check, annotations, output, jobs_by_id=None, checks_api_forbidden=False):
     """Returns verbatim Actions infrastructure not-started message only for zero-step GitHub Actions jobs."""
     if not is_actions_check(check) or not has_no_executed_steps(check, jobs_by_id):
         return None
-    return infra_not_started_message(annotations, output)
+    msg = infra_not_started_message(annotations, output)
+    if msg is not None:
+        return msg
+    if (
+        checks_api_forbidden
+        and (check.get("status") or "").lower() == "completed"
+        and (check.get("conclusion") or "").lower() == "failure"
+        and isinstance(check.get("steps"), list)
+        and len(check.get("steps")) == 0
+        and not check.get("runner_id")
+        and not (check.get("runner_name") or "").strip()
+    ):
+        return NO_RUNNER_NOT_STARTED_REASON
+    return None
 
 
 def first_failure_detail(annotations, output):
@@ -39871,6 +40036,7 @@ def classify_entries(
     default_branch=None,
     owners=None,
     pr=None,
+    checks_api_forbidden=False,
 ):
     """Classifies latest check runs, workflow runs, and required kit checks into entries and verdict.
 
@@ -39947,7 +40113,9 @@ def classify_entries(
             entries.append({"name": name, "state": "pending", "detail": status or "pending"})
             has_active_pending = True
         elif conclusion == "startup_failure":
-            reason = not_started_reason(check, anns, output, jobs_by_id) or "startup_failure"
+            reason = not_started_reason(
+                check, anns, output, jobs_by_id, checks_api_forbidden=checks_api_forbidden
+            ) or "startup_failure"
             entries.append({"name": name, "state": "not-started", "detail": reason})
             if suite_id is not None:
                 suite_ids_not_started.add(suite_id)
@@ -39965,7 +40133,9 @@ def classify_entries(
             else:
                 entries.append({"name": name, "state": "passed", "detail": conclusion})
         else:
-            reason = not_started_reason(check, anns, output, jobs_by_id)
+            reason = not_started_reason(
+                check, anns, output, jobs_by_id, checks_api_forbidden=checks_api_forbidden
+            )
             if reason is not None:
                 entries.append({"name": name, "state": "not-started", "detail": reason})
                 if suite_id is not None:
@@ -40096,6 +40266,70 @@ def branch_pulls(repo, pr_doc):
     return collect_paged_list(docs, "pulls")
 
 
+def checks_from_actions_runs(repo, runs, owners, base_ref=None, default_branch=None):
+    """Builds check-run entries from Actions runs/jobs when commits/{sha}/check-runs returns HTTP 403 without
+    checks:read."""
+    kit_name, _ = kit_check_spec(base_ref=base_ref, default_branch=default_branch)
+    kit_conclusions = ("success", *FAIL_CONCLUSIONS)
+    check_runs = []
+    for run in runs:
+        rid = run.get("id")
+        if rid is None or owner_of(owners, rid) == "other":
+            continue
+        job_docs = gh_api_json(f"repos/{repo}/actions/runs/{rid}/jobs?filter=all", paginate=True)
+        jobs = collect_paged_list(job_docs, "jobs")
+        suite = {"id": run.get("check_suite_id")}
+        for job in jobs:
+            jid = job.get("id")
+            fallback_url = (
+                f"https://github.com/{repo}/actions/runs/{rid}/job/{jid}"
+                if jid is not None
+                else f"https://github.com/{repo}/actions/runs/{rid}"
+            )
+            html_url = job.get("html_url") or fallback_url
+            steps = job.get("steps")
+            check_runs.append({
+                "id": jid,
+                "name": job.get("name"),
+                "status": job.get("status"),
+                "conclusion": job.get("conclusion"),
+                "html_url": html_url,
+                "details_url": html_url,
+                "steps": steps,
+                "runner_id": job.get("runner_id"),
+                "runner_name": job.get("runner_name"),
+                "check_suite": suite,
+                "app": {"slug": "github-actions"},
+            })
+            status = (job.get("status") or "").lower()
+            conclusion = (job.get("conclusion") or "").lower()
+            if (
+                is_kit_workflow(run)
+                and job.get("name") == REQUIRED_JOBS[".github/workflows/gauntlet-kit.yml"]
+                and status == "completed"
+                and isinstance(steps, list)
+                and len(steps) > 0
+                and conclusion in kit_conclusions
+            ):
+                mark = run_mark(run)
+                external_id = f"gauntlet-kit #{mark[0]} {mark[1]} ({rid})" if mark is not None else None
+                check_runs.append({
+                    "id": jid,
+                    "name": kit_name,
+                    "status": "completed",
+                    "conclusion": conclusion,
+                    "external_id": external_id,
+                    "html_url": html_url,
+                    "details_url": html_url,
+                    "steps": steps,
+                    "runner_id": job.get("runner_id"),
+                    "runner_name": job.get("runner_name"),
+                    "check_suite": suite,
+                    "app": {"slug": "github-actions"},
+                })
+    return check_runs
+
+
 def fetch_pr_ci(repo, pr_number):
     """Fetches PR metadata (before and after checks), the PRs of its head branch, workflow runs, check runs,
     annotations, and job steps."""
@@ -40107,11 +40341,22 @@ def fetch_pr_ci(repo, pr_number):
     runs_before = collect_paged_list(
         gh_api_json(f"repos/{repo}/actions/runs?head_sha={head_sha}", paginate=True), "workflow_runs"
     )
+    owners_before = attribute_runs(runs_before, pr)
+    checks_api_forbidden = False
     # 5.2.2 (contract 14.2): every check of the commit - the default filter=latest keeps one check per name, and after a
     # re-run of an older run its check stood in for the one of the newer run this script selects
-    check_docs = gh_api_json(f"repos/{repo}/commits/{head_sha}/check-runs?filter=all", paginate=True)
-    check_runs = collect_paged_list(check_docs, "check_runs")
-    owners_before = attribute_runs(runs_before, pr)
+    try:
+        check_docs = gh_api_json(f"repos/{repo}/commits/{head_sha}/check-runs?filter=all", paginate=True)
+        check_runs = collect_paged_list(check_docs, "check_runs")
+    except ApiError as exc:
+        if not is_checks_api_forbidden(exc):
+            raise
+        checks_api_forbidden = True
+        base_doc = pr_before.get("base") or {}
+        base_ref_before = (base_doc.get("ref") or "").strip() or None
+        base_repo_before = base_doc.get("repo") if isinstance(base_doc.get("repo"), dict) else {}
+        default_branch_before = (base_repo_before.get("default_branch") or "").strip() or None
+        check_runs = checks_from_actions_runs(repo, runs_before, owners_before, base_ref_before, default_branch_before)
     _, superseded_before, set_aside_before = partition_workflow_runs(runs_before, check_runs, owners_before)
     active_checks = filter_superseded_checks(check_runs, superseded_before, set_aside_before, owners_before, pr)
     runs_by_id = {str(r.get("id")): r for r in runs_before if r.get("id") is not None}
@@ -40119,18 +40364,19 @@ def fetch_pr_ci(repo, pr_number):
                                                     marked_kit_names(check_runs, pr)), check_group_key)
     annotations_by_id = {}
     jobs_by_id = {}
-    for check in latest_checks:
-        cid = check.get("id")
-        status = (check.get("status") or "").lower()
-        conclusion = (check.get("conclusion") or "").lower()
-        output = check.get("output") or {}
-        count = output.get("annotations_count") or 0
-        if cid is not None and status == "completed" and conclusion not in PASS_CONCLUSIONS:
-            if count > 0:
-                ann_docs = gh_api_json(f"repos/{repo}/check-runs/{cid}/annotations", paginate=True)
-                annotations_by_id[cid] = collect_paged_list(ann_docs, "annotations")
-            if is_actions_check(check) and infra_not_started_message(annotations_by_id.get(cid, []), output):
-                jobs_by_id[cid] = gh_api_json(f"repos/{repo}/actions/jobs/{cid}")[0]
+    if not checks_api_forbidden:
+        for check in latest_checks:
+            cid = check.get("id")
+            status = (check.get("status") or "").lower()
+            conclusion = (check.get("conclusion") or "").lower()
+            output = check.get("output") or {}
+            count = output.get("annotations_count") or 0
+            if cid is not None and status == "completed" and conclusion not in PASS_CONCLUSIONS:
+                if count > 0:
+                    ann_docs = gh_api_json(f"repos/{repo}/check-runs/{cid}/annotations", paginate=True)
+                    annotations_by_id[cid] = collect_paged_list(ann_docs, "annotations")
+                if is_actions_check(check) and infra_not_started_message(annotations_by_id.get(cid, []), output):
+                    jobs_by_id[cid] = gh_api_json(f"repos/{repo}/actions/jobs/{cid}")[0]
     runs_after = collect_paged_list(
         gh_api_json(f"repos/{repo}/actions/runs?head_sha={head_sha}", paginate=True), "workflow_runs"
     )
@@ -40162,6 +40408,7 @@ def fetch_pr_ci(repo, pr_number):
         "default_branch": default_branch,
         "owners": attribute_runs(runs_after, pr),
         "pr": pr,
+        "checks_api_forbidden": checks_api_forbidden,
     }
 
 
@@ -40195,8 +40442,11 @@ def main(argv=None):
         default_branch=pr_ci["default_branch"],
         owners=pr_ci["owners"],
         pr=pr_ci["pr"],
+        checks_api_forbidden=pr_ci.get("checks_api_forbidden", False),
     )
     print(f"PR #{args.pr} ({repo} @ {pr_ci['head_sha'][:12]}):")
+    if pr_ci.get("checks_api_forbidden"):
+        print("  (note: commits check-runs API returned HTTP 403 without checks:read; classified from Actions runs/jobs)")
     others = sorted(rid for rid, (owner, _) in pr_ci["owners"].items() if owner == "other")
     if others:
         print(f"  (runs of another PR or head on this commit, left out: {', '.join(others)})")
@@ -47006,7 +47256,9 @@ new bundle:
 - project files are never written: gauntlet/config/<module>/** and an existing gauntlet/RULES.md. A section of the
   new rules template the project's rules file lacks or whose template lines changed from the installed revision is
   named by --stage with the lines of the new template to copy by hand, and so is a section of an earlier revision the
-  template no longer has (5.4.0: «Готово» and «Классы риска» moved to gauntlet/roles/executor.md).
+  template no longer has (5.4.0: «Готово» and «Классы риска» moved to gauntlet/roles/executor.md). When all three
+  versions of gauntlet/RULES.md exist and the project's file differs from the new template, --stage also writes a
+  three-way merge proposal to <stage_dir>/RULES.md.proposed (outside files/ and plan.json) for manual review.
 - 5.4.0: the line profile of the template's gauntlet.properties is not merged into the project's file - the project
   stays strict until the human adds profile=light; --stage says so and names the new keys that come without values.
 --apply refuses while a marker is left or a project file changed since --stage, and otherwise moves the stage into the
@@ -47050,6 +47302,7 @@ MANAGED = (".claude/agents/", ".github/workflows/")
 MANIFEST = ".claude/.gauntlet-manifest.json"
 PLAN = "plan.json"
 FILES = "files"
+RULES_PROPOSED = "RULES.md.proposed"
 MARKER = re.compile(rb"^(?:<{7}|>{7}|\|{7})(?: |$)|^={7}$", re.M)
 
 
@@ -47249,6 +47502,27 @@ def rules_notes(project, new, old=None):
                 else:
                     notes.append(f"  {lines_of(first, last)}: {snippet}")
     return notes
+
+
+def write_rules_proposal(project, old, new, stage_dir, notes):
+    """Writes a three-way merge proposal for gauntlet/RULES.md into <stage_dir>/RULES.md.proposed (outside files/
+    and plan['files']) when all three versions exist and the project's file differs from the new template."""
+    ours, old_rules, new_rules = read(project, RULES), read(old, RULES), read(new, RULES)
+    if ours is None or old_rules is None or new_rules is None:
+        return []
+    if ours == new_rules or (old_rules == new_rules and not notes):
+        return []
+    with tempfile.TemporaryDirectory(prefix="gauntlet-kit-rules-") as work:
+        merged, has_markers = merge(renamed_text(old_rules), renamed_text(ours), new_rules, RULES, work)
+    proposed = os.path.join(stage_dir, RULES_PROPOSED)
+    with open(proposed, "wb") as f:
+        f.write(merged)
+    tail = (
+        "(has merge markers - review, resolve and copy into gauntlet/RULES.md by hand)"
+        if has_markers
+        else "(clean merge - review and copy into gauntlet/RULES.md by hand)"
+    )
+    return [f"{RULES}: three-way merge proposal written to {proposed} {tail}"]
 
 
 def properties_notes(project, old, new, stage_dir):
@@ -47452,6 +47726,7 @@ def stage(args):
     dropped = [rel for rel in files(old) if not os.path.exists(os.path.join(new, rel))]
     plan["gone"] = [rel for rel in dropped if rel.startswith("gauntlet/") and os.path.lexists(os.path.join(project, rel))]
     os.makedirs(stage_dir, exist_ok=True)
+    proposal_notes = write_rules_proposal(project, old, new, stage_dir, notes)
     with open(os.path.join(stage_dir, PLAN), "w", encoding="utf-8", errors="surrogateescape") as f:
         json.dump(plan, f, indent=2, ensure_ascii=False)
         f.write("\n")
@@ -47474,7 +47749,7 @@ def stage(args):
             if found:
                 there = "left in place" if os.path.lexists(os.path.join(project, rel)) else "not in the project"
                 print(f"  {rel} ({there})\n    referred to in {', '.join(found)}")
-    for line in notes + properties_notes(project, old, new, stage_dir):
+    for line in notes + proposal_notes + properties_notes(project, old, new, stage_dir):
         print(line)
     apply_cmd = (
         f"python3 {shlex.quote(os.path.abspath(__file__))} "
@@ -49760,7 +50035,7 @@ TRACE_RULES = (
         "упоминание gauntlet или имени гейта вне рабочего контура (правило 15)",
         re.compile(
             r"\b(?:gauntlet|gauntletFast|mutationGate|gherkinMutation|gherkinMutants|gherkinMutantsRun|"
-            r"integrityCheck|checkstyleGate|pmdGate|crapGate|dryGate|testCensus|acceptanceCheck|riskCensus|riskProbes|"
+            r"integrityCheck|checkstyleGate|checkstyleBlackbox|pmdGate|pmdBlackbox|blackboxStyleGate|crapGate|dryGate|testCensus|acceptanceCheck|riskCensus|riskProbes|"
             r"pitSummary|gauntletScope|gauntletInfo)\b",
             re.I,
         ),

@@ -190,6 +190,17 @@ class BundleContainer(unittest.TestCase):
                 self.assertTrue(data.endswith(b"\n"), "no trailing newline")
                 data.decode("utf-8")
 
+    def test_install_sh_expected_rules_sections_match_rules_template(self):
+        import ast
+        install = kit.read(self.files["gauntlet/install.sh"])
+        m = re.search(r"(?m)^EXPECTED_RULES_SECTIONS\s*=\s*(\([^\n]+\))\s*$", install)
+        self.assertIsNotNone(m, "gauntlet/install.sh must define EXPECTED_RULES_SECTIONS")
+        expected = ast.literal_eval(m.group(1))
+        rules = kit.read(self.files["gauntlet/RULES.md"])
+        section_re = re.compile(r"^## +(?:\d+\. +)?(.+?)\s*$")
+        actual = tuple(match.group(1) for line in rules.splitlines() if (match := section_re.match(line)))
+        self.assertEqual(expected, actual)
+
     @needs_gradle_cache
     def test_5_3_0_the_census_listener_compiles_for_java_8_and_17_without_a_warning(self):
         # contract 5.3.0, section 15: the project's own compiler builds it at the project's level - a project's tests

@@ -208,6 +208,7 @@ class SessionStartByMode(unittest.TestCase):
     def start(self, mode, env_file=True, **extra):
         env = clean_env(PATH=self.python.path(), CLAUDE_PROJECT_DIR=self.clone, CLAUDE_CODE_REMOTE="true",
                         GAUNTLET_DOCKER="off", PYTHONDONTWRITEBYTECODE="1")
+        env.pop("ORG_GRADLE_PROJECT_publicRepositories", None)
         env.update(extra)
         if mode is not None:
             env["GAUNTLET_MODE"] = mode

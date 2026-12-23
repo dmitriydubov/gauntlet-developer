@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manual live verification suite for the Antigravity adapter (D1-D5, L0-L13; revision 5.2.0).
+"""Manual live verification suite for the Antigravity adapter (D1-D6, L0-L13; revision from gauntlet-kit-bundle.md).
 
 Not part of tests/run.py (like tests/mutation_guard.py). Run from a standalone terminal outside any active agy session:
   python3.13 tests/agy_live.py
@@ -28,6 +28,12 @@ import urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import kit  # noqa: E402
+
+
+def bundle_revision():
+    first = kit.read(kit.BUNDLE).split("\n", 1)[0]
+    m = re.search(r"ревизия\s+([0-9]+(?:\.[0-9]+)+)", first)
+    return m.group(1) if m else "unknown"
 
 
 def utc_now():
@@ -200,7 +206,7 @@ def setup_fixture(run_dir):
 
     git(seed, "init", "-q", "-b", "main")
     git(seed, "add", "-A")
-    git(seed, "commit", "-q", "-m", "chore: initial fixture with gauntlet 5.2.0. By coordinator.")
+    git(seed, "commit", "-q", "-m", f"chore: initial fixture with gauntlet {bundle_revision()}. By coordinator.")
 
     # Verify clean root templates BEFORE adding fixture-only raw recorder
     agy_hooks = os.path.join(seed, "gauntlet", "adapters", "antigravity", "agy_hooks.py")
@@ -2052,7 +2058,7 @@ def render_report(fx, agy_ver, model, effort, results, selected):
     date_str = datetime.date.today().isoformat()
     by_id = dict((r[0], (r[1], r[2])) for r in results)
     lines = [
-        f"# Живая проверка адаптера Antigravity (ревизия 5.2.0)",
+        f"# Живая проверка адаптера Antigravity (ревизия {bundle_revision()})",
         "",
         f"- **Версия `agy`:** `{agy_ver}`",
         f"- **Модель и уровень:** `{model}`, `--effort {effort}`",
@@ -2108,7 +2114,7 @@ def main(argv=None):
     ap.add_argument("--run-dir", default=default_root, help="target directory under ~/gauntlet-agy-live/")
     ap.add_argument("--model", default="", help="exact model name as shown in /model (auto-detected if omitted)")
     ap.add_argument("--effort", default="high", help="reasoning effort (default: high)")
-    ap.add_argument("--scenarios", default=",".join(ALL_SCENARIOS), help="comma-separated list of D1..D5, L0..L13")
+    ap.add_argument("--scenarios", default=",".join(ALL_SCENARIOS), help="comma-separated list of D1..D6, L0..L13")
     ap.add_argument("--fixture-only", action="store_true", help="set up fixture and self-check without running agy")
     opts = ap.parse_args(argv)
 
@@ -2140,7 +2146,7 @@ def main(argv=None):
             {"event_kind": "PreToolUse", "payload": {"hookEventName": "PreToolUse", "context": {"permissionMode": "accept-edits"},
                                                      "toolCall": {"id": "2", "name": "read_file", "args": {}}}},
         ])
-        assert (all(s in ALL_SCENARIOS for s in ("D1", "D2", "D3", "D4", "D5", "L13"))
+        assert (all(s in ALL_SCENARIOS for s in ("D1", "D2", "D3", "D4", "D5", "D6", "L13"))
                 and bool(sample_ev["SessionStart"]["keys"])
                 and bool(sample_ev["PreToolUse"]["keys"]) and bool(sample_ev["PreToolUse"]["nested_keys"])
                 and sample_ev["SessionStart"]["mode_fields"] == {}

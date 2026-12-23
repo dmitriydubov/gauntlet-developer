@@ -109,7 +109,7 @@
 | `gauntlet/RULES.md` | 9102 | 9341 |
 | `gauntlet/SOURCES.md` | 16980 | 16978 |
 | `gauntlet/adapters/antigravity/README.md` | 66688 | 67184 |
-| `gauntlet/adapters/antigravity/agy_hooks.py` | 66635 | 70361 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 66635 | 70410 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 28109 | 28066 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` | 4123 | 4115 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 7873 | 8779 |
@@ -117,14 +117,14 @@
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 7975 | 7989 |
 | `gauntlet/adapters/antigravity/refactor.md` | 23962 | 23957 |
 | `gauntlet/config/gauntlet.properties` | 14069 | 17170 |
-| `gauntlet/gauntlet.gradle` | 27121 | 29123 |
-| `gauntlet/gradle/checks.gradle` | 17145 | 17219 |
+| `gauntlet/gauntlet.gradle` | 27121 | 29480 |
+| `gauntlet/gradle/checks.gradle` | 17145 | 19895 |
 | `gauntlet/hooks/check_profile.py` | — | 7433 |
 | `gauntlet/hooks/diff_digest.py` | — | 9285 |
 | `gauntlet/hooks/guard.py` | 310256 | 310442 |
 | `gauntlet/hooks/selftest.py` | 307629 | 310522 |
-| `gauntlet/hooks/stop_gate.py` | 124972 | 119654 |
-| `gauntlet/install.sh` | 41757 | 41944 |
+| `gauntlet/hooks/stop_gate.py` | 124972 | 119911 |
+| `gauntlet/install.sh` | 41757 | 42884 |
 | `gauntlet/prose-documents.md` | — | 13462 |
 | `gauntlet/prose-rules.md` | — | 29854 |
 | `gauntlet/risks.md` | 23777 | 23767 |
@@ -143,8 +143,8 @@
 | `gauntlet/templates/task-card.md` | 4008 | 6625 |
 | `gauntlet/templates/task-report.md` | — | 933 |
 | `gauntlet/templates/tester-report.md` | — | 1517 |
-| `gauntlet/tools/kit_update.py` | 35969 | 39315 |
-| `gauntlet/tools/prose_check.py` | 48310 | 49234 |
+| `gauntlet/tools/kit_update.py` | 35969 | 40816 |
+| `gauntlet/tools/prose_check.py` | 48310 | 49283 |
 | `gauntlet/tools/turbo.py` | 72898 | 72896 |
 
 Удалены: `gauntlet/prompts/review.md`, `gauntlet/prompts/task-card.md`.

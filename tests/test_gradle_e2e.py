@@ -5728,6 +5728,97 @@ class TesterBlackboxOnGradle(GradleCase):
         self.assertFalse(os.path.exists(markers["blackbox"]), "PIT ran the black-box test")
 
 
+ORDER_BLACKBOX_CLEAN = """package com.example.service.blackbox;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.example.service.domain.Orders;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Tag("blackbox")
+@Tag("no-mutate")
+class OrderBlackBoxTest {
+    private static final int SUM = 10000;
+    private static final int DISCOUNT = 100;
+    private static final int EXPECTED = 9900;
+
+    @Test
+    void subtractsDiscountViaPublicApi() {
+        assertEquals(EXPECTED, new Orders().total(SUM, DISCOUNT));
+    }
+}
+"""
+
+
+class BlackboxStyleGateOnGradle(GradleCase):
+    """5.4.1 AC-4 and AC-6: blackboxStyleGate checks src/test/**/blackbox/**/*.java with integrityCheck,
+    checkstyleBlackbox and pmdBlackbox, skips cleanly when no blackbox source is in scope, and ignores ordinary
+    src/test classes outside blackbox."""
+
+    BLACKBOX_TEST = "src/test/java/com/example/service/blackbox/OrderBlackBoxTest.java"
+
+    def test_blackbox_style_gate_passes_fails_and_skips_by_scope(self):
+        self.project()
+
+        # 1. No blackbox files changed in scope=changed (ordinary OrdersTest.java outside blackbox has magic numbers
+        #    and is modified): checkstyleBlackbox and pmdBlackbox are skipped by the kit, build stays green.
+        self.file(DOMAIN_TEST + "OrdersTest.java", ORDERS_TEST.replace("9900", "9900 /* non-blackbox edit */"))
+        self.commit("touch ordinary unit test outside blackbox")
+        r_skip = self.gradle("blackboxStyleGate")
+        self.assert_build(r_skip, True)
+        self.assertIn("skipped by the kit - no blackbox test source in scope", r_skip.out)
+        self.assertEqual(kit.stop_gate().not_run("blackboxStyleGate", self.journal()), [])
+
+        # 2. Clean blackbox test -> blackboxStyleGate passes and writes both XML reports
+        self.file(self.BLACKBOX_TEST, ORDER_BLACKBOX_CLEAN)
+        self.commit("add clean blackbox test")
+        r_ok = self.gradle("blackboxStyleGate")
+        self.assert_build(r_ok, True)
+        self.assertIn("Checkstyle (blackbox): OK", r_ok.out)
+        self.assertIn("PMD (blackbox): OK", r_ok.out)
+        self.assertTrue(os.path.isfile(os.path.join(self.lab, "build/reports/checkstyle/gauntlet-blackbox.xml")))
+        self.assertTrue(os.path.isfile(os.path.join(self.lab, "build/reports/pmd/gauntlet-blackbox.xml")))
+        self.assertEqual(kit.stop_gate().not_run("blackboxStyleGate", self.journal()), [])
+
+        # Also verify scope=all checks the blackbox test while ignoring OrdersTest.java outside blackbox
+        r_all = self.gradle("blackboxStyleGate", "-Pgauntlet.scope=all")
+        self.assert_build(r_all, True)
+        self.assertIn("Checkstyle (blackbox): OK", r_all.out)
+        self.assertIn("PMD (blackbox): OK", r_all.out)
+
+        # 3. Checkstyle violation (magic number) in blackbox -> red
+        cs_bad = ORDER_BLACKBOX_CLEAN.replace("    private static final int EXPECTED = 9900;\n", "").replace(
+            "assertEquals(EXPECTED,", "assertEquals(9900,"
+        )
+        self.file(self.BLACKBOX_TEST, cs_bad)
+        r_cs = self.gradle("blackboxStyleGate", "--continue")
+        self.assert_build(r_cs, False)
+        self.assertIn("Checkstyle (blackbox):", r_cs.out)
+        self.assertIn("MagicNumber", r_cs.out)
+
+        # 4. PMD violation (System.out.println) in blackbox -> red
+        pmd_bad = ORDER_BLACKBOX_CLEAN.replace(
+            "assertEquals(EXPECTED",
+            'System.out.println("trace");\n        assertEquals(EXPECTED',
+        )
+        self.file(self.BLACKBOX_TEST, pmd_bad)
+        r_pmd = self.gradle("blackboxStyleGate", "--continue")
+        self.assert_build(r_pmd, False)
+        self.assertIn("PMD (blackbox):", r_pmd.out)
+        self.assertIn("SystemPrintln", r_pmd.out)
+
+        # 5. @Disabled in blackbox -> integrityCheck fails blackboxStyleGate
+        dis_bad = ORDER_BLACKBOX_CLEAN.replace(
+            "import org.junit.jupiter.api.Tag;\n",
+            "import org.junit.jupiter.api.Disabled;\nimport org.junit.jupiter.api.Tag;\n",
+        ).replace("@Test\n", '@Disabled("skip")\n    @Test\n')
+        self.file(self.BLACKBOX_TEST, dis_bad)
+        r_dis = self.gradle("blackboxStyleGate", "--continue")
+        self.assert_build(r_dis, False)
+        self.assertIn("INTEGRITY T1", r_dis.out)
+
+
 class ForksCensusMatchTest(unittest.TestCase):
     """Exact census-line matching for the forks race in GherkinHarness (revision 4.21.0, review r14 item 4)."""
 

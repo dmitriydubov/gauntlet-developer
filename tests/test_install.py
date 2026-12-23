@@ -2429,5 +2429,106 @@ class RiskBaselineNoticeTests(InstallCase):
         self.assertNotIn("gauntlet/config/core/risk-baseline.txt", r5.out)
 
 
+class RulesProposalAndInstallWarningTests(InstallCase):
+    """5.4.1 AC-2 and AC-3: kit_update.py --stage writes <stage_dir>/RULES.md.proposed without touching
+    <project>/gauntlet/RULES.md or emitting 'conflict', and install.sh warns when gauntlet/RULES.md lacks sections."""
+
+    def _stage_and_apply(self, old_rules, project_rules, new_rules, name):
+        sub = tempfile.mkdtemp(dir=self.tmp.name, prefix=name + "-")
+        old_dir = os.path.join(sub, "old")
+        new_dir = os.path.join(sub, "new")
+        proj_dir = os.path.join(sub, "project")
+        stage_dir = os.path.join(sub, "stage")
+        shutil.copytree(kit.kit(), old_dir, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(kit.kit(), new_dir, ignore=shutil.ignore_patterns("__pycache__"))
+        kit.write(os.path.join(old_dir, "gauntlet/RULES.md"), old_rules)
+        kit.write(os.path.join(new_dir, "gauntlet/RULES.md"), new_rules)
+        for top in ("gauntlet", ".claude", ".github"):
+            shutil.copytree(os.path.join(old_dir, top), os.path.join(proj_dir, top))
+        kit.write(os.path.join(proj_dir, "gauntlet/RULES.md"), project_rules)
+        tool = [sys.executable, os.path.join(new_dir, "gauntlet/tools/kit_update.py")]
+        rs = kit.run(tool + ["--stage", stage_dir, "--old", old_dir, "--new", new_dir, "--project", proj_dir])
+        ra = kit.run(tool + ["--apply", stage_dir, "--project", proj_dir]) if rs.code == 0 else None
+        return proj_dir, stage_dir, rs, ra
+
+    def test_stage_writes_clean_rules_proposal_and_leaves_project_rules_untouched(self):
+        base = "# Правила\n\n## 1. Проект\n\n<описание>\n\n## 2. Жёсткие правила\n\n1. Правило один.\n"
+        ours = base.replace("<описание>", "Сервис заказов.")
+        theirs = base + "\n## 4. Тексты\n\nПиши коротко.\n"
+        proj_dir, stage_dir, rs, ra = self._stage_and_apply(base, ours, theirs, "clean")
+        self.assertEqual(rs.code, 0, rs)
+        self.assertEqual(ra.code, 0, ra)
+        proposed = os.path.join(stage_dir, "RULES.md.proposed")
+        self.assertTrue(os.path.isfile(proposed))
+        self.assertFalse(os.path.exists(os.path.join(stage_dir, "files", "gauntlet/RULES.md")))
+        plan = json.loads(kit.read(os.path.join(stage_dir, "plan.json")))
+        self.assertNotIn("gauntlet/RULES.md", [e["path"] for e in plan["files"]])
+        self.assertIn("kept   gauntlet/RULES.md (the project's)", rs.out)
+        self.assertIn(
+            f"gauntlet/RULES.md: three-way merge proposal written to {proposed} "
+            "(clean merge - review and copy into gauntlet/RULES.md by hand)",
+            rs.out,
+        )
+        self.assertNotIn("conflict", rs.out.lower())
+        merged = kit.read(proposed)
+        self.assertIn("Сервис заказов.", merged)
+        self.assertIn("## 4. Тексты", merged)
+        self.assertNotIn("<<<<<<<", merged)
+        self.assertEqual(kit.read(os.path.join(proj_dir, "gauntlet/RULES.md")), ours)
+
+    def test_stage_writes_marked_rules_proposal_without_failing_or_saying_conflict(self):
+        base = "# Правила\n\n## 1. Проект\n\nСтрока шаблона.\n"
+        ours = "# Правила\n\n## 1. Проект\n\nСтрока проекта.\n"
+        theirs = "# Правила\n\n## 1. Проект\n\nНовая строка шаблона.\n"
+        proj_dir, stage_dir, rs, ra = self._stage_and_apply(base, ours, theirs, "marked")
+        self.assertEqual(rs.code, 0, rs)
+        self.assertEqual(ra.code, 0, ra)
+        proposed = os.path.join(stage_dir, "RULES.md.proposed")
+        self.assertTrue(os.path.isfile(proposed))
+        self.assertFalse(os.path.exists(os.path.join(stage_dir, "files", "gauntlet/RULES.md")))
+        plan = json.loads(kit.read(os.path.join(stage_dir, "plan.json")))
+        self.assertNotIn("gauntlet/RULES.md", [e["path"] for e in plan["files"]])
+        self.assertIn(
+            f"gauntlet/RULES.md: three-way merge proposal written to {proposed} "
+            "(has merge markers - review, resolve and copy into gauntlet/RULES.md by hand)",
+            rs.out,
+        )
+        self.assertNotIn("conflict", rs.out.lower())
+        merged = kit.read(proposed)
+        self.assertIn("<<<<<<<", merged)
+        self.assertIn("Строка проекта.", merged)
+        self.assertIn("Новая строка шаблона.", merged)
+        self.assertEqual(kit.read(os.path.join(proj_dir, "gauntlet/RULES.md")), ours)
+
+    def test_install_sh_warns_only_when_rules_md_lacks_sections_of_this_revision(self):
+        # Missing sections -> WARNING printed (also under C locale), exit 0, RULES.md untouched
+        p_missing = Project(tempfile.mkdtemp(dir=self.tmp.name))
+        partial = "# Правила\n\n## 1. Проект\n\nСервис.\n\n## Жёсткие правила\n\n1. Не ломать.\n"
+        kit.write(p_missing.path("gauntlet/RULES.md"), partial)
+        c_env = dict(os.environ, LC_ALL="C", LANG="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0")
+        r = kit.run(["bash", "gauntlet/install.sh"], cwd=p_missing.root, env=c_env)
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(kit.read(p_missing.path("gauntlet/RULES.md")), partial)
+        self.assertIn(
+            "  WARNING: gauntlet/RULES.md lacks section(s) of this revision: "
+            "«Тесты вместо Gherkin», «Тексты», «Вопросы человеку» "
+            "(update gauntlet/RULES.md by hand from the bundle template or RULES.md.proposed)",
+            r.out,
+        )
+
+        # Complete sections (both numbered stock template and unnumbered headings) -> no WARNING
+        for numbered in (True, False):
+            with self.subTest(numbered=numbered):
+                p_ok = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                rules = kit.read(p_ok.path("gauntlet/RULES.md"))
+                if not numbered:
+                    rules = re.sub(r"(?m)^## \d+\. ", "## ", rules)
+                    kit.write(p_ok.path("gauntlet/RULES.md"), rules)
+                r_ok = p_ok.install()
+                self.assertEqual(r_ok.code, 0, r_ok)
+                self.assertNotIn("WARNING: gauntlet/RULES.md lacks section(s)", r_ok.out)
+                self.assertEqual(kit.read(p_ok.path("gauntlet/RULES.md")), rules)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -144,6 +144,21 @@ class CheckerRole(unittest.TestCase):
             self.assertEqual(kit.read(p.path(".claude/agents/checker.md")),
                              kit_text(os.path.join(AGENTS, "checker.md")))
 
+    def test_5_4_1_checker_uses_opus_xhigh_and_subagents_core_documents_card_model_decision(self):
+        fm = front_matter(os.path.join(AGENTS, "checker.md"))
+        self.assertEqual(fm.get("model"), "opus")
+        self.assertEqual(fm.get("effort"), "xhigh")
+        sec0 = re.sub(r"\s+", " ", core_section(0))
+        self.assertNotIn("Есть в вызове уровень тщательности — ставится самый высокий", sec0)
+        self.assertIn("на рабочей модели исполнителя с уровнем `xhigh`", sec0)
+        self.assertIn("поднимает на модель координатора своим решением в плане", sec0)
+        sec5 = re.sub(r"\s+", " ", core_section(5))
+        self.assertIn("модель, уровень (`xhigh` на рабочей модели исполнителя", sec5)
+        self.assertIn("ожидаемая цена карточек", sec5)
+        full_core = re.sub(r"\s+", " ", kit_text(CORE))
+        self.assertNotIn("приложение D", full_core)
+        self.assertNotIn("метод, раздел 1.1", full_core)
+
 
 class ReviewerOfTheDay(unittest.TestCase):
     """5.4.0, contract section 4: the subagent reviewer gets one line of choice - the first line of its body after the

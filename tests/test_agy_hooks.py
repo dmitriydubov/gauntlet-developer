@@ -132,10 +132,11 @@ class AgyHooksTests(unittest.TestCase):
             self.assertEqual(r.code, 0, r)
             self.assertEqual(json.loads(r.out)["decision"], "deny", bad_ev)
 
-        # read / UI / subagent -> allow in refactor (invoke_subagent allowed for all 8 adapter agents, decision 2.12)
+        # read / UI / subagent -> allow in refactor (invoke_subagent allowed for all 9 adapter agents, 5.4.1-pkg2b)
         adapter_agents = (
             "specifier", "hardener", "reviewer",
-            "precheck-mapper", "precheck-framework", "precheck-critic", "precheck-refuter", "review-repro",
+            "precheck-mapper", "precheck-framework", "precheck-critic", "precheck-refuter", "precheck-card",
+            "review-repro",
         )
         for ag in adapter_agents:
             with self.subTest(adapter_agent=ag):
@@ -845,7 +846,7 @@ class AgyHooksTests(unittest.TestCase):
             r_guard_off = p.hook(["verify", p.root], GAUNTLET_GUARD="off", GAUNTLET_STOP_HOOK="off")
             self.assertEqual(r_guard_off.code, 0, r_guard_off)
             self.assertIn("selftest: PASSED", r_guard_off.out)
-            self.assertIn("verify: PASSED (13 root files match project/ byte for byte)", r_guard_off.out)
+            self.assertIn("verify: PASSED (14 root files match project/ byte for byte)", r_guard_off.out)
         finally:
             shutil.rmtree(os.path.dirname(tpl_pycache), ignore_errors=True)
             shutil.rmtree(p.path(".agents/skills"), ignore_errors=True)
@@ -946,14 +947,16 @@ class AgyHooksTests(unittest.TestCase):
                        "2.15", "invoke_subagent", "--agent <агент карточки>",
                        "settings --repo ../step-<N>", "agy_card_check.py --reviewer",
                        "--conversation <id> --settings", "precheck-mapper", "precheck-framework",
-                       "precheck-critic", "precheck-refuter", "review-repro"):
+                       "precheck-critic", "precheck-refuter", "precheck-card", "review-repro",
+                       "gauntlet/roles/coordinator.md"):
             self.assertIn(phrase, coord_text)
-        for stale in ("100 строк", "60–100 строк"):
+        for stale in ("100 строк", "60–100 строк", "приложению D", "приложение D", "метод, §8.3", "метод: раздел 1.1"):
             self.assertNotIn(stale, coord_text)
         self.assertNotIn('settings --repo "$PWD"', coord_text)
         adapter_readme = kit.read(os.path.join(adapter_dir, "README.md"))
         for phrase in ("Проверка пути до модели", "attempt [0-9]+ failed|executor error",
-                       "route -n get daily-cloudcode-pa.googleapis.com", "ip route get", "600 с", "60 строк", "6 КБ"):
+                       "route -n get daily-cloudcode-pa.googleapis.com", "ip route get", "600 с", "60 строк", "6 КБ",
+                       "docs/vendors/antigravity/cloud.md", "Remote Agents", "precheck-card"):
             self.assertIn(phrase, adapter_readme)
         decisions_text = kit.read(os.path.join(kit.REPO, "docs", "decisions.md"))
         for doc_name, body in (("GEMINI.md", gemini_text), ("refactor.md", refactor_text), ("coordinator.md", coord_text),
@@ -961,33 +964,28 @@ class AgyHooksTests(unittest.TestCase):
             for bad_cause in ("дольше 60 с без данных", "дольше `60` с без данных", "таймер простоя потока на шлюзе"):
                 self.assertNotIn(bad_cause, body, doc_name)
         self.assertNotIn("rm -rf .agents", adapter_readme)
+        self.assertNotIn("manage_task", adapter_readme)
         self.assertIn("mkdir -p .agents && cp -R gauntlet/adapters/antigravity/project/.agents/. .agents/", adapter_readme)
-        self.assertIn("13 файлов шаблона", adapter_readme)
+        self.assertIn("14 файлов шаблона", adapter_readme)
         for phrase in ("Режим агента", "| `default` |", "| `accept-edits` |", "| `auto` |", "| `plan` |",
                        "timed out waiting for user response after 60s", "/config", "spec.approval=chat"):
             self.assertIn(phrase, adapter_readme)
         accept_row = next(ln for ln in adapter_readme.splitlines() if ln.startswith("| `accept-edits` |"))
         self.assertIn("не проверено", accept_row)
-        for phrase in ("таймаут", "режим агента", "/config"):
+        for phrase in ("таймаут", "режим агента", "/config", "precheck-card"):
             self.assertIn(phrase, refactor_text)
         card_check_src = kit.read(os.path.join(adapter_dir, "agy_card_check.py"))
         self.assertIn("--sandbox", card_check_src.split('"""', 2)[1])
         self.assertIn("--reviewer", card_check_src.split('"""', 2)[1])
 
-        legacy_aliases = {
-            "view_file", "grep_search", "find_by_name", "list_dir",
-            "write_to_file", "replace_file_content", "multi_replace_file_content",
-        }
-        url_reader_agents = {"precheck-framework", "precheck-refuter", "reviewer"}
         subagent_only = {"specifier", "hardener"}
         agent_files = sorted(glob.glob(os.path.join(project_dir, ".agents", "agents", "*", "agent.md")))
-        self.assertEqual(len(agent_files), 8)
+        self.assertEqual(len(agent_files), 9)
+        self.assertIn("precheck-card", {os.path.basename(os.path.dirname(p)) for p in agent_files})
         for path in agent_files:
             role_name = os.path.basename(os.path.dirname(path))
             text = kit.read(path)
             frontmatter = text.split("---", 2)[1]
-            tools = [m.group(1) for m in re.finditer(r"^\s*-\s+([a-z_]+)\s*$", frontmatter, re.M)
-                     if not m.group(1).endswith("json")]
             with self.subTest(agent=role_name):
                 self.assertIn("subagent: true", frontmatter)
                 if role_name in subagent_only:
@@ -996,16 +994,9 @@ class AgyHooksTests(unittest.TestCase):
                 else:
                     self.assertIn("mainAgent: true", frontmatter)
                     self.assertNotIn("mainAgent: false", frontmatter)
-                self.assertEqual(len(tools), len(set(tools)), tools)
-                self.assertFalse(set(tools) & legacy_aliases, tools)
-                if role_name in subagent_only:
-                    self.assertEqual(set(tools),
-                                     {"read_file", "edit_file", "write_file", "run_command", "manage_task", "search_web"})
-                elif role_name in url_reader_agents:
-                    self.assertEqual(set(tools),
-                                     {"read_file", "read_url_content", "search_web", "run_command", "manage_task"})
-                else:
-                    self.assertEqual(set(tools), {"read_file", "search_web", "run_command", "manage_task"})
+                # 5.4.1-pkg2b AC-2: no hardcoded CLI tools: block in YAML frontmatter (cloud Remote Agents compatibility)
+                self.assertNotRegex(frontmatter, r"(?m)^\s*tools\s*:")
+                self.assertNotIn("manage_task", text)
                 self.assertIn("gauntlet/config/role-policy.md", text)
                 if role_name == "hardener":
                     self.assertIn("--run-logged mutationGate --timeout 3300", " ".join(text.split()))
@@ -1018,6 +1009,7 @@ class AgyHooksTests(unittest.TestCase):
                     self.assertIn(f".claude/agents/{role_name}.md", text)
                 else:
                     self.assertIn("gauntlet/subagents.md", text)
+                    self.assertIn(".claude/agents/checker.md", text)
         flat_gemini = " ".join(gemini_text.split())
         flat_refactor = " ".join(refactor_text.split())
         self.assertIn("--run-logged mutationGate --timeout 3300", flat_gemini)
@@ -1309,9 +1301,26 @@ class AgyHooksTests(unittest.TestCase):
             raw = f.read()
         self.assertLessEqual(len(raw), 8000)
         text = raw.decode("utf-8")
+        full = re.sub(r"\s+", " ", text)
+        # 5.4.1-pkg2b AC-1: multi-role routing (coordinator, executor, reviewer, tester) and cloud Remote Agents rules
+        for needle in (
+            "«Ты — <роль>: работай по `gauntlet/roles/<роль>.md`»",
+            "`coordinator`, `executor`, `reviewer`, `tester`",
+            "карточка без роли → `gauntlet/roles/executor.md`",
+            "`Remote Agents`",
+            "`.agents/hooks.json` не вызывается",
+            "`printenv GAUNTLET_GUARD`",
+            "`view_file` / `read_file`",
+            "`<registry.dir>/journal.md`",
+            "`/tmp/gauntlet-step-state.md`",
+            "# Resuming from a compaction",
+            "git fetch origin <ветка>:refs/remotes/origin/<ветка>",
+            "`single-branch`",
+            "`write_to_file`/`replace_file_content`",
+        ):
+            self.assertIn(needle, full)
+        self.assertNotIn("manage_task", full)
         sec1 = re.sub(r"\s+", " ", text.split("## 1. Процесс сессии `daily`\n", 1)[1].split("\n## 2. ", 1)[0])
-        # 5.4.0, contract section 14: the order of work is the executor's role; «Перед PR и CI» has the branches of
-        # both check profiles
         for needle in (
             "Старшинство в `agy`:",
             "Порядок работы — `gauntlet/roles/executor.md` по профилю проверок сборки",
@@ -1321,18 +1330,19 @@ class AgyHooksTests(unittest.TestCase):
             "`roles/executor.md` («Классы риска»)",
             "python3 gauntlet/tools/risk_map.py",
             "--module <модуль>",
-            "3. **Гейты на переднем плане**",
-            "stop_gate.py\" --run-logged gauntletFast",
-            "WaitMsBeforeAsync",
-            "10000",
-            "manage_task",
+            "3. **Гейты и прогоны**",
+            "stop_gate.py --run-logged",
+            "`test`, `gauntletQuick`, `riskProbes`",
+            "`WaitMsBeforeAsync: 10000`",
+            "`IsDaemon: true`",
+            "`kill -0`",
             "4. **Перед PR и CI:**",
-            "`strict` — после зелёного `gauntletFast` выполни",
-            "stop_gate.py\" --run-logged mutationGate --timeout 3300",
+            "--run-logged mutationGate --timeout 3300",
             "при `not-started` — локальный `stop_gate.py --run-logged gauntlet --timeout 0`",
-            "`light` — `mutationGate` и `riskCensus` только по строке «Проверок готовности» карточки",
             "`stop_gate.py --run-logged gauntletFast --timeout 0`",
             "gh pr checks --watch",
+            "HTTP 403",
+            "checks:read",
             "5. **PR:**",
             "gh pr create",
             "gauntlet/templates/pr-body.md",

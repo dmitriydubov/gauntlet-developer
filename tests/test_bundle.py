@@ -1250,7 +1250,9 @@ class TemplatesOfTheKit(unittest.TestCase):
             self.assertIn(needle, blockers)
         self.assertIn("кто смотрел", flat)
         self.assertIn("дословной цитатой", flat)
-        self.assertIn("gauntletQuick riskProbes", flat)
+        self.assertIn("stop_gate.py --run-logged gauntletQuick", flat)
+        self.assertIn("stop_gate.py --run-logged riskProbes", flat)
+        self.assertIn("stop_gate.py --run-logged gauntletFast", flat)
         self.assertIn("acceptanceTest и mutationGate идут в CI", flat)
 
     def test_the_pr_body_of_both_profiles(self):
@@ -1339,6 +1341,8 @@ class RolesOfTheKit(unittest.TestCase):
         self.assert_all_in(("Роль сессии называет первое сообщение: «Ты — <роль>: работай по `gauntlet/roles/<роль>.md`»",
                             "Сессия, которая получила первым сообщением карточку задачи без роли, — исполнитель: "
                             "`gauntlet/roles/executor.md`"), self.flat("gauntlet/RULES.md", "1. Проект"))
+        self.assert_all_in(("фильтров и исключений тестов", "ослабленных или удалённых assert"),
+                           self.flat("gauntlet/RULES.md", "2. Жёсткие правила"))
         tdd = re.search(r"(?ms)^4\. \*\*TDD\*\*.*?(?=^\d+\. )", rules).group(0)
         self.assert_all_in(("в профиле проверок `strict` — падающий сфокусированный тест → минимум кода → рефакторинг",
                             "В `light` обязателен тест на каждый критерий, порядок «сначала тест» рекомендован"),

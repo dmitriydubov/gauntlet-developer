@@ -106,9 +106,9 @@
 | `gauntlet/README.md` | 236527 | 238198 |
 | `gauntlet/REFACTOR.md` | 7489 | 7475 |
 | `gauntlet/REFERENCE.md` | 101903 | 102264 |
-| `gauntlet/RULES.md` | 9102 | 9170 |
+| `gauntlet/RULES.md` | 9102 | 9219 |
 | `gauntlet/SOURCES.md` | 16980 | 16978 |
-| `gauntlet/adapters/antigravity/README.md` | 66688 | 70053 |
+| `gauntlet/adapters/antigravity/README.md` | 66688 | 70557 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 66635 | 70431 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 28109 | 28216 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` | 4123 | 4061 |
@@ -140,7 +140,7 @@
 | `gauntlet/templates/project-review.md` | — | 1219 |
 | `gauntlet/templates/registry.md` | — | 2050 |
 | `gauntlet/templates/series-plan.md` | — | 1540 |
-| `gauntlet/templates/task-card.md` | 4008 | 7065 |
+| `gauntlet/templates/task-card.md` | 4008 | 7177 |
 | `gauntlet/templates/task-report.md` | — | 933 |
 | `gauntlet/templates/tester-report.md` | — | 3009 |
 | `gauntlet/tools/kit_update.py` | 35969 | 40816 |

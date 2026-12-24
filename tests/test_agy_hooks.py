@@ -964,6 +964,7 @@ class AgyHooksTests(unittest.TestCase):
             for bad_cause in ("дольше 60 с без данных", "дольше `60` с без данных", "таймер простоя потока на шлюзе"):
                 self.assertNotIn(bad_cause, body, doc_name)
         self.assertNotIn("rm -rf .agents", adapter_readme)
+        self.assertNotIn("manage_task", adapter_readme)
         self.assertIn("mkdir -p .agents && cp -R gauntlet/adapters/antigravity/project/.agents/. .agents/", adapter_readme)
         self.assertIn("14 файлов шаблона", adapter_readme)
         for phrase in ("Режим агента", "| `default` |", "| `accept-edits` |", "| `auto` |", "| `plan` |",

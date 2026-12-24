@@ -74,9 +74,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/README.md` (238198 байт)
 - `gauntlet/REFACTOR.md` (7475 байт)
 - `gauntlet/REFERENCE.md` (102264 байт)
-- `gauntlet/RULES.md` (9170 байт)
+- `gauntlet/RULES.md` (9219 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
-- `gauntlet/adapters/antigravity/README.md` (70053 байт)
+- `gauntlet/adapters/antigravity/README.md` (70557 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (70431 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (28216 байт)
@@ -158,7 +158,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/templates/project-review.md` (1219 байт)
 - `gauntlet/templates/registry.md` (2050 байт)
 - `gauntlet/templates/series-plan.md` (1540 байт)
-- `gauntlet/templates/task-card.md` (7065 байт)
+- `gauntlet/templates/task-card.md` (7177 байт)
 - `gauntlet/templates/task-report.md` (933 байт)
 - `gauntlet/templates/tester-report.md` (3009 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -4941,7 +4941,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
    агентов (`AGENTS.md`, `GEMINI.md`, `.agents/`, `.codex/`, `.mcp.json` и др.); PR красный на `gauntlet kit unchanged`.
    Нужна правка — остановись и опиши.
 2. **Не ослабляй проверки**: никаких `@Disabled`/`@Ignore`, `assume*`, `CHECKSTYLE:OFF`/`NOPMD`/`@SuppressWarnings`
-   ради гейта, исключений тестов, `enabled = false`, `-x`, ослабленных assert, правки порогов и allowlist.
+   ради гейта, фильтров и исключений тестов, `enabled = false`, `-x`, ослабленных или удалённых assert, правки порогов
+   и allowlist.
 3. **Фичи**: новых `.feature` не пиши; существующие — регрессия, меняй только при изменении их поведения в карточке
    (раздел «Тесты вместо Gherkin»).
 4. **TDD**: в профиле проверок `strict` — падающий сфокусированный тест → минимум кода → рефакторинг. В `light`
@@ -5324,8 +5325,8 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | 4 | `оба` | `PreToolUse` `guard.py`: набор, домашние конфиги, git, `gh pr merge`, внешние маршруты | `.agents/hooks.json` (fail-closed `sh`-обёртка `PreToolUse`, п. 15.3) → `agy_hooks.py` (таблица точных имён п. 2.3) → `guard.py` (`profile="daily"` в `daily`: + запрет `VENDOR_CLIS`/`turbo.py` основному агенту и новых `.feature`; `profile="full"` в `refactor`) | подтверждено (`D2`, `L2`, `L10`, при доверенной папке `L1`/`L8`): `1.5.22` — fail-closed платформы, `1.5.28` — fail-open платформы, fail-closed держит обёртка набора (`gauntlet hook failed: <код>`, выход `0`); на `1.5.29` хуки `daily` работают (замер `exp4b`) | `permissions.deny` (`--settings`) + CI `gauntlet kit unchanged` |
 | 5 | `оба` | `permissions.deny` / `allow` Claude Code | `permissions.deny` с абсолютными `<REPO>/…` и `<HOME>/…` и `allow` (включая `risk_map.py` и `ci_status.py`) через `agy_hooks.py settings` | подтверждено (`L0`, заменяет пользовательский `settings.json`; с `PreToolUse` — два слоя с непостоянным порядком) | shell-запись судит `guard.py` (строка 4); CI |
 | 6 | `refactor` (`daily`: только запрет новых `.feature`) | Заморозка спецификации и запрет кодеру до заморозки | `daily`: заморозка и запрет правки сняты — правка существующего `.feature` разрешена, создание нового `.feature` отклоняется (`gauntlet/RULES.md`, «Тесты вместо Gherkin»); `refactor`: до коммита `spec:` основная беседа (`conversationId == rootConversationId`) отклоняется, `specifier` пишет, после `spec:` при `spec.approval=chat` закрыто для всех | подтверждено (`D2`, `L3`, `L13`) | правило `refactor.md` / `RULES.md`, утверждение человеком в чате и diff PR |
-| 7 | `оба` | `Stop`: удержание на красном `gauntletFast` | `Stop` `{"decision":"continue"}` (`continuationActive` или `executionNum > 0`) → `stop_gate.py` + `agy-last-stop.txt` (без `sh`-обёртки, чтобы сбой `Stop` не запирал ход; в `daily` передаётся `profile="daily"` — отключена ветка `specs_pending_approval`, 5.2.4) | подтверждено (`D4`, `D5`, `L4`, `L5`; потолок среды — 10 продолжений) | `GEMINI.md` / `refactor.md` (`--run-logged` с `WaitMsBeforeAsync` не меньше `10000` + `manage_task`, `L11`), CI `gauntlet` |
-| 8 | `refactor` (`daily`: нет ролей) | `SubagentStop` `hardener`: `mutationGate` | `refactor`: `Stop` в `hardener/hooks.json` (`--agent hardener`, свой счётчик); `daily`: возвращает `{}` без запуска Gradle (`mutationGate` запускает сама сессия перед PR через `--run-logged`) | подтверждено (`L6`, `gauntlet-bench#3` 101/101) | в `daily` — шаг 4 `GEMINI.md` (`--run-logged mutationGate --timeout 3300`) и CI; в `refactor` — страховочный повторный `--run-logged mutationGate` в `refactor.md` |
+| 7 | `оба` | `Stop`: удержание на красном `gauntletFast` | `Stop` `{"decision":"continue"}` (`continuationActive` или `executionNum > 0`) → `stop_gate.py` + `agy-last-stop.txt` (без `sh`-обёртки, чтобы сбой `Stop` не запирал ход; в `daily` передаётся `profile="daily"` — отключена ветка `specs_pending_approval`, 5.2.4) | подтверждено (`D4`, `D5`, `L4`, `L5`; потолок среды — 10 продолжений) | `GEMINI.md` / `refactor.md` (`--run-logged` на переднем плане с `WaitMsBeforeAsync` не меньше `10000` в CLI и `IsDaemon: true` + окна `kill -0` ≤ 300 с для прогонов > 10 мин в облаке, `L11`), CI `gauntlet` |
+| 8 | `refactor` (`daily`: нет ролей) | `SubagentStop` `hardener`: `mutationGate` | `refactor`: `Stop` в `hardener/hooks.json` (`--agent hardener`, свой счётчик); `daily`: возвращает `{}` без запуска Gradle (в профиле `strict` `mutationGate` перед PR запускает сама сессия через `--run-logged`, а в профиле `light` исполнитель `mutationGate` перед PR не запускает) | подтверждено (`L6`, `gauntlet-bench#3` 101/101) | в `daily` (`strict`) — шаг 4 `GEMINI.md` (`--run-logged mutationGate --timeout 3300`) и CI; в `light` — CI, ночной прогон и `tester`; в `refactor` — страховочный повторный `--run-logged mutationGate` в `refactor.md` |
 | 9 | `оба` | `SessionStart`: режим, база, снимок, Docker, строка статуса | `SessionStart` → `session_start.sh --agy` + запись `agy-session-status.txt` (1-я строка — режим `daily`/`refactor`, 2-я — окружение, последняя — `written:`; без `sh`-обёртки) | запись файла подтверждена (`D1`, `L7`; на `1.5.29` в замере `exp4b` подтверждена строка `[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: daily; stop: gauntletFast`); в контекст модели `stdout` не попадает (`нет`, `#1615`, `L7`) | агент читает `.git/gauntlet-hook/agy-session-status.txt` первым действием |
 | 10 | `refactor` | Облачный `stop-hook-git-check.sh` Claude | — | нет и не нужен | на шаге 3 черновик фич не коммитится |
 | 11 | `оба` | Режимы `GAUNTLET_MODE` и админ-окружение `GAUNTLET_GUARD=off` | те же переменные окружения процесса `agy` (в `daily` при `GAUNTLET_GUARD=off` строка статуса показывает `guard: off`; смена из команды запрещена guard'ом) | полностью (`D1`, `L7`, модульные тесты) | — |
@@ -5352,8 +5353,8 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | Относительный путь в `permissions.deny` (`write_file(gauntlet/)`) ломает старт песочницы терминала: `sandbox configuration error: deny gauntlet/: non-absolute file path` | живая проверка `agy 1.5.22` (2026-12-02) | в `settings.permissions.json` только `<REPO>/…` и `<HOME>/…`; генерация через `agy_hooks.py settings --repo` |
 | Сообщение о действии («отправлено», «проверено», «тесты прошли») без вызова инструмента | antigravity-cli #1613, #1193, форум | `GEMINI.md` / `refactor.md`; `agy_card_check.py` сверяет `- команда:` с вызовами `run_command` потока; `report_check.py --run` повторяет команды |
 | Снижение глубины рассуждений на `Low`/`Medium` и подмена модели проверяющих сабагентов в `Orchestrator` | форум, `agy 1.5.13` | только Carbon (`High`) и Neon (`High`/`XHigh`); запрет `Orchestrator`; приёмка судит доказательства |
-| Завершение headless-хода (`SUCCESS`), пока запущенная команда ещё выполняется, потолок `WaitMsBeforeAsync` в `10000` мс и обход обёртками/фоном | antigravity-cli #1044, живая проверка `L11`, ревью раунда 2 | решение 2.13: поиск задачи гейта по всей строке (включая кавычки и обёртки для `gradle`/`gradlew`), отказ на фоновый `&`, `nohup`, `setsid`, `disown`, числовой `WaitMsBeforeAsync` не меньше `10000` (максимум `agy`, без `IsDaemon`), ожидание через `manage_task(status)`, сводка `--run-logged` |
-| Смешение старых имён инструментов (`view_file`/`write_to_file`) с именами `1.5.22` в `agent.md` роняет запуск: `failed to construct executor: tool name conflict` | живая проверка `agy 1.5.22` | точные имена `1.5.22` в `agent.md` и закрытая `TOOL_TABLE` в `agy_hooks.py`; перепроверка чек-листа A.6 при обновлении `agy` |
+| Завершение headless-хода (`SUCCESS`), пока запущенная команда ещё выполняется, потолок `WaitMsBeforeAsync` в `10000` мс и обход обёртками/фоном | antigravity-cli #1044, живая проверка `L11`, ревью раунда 2 | решение 2.13: поиск задачи гейта по всей строке (включая кавычки и обёртки для `gradle`/`gradlew`), отказ на фоновый `&`, `nohup`, `setsid`, `disown`, числовой `WaitMsBeforeAsync` не меньше `10000` без `IsDaemon` в CLI (в облаке для прогонов > 10 мин — `IsDaemon: true` с окнами `kill -0` ≤ 300 с), сводка `--run-logged` |
+| Смешение старых имён инструментов (`view_file`/`write_to_file`) с именами `1.5.22` в `agent.md` роняет запуск: `failed to construct executor: tool name conflict` | живая проверка `agy 1.5.22` | в 5.4.1 список `tools:` убран из `agent.md` для совместимости с облачными `Remote Agents`, а закрытая `TOOL_TABLE` в `agy_hooks.py` сохранена; перепроверка чек-листа A.6 при обновлении `agy` |
 | `Stop` в `1.5.22`/`1.5.28` передаёт `continuationActive: false` при `executionNum > 0` (потолок среды — 10 продолжений); в прогоне 2 наблюдали пропуск `Stop` `hardener`, когда его ход оборвался отказом разрешения `denied_actions` | живая проверка `D4`, `L4`, `L5`, `L6` | `agy_hooks.py` учитывает `continuationActive or executionNum > 0` (сброс на `0`); `agy_card_check.py` отклоняет `denied_actions`; в `refactor.md` после `hardener` оставлен страховочный повторный `--run-logged mutationGate` |
 | `agy` обходит группы `hooks.json` по алфавиту и останавливается на первом `deny` или `continue` | живая проверка `L1`, `L4`, `L6` | в `refactor` `Stop` роли `hardener` не срабатывает, пока `Stop` рабочей области отвечает `continue` (сначала чинится красный `gauntletFast`, затем при штатном завершении сабагента или через страховку `refactor.md` идёт `mutationGate`) |
 | Вложенный `agy -p` из `run_command` внутри сессии падает в песочнице (`open ~/.gemini/antigravity-cli/installation_id: operation not permitted`, код `1`), а в `--sandbox` нет сети и сокета Docker для Gradle | живая проба в сессии `agy 1.5.22` (решение 2.15) | стартовые `/hooks` и `/permissions --settings <файл>` человек выполняет в отдельном терминале; координатор в `agy` проводит карточки через `invoke_subagent` + `report_check.py --run`; карточка `4.6` всегда внутри сессии, ревьюер на копии в `--sandbox` не запускает Gradle |
@@ -5415,7 +5416,7 @@ route -n get daily-cloudcode-pa.googleapis.com | grep -E 'gateway|interface'
    `report_check.py --reviewer` с выводом в PR, на копии — `agy_card_check.py --reviewer` + `report_check.py --reviewer
    --repo`.
 3. **Таблица инструментов и белый список сабагентов (пп. 2.3, 2.12):** закрытый список точных имён в `agy_hooks.py`;
-   запись судит `guard.py` как `Write`, `run_command` — как `Bash`, ввод в процесс (`manage_task` `send_input`),
+   запись судит `guard.py` как `Write`, `run_command` — как `Bash`, ввод в запущенный процесс (`send_input`, `send_command_input`),
    `define_subagent`, `run_workflow`, `swarm` и неизвестные инструменты (включая MCP) — отказ с именем, версией `agy` и
    подсказкой PR. В `refactor` вызов `invoke_subagent` разрешён только для девяти агентов адаптера (`specifier`,
    `hardener`, `reviewer` со своими ролевыми `hooks.json` и `precheck-mapper`, `precheck-framework`, `precheck-critic`,
@@ -34580,10 +34581,10 @@ public class CucumberSpringConfiguration {
 
 ```bash
 # Профиль light (быстрые проверки исполнителя; acceptanceTest и mutationGate идут в CI, ночью и у tester):
-./gradlew test
-./gradlew gauntletQuick riskProbes
+python3 gauntlet/hooks/stop_gate.py --run-logged gauntletQuick
+python3 gauntlet/hooks/stop_gate.py --run-logged riskProbes
 # Профиль strict:
-./gradlew gauntletFast
+python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast
 # <дополнительные команды задачи; mutationGate и riskCensus — для профиля strict>
 ```
 

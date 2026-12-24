@@ -96,7 +96,14 @@ def build_raw(src: pathlib.Path, dest: pathlib.Path) -> str:
     return init_single_commit(dest, "Initial service snapshot")
 
 
-def build_card(src: pathlib.Path, dest: pathlib.Path, card_file: pathlib.Path | None, task_slug: str) -> str:
+def build_card(
+    src: pathlib.Path,
+    dest: pathlib.Path,
+    card_file: pathlib.Path | None,
+    task_slug: str,
+    verified_docs: pathlib.Path | None = None,
+    tz_file: pathlib.Path | None = None,
+) -> str:
     if dest.exists():
         shutil.rmtree(dest)
     shutil.copytree(src, dest, symlinks=True)
@@ -108,11 +115,25 @@ def build_card(src: pathlib.Path, dest: pathlib.Path, card_file: pathlib.Path | 
             target.unlink()
     tasks_dir = dest / "docs/registry/tasks"
     tasks_dir.mkdir(parents=True, exist_ok=True)
+    (tasks_dir / ".gitkeep").write_text("", encoding="utf-8")
+    main_sha = init_single_commit(dest, "Initial service snapshot with Gauntlet 5.4.1 (profile=light)")
     if card_file is not None:
+        coord_branch = f"coordinator/{task_slug}"
+        subprocess.run(["git", "checkout", "-q", "-b", coord_branch], cwd=dest, check=True)
+        (tasks_dir / ".gitkeep").unlink(missing_ok=True)
+        if verified_docs is not None:
+            shutil.copy2(verified_docs, dest / "docs/registry/verified-docs.md")
+        if tz_file is not None:
+            shutil.copy2(tz_file, tasks_dir / f"{task_slug}-tz.md")
         shutil.copy2(card_file, tasks_dir / f"{task_slug}.md")
-    else:
-        (tasks_dir / ".gitkeep").write_text("", encoding="utf-8")
-    return init_single_commit(dest, "Initial service snapshot with Gauntlet 5.4.1 (profile=light)")
+        subprocess.run(["git", "add", "-A"], cwd=dest, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", f"Add approved task card {task_slug}"], cwd=dest, check=True)
+        coord_sha = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=dest, check=True, capture_output=True, text=True
+        ).stdout.strip()
+        subprocess.run(["git", "checkout", "-q", "main"], cwd=dest, check=True)
+        return f"main={main_sha} {coord_branch}={coord_sha}"
+    return f"main={main_sha}"
 
 
 def main() -> int:
@@ -120,13 +141,15 @@ def main() -> int:
     ap.add_argument("--src", type=pathlib.Path, required=True, help="Source checkout of rvl-history-run main")
     ap.add_argument("--out", type=pathlib.Path, required=True, help="Output directory for raw/ and card/ trees")
     ap.add_argument("--card", type=pathlib.Path, default=None, help="Approved task card markdown file for card/ tree")
+    ap.add_argument("--verified-docs", type=pathlib.Path, default=None, help="verified-docs.md for card/ tree")
+    ap.add_argument("--tz", type=pathlib.Path, default=None, help="Input TZ markdown file for card/ tree")
     ap.add_argument("--task-slug", default="catalog-history-retention", help="Task card slug under docs/registry/tasks/")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     raw_sha = build_raw(args.src, args.out / "raw")
-    card_sha = build_card(args.src, args.out / "card", args.card, args.task_slug)
-    print(f"raw : {args.out / 'raw'} ({raw_sha})")
-    print(f"card: {args.out / 'card'} ({card_sha})")
+    card_info = build_card(args.src, args.out / "card", args.card, args.task_slug, args.verified_docs, args.tz)
+    print(f"raw : {args.out / 'raw'} (main={raw_sha})")
+    print(f"card: {args.out / 'card'} ({card_info})")
     return 0
 
 

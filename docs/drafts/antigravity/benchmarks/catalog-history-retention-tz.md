@@ -39,3 +39,15 @@
 - Чистку ведёт только ведущий экземпляр по расписанию ограниченными порциями: отдельные транзакции чистки укладываются с запасом в штатный порог ожидания блокировки (`5 с`), не задерживают поток 1С:УСК и не влияют на ответы без `as_of` и кэш.
 - Потеря лидерства, сбой базы или перезапуск посреди прохода не оставляют битого состояния: следующий проход на том же или новом ведущем идемпотентно завершает чистку.
 - Сервис стартует на базе с накопленными данными миграций `001`–`025`; новая миграция совместима со штатным откатом на прежнюю версию без потери текущих справочников.
+
+## 6. Контракт настроек, кодов ответа и метрик
+
+- **Свойства `application.yml` (`projectx.catalog-history.retention`):**
+  - `projectx.catalog-history.retention.ttl: ${CATALOG_HISTORY_TTL:180d}` (`0` / `0s` / `PT0S` полностью останавливает чистку и сдвиг границы; любое положительное значение не меньше `1d`, иначе старт завершается ошибкой конфигурации);
+  - `projectx.catalog-history.retention.poll-interval: ${CATALOG_HISTORY_RETENTION_POLL_INTERVAL:1h}` (положительная длительность; начальная задержка расписания берётся из существующего `projectx.import.initial-delay`);
+  - `projectx.catalog-history.retention.batch-size: ${CATALOG_HISTORY_RETENTION_BATCH_SIZE:500}` (целое `> 0`);
+  - `projectx.catalog-history.retention.max-batches-per-run: ${CATALOG_HISTORY_RETENTION_MAX_BATCHES_PER_RUN:20}` (целое `> 0` — предел пачек за один проход расписания).
+- **Код отказа `410` на отставший курсор `after` в `GET /internal/v1/catalog-changes`:** `HISTORY_UNAVAILABLE` (`details: []`, диагностическое русское `message`, ответ `'410'` в `docs/openapi.yaml`).
+- **Метрики Prometheus (`/actuator/prometheus`):**
+  - снимковые показатели только на ведущем экземпляре (снимаются при потере лидерства): `catalog_history_available_age_seconds`, `catalog_history_compaction_lag_entries`;
+  - накопительные счётчики и таймер на всех экземплярах (увеличиваются только после фиксации транзакции): `catalog_history_deleted_versions_total` (с тегом `catalog`), `catalog_history_compacted_changes_total`, `catalog_history_retention_duration_seconds`.

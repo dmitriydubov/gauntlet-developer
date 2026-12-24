@@ -109,24 +109,24 @@
 | `gauntlet/RULES.md` | 9102 | 9219 |
 | `gauntlet/SOURCES.md` | 16980 | 16978 |
 | `gauntlet/adapters/antigravity/README.md` | 66688 | 70557 |
-| `gauntlet/adapters/antigravity/agy_hooks.py` | 66635 | 70431 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 66635 | 70445 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 28109 | 28216 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` | 4123 | 4061 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 7873 | 8785 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 4429 | 4401 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 7975 | 7813 |
 | `gauntlet/adapters/antigravity/refactor.md` | 23962 | 23765 |
-| `gauntlet/config/gauntlet.properties` | 14069 | 17170 |
-| `gauntlet/gauntlet.gradle` | 27121 | 29480 |
+| `gauntlet/config/gauntlet.properties` | 14069 | 17465 |
+| `gauntlet/gauntlet.gradle` | 27121 | 29600 |
 | `gauntlet/gradle/checks.gradle` | 17145 | 19895 |
 | `gauntlet/hooks/check_profile.py` | — | 7433 |
 | `gauntlet/hooks/diff_digest.py` | — | 9285 |
 | `gauntlet/hooks/guard.py` | 310256 | 310442 |
 | `gauntlet/hooks/selftest.py` | 307629 | 310522 |
-| `gauntlet/hooks/stop_gate.py` | 124972 | 119911 |
+| `gauntlet/hooks/stop_gate.py` | 124972 | 119996 |
 | `gauntlet/install.sh` | 41757 | 42884 |
-| `gauntlet/prose-documents.md` | — | 13462 |
-| `gauntlet/prose-rules.md` | — | 29854 |
+| `gauntlet/prose-documents.md` | — | 13503 |
+| `gauntlet/prose-rules.md` | — | 29835 |
 | `gauntlet/risks.md` | 23777 | 23767 |
 | `gauntlet/roles/coordinator.md` | — | 16210 |
 | `gauntlet/roles/executor.md` | — | 11091 |
@@ -144,7 +144,7 @@
 | `gauntlet/templates/task-report.md` | — | 933 |
 | `gauntlet/templates/tester-report.md` | — | 3009 |
 | `gauntlet/tools/kit_update.py` | 35969 | 40816 |
-| `gauntlet/tools/prose_check.py` | 48310 | 49283 |
+| `gauntlet/tools/prose_check.py` | 48310 | 83251 |
 | `gauntlet/tools/turbo.py` | 72898 | 72896 |
 
 Удалены: `gauntlet/prompts/review.md`, `gauntlet/prompts/task-card.md`.

@@ -222,7 +222,7 @@ class GreenExitWithoutTheGates(HookCase):
                 r = p.stop(first=True)
                 self.assertEqual(r.returncode, 2, r.stderr)
                 self.assertIn(f"gauntlet: Gradle finished gauntletFast without running {task} - the journal", r.stderr)
-                self.assertEqual(len(gate.gate_tasks("gauntletFast")), 19)
+                self.assertEqual(len(gate.gate_tasks("gauntletFast")), 20)
 
     def test_the_acceptance_tests_the_hook_leaves_out_for_a_pending_spec(self):
         p = self.project()
@@ -503,11 +503,11 @@ class VerifyRan(unittest.TestCase):
 
     # 5.2.2, contract 15.4: the gate tasks only the kit creates, spelled out here - leaving one out of KIT_TASKS fails;
     # 16.4 (Astra-3 27): riskListener, riskProbeClasses, gauntletPitImpact and gauntletInfo as well
-    KIT_ONLY = ("gauntletScope", "integrityCheck", "testCensus", "acceptanceCheck", "crapGate", "dryGate", "checkstyleGate",
-                "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "blackboxStyleGate", "riskListener", "riskTest",
-                "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbeClasses", "riskProbes", "gherkinMutants",
-                "gherkinMutantsRun", "gherkinMutation", "pitSummary", "mutationGate", "gauntletPitImpact", "gauntletInfo",
-                "gauntletQuick", "gauntletFast", "gauntlet")
+    KIT_ONLY = ("gauntletScope", "integrityCheck", "standardsGate", "testCensus", "acceptanceCheck", "crapGate", "dryGate",
+                "checkstyleGate", "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "blackboxStyleGate", "riskListener",
+                "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbeClasses", "riskProbes",
+                "gherkinMutants", "gherkinMutantsRun", "gherkinMutation", "pitSummary", "mutationGate",
+                "gauntletPitImpact", "gauntletInfo", "gauntletQuick", "gauntletFast", "gauntlet")
 
     def test_5_2_2_r5_a_project_is_guarded_by_a_task_only_the_kit_creates(self):
         # contract 15.4 (Astra-2 19 and 20 on PR #39): a dependency's own JVM test suite archTest, or its pitest outside

@@ -78,7 +78,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (70557 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (70431 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (70445 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (28216 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5718 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5133 байт)
@@ -96,18 +96,19 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/GEMINI.md` (7813 байт)
 - `gauntlet/adapters/antigravity/refactor.md` (23765 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4320 байт)
-- `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
+- `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (20397 байт)
 - `gauntlet/census/GauntletCensusListener.java` (6431 байт)
-- `gauntlet/config/architecture.properties` (1436 байт)
+- `gauntlet/config/architecture.properties` (2266 байт)
 - `gauntlet/config/checkstyle.xml` (4946 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (17170 байт)
+- `gauntlet/config/gauntlet.properties` (17465 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1782 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
+- `gauntlet/config/prose.properties` (1643 байт)
 - `gauntlet/config/risk-baseline.txt` (878 байт)
 - `gauntlet/config/risks.properties` (2114 байт)
-- `gauntlet/gauntlet.gradle` (29480 байт)
+- `gauntlet/gauntlet.gradle` (29600 байт)
 - `gauntlet/gradle/checks.gradle` (19895 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (19077 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
@@ -119,6 +120,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/pit.gradle` (29212 байт)
 - `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (23900 байт)
+- `gauntlet/gradle/standards.gradle` (14769 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/check_profile.py` (7433 байт)
 - `gauntlet/hooks/diff_digest.py` (9285 байт)
@@ -128,10 +130,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (310522 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (119911 байт)
+- `gauntlet/hooks/stop_gate.py` (119996 байт)
 - `gauntlet/install.sh` (42884 байт)
-- `gauntlet/prose-documents.md` (13462 байт)
-- `gauntlet/prose-rules.md` (29854 байт)
+- `gauntlet/prose-documents.md` (13503 байт)
+- `gauntlet/prose-rules.md` (29835 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (15610 байт)
 - `gauntlet/risk/probe/Endpoints.java` (13618 байт)
 - `gauntlet/risk/probe/Fixtures.java` (4191 байт)
@@ -164,8 +166,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84980 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84390 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
+- `gauntlet/tools/StandardsGate.java` (63726 байт)
 - `gauntlet/tools/TestCensus.java` (77280 байт)
 - `gauntlet/tools/ci_status.py` (53811 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
@@ -187,8 +190,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/kit_update.py` (40816 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
-- `gauntlet/tools/prose_check.py` (49283 байт)
-- `gauntlet/tools/report_check.py` (138038 байт)
+- `gauntlet/tools/prose_check.py` (83251 байт)
+- `gauntlet/tools/report_check.py` (164086 байт)
 - `gauntlet/tools/risk_map.py` (178053 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72896 байт)
@@ -5954,7 +5957,7 @@ GATE_MIN_WAIT_MS = 10000
 GATE_TASK_ANYWHERE_RE = re.compile(
     r"(?:^|[\s'\"(;`&|:])"
     r"(gauntlet(?!Info\b)[A-Za-z0-9_]*|mutationGate|gherkinMutation|gherkinMutants[A-Za-z0-9_]*|"
-    r"acceptanceTest|acceptanceCheck|checkstyleGate|checkstyleBlackbox|pmdGate|pmdBlackbox|blackboxStyleGate|crapGate|dryGate|integrityCheck|archTest|testCensus|test)"
+    r"acceptanceTest|acceptanceCheck|checkstyleGate|checkstyleBlackbox|pmdGate|pmdBlackbox|blackboxStyleGate|crapGate|dryGate|integrityCheck|standardsGate|archTest|testCensus|test)"
     r"(?=$|[\s'\");`&|])"
 )
 GRADLE_CMD_RE = re.compile(r"(?:^|[\s'\"(;`&|/\\])gradlew?(?:\.bat)?(?=$|[\s'\");`&|])")
@@ -8243,15 +8246,26 @@ hooks:
 ===== BEGIN FILE gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java =====
 package gauntlet.architecture;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaAnnotation;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaCodeUnit;
+import com.tngtech.archunit.core.domain.JavaField;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.domain.JavaPackage;
+import com.tngtech.archunit.core.domain.JavaParameter;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.metrics.ArchitectureMetrics;
 import com.tngtech.archunit.library.metrics.ComponentDependencyMetrics;
 import com.tngtech.archunit.library.metrics.MetricsComponents;
@@ -8263,10 +8277,13 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
@@ -8331,7 +8348,7 @@ class ArchitectureTest {
     void componentsStayAwayFromForbiddenPackages() {
         List<String> violations = new ArrayList<>();
         for (String key : POLICY.stringPropertyNames()) {
-            if (!key.startsWith("forbidden.")) {
+            if (!key.startsWith("forbidden.") || isPointBanKey(key)) {
                 continue;
             }
             String component = key.substring("forbidden.".length());
@@ -8341,6 +8358,124 @@ class ArchitectureTest {
                         .should().dependOnClassesThat().resideInAnyPackage(packages.toArray(new String[0]))
                         .because("architecture.properties forbids " + component + " -> " + packages)
                         .allowEmptyShould(true), violations);
+            }
+        }
+        failIfAny(violations);
+    }
+
+    @Test
+    void noForbiddenClasses() {
+        List<String> violations = new ArrayList<>();
+        for (Map.Entry<String, Set<String>> e : scopedRules("forbidden.classes").entrySet()) {
+            DescribedPredicate<JavaClass> target = matchesForbiddenClass(e.getValue());
+            String scope = e.getKey();
+            ArchRule rule = scope.isEmpty()
+                    ? noClasses().should().dependOnClassesThat(target)
+                            .because("architecture.properties forbids classes " + e.getValue()).allowEmptyShould(true)
+                    : noClasses().that().resideInAPackage(BASE + "." + scope + "..").should().dependOnClassesThat(target)
+                            .because("architecture.properties forbids " + scope + " -> classes " + e.getValue())
+                            .allowEmptyShould(true);
+            check(rule, violations);
+        }
+        failIfAny(violations);
+    }
+
+    @Test
+    void noForbiddenMethods() {
+        List<String> violations = new ArrayList<>();
+        for (Map.Entry<String, Set<String>> e : scopedRules("forbidden.methods").entrySet()) {
+            for (String spec : e.getValue()) {
+                int hash = spec.indexOf('#');
+                if (hash <= 0 || hash == spec.length() - 1) {
+                    violations.add("Invalid forbidden.methods entry '" + spec + "' (expected fqcn#methodName)");
+                    continue;
+                }
+                String owner = spec.substring(0, hash).trim();
+                String method = spec.substring(hash + 1).trim();
+                DescribedPredicate<JavaMethodCall> pred = matchesForbiddenMethod(owner, method);
+                String scope = e.getKey();
+                ArchRule rule = scope.isEmpty()
+                        ? noClasses().should().callMethodWhere(pred)
+                                .because("architecture.properties forbids method " + spec).allowEmptyShould(true)
+                        : noClasses().that().resideInAPackage(BASE + "." + scope + "..").should().callMethodWhere(pred)
+                                .because("architecture.properties forbids " + scope + " -> method " + spec)
+                                .allowEmptyShould(true);
+                check(rule, violations);
+            }
+        }
+        failIfAny(violations);
+    }
+
+    @Test
+    void noForbiddenAnnotations() {
+        List<String> violations = new ArrayList<>();
+        for (Map.Entry<String, Set<String>> e : scopedRules("forbidden.annotations").entrySet()) {
+            ArchCondition<JavaClass> cond = haveNoForbiddenAnnotations(e.getValue());
+            String scope = e.getKey();
+            ArchRule rule = scope.isEmpty()
+                    ? classes().should(cond)
+                            .because("architecture.properties forbids annotations " + e.getValue()).allowEmptyShould(true)
+                    : classes().that().resideInAPackage(BASE + "." + scope + "..").should(cond)
+                            .because("architecture.properties forbids " + scope + " -> annotations " + e.getValue())
+                            .allowEmptyShould(true);
+            check(rule, violations);
+        }
+        failIfAny(violations);
+    }
+
+    @Test
+    void packageDepthWithinLimit() {
+        int maxDepth = effectivePackageLimit("package.maxDepth", 3);
+        if (maxDepth < 0) {
+            return;
+        }
+        List<String> violations = new ArrayList<>();
+        for (JavaClass c : topLevelClasses()) {
+            String pkg = c.getPackageName();
+            int depth = pkg.equals(BASE) ? 0
+                    : (pkg.startsWith(BASE + ".") ? pkg.substring(BASE.length() + 1).split("\\.").length : 0);
+            if (depth > maxDepth) {
+                violations.add(c.getName() + " resides in package " + pkg + " with depth " + depth + " > " + maxDepth);
+            }
+        }
+        failIfAny(violations);
+    }
+
+    @Test
+    void packageClassCountWithinLimit() {
+        int maxClasses = effectivePackageLimit("package.maxClasses", 25);
+        if (maxClasses < 0) {
+            return;
+        }
+        Map<String, Integer> counts = new TreeMap<>();
+        for (JavaClass c : topLevelClasses()) {
+            counts.merge(c.getPackageName(), 1, Integer::sum);
+        }
+        List<String> violations = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            if (e.getValue() > maxClasses) {
+                violations.add("Package " + e.getKey() + " has " + e.getValue()
+                        + " top-level classes (max " + maxClasses + ")");
+            }
+        }
+        failIfAny(violations);
+    }
+
+    @Test
+    void layerSuffixesStayInTheirPackages() {
+        Map<String, Set<String>> suffixOwners = layerSuffixOwners();
+        if (suffixOwners.isEmpty()) {
+            return;
+        }
+        List<String> violations = new ArrayList<>();
+        for (JavaClass c : topLevelClasses()) {
+            String simple = c.getSimpleName();
+            String pkg = c.getPackageName();
+            for (Map.Entry<String, Set<String>> e : suffixOwners.entrySet()) {
+                if (simple.endsWith(e.getKey()) && !residesInAnyComponent(pkg, e.getValue())) {
+                    violations.add("Class " + c.getName() + " has suffix '" + e.getKey()
+                            + "' which is only allowed in component(s) " + e.getValue());
+                }
             }
         }
         failIfAny(violations);
@@ -8380,6 +8515,147 @@ class ArchitectureTest {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private static boolean isPointBanKey(String key) {
+        return key.equals("forbidden.classes") || key.startsWith("forbidden.classes.")
+                || key.equals("forbidden.methods") || key.startsWith("forbidden.methods.")
+                || key.equals("forbidden.annotations") || key.startsWith("forbidden.annotations.");
+    }
+
+    private static Map<String, Set<String>> scopedRules(String prefix) {
+        Map<String, Set<String>> result = new LinkedHashMap<>();
+        List<String> keys = POLICY.stringPropertyNames().stream().sorted().collect(Collectors.toList());
+        for (String key : keys) {
+            String scope;
+            if (key.equals(prefix)) {
+                scope = "";
+            } else if (key.startsWith(prefix + ".")) {
+                scope = key.substring(prefix.length() + 1);
+            } else {
+                continue;
+            }
+            Set<String> items = csv(POLICY.getProperty(key, ""));
+            if (!items.isEmpty()) {
+                result.put(scope, items);
+            }
+        }
+        return result;
+    }
+
+    private static DescribedPredicate<JavaClass> matchesForbiddenClass(Set<String> specs) {
+        return new DescribedPredicate<JavaClass>("match forbidden classes " + specs) {
+            @Override
+            public boolean test(JavaClass cls) {
+                String name = cls.getName();
+                String pkg = cls.getPackageName();
+                for (String s : specs) {
+                    if (s.endsWith("..")) {
+                        String pfx = s.substring(0, s.length() - 2);
+                        if (pfx.endsWith(".")) {
+                            pfx = pfx.substring(0, pfx.length() - 1);
+                        }
+                        if (pkg.equals(pfx) || pkg.startsWith(pfx + ".")) {
+                            return true;
+                        }
+                    } else if (name.equals(s)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        };
+    }
+
+    private static DescribedPredicate<JavaMethodCall> matchesForbiddenMethod(String owner, String method) {
+        return new DescribedPredicate<JavaMethodCall>("call " + owner + "#" + method) {
+            @Override
+            public boolean test(JavaMethodCall call) {
+                return call.getTargetOwner().getName().equals(owner) && call.getName().equals(method);
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> haveNoForbiddenAnnotations(Set<String> forbidden) {
+        return new ArchCondition<JavaClass>("not be annotated with " + forbidden) {
+            @Override
+            public void check(JavaClass item, ConditionEvents events) {
+                checkAnnotations(item, "class " + item.getName(), item.getAnnotations(), forbidden, events);
+                for (JavaField f : item.getFields()) {
+                    checkAnnotations(item, "field " + item.getName() + "." + f.getName(),
+                            f.getAnnotations(), forbidden, events);
+                }
+                for (JavaCodeUnit u : item.getCodeUnits()) {
+                    checkAnnotations(item, "member " + u.getFullName(), u.getAnnotations(), forbidden, events);
+                    for (JavaParameter p : u.getParameters()) {
+                        checkAnnotations(item, "parameter #" + p.getIndex() + " of " + u.getFullName(),
+                                p.getAnnotations(), forbidden, events);
+                    }
+                }
+            }
+        };
+    }
+
+    private static void checkAnnotations(JavaClass item, String where, Set<? extends JavaAnnotation<?>> annotations,
+            Set<String> forbidden, ConditionEvents events) {
+        for (JavaAnnotation<?> ann : annotations) {
+            String fqcn = ann.getRawType().getName();
+            if (forbidden.contains(fqcn)) {
+                events.add(SimpleConditionEvent.violated(item, where + " uses forbidden annotation @" + fqcn));
+            }
+        }
+    }
+
+    private static int effectivePackageLimit(String key, int stdDefault) {
+        String raw = POLICY.getProperty(key, "").trim();
+        if (!raw.isEmpty()) {
+            return Integer.parseInt(raw);
+        }
+        return "on".equals(System.getProperty("gauntlet.standards.packageStructure", "").trim()) ? stdDefault : -1;
+    }
+
+    private static List<JavaClass> topLevelClasses() {
+        return CLASSES.stream()
+                .filter(c -> !c.isNestedClass() && !c.getSimpleName().equals("package-info")
+                        && !c.getSimpleName().equals("module-info"))
+                .sorted(Comparator.comparing(JavaClass::getName))
+                .collect(Collectors.toList());
+    }
+
+    private static Map<String, Set<String>> layerSuffixOwners() {
+        Map<String, Set<String>> map = new LinkedHashMap<>();
+        for (String pair : csv(POLICY.getProperty("package.layerSuffixes", ""))) {
+            int colon = pair.indexOf(':');
+            if (colon <= 0 || colon == pair.length() - 1) {
+                fail("Invalid package.layerSuffixes entry '" + pair + "' (expected Suffix:component)");
+            }
+            String suffix = pair.substring(0, colon).trim();
+            for (String comp : pair.substring(colon + 1).split("\\|")) {
+                String c = comp.trim();
+                if (!c.isEmpty()) {
+                    map.computeIfAbsent(suffix, k -> new TreeSet<>()).add(c);
+                }
+            }
+        }
+        for (String key : POLICY.stringPropertyNames()) {
+            if (key.startsWith("suffixes.")) {
+                String comp = key.substring("suffixes.".length()).trim();
+                for (String suffix : csv(POLICY.getProperty(key, ""))) {
+                    map.computeIfAbsent(suffix, k -> new TreeSet<>()).add(comp);
+                }
+            }
+        }
+        return map;
+    }
+
+    private static boolean residesInAnyComponent(String pkg, Set<String> components) {
+        for (String comp : components) {
+            String prefix = BASE + "." + comp;
+            if (pkg.equals(prefix) || pkg.startsWith(prefix + ".")) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private static Set<String> componentsInCode() {
         Set<String> names = new TreeSet<>();
@@ -8617,6 +8893,26 @@ fail.on.cycles=true
 # Empty = report only. Uncle Bob's dependency-checker flags the zones of pain/uselessness.
 max.distance=
 
+# Point bans (5.4.1; empty/commented = off by default). Global or scoped with .<component>:
+# forbidden.classes=java.util.Date
+# forbidden.classes.domain=java.lang.System
+# forbidden.methods=java.lang.System#exit
+# forbidden.methods.domain=java.util.Date#getYear
+# forbidden.annotations=org.springframework.beans.factory.annotation.Autowired
+# forbidden.annotations.domain=jakarta.transaction.Transactional
+
+# Package structure and bidirectional docs/navigation.md check (5.4.1; empty/commented = off unless
+# standards.packageStructure=on in gauntlet.properties, which defaults to maxDepth=3, maxClasses=25,
+# mirrorTests=on, navigation.check=on):
+# package.maxDepth=
+# package.maxClasses=
+# package.layerSuffixes=
+# suffixes.adapter=
+# package.mirrorTests=
+# package.mirrorTests.exclude=
+# navigation.check=
+# navigation.file=
+
 ===== END FILE gauntlet/config/architecture.properties =====
 
 ===== BEGIN FILE gauntlet/config/checkstyle.xml =====
@@ -8794,6 +9090,16 @@ standards.docStructure=
 standards.supplyChain=
 standards.sast=
 standards.apiLint=
+# Optional standardsGate keys (5.4.1; empty/commented = off by default):
+# standards.format.task=
+# standards.gitConventions.file=
+# git.branchPattern=
+# git.commitPattern=
+# standards.style=
+# standards.staticAnalysis=
+# standards.architecture=
+# standards.packageStructure=
+# tests.redOnBase=
 
 # --- process -----------------------------------------------------------------
 # How the human approves the Gherkin specification (see gauntlet/PROCESS.md, step 3):
@@ -9211,6 +9517,51 @@ gate.java.version=21
 </ruleset>
 
 ===== END FILE gauntlet/config/pmd-ruleset.xml =====
+
+===== BEGIN FILE gauntlet/config/prose.properties =====
+# =============================================================================
+#  Project prose and document-structure settings (revision 5.4.1).
+#  HUMAN-OWNED: agents cannot edit gauntlet/. Module overlay:
+#    gauntlet/config/<module>/prose.properties
+#  Defaults come from gauntlet/prose-rules.md and gauntlet/prose-documents.md.
+#  Keep doc.structure and prose.rules empty until enabled after a cleanup PR.
+# =============================================================================
+
+# --- 1. Switches and length/size limits --------------------------------------
+# Set to "on" to enable automatically via standardsGate / prose_check.py.
+doc.structure=
+prose.rules=
+
+# doc.maxBytes=30000
+# moduleInstruction.maxBytes=10000
+# sentence.maxWords=25
+# brackets.maxWords=8
+# paragraph.maxSentences=5
+# paragraph.maxWords=90
+# listItem.maxSentences=2
+# listItem.maxWords=40
+# tableCell.maxWords=15
+# list.minItems=2
+# list.maxItems=9
+
+# --- 2. Project dictionary ---------------------------------------------------
+# Comma- or semicolon-separated entries:
+#   dictionary.forbidden=bad=>good; another bad phrase
+#   dictionary.allowedTerms=SpringBoot,PostgreSQL
+#   dictionary.acronyms=SLA,SLO
+# dictionary.forbidden=
+# dictionary.allowedTerms=
+# dictionary.acronyms=
+
+# --- 3. Allowed process/document markers for rule P15 ------------------------
+# Comma-separated tokens or prefixes exempted from P15 trace checks.
+# trace.allowed=
+
+# --- 4. Stoplist exceptions for rule P2 --------------------------------------
+# Comma-separated phrases exempted from the P2 cliche stoplist (e.g. "ключевое слово").
+# stoplist.exceptions=
+
+===== END FILE gauntlet/config/prose.properties =====
 
 ===== BEGIN FILE gauntlet/config/risk-baseline.txt =====
 # The baseline of the old code (gauntlet/risks.md): what riskCensus and riskProbes leave open in a run over all the
@@ -9738,7 +10089,7 @@ def g = [
 ]
 project.ext.__gauntlet = g
 
-['scope', 'jvm', 'checks', 'tests', 'metrics', 'risks', 'pit-impact', 'pit', 'gherkin-env', 'gherkin-tasks', 'journal', 'lock'].each { String part ->
+['scope', 'jvm', 'checks', 'tests', 'standards', 'metrics', 'risks', 'pit-impact', 'pit', 'gherkin-env', 'gherkin-tasks', 'journal', 'lock'].each { String part ->
     apply from: gauntletFile("gradle/${part}.gradle")
 }
 
@@ -9752,8 +10103,8 @@ project.ext.__gauntlet = null
 // A gate's verdict is its tool's exit code. A build that sets ignoreExitValue on them (tasks.withType(Exec) { ... }
 // before the kit) let every finding pass; judged after the run, where no doFirst can change the setting any more.
 // checkstyleGate and pmdGate ignore the exit value themselves and judge their XML reports.
-['integrityCheck', 'testCensus', 'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate', 'riskCensus', 'pitSummary',
- 'gherkinMutants', 'gherkinMutation'].each { name ->
+['integrityCheck', 'standardsGate', 'testCensus', 'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate', 'riskCensus',
+ 'pitSummary', 'gherkinMutants', 'gherkinMutation'].each { name ->
     tasks.named(name) { task ->
         task.doLast {
             def exit = task.executionResult.getOrNull()?.exitValue
@@ -9768,8 +10119,8 @@ project.ext.__gauntlet = null
 
 tasks.register('gauntletQuick') {
     group = 'gauntlet'
-    description = 'Pre-acceptance gate checks: integrity, checkstyle, PMD, unit and architecture tests, test census, CRAP, DRY.'
-    dependsOn 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'pmdGate', 'test', 'archTest', 'testCensus',
+    description = 'Pre-acceptance gate checks: integrity, standards, checkstyle, PMD, unit and architecture tests, test census, CRAP, DRY.'
+    dependsOn 'gauntletScope', 'integrityCheck', 'standardsGate', 'checkstyleGate', 'pmdGate', 'test', 'archTest', 'testCensus',
             'crapGate', 'dryGate'
 }
 
@@ -9781,9 +10132,9 @@ tasks.register('blackboxStyleGate') {
 
 tasks.register('gauntletFast') {
     group = 'gauntlet'
-    description = 'Integrity, checkstyle, PMD, unit, architecture and acceptance tests, the test census, CRAP, DRY, ' +
+    description = 'Integrity, standards, checkstyle, PMD, unit, architecture and acceptance tests, the test census, CRAP, DRY, ' +
             'the risk census (the check profile strict) and the risk probes.'
-    dependsOn 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'pmdGate', 'test', 'archTest', 'testCensus',
+    dependsOn 'gauntletScope', 'integrityCheck', 'standardsGate', 'checkstyleGate', 'pmdGate', 'test', 'archTest', 'testCensus',
             'acceptanceTest', 'acceptanceCheck', 'crapGate', 'dryGate', 'riskCensus', 'riskProbes'
     // 5.4.0: the profile light leaves the risk census out; riskCoverage, riskTest and riskAcceptanceTest enter the
     // graph only through it (gauntlet/hooks/stop_gate.py, LIGHT_LEFT_OUT)
@@ -9808,7 +10159,7 @@ tasks.register('gauntlet') {
 // model builder, an init script) and after the project's own afterEvaluate actions (an action added from inside
 // afterEvaluate runs after all of them), over a launcher the project pinned there.
 def gateTasks = ['checkstyleGate', 'checkstyleBlackbox', 'pmdGate', 'pmdBlackbox', 'cpdReport', 'acceptanceTest', 'archTest', 'gherkinMutantsRun',
-                 'integrityCheck', 'testCensus', 'acceptanceCheck', 'crapGate', 'dryGate', 'pitSummary', 'gherkinMutants',
+                 'integrityCheck', 'standardsGate', 'testCensus', 'acceptanceCheck', 'crapGate', 'dryGate', 'pitSummary', 'gherkinMutants',
                  'gherkinMutation', 'riskTest', 'riskAcceptanceTest', 'riskProbes']
 def gateJvmOfTasks = { ->
     gateTasks.each { tasks.named(it) { gateJvmOf(it) } }
@@ -9837,7 +10188,7 @@ gradle.projectsEvaluated {
 // doFirst), which the cache forbids. They opt out explicitly (Task.notCompatibleWithConfigurationCache): a build
 // that runs any of them discards its cache entry instead of failing; the project's own builds keep the cache.
 def notCacheable = { Task task -> task.notCompatibleWithConfigurationCache('gauntlet tasks read the project at execution time') }
-['gauntletInfo', 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'checkstyleBlackbox', 'pmdGate', 'pmdBlackbox',
+['gauntletInfo', 'gauntletScope', 'integrityCheck', 'standardsGate', 'checkstyleGate', 'checkstyleBlackbox', 'pmdGate', 'pmdBlackbox',
  'blackboxStyleGate', 'archTest', 'testCensus', 'acceptanceTest', 'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate',
  'riskListener', 'riskTest', 'riskAcceptanceTest', 'riskCoverage', 'riskCensus', 'riskProbeClasses', 'riskProbes',
  'pitSummary', 'mutationGate', 'gherkinMutants', 'gherkinMutantsRun', 'gherkinMutation', 'gauntletQuick',
@@ -14085,6 +14436,361 @@ g.putAll([
 ])
 
 ===== END FILE gauntlet/gradle/scope.gradle =====
+
+===== BEGIN FILE gauntlet/gradle/standards.gradle =====
+import java.nio.file.Files
+
+def g = project.ext.__gauntlet
+def gauntletDir = g.gauntletDir
+def gauntletFile = g.gauntletFile
+def moduleName = g.moduleName
+def configFile = g.configFile
+def setting = g.setting
+def scope = g.scope
+def baseRef = g.baseRef
+def basePackage = g.basePackage
+def tools = g.tools
+def sourceUtf8 = g.sourceUtf8
+def javaBin = g.javaBin
+def pathList = g.pathList
+def mainSourceRoots = g.mainSourceRoots
+def testSourceRoots = g.testSourceRoots
+
+def effectiveStd = { String key, String fallback = '' ->
+    def propKey = "gauntlet.${key}".toString()
+    if (project.hasProperty(propKey)) {
+        return (project.property(propKey) ?: '').toString().trim()
+    }
+    return setting(key, fallback)
+}
+
+def collectOverrides = { ->
+    def out = new LinkedHashMap<String, String>()
+    def prefixes = ['gauntlet.standards.', 'gauntlet.tests.', 'gauntlet.git.',
+                    'gauntlet.package.', 'gauntlet.navigation.']
+    project.properties.each { k, v ->
+        String ks = k.toString()
+        if (prefixes.any { ks.startsWith(it) }) {
+            out[ks.substring('gauntlet.'.length())] = (v ?: '').toString().trim()
+        }
+    }
+    return out
+}
+
+def resolveFormatTask = { ->
+    def custom = effectiveStd('standards.format.task', '')
+    if (custom) {
+        return [name: custom, task: tasks.findByName(custom)]
+    }
+    for (String cand : ['spotlessCheck', 'checkFormat', 'formatCheck']) {
+        def t = tasks.findByName(cand)
+        if (t != null) {
+            return [name: cand, task: t]
+        }
+    }
+    return [name: 'spotlessCheck/checkFormat/formatCheck', task: null]
+}
+
+def collectCompilerArgs = { JavaCompile compile ->
+    def all = new ArrayList<String>(compile.options.compilerArgs.collect { it.toString() })
+    compile.options.compilerArgumentProviders.each { prov ->
+        try {
+            all.addAll(prov.asArguments().collect { it.toString() })
+        } catch (Exception e) {
+            logger.warn("standardsGate: cannot read compilerArgumentProvider ${prov.class.name}: ${e.message}")
+        }
+    }
+    return all
+}
+
+def checkCompilerChecks = { List<String> errors ->
+    def compile = tasks.findByName('compileJava')
+    if (!(compile instanceof JavaCompile)) {
+        errors << 'standards.compilerChecks=on: compileJava task not found'
+        return
+    }
+    def cArgs = collectCompilerArgs(compile)
+    if (!cArgs.contains('-Werror')) {
+        errors << 'standards.compilerChecks=on: compileJava.options.compilerArgs must include -Werror'
+    }
+    if (cArgs.contains('-nowarn')) {
+        errors << 'standards.compilerChecks=on: compileJava.options.compilerArgs must not include -nowarn'
+    }
+    if (cArgs.any { it == '-Xlint:none' || it == '-Xlint:-all' }) {
+        errors << 'standards.compilerChecks=on: compileJava.options.compilerArgs must not disable -Xlint'
+    }
+    if (!compile.options.warnings) {
+        errors << 'standards.compilerChecks=on: compileJava.options.warnings must not be false'
+    }
+    boolean hasDepArg = cArgs.any {
+        it == '-deprecation' || it == '-Xlint:all' || it == '-Xlint:deprecation' ||
+                (it.startsWith('-Xlint:') && it.substring(7).split(',').any { seg -> seg == 'all' || seg == 'deprecation' })
+    }
+    boolean depSuppressed = cArgs.any {
+        it.startsWith('-Xlint:') && it.substring(7).split(',').any { seg -> seg == '-deprecation' }
+    }
+    if (depSuppressed || (!compile.options.deprecation && !hasDepArg)) {
+        errors << 'standards.compilerChecks=on: deprecation warnings are disabled (set options.deprecation=true or -Xlint:all/-Xlint:deprecation)'
+    }
+}
+
+def hasNullMarkedPackageInfo = { ->
+    def pkgPrefix = basePackage ? basePackage.replace('.', '/') : ''
+    for (File root : mainSourceRoots()) {
+        if (!root.isDirectory()) {
+            continue
+        }
+        def scanRoot = pkgPrefix ? new File(root, pkgPrefix) : root
+        if (!scanRoot.isDirectory()) {
+            continue
+        }
+        boolean found = Files.walk(scanRoot.toPath()).withCloseable { stream ->
+            stream.anyMatch { p ->
+                if (!Files.isRegularFile(p) || p.fileName.toString() != 'package-info.java') {
+                    return false
+                }
+                def raw = p.toFile().getText('UTF-8')
+                def cleaned = raw.replaceAll(/(?s)\/\*.*?\*\//, ' ').replaceAll(/(?m)\/\/.*$/, '')
+                return cleaned ==~ /(?s).*@(?:org\.jspecify\.annotations\.)?NullMarked\b.*/
+            }
+        }
+        if (found) {
+            return true
+        }
+    }
+    return false
+}
+
+def checkNullSafety = { List<String> errors ->
+    def compile = tasks.findByName('compileJava')
+    boolean hasTool = false
+    if (compile instanceof JavaCompile) {
+        def cArgs = collectCompilerArgs(compile).collect { it.toLowerCase(Locale.ROOT) }
+        if (cArgs.any { it.contains('nullaway') || it.contains('checkerframework') || it.contains('org.checkerframework') }) {
+            hasTool = true
+        }
+        if (!hasTool) {
+            def apFiles = []
+            try {
+                if (compile.options.annotationProcessorPath != null) {
+                    apFiles.addAll(compile.options.annotationProcessorPath.files)
+                }
+            } catch (Exception e) {
+                logger.warn("standardsGate: cannot resolve compileJava.options.annotationProcessorPath: ${e.message}")
+            }
+            for (String cfgName : ['annotationProcessor', 'errorprone', 'checkerFramework']) {
+                def cfg = configurations.findByName(cfgName)
+                if (cfg != null) {
+                    cfg.allDependencies.each { d ->
+                        def coord = "${d.group ?: ''}:${d.name ?: ''}".toLowerCase(Locale.ROOT)
+                        if (coord.contains('nullaway') || coord.contains('checkerframework') || coord.contains('checker-qual') && coord.contains('checker')) {
+                            if (coord.contains('nullaway') || coord.contains('checkerframework') || (d.group ?: '').toLowerCase(Locale.ROOT).contains('checkerframework')) {
+                                hasTool = true
+                            }
+                        }
+                    }
+                }
+            }
+            if (!hasTool && apFiles.any { File f ->
+                def n = f.name.toLowerCase(Locale.ROOT)
+                n.contains('nullaway') || n.contains('checker') && n.contains('framework') || n.startsWith('checker-')
+            }) {
+                hasTool = true
+            }
+        }
+    }
+    if (!hasTool && !hasNullMarkedPackageInfo()) {
+        errors << 'standards.nullSafety=on: configure NullAway/CheckerFramework on compileJava or add package-info.java with @NullMarked (JSpecify) under basePackage'
+    }
+}
+
+def checkGradleStandards = { List<String> errors ->
+    if (effectiveStd('standards.format') == 'on') {
+        def fmt = resolveFormatTask()
+        if (fmt.task == null) {
+            errors << "standards.format=on: formatter check task '${fmt.name}' is not registered"
+        } else if (!fmt.task.enabled) {
+            errors << "standards.format=on: formatter task '${fmt.task.name}' is disabled (enabled=false)"
+        } else if (!gradle.taskGraph.hasTask(fmt.task)) {
+            errors << "standards.format=on: formatter task '${fmt.task.name}' was excluded from the task graph"
+        } else if (fmt.task.state.skipped && !(fmt.task.state.skipMessage in ['UP-TO-DATE', 'FROM-CACHE'])) {
+            errors << "standards.format=on: formatter task '${fmt.task.name}' was skipped (${fmt.task.state.skipMessage})"
+        }
+    }
+    if (effectiveStd('standards.nullSafety') == 'on') {
+        checkNullSafety(errors)
+    }
+    if (effectiveStd('standards.compilerChecks') == 'on') {
+        checkCompilerChecks(errors)
+    }
+    if (effectiveStd('standards.dependencyLocking') == 'on') {
+        def mode = project.dependencyLocking?.lockMode?.getOrNull()?.toString()
+        if (mode == 'LENIENT') {
+            errors << 'standards.dependencyLocking=on: dependencyLocking.lockMode is LENIENT'
+        }
+        def cpCfgs = ['compileClasspath', 'runtimeClasspath'].collect { configurations.findByName(it) }.findAll { it != null }
+        boolean lockingActive = cpCfgs
+                ? cpCfgs.every { it.resolutionStrategy.dependencyLockingEnabled == true }
+                : configurations.findAll { it.canBeResolved }.any { it.resolutionStrategy.dependencyLockingEnabled == true }
+        if (!lockingActive) {
+            errors << 'standards.dependencyLocking=on: dependency locking is not activated on compileClasspath/runtimeClasspath (call dependencyLocking { lockAllConfigurations() } or activateDependencyLocking())'
+        }
+    }
+}
+
+def checkBuiltinStandards = { List<String> errors ->
+    if (effectiveStd('standards.style') == 'on') {
+        def cs = tasks.findByName('checkstyleGate')
+        def cfg = configFile('checkstyle.xml')
+        if (cs == null || !cs.enabled) {
+            errors << 'standards.style=on: checkstyleGate is disabled or missing'
+        } else if (!cfg.isFile() || cfg.length() == 0) {
+            errors << 'standards.style=on: checkstyle.xml is missing or empty'
+        }
+    }
+    if (effectiveStd('standards.staticAnalysis') == 'on') {
+        def pmd = tasks.findByName('pmdGate')
+        def cfg = configFile('pmd-ruleset.xml')
+        if (pmd == null || !pmd.enabled) {
+            errors << 'standards.staticAnalysis=on: pmdGate is disabled or missing'
+        } else if (!cfg.isFile() || cfg.length() == 0) {
+            errors << 'standards.staticAnalysis=on: pmd-ruleset.xml is missing or empty'
+        }
+    }
+    if (effectiveStd('standards.architecture') == 'on') {
+        def arch = tasks.findByName('archTest')
+        def cfg = configFile('architecture.properties')
+        if (arch == null || !arch.enabled) {
+            errors << 'standards.architecture=on: archTest is disabled or missing'
+        } else if (!cfg.isFile() || cfg.length() == 0) {
+            errors << 'standards.architecture=on: architecture.properties is missing or empty'
+        }
+    }
+}
+
+def loadProseProps = { ->
+    def p = new Properties()
+    def common = gauntletFile('config/prose.properties')
+    if (common.isFile()) {
+        common.withReader('UTF-8') { p.load(it) }
+    }
+    if (moduleName) {
+        def mod = gauntletFile("config/${moduleName}/prose.properties")
+        if (mod.isFile()) {
+            mod.withReader('UTF-8') { p.load(it) }
+        }
+    }
+    return p
+}
+
+def runProseStandards = { ->
+    def pp = loadProseProps()
+    boolean docStruct = effectiveStd('standards.docStructure') == 'on' || (pp.getProperty('doc.structure') ?: '').trim() == 'on'
+    boolean proseRules = (pp.getProperty('prose.rules') ?: '').trim() == 'on'
+    if (!docStruct && !proseRules) {
+        return
+    }
+    def script = gauntletFile('tools/prose_check.py')
+    if (!script.isFile()) {
+        throw new GradleException('standardsGate: gauntlet/tools/prose_check.py not found')
+    }
+    def repoRoot = gauntletDir.parentFile
+    def pyBins = System.getProperty('os.name', '').toLowerCase(Locale.ROOT).contains('win')
+            ? ['python3', 'python'] : ['python3']
+    for (String py : pyBins) {
+        def cmd = [py, '-I', '-B', script.absolutePath, '--repo', repoRoot.absolutePath]
+        if (moduleName) {
+            cmd.addAll(['--module', moduleName])
+        }
+        if (scope == 'all') {
+            cmd.add('--all')
+        } else {
+            cmd.addAll(['--base', baseRef])
+        }
+        if (docStruct) {
+            cmd.add('--doc-structure')
+        }
+        if (proseRules) {
+            cmd.add('--prose-rules')
+        }
+        try {
+            def proc = new ProcessBuilder(cmd).directory(repoRoot).redirectErrorStream(true).start()
+            proc.outputStream.close()
+            def out = proc.inputStream.getText('UTF-8')
+            int rc = proc.waitFor()
+            if (rc != 0) {
+                if (out.trim()) {
+                    println out.trim()
+                }
+                throw new GradleException("standardsGate: prose_check.py failed with exit code ${rc}")
+            }
+            return
+        } catch (IOException e) {
+            logger.warn("standardsGate: cannot run ${py} for prose_check.py: ${e.message}")
+        }
+    }
+    throw new GradleException('standardsGate: python3 is not available for prose_check.py')
+}
+
+tasks.named('archTest', Test) { Test t ->
+    def pkgStd = effectiveStd('standards.packageStructure', '')
+    t.systemProperty 'gauntlet.standards.packageStructure', pkgStd
+    t.inputs.property('standardsPackageStructure', pkgStd)
+}
+
+tasks.register('standardsGate', Exec) {
+    group = 'gauntlet'
+    description = 'Validates standards.* keys and enforces enabled project standards (format, nullSafety, compilerChecks, dependencyLocking, secretScan, gitConventions, docStructure, packageStructure, tests.redOnBase).'
+    dependsOn 'gauntletScope'
+    mustRunAfter 'integrityCheck'
+    executable javaBin
+    args sourceUtf8, "${tools}/StandardsGate.java",
+            '--root', projectDir.absolutePath,
+            '--gauntlet-dir', gauntletDir.absolutePath,
+            '--scope', scope,
+            '--base-ref', baseRef
+    doFirst {
+        if (moduleName) {
+            args '--module', moduleName
+        }
+        if (basePackage) {
+            args '--base-package', basePackage
+        }
+        def mainResRoots = (sourceSets.main.resources.srcDirs as List).collect { it.absolutePath }
+        args '--arch-properties', configFile('architecture.properties').absolutePath,
+                '--main-roots-file', pathList('standards-main-roots', mainSourceRoots()*.absolutePath),
+                '--main-resource-roots-file', pathList('standards-main-res-roots', mainResRoots),
+                '--test-roots-file', pathList('standards-test-roots', testSourceRoots()*.absolutePath)
+        def greenOnBase = effectiveStd('greenOnBase', '')
+        if (greenOnBase) {
+            args '--green-on-base', greenOnBase
+        }
+        collectOverrides().each { k, v ->
+            args '--override', "${k}=${v}".toString()
+        }
+        def errors = []
+        checkGradleStandards(errors)
+        checkBuiltinStandards(errors)
+        if (errors) {
+            errors.each { println "standardsGate: FAIL: ${it}" }
+            throw new GradleException("standardsGate: ${errors.size()} Gradle standard violation(s):\n" + errors.join('\n'))
+        }
+    }
+    doLast {
+        runProseStandards()
+    }
+}
+
+afterEvaluate {
+    if (effectiveStd('standards.format') == 'on') {
+        def fmt = resolveFormatTask()
+        if (fmt.task != null && fmt.task.enabled) {
+            tasks.named('standardsGate') { dependsOn fmt.task }
+        }
+    }
+}
+
+===== END FILE gauntlet/gradle/standards.gradle =====
 
 ===== BEGIN FILE gauntlet/gradle/tests.gradle =====
 import java.nio.file.Files
@@ -26603,11 +27309,11 @@ CONTINUATION_MARGIN_S = 10 * 60   # added to the total run budget (modules * tim
 # What a verdict of the gate rests on: the task the hook (or CI) runs and every gauntlet task under it, as
 # gauntlet/gauntlet.gradle wires them; 5.3.1: by the journal of task outcomes (gradle/journal.gradle), not the console.
 GATE_TASKS = {
-    "gauntletQuick": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest",
+    "gauntletQuick": ["gauntletScope", "integrityCheck", "standardsGate", "checkstyleGate", "pmdGate", "test", "archTest",
                       "testCensus", "jacocoTestReport", "crapGate", "cpdReport", "dryGate"],
     "blackboxStyleGate": ["gauntletScope", "integrityCheck", "checkstyleBlackbox", "pmdBlackbox"],
-    "gauntletFast": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest", "testCensus",
-                     "acceptanceTest", "acceptanceCheck", "jacocoTestReport", "crapGate", "cpdReport", "dryGate",
+    "gauntletFast": ["gauntletScope", "integrityCheck", "standardsGate", "checkstyleGate", "pmdGate", "test", "archTest",
+                     "testCensus", "acceptanceTest", "acceptanceCheck", "jacocoTestReport", "crapGate", "cpdReport", "dryGate",
                      "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbes"],
     "mutationGate": ["gauntletScope", "pitest", "pitSummary"],
     "gherkinMutation": ["gauntletScope", "acceptanceTest", "gherkinMutants", "gherkinMutantsRun"],
@@ -26619,16 +27325,16 @@ JOURNAL_VAR = "GAUNTLET_TASK_JOURNAL"
 OUTCOMES = {"EXECUTED", "UP-TO-DATE", "FROM-CACHE", "SKIPPED", "NO-SOURCE", "FAILED"}
 # 5.2.2 (contract 15.4): the tasks only the kit creates - a project that printed one of them is guarded. test,
 # archTest, acceptanceTest, pitest, jacocoTestReport and cpdReport are names a build has without the kit too
-KIT_TASKS = {"gauntletScope", "integrityCheck", "testCensus", "acceptanceCheck", "crapGate", "dryGate", "checkstyleGate",
-             "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "blackboxStyleGate", "censusListener", "riskListener",
-             "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbeClasses", "riskProbes",
-             "gherkinMutants", "gherkinMutantsRun", "gherkinMutation", "pitSummary", "mutationGate",
+KIT_TASKS = {"gauntletScope", "integrityCheck", "standardsGate", "testCensus", "acceptanceCheck", "crapGate", "dryGate",
+             "checkstyleGate", "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "blackboxStyleGate", "censusListener",
+             "riskListener", "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbeClasses",
+             "riskProbes", "gherkinMutants", "gherkinMutantsRun", "gherkinMutation", "pitSummary", "mutationGate",
              "gauntletPitImpact", "gauntletInfo", "gauntletQuick", "gauntletFast", "gauntlet"}
 # Gates with no onlyIf of the kit's own and no outputs: Gradle executes them on every run. SKIPPED, NO-SOURCE,
 # UP-TO-DATE or FROM-CACHE there means the build switched them off - tasks.named('integrityCheck') { enabled = false }
 # after apply, an onlyIf of its own, an empty input that skips, outputs that are up to date - and the skipped
 # integrityCheck cannot name the line that skipped it.
-MUST_EXECUTE = {"gauntletScope", "integrityCheck", "testCensus", "acceptanceCheck", "crapGate", "dryGate",
+MUST_EXECUTE = {"gauntletScope", "integrityCheck", "standardsGate", "testCensus", "acceptanceCheck", "crapGate", "dryGate",
                 "riskCensus", "gherkinMutants", "gherkinMutation"}
 # Gates the kit itself skips when there is nothing to judge: SKIPPED counts as run only with the kit's own line
 KIT_SKIPS = {"checkstyleGate", "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "cpdReport", "acceptanceTest",
@@ -26641,8 +27347,8 @@ KIT_RUNS_ONLY = {"riskProbes"}
 # in gauntlet/gradle/risks.gradle) - a run; NO-SOURCE and SKIPPED count as run only with the kit's own line
 KIT_SKIPS_NO_SOURCE = {"riskTest", "riskAcceptanceTest", "riskCoverage"}
 NOT_A_RUN = {"NO-SOURCE", "UP-TO-DATE", "FROM-CACHE", "SKIPPED"}
-JUDGEMENT_GATES = {"integrityCheck", "checkstyleGate", "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "test",
-                   "archTest", "testCensus", "acceptanceTest", "acceptanceCheck", "crapGate", "dryGate", "riskTest",
+JUDGEMENT_GATES = {"integrityCheck", "standardsGate", "checkstyleGate", "checkstyleBlackbox", "pmdGate", "pmdBlackbox",
+                   "test", "archTest", "testCensus", "acceptanceTest", "acceptanceCheck", "crapGate", "dryGate", "riskTest",
                    "riskAcceptanceTest", "riskCensus", "riskProbes", "pitest", "pitSummary",
                    "gherkinMutants", "gherkinMutantsRun", "gherkinMutation"}
 INFRA_ERROR_LINE = re.compile(
@@ -29820,8 +30526,8 @@ PY
 
 ### Настройка под проект
 
-Имя и формат файла настроек задаёт ревизия 5.4.1 вместе с проверками; до неё действуют умолчания правил. Проект
-задаёт четыре списка в файлах человека:
+Настройки хранятся в `gauntlet/config/prose.properties` (и оверлее модуля `gauntlet/config/<модуль>/prose.properties`);
+без файла действуют умолчания правил. Проект задаёт четыре списка в файлах человека:
 
 - пороги длины предложения, абзаца, пункта списка, ячейки и скобок;
 - словарь проекта: слова и замены, принятые в одной команде;
@@ -29885,7 +30591,7 @@ PY
 записи решений, документы эксплуатации, разбор неполадок и навигация по коду. По тем же правилам пишутся инструкции
 ролей набора и его собственные `README.md` и `CHANGELOG.md`. Исключение — правило П15: тексты набора описывают процесс.
 
-Строки «Проверка: инструмент …» станут проверками `prose_check.py` в ревизии 5.4.1. До неё их выполняет читатель.
+Строки «Проверка: инструмент …» проверяет `prose_check.py --prose-rules` (настройки — `gauntlet/config/prose.properties`).
 
 Виды документов, проверка читателем и словарь лежат в [prose-documents.md](prose-documents.md).
 
@@ -36001,19 +36707,12 @@ import java.util.stream.Stream;
 /**
  * Integrity check: finds the usual ways to turn a red gauntlet green without fixing anything.
  *
- * <p>If nobody reads the code, the gates must not be quietly bypassable. This scans tests, production code, feature
- * files and build scripts for skip/suppress/exclude tricks. A finding can be accepted only by the human, in
- * gauntlet/config/integrity-allowlist.txt, a line {@code <path glob relative to the project root> <RULE-ID>  # reason}.
+ * <p>Scans tests, main code, features and build scripts for skip/suppress/exclude tricks. Exceptions live only in
+ * gauntlet/config/integrity-allowlist.txt ({@code <path glob> <RULE-ID> # reason}).
  * Usage: {@code java IntegrityCheck.java --root . [--features <dir>] [--allowlist <file>] [--encoding <charset>]
- * [--test-encoding <charset>] [--acceptance-encoding <charset>]}
- * --encoding is the charset of src/main/java (default UTF-8); src/test/java and src/acceptanceTest/java, compiled by
- * tasks of their own, take --test-encoding and --acceptance-encoding (default: --encoding). A Java source that is not
- * valid text in its charset is finding E1, never silence. Feature files, build scripts, properties and the allowlist
- * are read as UTF-8, and a byte that is not UTF-8 never stops the scan there.
- *
- * <p>Before a rule looks at a Java source or a build script the file is read as its compiler reads it ({@link Lexer}):
- * comments are no code, a brace in a string is no brace.
- * Exit codes: 0 = clean, 1 = findings, 2 = usage or IO error.
+ * [--test-encoding <charset>] [--acceptance-encoding <charset>]}.
+ * Unreadable Java sources are finding E1; features, build scripts, properties and allowlist are read as UTF-8.
+ * Java/build files are lexed ({@link Lexer}) before matching. Exit: 0=clean, 1=findings, 2=usage/IO error.
  */
 public class IntegrityCheck {
 
@@ -36220,7 +36919,7 @@ public class IntegrityCheck {
                     + "|targetTests|classDirectories|cucumber\\.(filter|features|glue)|junit\\.platform\\.execution\\.dryRun",
                     false, "build script reconfigures a gate (gates live in gauntlet/gauntlet.gradle)"),
             rule("B4", Kind.BUILD, "tasks\\s*\\.\\s*(named|getByName|register)\\s*(<[^>]*>)?\\s*\\(\\s*[\"'](gauntlet\\w*"
-                    + "|crapGate|dryGate|integrityCheck|testCensus|archTest|acceptance(?:Test|Check)|gherkin\\w+"
+                    + "|crapGate|dryGate|integrityCheck|standardsGate|testCensus|archTest|acceptance(?:Test|Check)|gherkin\\w+"
                     + "|mutationGate|pitest|pitSummary|jacocoTestReport|checkstyle(?:Gate|Blackbox)|pmd(?:Gate|Blackbox)"
                     + "|blackboxStyleGate|cpdReport|risk(?:Test|AcceptanceTest|Coverage|Census|ProbeClasses|Probes))[\"']", false,
                     "build script touches a gauntlet task"),
@@ -37896,6 +38595,1501 @@ public class PitSummary {
 }
 
 ===== END FILE gauntlet/tools/PitSummary.java =====
+
+===== BEGIN FILE gauntlet/tools/StandardsGate.java =====
+import java.io.ByteArrayOutputStream;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Project standards gate (revision 5.4.1, contract section 17).
+ * Fail-closed validation of standards.* keys, dependency locking, secret scan,
+ * git conventions, package structure, bidirectional docs/navigation.md check,
+ * and tests.redOnBase verification on merge-base in an isolated git worktree.
+ */
+class StandardsGate {
+
+    static final Set<String> KNOWN_STANDARDS = Set.of(
+            "format", "style", "staticAnalysis", "nullSafety", "compilerChecks",
+            "architecture", "releaseTags", "gitConventions", "dependencyLocking",
+            "secretScan", "docStructure", "packageStructure", "supplyChain",
+            "sast", "apiLint");
+    static final Set<String> ALLOWED_VALUES = Set.of("", "on", "off", "later");
+    static final Set<String> ALLOWED_TOGGLES = Set.of("", "on", "off");
+    static final Pattern SINGLE_STD_KEY = Pattern.compile("^standards\\.([^.]+)$");
+    static final Pattern PKG_DECL = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
+    static final Pattern TYPE_DECL = Pattern.compile(
+            "(?<![\\w$])(?:class|interface|enum|record)\\s+([A-Za-z_$][\\w$]*)");
+    static final Pattern JUNIT_TEST_ANN = Pattern.compile(
+            "@(?:org\\.junit\\.jupiter\\.api\\.|org\\.junit\\.jupiter\\.params\\.)?"
+                    + "(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\\b");
+    static final Pattern LOCK_COORD = Pattern.compile("^[^#\\s:=]+:[^\\s:=]+:[^\\s=]+=.+$");
+    static final Pattern DOC_PATTERN_LINE = Pattern.compile(
+            "(?m)^\\s*(?:[-*]\\s*)?`?(git\\.(?:branchPattern|commitPattern))`?\\s*[:=]\\s*`?([^`\\r\\n]+?)`?\\s*$");
+
+    record SecretRule(String name, Pattern pattern) {}
+
+    static final List<SecretRule> SECRET_RULES = List.of(
+            new SecretRule("PRIVATE_KEY", Pattern.compile(
+                    "-----" + "BEGIN (?:(?:RSA|EC|OPENSSH|DSA|ENCRYPTED) )?(?:PRIVATE )?KEY-----")),
+            new SecretRule("AWS_ACCESS_KEY", Pattern.compile("\\bAKIA[0-9A-Z]{16}\\b")),
+            new SecretRule("GITHUB_TOKEN", Pattern.compile("\\bgh[pousr]_[A-Za-z0-9_]{36,}\\b")),
+            new SecretRule("GITHUB_PAT", Pattern.compile("\\bgithub_pat_[A-Za-z0-9_]{22,}\\b")),
+            new SecretRule("SLACK_TOKEN", Pattern.compile("\\bxox[baprs]-[A-Za-z0-9-]{10,}\\b")),
+            new SecretRule("GOOGLE_API_KEY", Pattern.compile("\\bAIza[0-9A-Za-z_-]{35}\\b")),
+            new SecretRule("API_SECRET_KEY", Pattern.compile("\\bsk-(?:live|proj)-[A-Za-z0-9_-]{20,}\\b")));
+
+    record AllowEntry(String path, int line, String rule) {}
+    record JavaFileInfo(Path path, String pkg, String fileName, Set<String> types) {}
+    record CmdResult(int code, String out) {}
+    record NavRow(String pkg, List<String> starterClasses) {}
+
+    public static void main(String[] args) {
+        System.exit(run(args, utf8(FileDescriptor.out), utf8(FileDescriptor.err)));
+    }
+
+    static PrintStream utf8(FileDescriptor fd) {
+        return new PrintStream(new FileOutputStream(fd), true, StandardCharsets.UTF_8);
+    }
+
+    static int run(String[] args, PrintStream out, PrintStream err) {
+        Path root = Paths.get(".").toAbsolutePath().normalize();
+        Path repoOpt = null;
+        Path gauntletOpt = null;
+        String module = "";
+        Path propsOpt = null;
+        Path modPropsOpt = null;
+        Path archPropsOpt = null;
+        String scopeOpt = null;
+        String baseRefOpt = null;
+        String basePkgOpt = null;
+        Path mainRootsFile = null;
+        Path mainResRootsFile = null;
+        Path testRootsFile = null;
+        String greenOnBaseCli = "";
+        String gradlewOpt = null;
+        List<String> gradleArgs = new ArrayList<>();
+        Map<String, String> overrides = new LinkedHashMap<>();
+        boolean forceRedOnBase = false;
+
+        try {
+            for (int i = 0; i < args.length; i++) {
+                String a = args[i];
+                switch (a) {
+                    case "--root" -> root = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
+                    case "--repo" -> repoOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
+                    case "--gauntlet-dir" -> gauntletOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
+                    case "--module" -> module = nextArg(args, ++i, a).trim();
+                    case "--properties" -> propsOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
+                    case "--module-properties" -> modPropsOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
+                    case "--arch-properties" -> archPropsOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
+                    case "--scope" -> scopeOpt = nextArg(args, ++i, a).trim();
+                    case "--base-ref" -> baseRefOpt = nextArg(args, ++i, a).trim();
+                    case "--base-package" -> basePkgOpt = nextArg(args, ++i, a).trim();
+                    case "--main-roots-file" -> mainRootsFile = Paths.get(nextArg(args, ++i, a));
+                    case "--main-resource-roots-file" -> mainResRootsFile = Paths.get(nextArg(args, ++i, a));
+                    case "--test-roots-file" -> testRootsFile = Paths.get(nextArg(args, ++i, a));
+                    case "--green-on-base" -> greenOnBaseCli = nextArg(args, ++i, a).trim();
+                    case "--gradlew" -> gradlewOpt = nextArg(args, ++i, a).trim();
+                    case "--gradle-arg" -> gradleArgs.add(nextArg(args, ++i, a));
+                    case "--red-on-base" -> forceRedOnBase = true;
+                    case "--override" -> {
+                        String kv = nextArg(args, ++i, a);
+                        int eq = kv.indexOf('=');
+                        if (eq <= 0) {
+                            throw new IllegalArgumentException("invalid --override: " + kv);
+                        }
+                        overrides.put(kv.substring(0, eq).trim(), kv.substring(eq + 1).trim());
+                    }
+                    default -> throw new IllegalArgumentException("unknown argument: " + a);
+                }
+            }
+        } catch (IllegalArgumentException e) {
+            err.println("standardsGate: " + e.getMessage());
+            return 2;
+        }
+
+        Path repo = repoOpt != null ? repoOpt : resolveGitTop(root);
+        Path gauntletDir = gauntletOpt != null ? gauntletOpt : resolveGauntletDir(root, repo);
+        if (module.isEmpty() && repo != null && root.startsWith(repo) && !root.equals(repo)) {
+            module = repo.relativize(root).toString().replace('\\', '/');
+        }
+
+        Properties props = new Properties();
+        Path commonProps = propsOpt != null ? propsOpt : gauntletDir.resolve("config/gauntlet.properties");
+        if (Files.isRegularFile(commonProps)) {
+            loadProperties(commonProps, props);
+        }
+        Path modProps = modPropsOpt != null ? modPropsOpt
+                : (!module.isEmpty() ? gauntletDir.resolve("config/" + module + "/gauntlet.properties") : null);
+        if (modProps != null && Files.isRegularFile(modProps)) {
+            loadProperties(modProps, props);
+        }
+        for (Map.Entry<String, String> ov : overrides.entrySet()) {
+            props.setProperty(ov.getKey(), ov.getValue());
+        }
+
+        Properties archProps = new Properties();
+        Path archFile = archPropsOpt != null ? archPropsOpt : configFile(gauntletDir, module, "architecture.properties");
+        if (Files.isRegularFile(archFile)) {
+            loadProperties(archFile, archProps);
+        }
+        for (Map.Entry<String, String> ov : overrides.entrySet()) {
+            if (ov.getKey().startsWith("package.") || ov.getKey().startsWith("navigation.")) {
+                archProps.setProperty(ov.getKey(), ov.getValue());
+            }
+        }
+
+        String scope = scopeOpt != null && !scopeOpt.isEmpty() ? scopeOpt : prop(props, "scope", "changed");
+        String baseRef = baseRefOpt != null && !baseRefOpt.isEmpty() ? baseRefOpt : prop(props, "baseRef", "origin/main");
+        String basePkg = basePkgOpt != null && !basePkgOpt.isEmpty() ? basePkgOpt
+                : (!prop(archProps, "base.package", "").isEmpty()
+                        ? prop(archProps, "base.package", "") : prop(props, "basePackage", ""));
+        List<Path> mainRoots = loadRoots(mainRootsFile, root.resolve("src/main/java"));
+        List<Path> mainResRoots = loadRoots(mainResRootsFile, root.resolve("src/main/resources"));
+        List<Path> testRoots = loadRoots(testRootsFile, root.resolve("src/test/java"));
+
+        List<String> findings = new ArrayList<>();
+        validateStandardsKeys(props, findings);
+
+        if ("on".equals(prop(props, "standards.dependencyLocking", ""))) {
+            checkDependencyLocking(root, findings);
+        }
+        if ("on".equals(prop(props, "standards.secretScan", ""))) {
+            checkSecretScan(repo, root, gauntletDir, module, scope, baseRef, findings);
+        }
+        if ("on".equals(prop(props, "standards.gitConventions", ""))) {
+            checkGitConventions(repo, root, props, baseRef, findings);
+        }
+        checkPackageStructure(root, repo, props, archProps, mainRoots, testRoots, basePkg, findings);
+        if (forceRedOnBase || "on".equals(prop(props, "tests.redOnBase", ""))) {
+            checkRedOnBase(repo, root, gauntletDir, module, props, scope, baseRef,
+                    mainRoots, mainResRoots, testRoots, greenOnBaseCli, gradlewOpt, gradleArgs, findings);
+        }
+
+        if (!findings.isEmpty()) {
+            for (String f : findings) {
+                out.println("standardsGate: FAIL: " + f);
+            }
+            out.println("standardsGate: FAILED (" + findings.size() + " finding(s))");
+            return 1;
+        }
+        out.println("standardsGate: OK");
+        return 0;
+    }
+
+    static void validateStandardsKeys(Properties props, List<String> findings) {
+        Set<String> keys = new TreeSet<>();
+        for (String name : KNOWN_STANDARDS) {
+            keys.add("standards." + name);
+        }
+        for (String k : props.stringPropertyNames()) {
+            if (SINGLE_STD_KEY.matcher(k).matches()) {
+                keys.add(k);
+            }
+        }
+        for (String key : keys) {
+            String val = prop(props, key, "");
+            if (!ALLOWED_VALUES.contains(val)) {
+                findings.add("invalid " + key + "='" + val + "' (allowed: empty, on, off, later)");
+            }
+        }
+        String redOnBase = prop(props, "tests.redOnBase", "");
+        if (!ALLOWED_TOGGLES.contains(redOnBase)) {
+            findings.add("invalid tests.redOnBase='" + redOnBase + "' (allowed: empty, on, off)");
+        }
+    }
+
+    static void checkDependencyLocking(Path root, List<String> findings) {
+        List<Path> lockfiles = new ArrayList<>();
+        Path rootLock = root.resolve("gradle.lockfile");
+        if (Files.isRegularFile(rootLock)) {
+            lockfiles.add(rootLock);
+        }
+        Path lockDir = root.resolve("gradle/dependency-locks");
+        if (Files.isDirectory(lockDir)) {
+            try (Stream<Path> s = Files.list(lockDir)) {
+                s.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".lockfile"))
+                        .sorted().forEach(lockfiles::add);
+            } catch (IOException e) {
+                findings.add("dependencyLocking: cannot read " + lockDir + ": " + e.getMessage());
+                return;
+            }
+        }
+        if (lockfiles.isEmpty()) {
+            findings.add("dependencyLocking: missing gradle.lockfile or gradle/dependency-locks/*.lockfile in " + root);
+            return;
+        }
+        boolean hasLockedDep = false;
+        for (Path lf : lockfiles) {
+            try {
+                for (String raw : Files.readAllLines(lf, StandardCharsets.UTF_8)) {
+                    String line = raw.trim();
+                    if (line.isEmpty() || line.startsWith("#") || line.startsWith("empty=")) {
+                        continue;
+                    }
+                    if (LOCK_COORD.matcher(line).matches()) {
+                        hasLockedDep = true;
+                        break;
+                    }
+                }
+            } catch (IOException e) {
+                findings.add("dependencyLocking: cannot read " + lf.getFileName() + ": " + e.getMessage());
+                return;
+            }
+            if (hasLockedDep) {
+                break;
+            }
+        }
+        if (!hasLockedDep) {
+            findings.add("dependencyLocking: lockfile contains no locked dependencies (empty lock marker only)");
+        }
+    }
+
+    static void checkSecretScan(
+            Path repo, Path root, Path gauntletDir, String module, String scope, String baseRef, List<String> findings) {
+        Path allowFile = configFile(gauntletDir, module, "secret-scan-allowlist.txt");
+        List<AllowEntry> allow = loadSecretAllowlist(allowFile, findings);
+        List<Path> targets = collectScanFiles(repo, root, scope, baseRef, findings);
+        Path base = repo != null ? repo : root;
+        for (Path file : targets) {
+            if (!Files.isRegularFile(file)) {
+                continue;
+            }
+            String rel = relPath(base, file);
+            String modRel = file.startsWith(root) ? relPath(root, file) : rel;
+            if (rel.startsWith(".git/") || rel.startsWith("build/") || rel.startsWith(".gradle/")
+                    || modRel.startsWith("build/") || modRel.startsWith(".gradle/")) {
+                continue;
+            }
+            byte[] bytes;
+            try {
+                bytes = Files.readAllBytes(file);
+            } catch (IOException ignored) {
+                continue;
+            }
+            if (isBinary(bytes)) {
+                continue;
+            }
+            String text = new String(bytes, StandardCharsets.UTF_8);
+            String[] lines = text.split("\r?\n", -1);
+            for (int idx = 0; idx < lines.length; idx++) {
+                String line = lines[idx];
+                int lineNo = idx + 1;
+                for (SecretRule rule : SECRET_RULES) {
+                    if (rule.pattern().matcher(line).find()) {
+                        if (!isAllowedSecret(allow, rel, modRel, lineNo, rule.name())) {
+                            findings.add(modRel + ":" + lineNo + ": secretScan [" + rule.name()
+                                    + "] potential secret detected");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    static List<AllowEntry> loadSecretAllowlist(Path file, List<String> findings) {
+        List<AllowEntry> entries = new ArrayList<>();
+        if (file == null || !Files.isRegularFile(file)) {
+            return entries;
+        }
+        try {
+            List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+            for (int i = 0; i < lines.size(); i++) {
+                String trimmed = lines.get(i).trim();
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                    continue;
+                }
+                int hash = trimmed.indexOf('#');
+                if (hash < 0 || trimmed.substring(hash + 1).trim().isEmpty()) {
+                    findings.add("secret-scan-allowlist.txt:" + (i + 1) + ": missing '# reason' for entry");
+                    continue;
+                }
+                String left = trimmed.substring(0, hash).trim();
+                String[] parts = left.split("\\s+");
+                String pathPart = parts[0];
+                String rulePart = parts.length > 1 ? parts[1] : "";
+                int lineNo = -1;
+                int colon = pathPart.lastIndexOf(':');
+                if (colon > 0 && pathPart.substring(colon + 1).matches("\\d+")) {
+                    lineNo = Integer.parseInt(pathPart.substring(colon + 1));
+                    pathPart = pathPart.substring(0, colon);
+                }
+                entries.add(new AllowEntry(pathPart.replace('\\', '/'), lineNo, rulePart));
+            }
+        } catch (IOException e) {
+            findings.add("secret-scan-allowlist.txt: cannot read: " + e.getMessage());
+        }
+        return entries;
+    }
+
+    static boolean isAllowedSecret(
+            List<AllowEntry> entries, String rel, String modRel, int lineNo, String ruleName) {
+        for (AllowEntry e : entries) {
+            boolean pathOk = e.path().equals(rel) || e.path().equals(modRel);
+            boolean lineOk = e.line() < 0 || e.line() == lineNo;
+            boolean ruleOk = e.rule().isEmpty() || e.rule().equalsIgnoreCase(ruleName);
+            if (pathOk && lineOk && ruleOk) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static List<Path> collectScanFiles(
+            Path repo, Path root, String scope, String baseRef, List<String> findings) {
+        List<Path> out = new ArrayList<>();
+        if (repo != null) {
+            Set<String> rels = new LinkedHashSet<>();
+            if ("changed".equals(scope)) {
+                String mb = mergeBase(repo, baseRef);
+                if (mb == null) {
+                    findings.add("secretScan: cannot resolve merge-base of HEAD and '" + baseRef + "'");
+                    return out;
+                }
+                rels.addAll(gitZ(root, findings, "diff", "-z", "--relative", "--name-only", "--diff-filter=ACMR", mb));
+                rels.addAll(gitZ(root, findings, "ls-files", "-z", "--others", "--exclude-standard"));
+            } else {
+                rels.addAll(gitZ(root, findings, "ls-files", "-z", "--cached", "--others", "--exclude-standard"));
+            }
+            for (String rel : rels) {
+                Path p = root.resolve(rel).normalize();
+                if (p.startsWith(root) && Files.isRegularFile(p)) {
+                    out.add(p);
+                }
+            }
+            return out;
+        }
+        try (Stream<Path> s = Files.walk(root)) {
+            s.filter(Files::isRegularFile).sorted().forEach(out::add);
+        } catch (IOException e) {
+            findings.add("secretScan: walk failed: " + e.getMessage());
+        }
+        return out;
+    }
+
+    static void checkGitConventions(
+            Path repo, Path root, Properties props, String baseRef, List<String> findings) {
+        String custom = prop(props, "standards.gitConventions.file", "");
+        Path doc = null;
+        if (!custom.isEmpty()) {
+            Path cand = root.resolve(custom).normalize();
+            if (Files.isRegularFile(cand)) {
+                doc = cand;
+            } else if (repo != null && Files.isRegularFile(repo.resolve(custom).normalize())) {
+                doc = repo.resolve(custom).normalize();
+            }
+        } else {
+            for (String name : List.of("docs/git-conventions.md", "docs/git.md")) {
+                Path cand = root.resolve(name);
+                if (Files.isRegularFile(cand)) {
+                    doc = cand;
+                    break;
+                }
+                if (repo != null && Files.isRegularFile(repo.resolve(name))) {
+                    doc = repo.resolve(name);
+                    break;
+                }
+            }
+        }
+        if (doc == null) {
+            findings.add("gitConventions: missing "
+                    + (custom.isEmpty() ? "docs/git-conventions.md (or docs/git.md)" : custom));
+            return;
+        }
+        String text;
+        try {
+            text = Files.readString(doc, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            findings.add("gitConventions: cannot read " + doc + ": " + e.getMessage());
+            return;
+        }
+        if (text.trim().isEmpty()) {
+            findings.add("gitConventions: document is empty: " + relPath(repo != null ? repo : root, doc));
+            return;
+        }
+        checkGitBranchAndCommits(repo, props, text, baseRef, findings);
+    }
+
+    static void checkGitBranchAndCommits(
+            Path repo, Properties props, String docText, String baseRef, List<String> findings) {
+        if (repo == null) {
+            return;
+        }
+        Map<String, String> fromDoc = new LinkedHashMap<>();
+        Matcher dm = DOC_PATTERN_LINE.matcher(docText);
+        while (dm.find()) {
+            fromDoc.put(dm.group(1), dm.group(2).trim());
+        }
+        String branchPat = prop(props, "git.branchPattern", fromDoc.getOrDefault("git.branchPattern", ""));
+        String commitPat = prop(props, "git.commitPattern", fromDoc.getOrDefault("git.commitPattern", ""));
+        CmdResult brRes = runGit(repo, "symbolic-ref", "--quiet", "--short", "HEAD");
+        if (brRes.code() != 0) {
+            return;
+        }
+        String branch = brRes.out().trim();
+        String baseBranch = baseRef.contains("/") ? baseRef.substring(baseRef.lastIndexOf('/') + 1) : baseRef;
+        if (branch.isEmpty() || branch.equals("main") || branch.equals("master") || branch.equals(baseBranch)) {
+            return;
+        }
+        if (!branchPat.isEmpty()) {
+            try {
+                if (!matchesPattern(branchPat, branch)) {
+                    findings.add("gitConventions: branch '" + branch + "' does not match git.branchPattern=" + branchPat);
+                }
+            } catch (IllegalArgumentException e) {
+                findings.add("gitConventions: invalid git.branchPattern='" + branchPat + "': " + e.getMessage());
+            }
+        }
+        if (!commitPat.isEmpty()) {
+            String mb = mergeBase(repo, baseRef);
+            if (mb != null) {
+                CmdResult log = runGit(repo, "log", "--format=%s", mb + "..HEAD");
+                if (log.code() == 0 && !log.out().trim().isEmpty()) {
+                    try {
+                        for (String subj : log.out().split("\r?\n")) {
+                            String s = subj.trim();
+                            if (!s.isEmpty() && !matchesPattern(commitPat, s)) {
+                                findings.add("gitConventions: commit '" + s + "' does not match git.commitPattern=" + commitPat);
+                            }
+                        }
+                    } catch (IllegalArgumentException e) {
+                        findings.add("gitConventions: invalid git.commitPattern='" + commitPat + "': " + e.getMessage());
+                    }
+                }
+            }
+        }
+    }
+
+    static boolean matchesPattern(String regex, String value) {
+        Pattern p = Pattern.compile(regex);
+        return (regex.startsWith("^") && !regex.endsWith("$"))
+                ? p.matcher(value).find() : p.matcher(value).matches();
+    }
+
+    static void checkPackageStructure(
+            Path root, Path repo, Properties props, Properties archProps,
+            List<Path> mainRoots, List<Path> testRoots, String basePkg, List<String> findings) {
+        boolean pkgStd = "on".equals(prop(props, "standards.packageStructure", ""));
+        String rawDepth = prop(archProps, "package.maxDepth", "");
+        String rawClasses = prop(archProps, "package.maxClasses", "");
+        String rawMirror = prop(archProps, "package.mirrorTests", "");
+        String rawNav = prop(archProps, "navigation.check", "");
+        if (!ALLOWED_TOGGLES.contains(rawMirror)) {
+            findings.add("invalid package.mirrorTests='" + rawMirror + "' (allowed: empty, on, off)");
+        }
+        if (!ALLOWED_TOGGLES.contains(rawNav)) {
+            findings.add("invalid navigation.check='" + rawNav + "' (allowed: empty, on, off)");
+        }
+        int maxDepth = parsePositiveOpt(rawDepth, pkgStd ? 3 : -1, "package.maxDepth", findings);
+        int maxClasses = parsePositiveOpt(rawClasses, pkgStd ? 25 : -1, "package.maxClasses", findings);
+        boolean mirrorOn = "on".equals(rawMirror) || (rawMirror.isEmpty() && pkgStd);
+        boolean navOn = "on".equals(rawNav) || (rawNav.isEmpty() && pkgStd);
+        if (maxDepth < 0 && maxClasses < 0 && !mirrorOn && !navOn) {
+            return;
+        }
+        Map<String, List<JavaFileInfo>> mainPkgs = scanJavaPackages(mainRoots, basePkg);
+        if (maxDepth >= 0 && !basePkg.isEmpty()) {
+            for (String pkg : mainPkgs.keySet()) {
+                int depth = pkg.equals(basePkg) ? 0 : pkg.substring(basePkg.length() + 1).split("\\.").length;
+                if (depth > maxDepth) {
+                    findings.add("package.maxDepth: package '" + pkg + "' depth is " + depth + " (max " + maxDepth + ")");
+                }
+            }
+        }
+        if (maxClasses >= 0) {
+            for (Map.Entry<String, List<JavaFileInfo>> e : mainPkgs.entrySet()) {
+                int totalTypes = e.getValue().stream().mapToInt(f -> Math.max(1, f.types().size())).sum();
+                if (totalTypes > maxClasses) {
+                    findings.add("package.maxClasses: package '" + e.getKey() + "' has "
+                            + totalTypes + " top-level classes (max " + maxClasses + ")");
+                }
+            }
+        }
+        if (mirrorOn) {
+            checkMirrorTests(testRoots, mainPkgs, basePkg, csv(prop(archProps, "package.mirrorTests.exclude", "")), findings);
+        }
+        if (navOn) {
+            checkNavigation(root, repo, archProps, mainPkgs, basePkg, findings);
+        }
+    }
+
+    static void checkMirrorTests(
+            List<Path> testRoots, Map<String, List<JavaFileInfo>> mainPkgs,
+            String basePkg, Set<String> excludes, List<String> findings) {
+        Map<String, List<JavaFileInfo>> testPkgs = scanJavaPackages(testRoots, basePkg);
+        for (Map.Entry<String, List<JavaFileInfo>> e : testPkgs.entrySet()) {
+            String pkg = e.getKey();
+            if (isBlackboxPkg(pkg) || isMirrorExcluded(pkg, basePkg, excludes)) {
+                continue;
+            }
+            if (!mainPkgs.containsKey(pkg)) {
+                for (JavaFileInfo f : e.getValue()) {
+                    findings.add("package.mirrorTests: test " + f.fileName() + " in package '" + pkg
+                            + "' has no matching package in src/main");
+                }
+            }
+        }
+    }
+
+    static boolean isBlackboxPkg(String pkg) {
+        return pkg.equals("blackbox") || pkg.endsWith(".blackbox") || pkg.contains(".blackbox.");
+    }
+
+    static boolean isMirrorExcluded(String pkg, String basePkg, Set<String> excludes) {
+        for (String raw : excludes) {
+            String pat = raw.trim();
+            if (pat.isEmpty()) {
+                continue;
+            }
+            boolean prefix = pat.endsWith("..");
+            String core = prefix ? pat.substring(0, pat.length() - 2) : pat;
+            if (core.endsWith(".")) {
+                core = core.substring(0, core.length() - 1);
+            }
+            String full = (!basePkg.isEmpty() && !core.startsWith(basePkg) && !core.contains("."))
+                    ? basePkg + "." + core : core;
+            if (prefix) {
+                if (pkg.equals(full) || pkg.startsWith(full + ".") || pkg.equals(core) || pkg.startsWith(core + ".")) {
+                    return true;
+                }
+            } else if (pkg.equals(full) || pkg.equals(core)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static void checkNavigation(
+            Path root, Path repo, Properties archProps,
+            Map<String, List<JavaFileInfo>> mainPkgs, String basePkg, List<String> findings) {
+        String custom = prop(archProps, "navigation.file", "");
+        Path navFile;
+        if (!custom.isEmpty()) {
+            Path c = root.resolve(custom).normalize();
+            navFile = (Files.isRegularFile(c) || repo == null) ? c : repo.resolve(custom).normalize();
+        } else {
+            Path modNav = root.resolve("docs/navigation.md");
+            navFile = Files.isRegularFile(modNav) || repo == null ? modNav : repo.resolve("docs/navigation.md");
+        }
+        if (!Files.isRegularFile(navFile)) {
+            findings.add("navigation.check: missing " + (custom.isEmpty() ? "docs/navigation.md" : custom));
+            return;
+        }
+        List<String> lines;
+        try {
+            lines = Files.readAllLines(navFile, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            findings.add("navigation.check: cannot read " + navFile + ": " + e.getMessage());
+            return;
+        }
+        List<NavRow> rows = parseNavigationTable(lines, basePkg);
+        if (rows == null) {
+            findings.add("navigation.check: no Markdown table with column 'Пакет' in "
+                    + relPath(repo != null ? repo : root, navFile));
+            return;
+        }
+        Set<String> documented = new LinkedHashSet<>();
+        for (NavRow row : rows) {
+            documented.add(row.pkg());
+            List<JavaFileInfo> pkgFiles = mainPkgs.get(row.pkg());
+            if (pkgFiles == null || pkgFiles.isEmpty()) {
+                findings.add("navigation.check: package '" + row.pkg()
+                        + "' listed in navigation.md does not exist (or has no .java files) in src/main");
+                continue;
+            }
+            for (String cls : row.starterClasses()) {
+                if (!classExistsInPackage(cls, row.pkg(), pkgFiles)) {
+                    findings.add("navigation.check: starter class '" + cls + "' for package '"
+                            + row.pkg() + "' does not exist in src/main");
+                }
+            }
+        }
+        for (String pkg : mainPkgs.keySet()) {
+            if (!documented.contains(pkg)) {
+                findings.add("navigation.check: src/main package '" + pkg + "' is missing from navigation.md");
+            }
+        }
+    }
+
+    static List<NavRow> parseNavigationTable(List<String> lines, String basePkg) {
+        List<NavRow> bestWithClass = null;
+        List<NavRow> fallback = null;
+        boolean inFence = false;
+        int i = 0;
+        while (i < lines.size()) {
+            String trimmed = lines.get(i).trim();
+            if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+                inFence = !inFence;
+                i++;
+                continue;
+            }
+            if (inFence || !trimmed.startsWith("|")) {
+                i++;
+                continue;
+            }
+            List<String> hdr = splitTableRow(trimmed);
+            int pkgCol = -1;
+            int clsCol = -1;
+            for (int c = 0; c < hdr.size(); c++) {
+                String h = hdr.get(c).toLowerCase(Locale.ROOT);
+                if (h.equals("пакет") || h.equals("package")) {
+                    pkgCol = c;
+                } else if (h.contains("с какого класса") || h.contains("стартовый класс")) {
+                    clsCol = c;
+                }
+            }
+            if (pkgCol < 0 || i + 1 >= lines.size() || !isSeparatorRow(lines.get(i + 1).trim())) {
+                i++;
+                continue;
+            }
+            List<NavRow> rows = new ArrayList<>();
+            i += 2;
+            while (i < lines.size() && lines.get(i).trim().startsWith("|")) {
+                List<String> cells = splitTableRow(lines.get(i).trim());
+                if (pkgCol < cells.size()) {
+                    String rawPkg = stripCode(cells.get(pkgCol));
+                    if (!rawPkg.isEmpty() && !rawPkg.startsWith("<") && !rawPkg.equals("—") && !rawPkg.equals("-")) {
+                        String normPkg = normalizeNavPackage(rawPkg, basePkg);
+                        List<String> starters = new ArrayList<>();
+                        if (clsCol >= 0 && clsCol < cells.size()) {
+                            for (String part : cells.get(clsCol).split("[,;]")) {
+                                String tok = stripCode(part);
+                                if (!tok.isEmpty() && !tok.startsWith("<") && !tok.equals("—") && !tok.equals("-")) {
+                                    starters.add(tok);
+                                }
+                            }
+                        }
+                        rows.add(new NavRow(normPkg, starters));
+                    }
+                }
+                i++;
+            }
+            if (clsCol >= 0 && bestWithClass == null) {
+                bestWithClass = rows;
+            } else if (fallback == null) {
+                fallback = rows;
+            }
+        }
+        return bestWithClass != null ? bestWithClass : fallback;
+    }
+
+    static String normalizeNavPackage(String raw, String basePkg) {
+        if (basePkg.isEmpty()) {
+            return raw.startsWith(".") ? raw.substring(1) : raw;
+        }
+        if (raw.equals(".") || raw.equals(basePkg)) {
+            return basePkg;
+        }
+        if (raw.startsWith(".")) {
+            return basePkg + raw;
+        }
+        if (raw.startsWith(basePkg + ".")) {
+            return raw;
+        }
+        int dot = basePkg.indexOf('.');
+        String topSeg = dot > 0 ? basePkg.substring(0, dot + 1) : "";
+        if (!topSeg.isEmpty() && raw.startsWith(topSeg)) {
+            return raw;
+        }
+        return basePkg + "." + raw;
+    }
+
+    static boolean classExistsInPackage(String rawCls, String pkg, List<JavaFileInfo> pkgFiles) {
+        String s = rawCls.trim();
+        if (s.endsWith(".java")) {
+            s = s.substring(0, s.length() - 5);
+        }
+        String simple = s;
+        if (s.contains(".")) {
+            int last = s.lastIndexOf('.');
+            String clsPkg = s.substring(0, last);
+            if (!clsPkg.equals(pkg)) {
+                return false;
+            }
+            simple = s.substring(last + 1);
+        }
+        String expectedFile = simple + ".java";
+        for (JavaFileInfo f : pkgFiles) {
+            if (f.fileName().equals(expectedFile) || f.types().contains(simple)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static Map<String, List<JavaFileInfo>> scanJavaPackages(List<Path> roots, String basePkg) {
+        Map<String, List<JavaFileInfo>> byPkg = new TreeMap<>();
+        for (Path r : roots) {
+            if (!Files.isDirectory(r)) {
+                continue;
+            }
+            try (Stream<Path> walk = Files.walk(r)) {
+                walk.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".java"))
+                        .sorted().forEach(p -> {
+                            String name = p.getFileName().toString();
+                            if (name.equals("package-info.java") || name.equals("module-info.java")) {
+                                return;
+                            }
+                            String text = readUtf8(p);
+                            String pkg = declaredPackage(text);
+                            if (pkg.isEmpty()) {
+                                Path rel = r.relativize(p).getParent();
+                                pkg = rel == null ? "" : rel.toString().replace('\\', '/').replace('/', '.');
+                            }
+                            if (!basePkg.isEmpty() && !pkg.equals(basePkg) && !pkg.startsWith(basePkg + ".")) {
+                                return;
+                            }
+                            byPkg.computeIfAbsent(pkg, k -> new ArrayList<>())
+                                    .add(new JavaFileInfo(p, pkg, name, declaredTypes(text)));
+                        });
+            } catch (IOException ignored) {
+                // missing or unreadable source root
+            }
+        }
+        return byPkg;
+    }
+
+    static void checkRedOnBase(
+            Path repo, Path root, Path gauntletDir, String module, Properties props,
+            String scope, String baseRef, List<Path> mainRoots, List<Path> mainResRoots, List<Path> testRoots,
+            String greenOnBaseCli, String gradlewOpt, List<String> gradleArgs, List<String> findings) {
+        if (!"changed".equals(scope)) {
+            return;
+        }
+        if (repo == null) {
+            findings.add("redOnBase: requires a git repository");
+            return;
+        }
+        String mb = mergeBase(repo, baseRef);
+        if (mb == null) {
+            findings.add("redOnBase: cannot resolve merge-base of HEAD and '" + baseRef + "'");
+            return;
+        }
+        Set<String> allDiff = new LinkedHashSet<>();
+        allDiff.addAll(gitZ(root, findings, "diff", "-z", "--relative", "--name-only", "--no-renames", mb));
+        allDiff.addAll(gitZ(root, findings, "ls-files", "-z", "--others", "--exclude-standard"));
+        Set<String> testInputs = csv(prop(props, "test.inputs", ""));
+        boolean mainChanged = false;
+        for (String rel : allDiff) {
+            String normRel = rel.replace('\\', '/');
+            Path p = root.resolve(rel).normalize();
+            if (underAny(p, mainRoots) || underAny(p, mainResRoots)
+                    || normRel.startsWith("src/main/") || testInputs.contains(normRel)) {
+                mainChanged = true;
+                break;
+            }
+        }
+        if (!mainChanged) {
+            return;
+        }
+        Set<String> addedOrMod = new LinkedHashSet<>();
+        addedOrMod.addAll(gitZ(root, findings, "diff", "-z", "--relative", "--name-only", "--diff-filter=ACMR", mb));
+        addedOrMod.addAll(gitZ(root, findings, "ls-files", "-z", "--others", "--exclude-standard"));
+        Map<String, String> allowMap = loadGreenOnBaseAllowlist(
+                configFile(gauntletDir, module, "green-on-base-tests.txt"), greenOnBaseCli, findings);
+        runRedOnBaseWorktree(repo, root, module, mb, addedOrMod, testRoots, allowMap, gradlewOpt, gradleArgs, findings);
+    }
+
+    record TestTarget(String relPath, String fqcn, String simpleName, List<String> methods) {}
+
+    static void runRedOnBaseWorktree(
+            Path repo, Path root, String module, String mb, Set<String> addedOrMod, List<Path> testRoots,
+            Map<String, String> allowMap, String gradlewOpt, List<String> gradleArgs, List<String> findings) {
+        List<TestTarget> targets = new ArrayList<>();
+        List<String> supportTestFiles = new ArrayList<>();
+        for (String rel : addedOrMod) {
+            Path p = root.resolve(rel).normalize();
+            if (!Files.isRegularFile(p)) {
+                continue;
+            }
+            boolean inTestRoot = underAny(p, testRoots);
+            boolean inTestRes = rel.startsWith("src/test/");
+            if (!inTestRoot && !inTestRes) {
+                continue;
+            }
+            if (!inTestRoot || !rel.endsWith(".java")) {
+                supportTestFiles.add(rel);
+                continue;
+            }
+            String fn = p.getFileName().toString();
+            if (fn.equals("package-info.java") || fn.equals("module-info.java")) {
+                continue;
+            }
+            String text = readUtf8(p);
+            String pkg = declaredPackage(text);
+            if (isBlackboxPkg(pkg)) {
+                continue;
+            }
+            String stripped = stripJavaComments(text);
+            if (!JUNIT_TEST_ANN.matcher(stripped).find()) {
+                supportTestFiles.add(rel);
+                continue;
+            }
+            String simple = fn.substring(0, fn.length() - 5);
+            String fqcn = pkg.isEmpty() ? simple : pkg + "." + simple;
+            if (isWholeClassAllowed(allowMap, fqcn, simple)) {
+                continue;
+            }
+            Set<String> allowedMethods = allowedMethodsForClass(allowMap, fqcn, simple);
+            List<String> remainingMethods = Collections.emptyList();
+            if (!allowedMethods.isEmpty()) {
+                List<String> allMethods = extractTestMethods(stripped);
+                if (!allMethods.isEmpty()) {
+                    remainingMethods = allMethods.stream().filter(m -> !allowedMethods.contains(m)).toList();
+                    if (remainingMethods.isEmpty()) {
+                        continue;
+                    }
+                }
+            }
+            targets.add(new TestTarget(rel, fqcn, simple, remainingMethods));
+        }
+        if (targets.isEmpty()) {
+            return;
+        }
+        Path wtDir = null;
+        try {
+            wtDir = Files.createTempDirectory("gauntlet-red-on-base-");
+            CmdResult add = runGit(repo, "worktree", "add", "--detach", wtDir.toString(), mb);
+            if (add.code() != 0) {
+                findings.add("redOnBase: git worktree add failed: " + add.out().trim());
+                return;
+            }
+            Path wtMod = module.isEmpty() ? wtDir : wtDir.resolve(module);
+            String gradleCmd = resolveGradlew(wtMod, wtDir, gradlewOpt);
+            copyFiles(root, wtMod, supportTestFiles);
+            copyFiles(root, wtMod, targets.stream().map(TestTarget::relPath).toList());
+            CmdResult comp = runGradle(wtMod, gradleCmd, gradleArgs, "compileTestJava", "--no-daemon", "--rerun-tasks");
+            if (comp.code() == 0) {
+                for (TestTarget t : targets) {
+                    runTargetOnBase(wtMod, gradleCmd, gradleArgs, mb, t, findings);
+                }
+            } else if (targets.size() > 1 || !supportTestFiles.isEmpty()) {
+                verifyTargetsIndividually(repo, root, wtDir, wtMod, mb, gradleCmd, gradleArgs,
+                        supportTestFiles, targets, findings);
+            }
+        } catch (IOException e) {
+            findings.add("redOnBase: temp worktree error: " + e.getMessage());
+        } finally {
+            if (wtDir != null) {
+                runGit(repo, "worktree", "remove", "--force", wtDir.toString());
+                deleteTree(wtDir);
+            }
+        }
+    }
+
+    static void runTargetOnBase(
+            Path wtMod, String gradleCmd, List<String> gradleArgs, String mb,
+            TestTarget t, List<String> findings) {
+        String mbShort = mb.substring(0, Math.min(10, mb.length()));
+        if (t.methods().isEmpty()) {
+            CmdResult run = runGradle(wtMod, gradleCmd, gradleArgs,
+                    "test", "--tests", t.fqcn(), "--no-daemon", "--rerun-tasks");
+            if (run.code() == 0) {
+                findings.add("redOnBase: test " + t.fqcn() + " passed green on base " + mbShort
+                        + " (add with reason to green-on-base-tests.txt if intentional)");
+            }
+            return;
+        }
+        for (String method : t.methods()) {
+            CmdResult run = runGradle(wtMod, gradleCmd, gradleArgs,
+                    "test", "--tests", t.fqcn() + "." + method, "--no-daemon", "--rerun-tasks");
+            if (run.code() == 0) {
+                findings.add("redOnBase: test " + t.fqcn() + "#" + method + " passed green on base " + mbShort
+                        + " (add with reason to green-on-base-tests.txt if intentional)");
+            }
+        }
+    }
+
+    static void verifyTargetsIndividually(
+            Path repo, Path root, Path wtDir, Path wtMod, String mb, String gradleCmd,
+            List<String> gradleArgs, List<String> supportFiles, List<TestTarget> targets,
+            List<String> findings) throws IOException {
+        for (TestTarget t : targets) {
+            runGit(wtDir, "checkout", "--", ".");
+            runGit(wtDir, "clean", "-fd");
+            copyFiles(root, wtMod, supportFiles);
+            copyFiles(root, wtMod, List.of(t.relPath()));
+            CmdResult comp = runGradle(wtMod, gradleCmd, gradleArgs, "compileTestJava", "--no-daemon", "--rerun-tasks");
+            if (comp.code() != 0 && !supportFiles.isEmpty()) {
+                runGit(wtDir, "checkout", "--", ".");
+                runGit(wtDir, "clean", "-fd");
+                copyFiles(root, wtMod, List.of(t.relPath()));
+                comp = runGradle(wtMod, gradleCmd, gradleArgs, "compileTestJava", "--no-daemon", "--rerun-tasks");
+            }
+            if (comp.code() == 0) {
+                runTargetOnBase(wtMod, gradleCmd, gradleArgs, mb, t, findings);
+            }
+        }
+    }
+
+    static Map<String, String> loadGreenOnBaseAllowlist(
+            Path file, String cliValue, List<String> findings) {
+        Map<String, String> map = new LinkedHashMap<>();
+        if (file != null && Files.isRegularFile(file)) {
+            try {
+                List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+                for (int i = 0; i < lines.size(); i++) {
+                    String s = lines.get(i).trim();
+                    if (s.isEmpty() || s.startsWith("#")) {
+                        continue;
+                    }
+                    parseGreenEntry(s, "green-on-base-tests.txt:" + (i + 1), map, findings);
+                }
+            } catch (IOException e) {
+                findings.add("green-on-base-tests.txt: cannot read: " + e.getMessage());
+            }
+        }
+        if (cliValue != null && !cliValue.isEmpty()) {
+            for (String item : cliValue.split(",")) {
+                String s = item.trim();
+                if (!s.isEmpty()) {
+                    parseGreenEntry(s, "-Pgauntlet.greenOnBase", map, findings);
+                }
+            }
+        }
+        return map;
+    }
+
+    static void parseGreenEntry(String entry, String source, Map<String, String> out, List<String> findings) {
+        int sep = entry.indexOf(':');
+        if (sep < 0) {
+            sep = entry.indexOf(" #");
+        }
+        if (sep <= 0) {
+            findings.add(source + ": green-on-base entry '" + entry + "' must include a reason (ClassName: reason)");
+            return;
+        }
+        String key = entry.substring(0, sep).trim();
+        String reason = entry.substring(sep + 1).replaceFirst("^#", "").trim();
+        if (key.isEmpty() || reason.isEmpty()) {
+            findings.add(source + ": green-on-base entry '" + entry + "' has empty class or reason");
+            return;
+        }
+        out.put(key, reason);
+    }
+
+    static boolean isWholeClassAllowed(Map<String, String> map, String fqcn, String simple) {
+        for (String k : map.keySet()) {
+            if (!k.contains("#") && (k.equals(fqcn) || k.equals(simple))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static Set<String> allowedMethodsForClass(Map<String, String> map, String fqcn, String simple) {
+        Set<String> methods = new LinkedHashSet<>();
+        for (String k : map.keySet()) {
+            int hash = k.indexOf('#');
+            if (hash > 0 && hash < k.length() - 1) {
+                String cls = k.substring(0, hash).trim();
+                String method = k.substring(hash + 1).trim();
+                if ((cls.equals(fqcn) || cls.equals(simple)) && !method.isEmpty()) {
+                    methods.add(method);
+                }
+            }
+        }
+        return methods;
+    }
+
+    static List<String> extractTestMethods(String stripped) {
+        List<String> methods = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        Matcher m = JUNIT_TEST_ANN.matcher(stripped);
+        int n = stripped.length();
+        while (m.find()) {
+            int i = skipBalancedParens(stripped, m.end());
+            while (i < n) {
+                while (i < n && Character.isWhitespace(stripped.charAt(i))) {
+                    i++;
+                }
+                if (i < n && stripped.charAt(i) == '@') {
+                    i++;
+                    while (i < n && (Character.isJavaIdentifierPart(stripped.charAt(i)) || stripped.charAt(i) == '.')) {
+                        i++;
+                    }
+                    i = skipBalancedParens(stripped, i);
+                } else {
+                    break;
+                }
+            }
+            int paren = -1;
+            for (int j = i; j < n; j++) {
+                char c = stripped.charAt(j);
+                if (c == '(') {
+                    paren = j;
+                    break;
+                }
+                if (c == ';' || c == '{' || c == '}') {
+                    break;
+                }
+            }
+            if (paren > i) {
+                int end = paren - 1;
+                while (end >= i && Character.isWhitespace(stripped.charAt(end))) {
+                    end--;
+                }
+                int start = end;
+                while (start >= i && Character.isJavaIdentifierPart(stripped.charAt(start))) {
+                    start--;
+                }
+                String name = stripped.substring(start + 1, end + 1);
+                if (!name.isEmpty() && seen.add(name)) {
+                    methods.add(name);
+                }
+            }
+        }
+        return methods;
+    }
+
+    static int skipBalancedParens(String s, int pos) {
+        int n = s.length();
+        int i = pos;
+        while (i < n && Character.isWhitespace(s.charAt(i))) {
+            i++;
+        }
+        if (i >= n || s.charAt(i) != '(') {
+            return pos;
+        }
+        int depth = 1;
+        i++;
+        while (i < n && depth > 0) {
+            char c = s.charAt(i++);
+            if (c == '(') {
+                depth++;
+            } else if (c == ')') {
+                depth--;
+            }
+        }
+        return i;
+    }
+
+    static String resolveGradlew(Path wtMod, Path wtDir, String gradlewOpt) {
+        if (gradlewOpt != null && !gradlewOpt.isEmpty()) {
+            return gradlewOpt;
+        }
+        boolean win = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+        String name = win ? "gradlew.bat" : "gradlew";
+        Path inMod = wtMod.resolve(name);
+        if (Files.isRegularFile(inMod)) {
+            return inMod.toAbsolutePath().toString();
+        }
+        Path inRoot = wtDir.resolve(name);
+        if (Files.isRegularFile(inRoot)) {
+            return inRoot.toAbsolutePath().toString();
+        }
+        return "gradle";
+    }
+
+    static CmdResult runGradle(Path dir, String gradleCmd, List<String> extraArgs, String... args) {
+        List<String> cmd = new ArrayList<>();
+        cmd.add(gradleCmd);
+        cmd.addAll(Arrays.asList(args));
+        cmd.addAll(extraArgs);
+        ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true);
+        Map<String, String> env = pb.environment();
+        env.remove("GAUNTLET_TASK_JOURNAL");
+        env.put("GAUNTLET_STOP_HOOK", "off");
+        return exec(pb);
+    }
+
+    static CmdResult runGit(Path dir, String... args) {
+        List<String> cmd = new ArrayList<>();
+        cmd.add("git");
+        cmd.add("--no-optional-locks");
+        cmd.add("-c");
+        cmd.add("core.quotePath=false");
+        cmd.addAll(Arrays.asList(args));
+        ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true);
+        Map<String, String> env = pb.environment();
+        env.put("GIT_OPTIONAL_LOCKS", "0");
+        env.put("GIT_TERMINAL_PROMPT", "0");
+        return exec(pb);
+    }
+
+    static List<String> gitZ(Path dir, List<String> findings, String... args) {
+        String subcmd = args.length > 0 ? args[0] : "";
+        List<String> cmd = new ArrayList<>();
+        cmd.add("git");
+        cmd.add("--no-optional-locks");
+        cmd.add("-c");
+        cmd.add("core.quotePath=false");
+        cmd.addAll(Arrays.asList(args));
+        ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
+        Map<String, String> env = pb.environment();
+        env.put("GIT_OPTIONAL_LOCKS", "0");
+        env.put("GIT_TERMINAL_PROMPT", "0");
+        try {
+            Process p = pb.start();
+            p.getOutputStream().close();
+            ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
+            Thread errDrainer = new Thread(() -> {
+                try (InputStream es = p.getErrorStream()) {
+                    es.transferTo(errBuf);
+                } catch (IOException ignored) {
+                    // process closed error stream
+                }
+            });
+            errDrainer.setDaemon(true);
+            errDrainer.start();
+            byte[] data = p.getInputStream().readAllBytes();
+            int code = p.waitFor();
+            errDrainer.join(5000);
+            if (code != 0) {
+                String errMsg = errBuf.toString(StandardCharsets.UTF_8).trim();
+                findings.add("git " + subcmd + " failed (exit " + code + ")"
+                        + (errMsg.isEmpty() ? "" : ": " + errMsg));
+                return Collections.emptyList();
+            }
+            List<String> res = new ArrayList<>();
+            int start = 0;
+            for (int i = 0; i < data.length; i++) {
+                if (data[i] == 0) {
+                    if (i > start) {
+                        res.add(new String(data, start, i - start, StandardCharsets.UTF_8));
+                    }
+                    start = i + 1;
+                }
+            }
+            if (start < data.length) {
+                res.add(new String(data, start, data.length - start, StandardCharsets.UTF_8));
+            }
+            return res;
+        } catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            findings.add("git " + subcmd + " failed: " + e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    static CmdResult exec(ProcessBuilder pb) {
+        try {
+            Process p = pb.start();
+            p.getOutputStream().close();
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            try (InputStream in = p.getInputStream()) {
+                in.transferTo(buf);
+            }
+            int code = p.waitFor();
+            return new CmdResult(code, buf.toString(StandardCharsets.UTF_8));
+        } catch (IOException | InterruptedException e) {
+            return new CmdResult(-1, e.getMessage() == null ? "" : e.getMessage());
+        }
+    }
+
+    static Path resolveGitTop(Path start) {
+        CmdResult r = runGit(start, "rev-parse", "--show-toplevel");
+        if (r.code() == 0 && !r.out().trim().isEmpty()) {
+            return Paths.get(r.out().trim()).toAbsolutePath().normalize();
+        }
+        return null;
+    }
+
+    static Path resolveGauntletDir(Path root, Path repo) {
+        Path direct = root.resolve("gauntlet");
+        if (Files.isDirectory(direct)) {
+            return direct;
+        }
+        if (repo != null && Files.isDirectory(repo.resolve("gauntlet"))) {
+            return repo.resolve("gauntlet");
+        }
+        return direct;
+    }
+
+    static String mergeBase(Path repo, String baseRef) {
+        CmdResult r = runGit(repo, "merge-base", "HEAD", baseRef);
+        if (r.code() == 0 && !r.out().trim().isEmpty()) {
+            return r.out().trim();
+        }
+        return null;
+    }
+
+    static Path configFile(Path gauntletDir, String module, String name) {
+        if (module != null && !module.isEmpty()) {
+            Path own = gauntletDir.resolve("config").resolve(module).resolve(name);
+            if (Files.isRegularFile(own)) {
+                return own;
+            }
+        }
+        return gauntletDir.resolve("config").resolve(name);
+    }
+
+    static void loadProperties(Path file, Properties out) {
+        try (InputStreamReader r = new InputStreamReader(Files.newInputStream(file), StandardCharsets.UTF_8)) {
+            out.load(r);
+        } catch (IOException ignored) {
+            // unreadable config treated as absent
+        }
+    }
+
+    static String prop(Properties props, String key, String fallback) {
+        String v = props.getProperty(key);
+        return v == null ? fallback : v.trim();
+    }
+
+    static int parsePositiveOpt(String raw, int fallback, String key, List<String> findings) {
+        if (raw == null || raw.isEmpty()) {
+            return fallback;
+        }
+        if (!raw.matches("[1-9]\\d*")) {
+            findings.add("invalid " + key + "='" + raw + "' (expected positive integer)");
+            return -1;
+        }
+        return Integer.parseInt(raw);
+    }
+
+    static List<Path> loadRoots(Path listFile, Path fallback) {
+        List<Path> roots = new ArrayList<>();
+        if (listFile != null && Files.isRegularFile(listFile)) {
+            try {
+                byte[] data = Files.readAllBytes(listFile);
+                int start = 0;
+                for (int i = 0; i < data.length; i++) {
+                    if (data[i] == 0) {
+                        if (i > start) {
+                            roots.add(Paths.get(new String(data, start, i - start, StandardCharsets.UTF_8))
+                                    .toAbsolutePath().normalize());
+                        }
+                        start = i + 1;
+                    }
+                }
+            } catch (IOException ignored) {
+                // fallback below
+            }
+        }
+        if (roots.isEmpty()) {
+            roots.add(fallback.toAbsolutePath().normalize());
+        }
+        return roots;
+    }
+
+    static boolean underAny(Path p, List<Path> roots) {
+        for (Path r : roots) {
+            if (p.startsWith(r)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static Set<String> csv(String s) {
+        Set<String> set = new LinkedHashSet<>();
+        if (s != null) {
+            for (String p : s.split(",")) {
+                String t = p.trim();
+                if (!t.isEmpty()) {
+                    set.add(t);
+                }
+            }
+        }
+        return set;
+    }
+
+    static List<String> splitTableRow(String line) {
+        String s = line.trim();
+        if (s.startsWith("|")) {
+            s = s.substring(1);
+        }
+        if (s.endsWith("|")) {
+            s = s.substring(0, s.length() - 1);
+        }
+        List<String> cells = new ArrayList<>();
+        for (String part : s.split("\\|", -1)) {
+            cells.add(part.trim());
+        }
+        return cells;
+    }
+
+    static boolean isSeparatorRow(String line) {
+        if (!line.startsWith("|")) {
+            return false;
+        }
+        for (String cell : splitTableRow(line)) {
+            if (!cell.matches(":?-{2,}:?")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static String stripCode(String s) {
+        String t = s.trim();
+        while (t.startsWith("`") && t.endsWith("`") && t.length() >= 2) {
+            t = t.substring(1, t.length() - 1).trim();
+        }
+        while (t.startsWith("**") && t.endsWith("**") && t.length() >= 4) {
+            t = t.substring(2, t.length() - 2).trim();
+        }
+        return t;
+    }
+
+    static boolean isBinary(byte[] bytes) {
+        int lim = Math.min(bytes.length, 8192);
+        for (int i = 0; i < lim; i++) {
+            if (bytes[i] == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static String readUtf8(Path p) {
+        try {
+            return Files.readString(p, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    static String stripJavaComments(String src) {
+        StringBuilder out = new StringBuilder(src.length());
+        int n = src.length();
+        int i = 0;
+        while (i < n) {
+            char c = src.charAt(i);
+            char next = i + 1 < n ? src.charAt(i + 1) : '\0';
+            if (c == '/' && next == '/') {
+                i += 2;
+                while (i < n && src.charAt(i) != '\n') {
+                    i++;
+                }
+            } else if (c == '/' && next == '*') {
+                i += 2;
+                while (i + 1 < n && !(src.charAt(i) == '*' && src.charAt(i + 1) == '/')) {
+                    if (src.charAt(i) == '\n') {
+                        out.append('\n');
+                    }
+                    i++;
+                }
+                i = Math.min(n, i + 2);
+            } else if (c == '"' || c == '\'') {
+                char q = c;
+                out.append(' ');
+                i++;
+                while (i < n && src.charAt(i) != q) {
+                    if (src.charAt(i) == '\\' && i + 1 < n) {
+                        i += 2;
+                    } else {
+                        if (src.charAt(i) == '\n') {
+                            out.append('\n');
+                        }
+                        i++;
+                    }
+                }
+                if (i < n) {
+                    i++;
+                }
+            } else {
+                out.append(c);
+                i++;
+            }
+        }
+        return out.toString();
+    }
+
+    static String declaredPackage(String src) {
+        Matcher m = PKG_DECL.matcher(stripJavaComments(src));
+        return m.find() ? m.group(1) : "";
+    }
+
+    static Set<String> declaredTypes(String src) {
+        String stripped = stripJavaComments(src);
+        StringBuilder topLevel = new StringBuilder(stripped.length());
+        int depth = 0;
+        for (int i = 0; i < stripped.length(); i++) {
+            char c = stripped.charAt(i);
+            if (c == '{') {
+                depth++;
+                topLevel.append(' ');
+            } else if (c == '}') {
+                depth = Math.max(0, depth - 1);
+                topLevel.append(' ');
+            } else if (depth == 0) {
+                topLevel.append(c);
+            } else if (c == '\n') {
+                topLevel.append('\n');
+            }
+        }
+        Set<String> types = new LinkedHashSet<>();
+        Matcher m = TYPE_DECL.matcher(topLevel);
+        while (m.find()) {
+            types.add(m.group(1));
+        }
+        return types;
+    }
+
+    static String relPath(Path base, Path target) {
+        return base.relativize(target).toString().replace('\\', '/');
+    }
+
+    static void copyFiles(Path srcRoot, Path dstRoot, List<String> relPaths) throws IOException {
+        for (String rel : relPaths) {
+            Path src = srcRoot.resolve(rel);
+            if (!Files.isRegularFile(src)) {
+                continue;
+            }
+            Path dst = dstRoot.resolve(rel);
+            if (dst.getParent() != null) {
+                Files.createDirectories(dst.getParent());
+            }
+            Files.copy(src, dst, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    static void deleteTree(Path dir) {
+        if (dir == null || !Files.exists(dir)) {
+            return;
+        }
+        try (Stream<Path> walk = Files.walk(dir)) {
+            walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+                try {
+                    Files.deleteIfExists(p);
+                } catch (IOException ignored) {
+                    // best-effort temp cleanup
+                }
+            });
+        } catch (IOException ignored) {
+            // best-effort temp cleanup
+        }
+    }
+
+    static String nextArg(String[] args, int i, String flag) {
+        if (i >= args.length) {
+            throw new IllegalArgumentException(flag + " requires a value");
+        }
+        return args[i];
+    }
+}
+
+===== END FILE gauntlet/tools/StandardsGate.java =====
 
 ===== BEGIN FILE gauntlet/tools/TestCensus.java =====
 import java.io.ByteArrayInputStream;
@@ -50119,7 +52313,7 @@ TRACE_RULES = (
         "упоминание gauntlet или имени гейта вне рабочего контура (правило 15)",
         re.compile(
             r"\b(?:gauntlet|gauntletFast|mutationGate|gherkinMutation|gherkinMutants|gherkinMutantsRun|"
-            r"integrityCheck|checkstyleGate|checkstyleBlackbox|pmdGate|pmdBlackbox|blackboxStyleGate|crapGate|dryGate|testCensus|acceptanceCheck|riskCensus|riskProbes|"
+            r"integrityCheck|standardsGate|checkstyleGate|checkstyleBlackbox|pmdGate|pmdBlackbox|blackboxStyleGate|crapGate|dryGate|testCensus|acceptanceCheck|riskCensus|riskProbes|"
             r"pitSummary|gauntletScope|gauntletInfo)\b",
             re.I,
         ),
@@ -50166,6 +52360,16 @@ TRACE_RULES = (
             r"(?!(?:\s+(?:авторизаци\w*|аутентификаци\w*|оплат\w*|подтверждени\w*|"
             r"регистраци\w*|проверк\w*|миграци\w*|верификаци\w*|оформлени\w*|подписани\w*))\b)"
             r"|(?<!\w)(?:раунд\w*\s+ревью|пред-проверк\w*)(?!\w)",
+            re.I,
+        ),
+        True,
+    ),
+    (
+        "out-of-contour:human-decision",
+        "упоминание «решения человека» вне рабочего контура (правило 15)",
+        re.compile(
+            r"(?<!\w)(?:(?:по\s+)?решени(?:е|я|ю|ем|и|й|ями|ях)?|"
+            r"(?:апрув|одобрени|согласовани)\w*)\s+человека(?!\w)",
             re.I,
         ),
         True,
@@ -50819,10 +53023,12 @@ def check_link_target(
 def check_file_traces_and_links(
     repo_root, rel_path, abs_path, anchor_cache,
     check_traces=True, check_links=True, touched_paths=None, in_base_mode=False, ignore_cache=None,
+    trace_allowed=(),
 ):
     findings = []
     real_repo = os.path.realpath(repo_root)
     text = read_text(abs_path)
+    allowed_low = {s.lower() for s in trace_allowed if s}
     for block in iter_non_fenced_blocks(text):
         offsets = []
         line_nos = []
@@ -50863,6 +53069,8 @@ def check_file_traces_and_links(
                         if rule_id == "out-of-contour:role" and CODE_IDENT_PREFIX_RE.search(haystack[:m.start()]):
                             continue
                         snippet = m.group(0).strip()
+                        if snippet.lower() in allowed_low or any(a in snippet.lower() for a in allowed_low):
+                            continue
                         findings.append({
                             "file": rel_path,
                             "line": line_no,
@@ -51085,6 +53293,597 @@ def resolve_explicit_files(repo_root, file_args, orig_cwd, modules):
     return targets, None
 
 
+PROSE_PROPERTIES_REL = "gauntlet/config/prose.properties"
+MODULE_AGENT_DOCS = frozenset({"claude.md", "gemini.md", "agents.md"})
+PROSE_INT_DEFAULTS = {
+    "doc.maxBytes": 30000,
+    "moduleInstruction.maxBytes": 10000,
+    "sentence.maxWords": 25,
+    "brackets.maxWords": 8,
+    "paragraph.maxSentences": 5,
+    "paragraph.maxWords": 90,
+    "listItem.maxSentences": 2,
+    "listItem.maxWords": 40,
+    "tableCell.maxWords": 15,
+    "list.minItems": 2,
+    "list.maxItems": 9,
+}
+
+
+def is_module_instruction_doc(rel_path):
+    norm = rel_path.replace("\\", "/").strip("/")
+    return "/" in norm and os.path.basename(norm).lower() in MODULE_AGENT_DOCS
+
+
+def split_csv_items(raw):
+    return [x.strip() for x in re.split(r"[,;]", raw or "") if x.strip()]
+
+
+def load_prose_config(repo_root, module_name="", config_arg=None):
+    merged = {}
+    sources = []
+    if config_arg:
+        cfg_path = config_arg if os.path.isabs(config_arg) else os.path.join(repo_root, config_arg)
+        if not os.path.isfile(cfg_path):
+            return None, f"prose_check: --config file does not exist: {config_arg}"
+        sources.append((cfg_path, config_arg))
+    else:
+        common_path = os.path.join(repo_root, *PROSE_PROPERTIES_REL.split("/"))
+        if os.path.isfile(common_path):
+            sources.append((common_path, PROSE_PROPERTIES_REL))
+        if module_name:
+            ov_rel = f"gauntlet/config/{module_name}/prose.properties"
+            ov_path = os.path.join(repo_root, *ov_rel.split("/"))
+            if os.path.isfile(ov_path):
+                sources.append((ov_path, ov_rel))
+    for path, label in sources:
+        props = parse_properties(read_text(path))
+        for k, v in props.items():
+            merged[k] = (v, label)
+    cfg = dict(PROSE_INT_DEFAULTS)
+    for toggle in ("doc.structure", "prose.rules"):
+        raw, label = merged.get(toggle, ("", PROSE_PROPERTIES_REL))
+        if raw not in ("", "on", "off"):
+            return None, f"prose_check: invalid {toggle}={raw!r} in {label} (expected empty, on or off)"
+        cfg[toggle] = raw
+    for key in PROSE_INT_DEFAULTS:
+        if key in merged:
+            raw, label = merged[key]
+            if raw:
+                if not raw.isdigit() or int(raw) < 1:
+                    return None, f"prose_check: invalid {key}={raw!r} in {label} (expected integer >= 1)"
+                cfg[key] = int(raw)
+    for list_key in ("dictionary.forbidden", "dictionary.allowedTerms", "dictionary.acronyms",
+                     "trace.allowed", "stoplist.exceptions"):
+        cfg[list_key] = split_csv_items(merged.get(list_key, ("", ""))[0])
+    return cfg, None
+
+
+ADR_FILE_RE = re.compile(r"^\d{4}-[\w-]+\.md$", re.UNICODE)
+
+
+def walk_contour_docs(repo_root, modules):
+    found = []
+    for dirpath, dirnames, filenames in os.walk(repo_root):
+        rel_dir = os.path.relpath(dirpath, repo_root).replace(os.sep, "/")
+        if rel_dir == ".":
+            rel_dir = ""
+        dirnames[:] = sorted(
+            d for d in dirnames
+            if not is_excluded_doc((f"{rel_dir}/{d}" if rel_dir else d) + "/", modules)
+        )
+        for fn in sorted(filenames):
+            rel = f"{rel_dir}/{fn}" if rel_dir else fn
+            if is_markdown_doc(rel) and not is_excluded_doc(rel, modules):
+                full = os.path.join(dirpath, fn)
+                real = os.path.realpath(full)
+                if os.path.isfile(real) and real.startswith(repo_root + os.sep):
+                    found.append(rel)
+    return sorted(set(found))
+
+
+def _check_docs_dir_structure(repo_root, prefix, prose_cfg, modules, findings):
+    docs_rel = f"{prefix}/docs" if prefix else "docs"
+    docs_abs = os.path.join(repo_root, *docs_rel.split("/"))
+    if not os.path.isdir(docs_abs):
+        return
+    docs_md = []
+    for dp, dns, fns in os.walk(docs_abs):
+        dns.sort()
+        for fn in sorted(fns):
+            full = os.path.join(dp, fn)
+            rel = os.path.relpath(full, repo_root).replace(os.sep, "/")
+            if is_markdown_doc(rel) and not is_excluded_doc(rel, modules) and os.path.isfile(full):
+                docs_md.append(rel)
+    if docs_md:
+        docs_readme = os.path.join(docs_abs, "README.md")
+        has_toc = os.path.isfile(docs_readme) and bool(read_text(docs_readme).strip())
+        if not has_toc:
+            root_readme = os.path.join(repo_root, *(f"{prefix}/README.md" if prefix else "README.md").split("/"))
+            if os.path.isfile(root_readme):
+                txt = mask_inline_code(read_text(root_readme))
+                for _, tgt, _ in iter_markdown_links(txt):
+                    t = tgt.lstrip("./")
+                    if t.startswith("docs/") or t == "docs":
+                        has_toc = True
+                        break
+        if not has_toc:
+            findings.append({
+                "file": docs_rel,
+                "line": 1,
+                "rule": "doc-structure:toc",
+                "message": f"каталог {docs_rel}/ не имеет оглавления ({docs_rel}/README.md или ссылок на docs/ в README.md)",
+            })
+    adr_abs = os.path.join(docs_abs, "adr")
+    if os.path.isdir(adr_abs):
+        for fn in sorted(os.listdir(adr_abs)):
+            full = os.path.join(adr_abs, fn)
+            if not os.path.isfile(full) or not is_markdown_doc(fn) or fn.lower() == "readme.md":
+                continue
+            if not ADR_FILE_RE.match(fn):
+                findings.append({
+                    "file": f"{docs_rel}/adr/{fn}",
+                    "line": 1,
+                    "rule": "doc-structure:adr-name",
+                    "message": f"имя записи решения «{fn}» должно соответствовать формату NNNN-<решение>.md",
+                })
+
+
+def check_doc_structure(repo_root, target_files, all_docs, modules, mod_filter, prose_cfg):
+    findings = []
+    doc_max = prose_cfg["doc.maxBytes"]
+    mod_max = prose_cfg["moduleInstruction.maxBytes"]
+    seen_files = set()
+    candidates = list(target_files) if target_files else list(all_docs)
+    for rel in candidates:
+        norm = rel.replace("\\", "/").strip("/")
+        if mod_filter and not (norm == f"{mod_filter}/README.md" or norm.startswith(f"{mod_filter}/")):
+            continue
+        if norm in seen_files:
+            continue
+        seen_files.add(norm)
+        abs_path = os.path.join(repo_root, *norm.split("/"))
+        if not os.path.isfile(abs_path):
+            continue
+        size = os.path.getsize(abs_path)
+        if is_module_instruction_doc(norm):
+            if size > mod_max:
+                findings.append({
+                    "file": norm,
+                    "line": 1,
+                    "rule": "doc-structure:module-instruction-size",
+                    "message": f"размер инструкции модуля {norm} составляет {size} байт (предел {mod_max})",
+                })
+        elif norm.lower() == "readme.md" or norm.lower().endswith("/readme.md") or norm.startswith("docs/") or "/docs/" in norm:
+            if size > doc_max:
+                findings.append({
+                    "file": norm,
+                    "line": 1,
+                    "rule": "doc-structure:max-bytes",
+                    "message": f"размер документа {norm} составляет {size} байт (предел {doc_max})",
+                })
+    prefixes = [mod_filter] if mod_filter else ([""] + list(modules))
+    for pfx in dict.fromkeys(prefixes):
+        _check_docs_dir_structure(repo_root, pfx, prose_cfg, modules, findings)
+    return findings
+
+
+URL_INLINE_RE = re.compile(r"https?://\S+")
+P1_RE = re.compile(
+    r"(?<!\w)(?:осуществля\w*|производ(?:ит|ят|им|ите|ил\w*|ивш\w*|иться|ится|ятся|ить|ение|ящ\w*)|"
+    r"выполня\w*\s+проверк\w*|во\s+избежание|в\s+целях|посредством|в\s+рамках)(?!\w)",
+    re.I,
+)
+P2_RE = re.compile(
+    r"(?<!\w)(?:важно\s+отметить|следует\s+подчеркнуть|таким\s+образом|"
+    r"бесшовн\w*|комплексн\w*|над[её]жн\w*|ключев\w*|в\s+современном\s+мире)(?!\w)",
+    re.I,
+)
+P3_BUILTIN = (
+    (re.compile(r"(?<!\w)дизайн\w*\s+таблиц\w*(?!\w)", re.I), "схема таблицы"),
+    (re.compile(r"(?<!\w)инвалидирова\w*(?!\w)", re.I), "сбрасывать кэш"),
+    (re.compile(r"(?<!\w)терминальн\w*\s+статус\w*(?!\w)", re.I), "окончательный статус"),
+    (re.compile(r"(?<!\w)(?:ручк[аеиуой]\w*|эндпоинт\w*)(?!\w)", re.I), "метод API"),
+    (re.compile(r"(?<!\w)депло[йяюе]\w*(?!\w)", re.I), "выкатка"),
+    (re.compile(r"(?<!\w)(?:ходи\w*\s+в\s+баз\w*|д[её]рга\w*\s+сервис\w*)(?!\w)", re.I), "обращаться к БД / вызывать сервис"),
+    (re.compile(r"(?<!\w)роня\w*\s+запуск(?!\w)", re.I), "прерывает запуск"),
+    (re.compile(r"(?<!\w)лечится\s+перезапуском(?!\w)", re.I), "устраняется перезапуском"),
+    (re.compile(r"(?<!\w)протухш\w*\s+зам[ое]к\w*(?!\w)", re.I), "истёкшая блокировка"),
+    (re.compile(r"(?<!\w)тайм-аут\w*(?!\w)", re.I), "таймаут"),
+    (re.compile(r"(?<!\w)кеш(?:а|е|у|ем|ом|и|ей)?(?!\w)", re.I), "кэш"),
+)
+P4_COMPOUND_NOUNS = frozenset({"код", "лог", "тип", "шаг", "тег", "бот", "под", "имя", "вид", "пул", "ток", "ряд"})
+P4_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:([A-Za-z][A-Za-z0-9_]*)['’\-]([а-яёА-ЯЁ]{1,3})|([A-Za-z]{2,})([а-яё]{1,3}))(?![а-яёА-ЯЁA-Za-z0-9_])"
+)
+P5_MODAL_RE = re.compile(
+    r"(?<!\w)(?:лучше|желательно|рекомендуется|можно\s+попробовать|стоит\s+[а-яё]+(?:ть|ти|чь))(?!\w)",
+    re.I,
+)
+P15_EXTRA_RE = re.compile(r"(?<!\w)(?:AC-\d+|(?-i:ТЗ)|(?-i:[A-Z]{2,10}-\d+))(?!\w)")
+P15_STD_CODES = frozenset({"UTF", "ISO", "RFC", "SHA", "TLS", "JDK", "JRE", "JEP", "CVE", "HTTP", "TCP", "MD", "AES", "RSA", "EC"})
+STD_ACRONYMS = frozenset({
+    "API", "HTTP", "HTTPS", "REST", "TCP", "TLS", "CPU", "JSON", "JVM", "SQL", "UTC", "UUID", "YAML",
+    "URL", "URI", "DNS", "SSL", "SSH", "HTML", "XML", "CSV", "PDF", "UTF", "ASCII", "JDK", "JRE", "RAM",
+    "IO", "DB", "UI", "CLI", "IDE", "SDK", "EOF", "LF", "CRLF", "ID", "IP", "OK", "README", "CHANGELOG",
+    "ADR", "SLA", "SLO", "SLI", "RPS", "TTL", "DTO", "DAO", "SPI", "ORM", "DDL", "DML", "CRUD", "ACID",
+    "CORS", "CSRF", "XSS", "JWT", "JWK", "JWKS", "OIDC", "SAML", "SOAP", "GRPC", "MQTT", "AMQP", "JDBC",
+    "JPA", "JMX", "GC", "OOM", "PID", "POSIX", "ISO", "RFC", "ГОСТ", "ИСО", "БД", "ОС", "ПО", "ПК", "РФ", "МСК",
+})
+P18_ALLOWED_DEFAULT = frozenset({
+    "PostgreSQL", "GitHub", "SpringBoot", "JavaScript", "TypeScript", "Testcontainers", "WireMock",
+    "ArchUnit", "Checkstyle", "Liquibase", "Flyway", "RabbitMQ", "OpenAPI", "GraphQL", "ClickHouse",
+    "MySQL", "MariaDB", "MongoDB", "DynamoDB", "Keycloak", "JaCoCo", "DevOps", "macOS", "iOS", "gRPC",
+})
+P18_IDENT_RE = re.compile(
+    r"(?<![A-Za-z0-9_`/])(?:[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+|[a-z]+[A-Z][A-Za-z0-9]*|"
+    r"[a-z]+_[a-z0-9_]+|/[A-Za-z0-9._-]+/[A-Za-z0-9._/-]*)(?![A-Za-z0-9_`])"
+)
+P20_NUM_RE = re.compile(r"(?<![\d.,:-])\d{5,}(?![\d.,:-])")
+P20_DOT_UNIT_RE = re.compile(r"(?<!\d)\d+\.\d+\s+(?:с|мс|мин|ч|дн|Б|КБ|МБ|ГБ|ТБ|шт|%|раз)(?!\w)")
+P20_SUFFIX_RE = re.compile(r"(?<!\d)\d+-(?:х|й|го|му|ми|ым|им|ой|ей|ая|ое|ые|ых|их)(?!\w)", re.I)
+P21_UNIT_RE = re.compile(r"(?<!\d)\d+(?:%|(?:ms|sec|min|KB|MB|GB|TB|s|мс|мин|КБ|МБ|ГБ|ТБ)(?!\w))")
+P22_DATE_RE = re.compile(r"(?<!\d)(?:0?[1-9]|[12]\d|3[01])[./](?:0?[1-9]|1[0-2])[./](?:19|20)\d{2}(?!\d)")
+P22_TZ_TRIGGER_RE = re.compile(r"(?<!\w)(?:сегодня|сутк\w*|суток|полноч\w*|полуноч\w*)(?!\w)", re.I)
+P22_TZ_OK_RE = re.compile(r"(?:UTC|GMT|МСК|москв\w*|пояс\w*|часов\w*|Europe/|[+-]\d{2}:?\d{2})", re.I)
+INVISIBLE_RE = re.compile(r"[\u200b\u200c\u200d\u2060\u00a0\ufeff]")
+
+
+INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
+MD_LINK_CLEAN_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+WORD_TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9]+(?:-[A-Za-zА-Яа-яЁё0-9]+)*")
+ACRONYM_RE = re.compile(r"(?<![A-Za-zА-Яа-яЁё0-9_-])([A-ZА-ЯЁ]{2,})(?![A-Za-zА-Яа-яЁё0-9_-])")
+ROMAN_RE = re.compile(r"^[IVXLCDM]+$")
+SENT_SPLIT_RE = re.compile(r"(?<=[.!?…])\s+(?=[A-ZА-ЯЁ«\"`(\d])")
+
+
+def _strip_md_for_prose(text):
+    t = URL_INLINE_RE.sub(" ", text)
+    t = MD_LINK_CLEAN_RE.sub(r"\1", t)
+    return t
+
+
+def _prose_words_count(text):
+    t = INLINE_CODE_RE.sub(" CODE ", _strip_md_for_prose(text))
+    return len(WORD_TOKEN_RE.findall(t))
+
+
+def _split_sentences(text):
+    t = INLINE_CODE_RE.sub(" CODE ", _strip_md_for_prose(text)).strip()
+    if not t:
+        return []
+    t = re.sub(r"\b(т|см|др|пр|г|гг)\.\s*", r"\1_DOT_ ", t)
+    parts = [p.strip() for p in SENT_SPLIT_RE.split(t) if p.strip()]
+    return [p.replace("_DOT_", ".") for p in parts]
+
+
+def _check_brackets_in_text(rel_path, line_no, text, max_words, findings):
+    clean = mask_inline_code(MD_LINK_CLEAN_RE.sub(lambda m: m.group(1) + " " * (len(m.group(0)) - len(m.group(1))), text))
+    clean = URL_INLINE_RE.sub(" ", clean)
+    depth = 0
+    start = -1
+    nested_reported = False
+    for idx, ch in enumerate(clean):
+        if ch == "(":
+            if depth == 0:
+                start = idx
+            elif not nested_reported:
+                findings.append({"file": rel_path, "line": line_no, "rule": "prose:P11",
+                                 "message": "вложенные скобки в тексте (правило П11)"})
+                nested_reported = True
+            depth += 1
+        elif ch == ")" and depth > 0:
+            depth -= 1
+            if depth == 0 and start >= 0:
+                inside = clean[start + 1:idx]
+                if ";" in inside:
+                    findings.append({"file": rel_path, "line": line_no, "rule": "prose:P11",
+                                     "message": "точка с запятой внутри скобок (правило П11)"})
+                wc = len(WORD_TOKEN_RE.findall(inside))
+                if wc > max_words:
+                    findings.append({"file": rel_path, "line": line_no, "rule": "prose:P11",
+                                     "message": f"в скобках {wc} слов, предел {max_words} (правило П11)"})
+                start = -1
+
+
+def _parse_forbidden_dict(entries):
+    parsed = []
+    for raw in entries:
+        if "=>" in raw:
+            bad, good = raw.split("=>", 1)
+            bad, good = bad.strip(), good.strip()
+        else:
+            bad, good = raw.strip(), ""
+        if bad:
+            parsed.append((re.compile(r"(?<!\w)" + re.escape(bad) + r"(?!\w)", re.I), bad, good))
+    return parsed
+
+
+def _check_prose_lexical_p1_p15(rel_path, line_no, masked_line, prose_cfg, custom_dict, findings):
+    clean = URL_INLINE_RE.sub(" ", MD_LINK_CLEAN_RE.sub(r"\1", masked_line))
+    m = P1_RE.search(clean)
+    if m:
+        findings.append({"file": rel_path, "line": line_no, "rule": "prose:P1",
+                         "message": f"канцелярит «{m.group(0)}» (правило П1)"})
+    stop_exc = [s.lower() for s in prose_cfg["stoplist.exceptions"]]
+    low_clean = clean.lower()
+    for m in P2_RE.finditer(clean):
+        hit = m.group(0)
+        if any(exc in low_clean and hit.lower() in exc for exc in stop_exc):
+            continue
+        findings.append({"file": rel_path, "line": line_no, "rule": "prose:P2",
+                         "message": f"штамп или оценка «{hit}» (правило П2)"})
+        break
+    for pat, repl in P3_BUILTIN:
+        m = pat.search(clean)
+        if m:
+            findings.append({"file": rel_path, "line": line_no, "rule": "prose:P3",
+                             "message": f"жаргон или калька «{m.group(0)}» (замените на «{repl}», правило П3/П17)"})
+            break
+    for pat, bad, good in custom_dict:
+        if pat.search(clean):
+            hint = f" (замените на «{good}»)" if good else ""
+            findings.append({"file": rel_path, "line": line_no, "rule": "prose:P6-dict",
+                             "message": f"запрещённое слово словаря проекта «{bad}»{hint}"})
+            break
+    for m in P4_RE.finditer(clean):
+        ending = (m.group(2) or m.group(4) or "").lower()
+        if ending in P4_COMPOUND_NOUNS:
+            continue
+        findings.append({"file": rel_path, "line": line_no, "rule": "prose:P4",
+                         "message": f"латиница с русским окончанием «{m.group(0)}» (правило П4)"})
+        break
+    m = P5_MODAL_RE.search(clean)
+    if m:
+        findings.append({"file": rel_path, "line": line_no, "rule": "prose:P5",
+                         "message": f"нечёткая модальность «{m.group(0)}» (правило П5)"})
+    trace_allowed = {s.lower() for s in prose_cfg["trace.allowed"]}
+    for m in P15_EXTRA_RE.finditer(clean):
+        tok = m.group(0)
+        prefix = tok.split("-", 1)[0]
+        if tok.lower() in trace_allowed or prefix in P15_STD_CODES:
+            continue
+        findings.append({"file": rel_path, "line": line_no, "rule": "prose:P15",
+                         "message": f"след процесса разработки «{tok}» (правило П15)"})
+        break
+
+
+def _check_prose_lexical_p16_p26(
+    rel_path, line_no, masked_line, is_heading, prose_cfg, seen_acronyms, findings,
+):
+    clean = URL_INLINE_RE.sub(" ", MD_LINK_CLEAN_RE.sub(r"\1", masked_line))
+    if not is_heading:
+        allowed_acr = STD_ACRONYMS | {a.upper() for a in prose_cfg["dictionary.acronyms"]}
+        for m in ACRONYM_RE.finditer(clean):
+            acr = m.group(1)
+            if acr in allowed_acr or acr in seen_acronyms or ROMAN_RE.match(acr):
+                continue
+            before = clean[:m.start()]
+            after = clean[m.end():]
+            if before.rstrip().endswith("(") and after.lstrip().startswith(")"):
+                seen_acronyms.add(acr)
+                continue
+            seen_acronyms.add(acr)
+            findings.append({"file": rel_path, "line": line_no, "rule": "prose:P16",
+                             "message": f"сокращение «{acr}» не расшифровано при первом упоминании (правило П5/П16)"})
+        allowed_terms = P18_ALLOWED_DEFAULT | set(prose_cfg["dictionary.allowedTerms"])
+        for m in P18_IDENT_RE.finditer(clean):
+            ident = m.group(0)
+            if ident in allowed_terms:
+                continue
+            findings.append({"file": rel_path, "line": line_no, "rule": "prose:P18",
+                             "message": f"идентификатор или путь «{ident}» без обратных кавычек (правило П18)"})
+            break
+    if P20_NUM_RE.search(clean) or P20_DOT_UNIT_RE.search(clean) or P20_SUFFIX_RE.search(clean):
+        findings.append({"file": rel_path, "line": line_no, "rule": "prose:P20",
+                         "message": "нарушение формата чисел (разряды, запятая в дроби или наращения, правило П20)"})
+    m = P21_UNIT_RE.search(clean)
+    if m:
+        findings.append({"file": rel_path, "line": line_no, "rule": "prose:P21",
+                         "message": f"единица измерения «{m.group(0)}» без пробела или на латинице (правило П21)"})
+    m = P22_DATE_RE.search(clean)
+    if m:
+        findings.append({"file": rel_path, "line": line_no, "rule": "prose:P22",
+                         "message": f"дата «{m.group(0)}» не в формате ГГГГ-ММ-ДД (правило П22)"})
+
+
+def _check_fences_and_invisibles(rel_path, text, findings):
+    lines = text.splitlines()
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+    prev_non_empty = ""
+    for line_no, raw in enumerate(lines, 1):
+        check_raw = raw[1:] if (line_no == 1 and raw.startswith("\ufeff")) else raw
+        if INVISIBLE_RE.search(check_raw):
+            findings.append({"file": rel_path, "line": line_no, "rule": "prose:P25-chars",
+                             "message": "неразрывный или невидимый символ (U+00A0/U+200B/U+FEFF и др., правило П25)"})
+        stripped = raw.lstrip(" \t")
+        if in_fence:
+            if stripped.startswith(fence_char * fence_len) and not stripped.lstrip(fence_char).strip(" \t"):
+                in_fence = False
+            continue
+        m_fence = FENCE_BODY_RE.match(stripped)
+        if m_fence and (m_fence.group(1)[0] == "~" or "`" not in m_fence.group(2)):
+            in_fence = True
+            fence_char = m_fence.group(1)[0]
+            fence_len = len(m_fence.group(1))
+            if not m_fence.group(2).strip():
+                findings.append({"file": rel_path, "line": line_no, "rule": "prose:P26",
+                                 "message": "блок кода без указания языка (правило П26)"})
+            if ATX_HEADING_RE.match(prev_non_empty):
+                findings.append({"file": rel_path, "line": line_no, "rule": "prose:P26",
+                                 "message": "блок кода сразу после заголовка без поясняющей фразы (правило П26)"})
+            prev_non_empty = raw
+            continue
+        if stripped:
+            prev_non_empty = raw
+
+
+def _check_table_rows(rel_path, table_rows, prose_cfg, findings):
+    if len(table_rows) < 2:
+        return
+    hdr_no, hdr_line = table_rows[0]
+    hdr_cells = [c.strip() for c in hdr_line.strip().strip("|").split("|")]
+    if any(not c for c in hdr_cells):
+        findings.append({"file": rel_path, "line": hdr_no, "rule": "prose:P25",
+                         "message": "пустой заголовок столбца таблицы (правило П20/П25)"})
+    max_words = prose_cfg["tableCell.maxWords"]
+    for row_no, row_line in table_rows[2:]:
+        cells = [c.strip() for c in row_line.strip().strip("|").split("|")]
+        for idx, cell in enumerate(cells):
+            if not cell:
+                findings.append({"file": rel_path, "line": row_no, "rule": "prose:P25",
+                                 "message": "пустая ячейка таблицы вместо «—» (правило П22/П25)"})
+                break
+            wc = _prose_words_count(cell)
+            if wc > max_words:
+                findings.append({"file": rel_path, "line": row_no, "rule": "prose:P25",
+                                 "message": f"ячейка таблицы содержит {wc} слов, предел {max_words} (правило П21/П25)"})
+                break
+            if idx == 0 and " / " in mask_inline_code(cell):
+                findings.append({"file": rel_path, "line": row_no, "rule": "prose:P25",
+                                 "message": "несколько сущностей через « / » в первом столбце таблицы (правило П25)"})
+
+
+def _flush_list(rel_path, list_items, prose_cfg, findings):
+    if not list_items:
+        return
+    top_count = sum(1 for _, depth, _ in list_items if depth == 0)
+    first_line = list_items[0][0]
+    if top_count < prose_cfg["list.minItems"] or top_count > prose_cfg["list.maxItems"]:
+        findings.append({
+            "file": rel_path,
+            "line": first_line,
+            "rule": "prose:P16-list",
+            "message": (f"в списке {top_count} пунктов (допустимо "
+                        f"{prose_cfg['list.minItems']}..{prose_cfg['list.maxItems']}, правила П16–П18)"),
+        })
+    for ln, depth, item_text in list_items:
+        if depth > 2:
+            findings.append({"file": rel_path, "line": ln, "rule": "prose:P17-list",
+                             "message": f"вложенность списка {depth} превышает 2 уровня (правило П17)"})
+        sents = _split_sentences(item_text)
+        wc = _prose_words_count(item_text)
+        if len(sents) > prose_cfg["listItem.maxSentences"] or wc > prose_cfg["listItem.maxWords"]:
+            findings.append({
+                "file": rel_path,
+                "line": ln,
+                "rule": "prose:P24",
+                "message": (f"пункт списка слишком длинный ({len(sents)} предл., {wc} слов; предел "
+                            f"{prose_cfg['listItem.maxSentences']} предл., {prose_cfg['listItem.maxWords']} слов)"),
+            })
+    list_items.clear()
+
+
+def _check_para_sentences(rel_path, line_no, text, prose_cfg, findings):
+    sents = _split_sentences(text)
+    wc = _prose_words_count(text)
+    if len(sents) > prose_cfg["paragraph.maxSentences"] or wc > prose_cfg["paragraph.maxWords"]:
+        findings.append({
+            "file": rel_path,
+            "line": line_no,
+            "rule": "prose:P13",
+            "message": (f"абзац содержит {len(sents)} предл. и {wc} слов (предел "
+                        f"{prose_cfg['paragraph.maxSentences']} предл., {prose_cfg['paragraph.maxWords']} слов, П13)"),
+        })
+    for s in sents:
+        swc = _prose_words_count(s)
+        if swc > prose_cfg["sentence.maxWords"]:
+            findings.append({
+                "file": rel_path,
+                "line": line_no,
+                "rule": "prose:P6",
+                "message": f"предложение содержит {swc} слов, предел {prose_cfg['sentence.maxWords']} (правило П6/П11)",
+            })
+        no_paren = re.sub(r"\([^)]*\)", "", s)
+        if no_paren.count(";") > 1 or no_paren.count(" — ") > 1:
+            findings.append({"file": rel_path, "line": line_no, "rule": "prose:P11",
+                             "message": "больше одной «;» или « — » в предложении (правило П11)"})
+    clean = mask_inline_code(text)
+    if P22_TZ_TRIGGER_RE.search(clean) and not P22_TZ_OK_RE.search(clean):
+        findings.append({"file": rel_path, "line": line_no, "rule": "prose:P22",
+                         "message": "упоминание «сегодня/сутки/полночь» без часового пояса в абзаце (правило П22)"})
+
+
+def check_prose_rules(rel_path, abs_path, prose_cfg):
+    findings = []
+    text = read_text(abs_path)
+    _check_fences_and_invisibles(rel_path, text, findings)
+    custom_dict = _parse_forbidden_dict(prose_cfg["dictionary.forbidden"])
+    seen_acronyms = set()
+    prev_h_level = 0
+    h1_count = 0
+    prev_was_heading = False
+    prev_heading_line = 0
+    prev_heading_level = 0
+    bold_para_run = 0
+    table_rows = []
+    list_items = []
+    list_indents = []
+    for block in iter_non_fenced_blocks(text):
+        first_ln, _, first_body = block[0]
+        stripped0 = first_body.lstrip(" \t")
+        is_table = len(block) == 1 and stripped0.startswith("|")
+        m_atx = ATX_HEADING_RE.match(first_body) if len(block) == 1 else None
+        is_list = bool(LIST_ITEM_RE.match(first_body))
+        if not is_table and table_rows:
+            _check_table_rows(rel_path, table_rows, prose_cfg, findings)
+            table_rows.clear()
+        if not is_list and list_items:
+            _flush_list(rel_path, list_items, prose_cfg, findings)
+            list_indents.clear()
+        block_text = "\n".join(b for _, _, b in block)
+        masked_lines = mask_inline_code(block_text).split("\n")
+        for idx, (ln, _, _) in enumerate(block):
+            _check_prose_lexical_p1_p15(rel_path, ln, masked_lines[idx], prose_cfg, custom_dict, findings)
+            _check_prose_lexical_p16_p26(rel_path, ln, masked_lines[idx], bool(m_atx), prose_cfg, seen_acronyms, findings)
+        _check_brackets_in_text(rel_path, first_ln, block_text, prose_cfg["brackets.maxWords"], findings)
+        if m_atx:
+            level = len(m_atx.group(1))
+            if level == 1:
+                h1_count += 1
+                if h1_count > 1:
+                    findings.append({"file": rel_path, "line": first_ln, "rule": "prose:P14",
+                                     "message": "больше одного заголовка первого уровня «# » (правило П14)"})
+            if prev_h_level and level > prev_h_level + 1:
+                findings.append({"file": rel_path, "line": first_ln, "rule": "prose:P14",
+                                 "message": f"скачок уровня заголовка с H{prev_h_level} до H{level} (правило П14)"})
+            if prev_was_heading and level <= prev_heading_level:
+                findings.append({"file": rel_path, "line": prev_heading_line, "rule": "prose:P14",
+                                 "message": "пустой раздел без текста под заголовком (правило П14)"})
+            prev_h_level, prev_was_heading, prev_heading_line, prev_heading_level = level, True, first_ln, level
+            bold_para_run = 0
+        elif is_table:
+            prev_was_heading, bold_para_run = False, 0
+            table_rows.append((first_ln, first_body))
+        elif is_list:
+            prev_was_heading, bold_para_run = False, 0
+            ind = leading_indent(first_body)
+            while list_indents and ind < list_indents[-1]:
+                list_indents.pop()
+            if not list_indents or ind > list_indents[-1]:
+                list_indents.append(ind)
+            depth = len(list_indents) - 1
+            item_body = LIST_ITEM_RE.sub("", block_text, count=1).strip()
+            list_items.append((first_ln, depth, item_body))
+        else:
+            prev_was_heading = False
+            if re.match(r"^\*\*[^*]+\*\*", stripped0):
+                bold_para_run += 1
+                if bold_para_run == 2:
+                    findings.append({"file": rel_path, "line": first_ln, "rule": "prose:P14",
+                                     "message": "два абзаца подряд начинаются с полужирной фразы (правило П14)"})
+            else:
+                bold_para_run = 0
+            _check_para_sentences(rel_path, first_ln, block_text, prose_cfg, findings)
+    if table_rows:
+        _check_table_rows(rel_path, table_rows, prose_cfg, findings)
+    if list_items:
+        _flush_list(rel_path, list_items, prose_cfg, findings)
+    return findings
+
+
 def main(argv=None):
     orig_cwd = os.getcwd()
     ap = argparse.ArgumentParser(
@@ -51093,6 +53892,11 @@ def main(argv=None):
     )
     ap.add_argument("--repo", help="repository root directory (default: git top-level from cwd)")
     ap.add_argument("--base", help="git base ref when no FILE arguments are given (default: baseRef or origin/main)")
+    ap.add_argument("--config", help="path to prose.properties (default: gauntlet/config/prose.properties)")
+    ap.add_argument("--module", default="", help="module directory for prose.properties overlay and doc structure")
+    ap.add_argument("--doc-structure", action="store_true", help="check document size limits, docs/ TOC and ADR names")
+    ap.add_argument("--prose-rules", action="store_true", help="check automated Russian prose rules P1..P26")
+    ap.add_argument("--all", action="store_true", help="check all contour documentation files without git base diff")
     ap.add_argument("--json", action="store_true", help="emit findings as JSON")
     ap.add_argument("files", nargs="*", metavar="FILE", help="documentation files to check")
     opts = ap.parse_args(argv)
@@ -51107,9 +53911,16 @@ def main(argv=None):
         if cfg_err:
             sys.stderr.write(cfg_err + "\n")
             return 2
+        mod_filter = (opts.module or "").replace("\\", "/").strip("/")
+        prose_cfg, p_err = load_prose_config(repo_root, mod_filter, opts.config)
+        if p_err:
+            sys.stderr.write(p_err + "\n")
+            return 2
+        do_doc_structure = opts.doc_structure or prose_cfg["doc.structure"] == "on"
+        do_prose_rules = opts.prose_rules or prose_cfg["prose.rules"] == "on"
 
         findings = []
-        in_base_mode = not bool(opts.files)
+        in_base_mode = not bool(opts.files) and not opts.all
         touched_paths = None
         if opts.files:
             explicit_targets, err = resolve_explicit_files(repo_root, opts.files, orig_cwd, modules)
@@ -51120,29 +53931,46 @@ def main(argv=None):
             readable_targets = explicit_targets
             checked_targets = explicit_targets
             rules = names_rules(repo_root, opts.files, orig_cwd)
+        elif opts.all:
+            all_docs = walk_contour_docs(repo_root, modules)
+            trace_set = set(all_docs)
+            readable_targets = all_docs
+            checked_targets = list(all_docs)
+            rules = False
         else:
             base_ref = opts.base if opts.base is not None else (common_props.get("baseRef", "").strip() or DEFAULT_BASE)
             changed_docs, all_docs, touched_paths, escaped_changed, err = discover_docs_for_base(
                 repo_root, base_ref, modules
             )
             if err:
-                sys.stderr.write(err + "\n")
-                return 2
-            trace_set = set(changed_docs)
-            readable_targets = all_docs
-            checked_targets = sorted(set(all_docs) | set(escaped_changed))
-            rules = RULES_REL in touched_paths
-            for esc_rel in escaped_changed:
-                findings.append({
-                    "file": esc_rel,
-                    "line": 1,
-                    "rule": "broken-link",
-                    "message": f"символическая ссылка документа выходит за пределы репозитория: {esc_rel}",
-                })
+                if (do_doc_structure or do_prose_rules) and opts.base is None:
+                    all_docs = walk_contour_docs(repo_root, modules)
+                    trace_set = set(all_docs)
+                    readable_targets = all_docs
+                    checked_targets = list(all_docs)
+                    in_base_mode = False
+                    rules = False
+                else:
+                    sys.stderr.write(err + "\n")
+                    return 2
+            else:
+                trace_set = set(changed_docs)
+                readable_targets = all_docs
+                checked_targets = sorted(set(all_docs) | set(escaped_changed))
+                rules = RULES_REL in touched_paths
+                for esc_rel in escaped_changed:
+                    findings.append({
+                        "file": esc_rel,
+                        "line": 1,
+                        "rule": "broken-link",
+                        "message": f"символическая ссылка документа выходит за пределы репозитория: {esc_rel}",
+                    })
 
         anchor_cache = {}
         ignore_cache = {}
         for rel in readable_targets:
+            if mod_filter and not (rel == f"{mod_filter}/README.md" or rel.startswith(f"{mod_filter}/")):
+                continue
             abs_path = os.path.join(repo_root, *rel.split("/"))
             do_traces = rel in trace_set
             findings.extend(
@@ -51156,10 +53984,18 @@ def main(argv=None):
                     touched_paths=None if do_traces else touched_paths,
                     in_base_mode=in_base_mode,
                     ignore_cache=ignore_cache,
+                    trace_allowed=prose_cfg["trace.allowed"],
                 )
             )
             if do_traces:
                 findings.extend(check_readme_length(rel, abs_path, common_props, modules, overlays))
+                if do_prose_rules and not is_module_instruction_doc(rel):
+                    findings.extend(check_prose_rules(rel, abs_path, prose_cfg))
+        if do_doc_structure:
+            struct_targets = list(trace_set) if opts.files else list(readable_targets)
+            findings.extend(
+                check_doc_structure(repo_root, struct_targets, readable_targets, modules, mod_filter, prose_cfg)
+            )
         if rules:
             findings.extend(check_rules_length(repo_root))
             checked_targets = sorted(set(checked_targets) | {RULES_REL})
@@ -52393,16 +55229,24 @@ LOCAL_URL = re.compile(r"(?:jar:)?file:(?:///|/(?!/))|jrt:/(?!/)")
 
 
 def check_javap(args):
-    for a in args:
+    i = 0
+    while i < len(args):
+        a = args[i]
         if a.startswith("-J"):
             return f"опция javap «{a}» передаёт флаг JVM (агент, свойства)"
         if a.startswith("@"):
             return f"файл аргументов javap «{a}»"
         if a == "--system" or a.startswith("--system="):
             return f"опция javap «{a}» загружает jrt-fs.jar указанного JDK и исполняет его код"
+        if a in ("-cp", "-classpath", "--class-path"):
+            if i + 1 >= len(args) or not args[i + 1]:
+                return f"опция javap «{a}» без пути classpath"
+            i += 2
+            continue
         # javap opens a class argument with a scheme as a URL: file:// and jar:file:// with a host go over FTP
         if ("://" in a or (URL_SCHEME.match(a) and a.endswith(".class"))) and not LOCAL_URL.match(a):
             return f"javap по адресу «{a}» ходит в сеть (допустимы file:///…, jar:file:///…!/… и jrt:/…)"
+        i += 1
     return None
 
 
@@ -52605,6 +55449,39 @@ def device_argument(words, root):
     return None
 
 
+def gradle_cache_modules_root():
+    gradle_home = os.environ.get("GRADLE_USER_HOME") or os.path.expanduser("~/.gradle")
+    return os.path.realpath(os.path.join(gradle_home, "caches", "modules-2", "files-2.1"))
+
+
+def is_gradle_cache_jar(value, repo_root):
+    if not value:
+        return False
+    path = value if os.path.isabs(value) else os.path.join(repo_root, value)
+    if not os.path.lexists(path):
+        return False
+    real = os.path.realpath(path)
+    cache_root = gradle_cache_modules_root()
+    return os.path.isfile(real) and real.endswith(".jar") and real.startswith(cache_root + os.sep)
+
+
+def _javap_cp_args(args):
+    cp_map = {}
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("-cp", "-classpath", "--class-path") and i + 1 < len(args):
+            cp_map[i + 1] = args[i + 1]
+            i += 2
+            continue
+        for prefix in ("-cp=", "-classpath=", "--class-path="):
+            if a.startswith(prefix):
+                cp_map[i] = a[len(prefix):]
+                break
+        i += 1
+    return cp_map
+
+
 def outside_reads(command, repo):
     """What a re-run command may read outside the repository and its worktrees: the paths its words name there and
     an option that follows symbolic links out of it. The output of such a command is never printed."""
@@ -52618,8 +55495,19 @@ def outside_reads(command, repo):
         bad = denied_short(args, letter) or denied_long(args, (option,))
         if bad:
             found.append(f"«{bad}» идёт по символическим ссылкам")
-    for word in args:
+    cp_map = _javap_cp_args(args) if program == "javap" else {}
+    for idx, word in enumerate(args):
+        if idx in cp_map:
+            for entry in cp_map[idx].split(os.pathsep):
+                if not entry or is_gradle_cache_jar(entry, repo.root):
+                    continue
+                path = entry if os.path.isabs(entry) else os.path.join(repo.root, entry)
+                if os.path.lexists(path) and not repo.inside(path) and entry not in found:
+                    found.append(entry)
+            continue
         for value in path_values(word, lists=True):
+            if program == "javap" and word.startswith("jar:file:") and is_gradle_cache_jar(value, repo.root):
+                continue
             path = value if os.path.isabs(value) else os.path.join(repo.root, value)
             if os.path.lexists(path) and not repo.inside(path) and value not in found:
                 found.append(value)
@@ -53475,13 +56363,16 @@ def _is_commit(repo_path, rev):
     return run_git(repo_path, "rev-parse", "--verify", "--quiet", "--end-of-options", rev + "^{commit}")[0] == 0
 
 
-def _reviewer_base(repo_path):
-    """(the full ref name of the base «Осмотрено» is verified against, None) or (None, why there is none). It is
-    always the configured base - baseRef of the repository's gauntlet.properties (origin/main when unset or empty),
-    resolved by full_base_ref - and never a base the report names. One fallback, for a repository whose settings give
-    no usable base: when baseRef is the default origin/main and that is not a commit (no such remote-tracking branch),
-    the local main, then master, stands in. Any other base that is not a commit, and a default with neither branch,
-    is an error: the report is not accepted."""
+def _reviewer_base(repo_path, base_override=None):
+    """(the full ref name of the base «Осмотрено» is verified against, None) or (None, why there is none)."""
+    if base_override is not None:
+        base = base_override.strip()
+        if not base or base.startswith("-") or any(c.isspace() or c == "\x00" for c in base):
+            return None, f"недопустимое значение --base {base_override!r}"
+        full = full_base_ref(repo_path, base)
+        if _is_commit(repo_path, full):
+            return full, None
+        return None, f"--base {base} ({full}) не указывает на коммит в {repo_path}"
     base, why = configured_base_ref(repo_path)
     if why:
         return None, why
@@ -53558,13 +56449,13 @@ def _reviewer_diff(repo_path, base, since_rev="", list_paths=False):
     return diff, None
 
 
-def _reviewer_git_gaps(repo_path, n_read, m_total, tail, form, digest_m, dash_m, unread_m):
+def _reviewer_git_gaps(repo_path, n_read, m_total, tail, form, digest_m, dash_m, unread_m, base_override=None):
     """The gaps of «Осмотрено: файлы диффа N из M …» against git, for the form the line passed: "digest" (the compact
     one), "paths" (N из N with the paths), "unread" (N < M with «не прочитаны») or None (the form is already a gap:
-    only M is compared). The reference is the configured base (_reviewer_base)."""
+    only M is compared). The reference is base_override or the configured base (_reviewer_base)."""
     if not reviewer_repo(repo_path):
         return [f"--repo {repo_path}: не рабочее дерево git"]
-    base, why = _reviewer_base(repo_path)
+    base, why = _reviewer_base(repo_path, base_override=base_override)
     if why:
         return [f"база для git-сверки «Осмотрено» не определена: {why}"]
     gaps, since_rev = [], ""
@@ -53631,15 +56522,500 @@ def reviewer_report_gaps(text, directory="."):
     return reviewer_gaps(text, repo_path=reviewer_repo(directory))
 
 
-def reviewer_gaps(text, repo_path=None):
-    """Mechanical checks for a reviewer report (VERDICT, Осмотрено with strict --since != HEAD, Residual risks). With
-    repo_path - a git work tree - «Осмотрено» is also verified against git (_reviewer_git_gaps): M in every form,
-    sha256, since and K of the compact form, the paths of «N из N — …» and of «не прочитаны», always against the
-    configured base of that repository."""
+REVIEWER_CORE_SECTIONS = (
+    "Чек-лист",
+    "Находки",
+    "Правила",
+    "Отброшенные гипотезы",
+    "Не проверено",
+    "Риски решений карточки",
+    "Покрытие",
+)
+REVIEWER_ALL_SECTIONS = REVIEWER_CORE_SECTIONS + ("Классы риска",)
+REVIEWER_SEARCH_ROWS = frozenset({4, 20, 23, 26, 27})
+REVIEWER_H2_RE = re.compile(r"^##[ \t]+(.+?)[ \t]*$", re.M)
+REVIEWER_SEARCH_CMD_RE = re.compile(
+    r"\b(?:rg|grep|egrep|fgrep|git\s+(?:grep|diff|log|status|show)|find|python3?|javap|awk|sed|wc)\b",
+    re.I,
+)
+BINARY_EXTS = frozenset({
+    ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".webp", ".pdf", ".jar", ".war", ".zip", ".gz", ".tar",
+    ".class", ".bin", ".exe", ".so", ".dll", ".dylib", ".woff", ".woff2", ".ttf", ".otf", ".eot", ".p12", ".jks",
+})
+
+
+def _parse_reviewer_sections(clean_text):
+    matches = list(REVIEWER_H2_RE.finditer(clean_text))
+    sections = {}
+    for i, m in enumerate(matches):
+        name = m.group(1).strip()
+        start = m.end()
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(clean_text)
+        sections[name.lower()] = (name, clean_text[start:end].strip())
+    return sections
+
+
+def _has_reviewer_role_sections(clean_text):
+    secs = _parse_reviewer_sections(clean_text)
+    return any(s.lower() in secs for s in REVIEWER_ALL_SECTIONS)
+
+
+def _check_reviewer_sections(sections, strict):
+    gaps = []
+    missing = [s for s in REVIEWER_CORE_SECTIONS if s.lower() not in sections]
+    if missing:
+        gaps.append("в отчёте ревьюера отсутствуют разделы: " + ", ".join(f"«{s}»" for s in missing))
+    if strict:
+        risk_sec = sections.get("классы риска")
+        if not risk_sec:
+            gaps.append("в режиме --strict отсутствует раздел «## Классы риска»")
+        else:
+            body = risk_sec[1]
+            has_tbl = bool(re.search(r"(?m)^\|.+\|\s*\n\|(?:\s*:?-{2,}:?\s*\|)+", body))
+            if not has_tbl:
+                gaps.append("в разделе «## Классы риска» отсутствует Markdown-таблица")
+    cov = sections.get("покрытие")
+    if cov:
+        for line in cov[1].splitlines():
+            if re.match(r"^\s*Осмотрено\b", line, re.I):
+                gaps.append("в теле раздела «## Покрытие» строка не должна начинаться словом «Осмотрено»")
+                break
+    return gaps
+
+
+def _split_md_cells(line):
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|"):
+        s = s[:-1]
+    return [c.strip() for c in s.split("|")]
+
+
+def _has_search_count(proof):
+    masked = re.sub(r"\bpython[23]\b", " ", proof, flags=re.I)
+    masked = re.sub(r"[A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,10}:\d+(?:-\d+)?", " ", masked)
+    masked = re.sub(r"(?:^|\s)-[ABCm]\s*\d+", " ", masked)
+    return bool(re.search(r"\b\d+\b", masked))
+
+
+def _check_reviewer_checklist(sections):
+    sec = sections.get("чек-лист")
+    if not sec:
+        return []
+    rows = {}
+    val_col, proof_col = None, None
+    for line in sec[1].splitlines():
+        st = line.strip()
+        if not st.startswith("|"):
+            continue
+        cells = _split_md_cells(st)
+        if all(re.fullmatch(r":?-{2,}:?", c) for c in cells if c):
+            continue
+        first = re.sub(r"[`*.\s]", "", cells[0]) if cells else ""
+        if not first.isdigit():
+            for idx, hdr in enumerate(cells):
+                hl = hdr.lower()
+                if any(k in hl for k in ("значение", "статус", "итог")):
+                    val_col = idx
+                elif any(k in hl for k in ("доказательств", "обоснован")):
+                    proof_col = idx
+            continue
+        num = int(first)
+        if 1 <= num <= 30:
+            vc = val_col if (val_col is not None and val_col < len(cells)) else (2 if len(cells) >= 4 else 1)
+            pc = proof_col if (proof_col is not None and proof_col < len(cells)) else (3 if len(cells) >= 4 else 2)
+            rows[num] = (cells[vc] if vc < len(cells) else "", cells[pc] if pc < len(cells) else "")
+    gaps = []
+    missing = [n for n in range(1, 31) if n not in rows]
+    if missing:
+        gaps.append("в таблице «## Чек-лист» отсутствуют строки: " + ", ".join(str(n) for n in missing))
+    empty_vals = {"", "-", "—", "–", "n/a"}
+    for num in sorted(rows):
+        raw_val, raw_proof = rows[num]
+        v = re.sub(r"[`*]", "", raw_val).strip()
+        vl = v.lower()
+        p = raw_proof.strip()
+        pl = re.sub(r"[`*]", "", p).strip().lower()
+        if vl in ("да", "нет"):
+            if pl in empty_vals:
+                gaps.append(f"в «## Чек-лист» строка {num} («{vl}») без доказательства")
+            elif vl == "да" and num in REVIEWER_SEARCH_ROWS:
+                if not REVIEWER_SEARCH_CMD_RE.search(p) or not _has_search_count(p):
+                    gaps.append(f"в «## Чек-лист» строка {num} («да») требует след поиска (команду и число совпадений)")
+        elif vl.startswith("не применимо"):
+            inline_reason = re.sub(r"^не\s+применимо\s*[:—–\-()]*", "", vl).strip(" ()")
+            if not inline_reason and (pl in empty_vals or pl == "не применимо"):
+                gaps.append(f"в «## Чек-лист» строка {num} («не применимо») без причины")
+        elif vl.startswith("не проверено:"):
+            launch = v.split(":", 1)[1].strip()
+            if not launch and pl in empty_vals:
+                gaps.append(f"в «## Чек-лист» строка {num} («не проверено: …») не называет запуск")
+        else:
+            gaps.append(f"в «## Чек-лист» строка {num} имеет недопустимое значение «{raw_val}»")
+    return gaps
+
+
+SEVERITY_NEG_RE = re.compile(
+    r"(?:(?:нет|0|отсутству\w*|без|none)\s+(?:находок\s+)?(?:тяжести\s+)?"
+    r"(?:blocker|major)(?:\s*(?:и|/|или|,)\s*(?:blocker|major))?"
+    r"|(?:blocker|major)(?:\s*(?:и|/|или|,)\s*(?:blocker|major))?\s*[:=—–-]?\s*(?:0|нет|отсутству\w*|—|none)(?!\w))",
+    re.I,
+)
+FILE_LINE_REF_RE = re.compile(
+    r"(?<![A-Za-z0-9_./:-])((?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.[A-Za-z][A-Za-z0-9]{0,9}):(\d+)(?:-(\d+))?(?![A-Za-z0-9_/-])"
+)
+LINE_QUOTE_AFTER_RE = re.compile(r"^\s*`?\s*:\s*(?:«([^»]+)»|`([^`]+)`)")
+
+
+def _check_reviewer_severity(sections, verdict_str):
+    sec = sections.get("находки")
+    if not sec or not verdict_str:
+        return []
+    has_blocking = False
+    for line in sec[1].splitlines():
+        if not re.search(r"\b(?:blocker|major)\b", line, re.I):
+            continue
+        cleaned = SEVERITY_NEG_RE.sub(" ", line)
+        if re.search(r"\b(?:blocker|major)\b", cleaned, re.I):
+            has_blocking = True
+            break
+    if verdict_str == "APPROVED" and has_blocking:
+        return ["при VERDICT: APPROVED раздел «## Находки» не должен содержать находок blocker/major"]
+    if verdict_str == "CHANGES REQUESTED" and not has_blocking:
+        return ["при VERDICT: CHANGES REQUESTED раздел «## Находки» должен содержать находку blocker или major"]
+    return []
+
+
+def _resolve_repo_file(repo_path, rel_cand, modules):
+    real_repo = os.path.realpath(repo_path)
+    candidates = [os.path.join(repo_path, rel_cand)] + [os.path.join(repo_path, m, rel_cand) for m in modules]
+    for cand in candidates:
+        real = os.path.realpath(cand)
+        if (real == real_repo or real.startswith(real_repo + os.sep)) and os.path.isfile(real):
+            return real
+    return None
+
+
+def _check_reviewer_file_refs(clean_text, repo_path):
+    if not repo_path:
+        return []
+    modules = []
+    prop_path = os.path.join(repo_path, *PROPERTIES_REL.split("/"))
+    if os.path.isfile(prop_path):
+        try:
+            raw_m = property_value(prop_path, "module") or ""
+            modules = [x.strip().strip("/") for x in raw_m.split(",") if x.strip() and x.strip() != "."]
+        except (OSError, ValueError):
+            modules = []
+    gaps, cache = [], {}
+    for line in clean_text.splitlines():
+        masked = re.sub(r"https?://\S+", lambda m: " " * len(m.group(0)), line)
+        for m in FILE_LINE_REF_RE.finditer(masked):
+            rel, s_no, e_no = m.group(1), int(m.group(2)), int(m.group(3) or m.group(2))
+            abs_p = _resolve_repo_file(repo_path, rel, modules)
+            if not abs_p:
+                gaps.append(f"ссылка «{m.group(0)}» указывает на несуществующий файл в {repo_path}")
+                continue
+            if abs_p not in cache:
+                with open(abs_p, encoding="utf-8", errors="replace") as f:
+                    cache[abs_p] = f.read().splitlines()
+            lines = cache[abs_p]
+            if s_no < 1 or e_no < s_no or e_no > len(lines):
+                gaps.append(f"ссылка «{m.group(0)}» выходит за пределы файла ({len(lines)} строк)")
+                continue
+            qm = LINE_QUOTE_AFTER_RE.match(line[m.end():])
+            if qm:
+                quote = re.sub(r"\s+", " ", (qm.group(1) or qm.group(2) or "")).strip()
+                actual = re.sub(r"\s+", " ", " ".join(lines[s_no - 1:e_no])).strip()
+                if quote and quote not in actual:
+                    gaps.append(f"цитата для «{m.group(0)}» не совпадает с кодом файла")
+    return gaps
+
+
+COV_NONE_RE = re.compile(r"^(?:нет|0|—|–|-|отсутству\w*|none|пусто)\.?$", re.I)
+COV_PATH_TOKEN_RE = re.compile(r"(?:`([^`\n]+)`|((?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,10}))")
+
+
+def _is_binary_repo_file(repo_path, rel_path):
+    _, ext = os.path.splitext(rel_path.lower())
+    if ext in BINARY_EXTS:
+        return True
+    if not repo_path:
+        return False
+    abs_p = os.path.join(repo_path, rel_path)
+    if not os.path.isfile(abs_p):
+        return False
+    try:
+        with open(abs_p, "rb") as f:
+            return b"\x00" in f.read(8192)
+    except OSError:
+        return False
+
+
+def _extract_cov_paths(fragment):
+    out = []
+    for m in COV_PATH_TOKEN_RE.finditer(fragment):
+        raw = (m.group(1) or m.group(2) or "").strip()
+        raw = re.sub(r":\d+(?:-\d+)?$", "", raw)
+        while raw.startswith("./"):
+            raw = raw[2:]
+        if raw and ("/" in raw or "." in raw) and not raw.startswith(("http://", "https://")):
+            out.append(raw)
+    return list(dict.fromkeys(out))
+
+
+def _parse_coverage_section(cov_body):
+    full_read, partial_read, unread = set(), set(), set()
+    mode = None
+    for raw in cov_body.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        low = line.lower()
+        if re.match(r"^(?:[-*]\s*)?(?:\*\*)?не\s*(?:открыт|прочитан)\w*", low):
+            mode = "unread"
+            after = line.split(":", 1)[1].strip() if ":" in line else ""
+            if after and not COV_NONE_RE.match(re.sub(r"[`*]", "", after).strip()):
+                unread.update(_extract_cov_paths(after))
+            continue
+        if re.match(r"^(?:[-*]\s*)?(?:\*\*)?(?:прочитан\w*\s+)?целиком\b", low):
+            mode = "full"
+            after = line.split(":", 1)[1].strip() if ":" in line else ""
+            if after and not COV_NONE_RE.match(re.sub(r"[`*]", "", after).strip()):
+                full_read.update(_extract_cov_paths(after))
+            continue
+        if re.match(r"^(?:[-*]\s*)?(?:\*\*)?(?:прочитан\w*\s+)?(?:частично|по\s+диапазонам)\b", low):
+            mode = "partial"
+            after = line.split(":", 1)[1].strip() if ":" in line else ""
+            if after and not COV_NONE_RE.match(re.sub(r"[`*]", "", after).strip()):
+                partial_read.update(_extract_cov_paths(after))
+            continue
+        paths = _extract_cov_paths(line)
+        if not paths:
+            continue
+        if mode == "unread":
+            unread.update(paths)
+        elif mode == "partial" or re.search(r"(?:частично|строк\w*\s+\d|:\d+-\d+)", low):
+            partial_read.update(paths)
+        elif mode == "full" or "целиком" in low:
+            full_read.update(paths)
+    return full_read, partial_read, unread
+
+
+def _modified_existing_paths(repo_path, base_override=None):
+    base, why = _reviewer_base(repo_path, base_override=base_override)
+    if why or not base:
+        return set()
+    code, mb, _ = run_git(repo_path, "merge-base", base, "HEAD")
+    if code != 0 or not mb:
+        return set()
+    code, out, _ = run_git(repo_path, "diff", "--name-status", "--no-renames", mb)
+    if code != 0:
+        return set()
+    mods = set()
+    for line in out.splitlines():
+        parts = line.split("\t", 1)
+        if len(parts) == 2 and parts[0].strip() == "M":
+            mods.add(parts[1].strip())
+    return mods
+
+
+def _normalize_transcript_path(raw_path, repo_path):
+    if not raw_path or not isinstance(raw_path, str):
+        return None
+    p = raw_path.strip().strip("\"'")
+    if not p:
+        return None
+    if repo_path:
+        real_repo = os.path.realpath(repo_path)
+        cand = p if os.path.isabs(p) else os.path.join(real_repo, p)
+        real = os.path.realpath(cand)
+        if real.startswith(real_repo + os.sep):
+            return os.path.relpath(real, real_repo).replace(os.sep, "/")
+    while p.startswith("./"):
+        p = p[2:]
+    return p.replace("\\", "/")
+
+
+def _extract_cmd_reads(cmd_str, repo_path, reads):
+    if not cmd_str or not isinstance(cmd_str, str):
+        return
+    for seg in re.split(r"(?:&&|\|\||;|\|)", cmd_str):
+        seg = seg.strip()
+        if not seg:
+            continue
+        m_sed = re.match(r"^sed\b.*?-n\s+['\"]?(\d+)(?:,(\d+))?p['\"]?\s+(.+)$", seg)
+        if m_sed:
+            s, e = int(m_sed.group(1)), int(m_sed.group(2) or m_sed.group(1))
+            for tok in m_sed.group(3).split():
+                if not tok.startswith("-"):
+                    norm = _normalize_transcript_path(tok, repo_path)
+                    if norm:
+                        reads.setdefault(norm, []).append((s, e))
+            continue
+        m_head = re.match(r"^head\b.*?(?:-n\s*|--lines=)(\d+)\s+(.+)$", seg)
+        if m_head:
+            n = int(m_head.group(1))
+            for tok in m_head.group(2).split():
+                if not tok.startswith("-"):
+                    norm = _normalize_transcript_path(tok, repo_path)
+                    if norm:
+                        reads.setdefault(norm, []).append((1, n))
+            continue
+        m_tail = re.match(r"^tail\b.*?(?:-n\s*|--lines=)\+?(\d+)\s+(.+)$", seg)
+        if m_tail:
+            n = int(m_tail.group(1))
+            for tok in m_tail.group(2).split():
+                if not tok.startswith("-"):
+                    norm = _normalize_transcript_path(tok, repo_path)
+                    if norm:
+                        reads.setdefault(norm, []).append((n, None))
+            continue
+        m_cat = re.match(r"^(?:cat|nl)\b(.*)$", seg)
+        if m_cat:
+            for tok in m_cat.group(1).split():
+                if not tok.startswith("-"):
+                    norm = _normalize_transcript_path(tok, repo_path)
+                    if norm:
+                        reads.setdefault(norm, []).append((1, None))
+
+
+def _record_tool_call(name, args_obj, repo_path, reads):
+    if isinstance(args_obj, str):
+        try:
+            args_obj = json.loads(args_obj)
+        except ValueError:
+            args_obj = {"command": args_obj}
+    if not isinstance(args_obj, dict):
+        return
+    low = (name or "").lower()
+    if low in ("read", "read_file", "view_file"):
+        raw = (args_obj.get("file_path") or args_obj.get("AbsolutePath")
+               or args_obj.get("absolute_path") or args_obj.get("path") or args_obj.get("target_file"))
+        norm = _normalize_transcript_path(raw, repo_path)
+        if not norm:
+            return
+        start = args_obj.get("StartLine") or args_obj.get("start_line") or args_obj.get("offset")
+        end = args_obj.get("EndLine") or args_obj.get("end_line")
+        limit = args_obj.get("limit")
+        if start is None and end is None and limit is None:
+            reads.setdefault(norm, []).append((1, None))
+        else:
+            s = int(start) if start is not None else 1
+            e = int(end) if end is not None else (s + int(limit) - 1 if limit is not None else None)
+            reads.setdefault(norm, []).append((s, e))
+    elif low in ("bash", "run_command", "shell", "exec_command"):
+        cmd = args_obj.get("command") or args_obj.get("CommandLine") or args_obj.get("cmd")
+        if isinstance(cmd, list):
+            cmd = " ".join(str(x) for x in cmd)
+        _extract_cmd_reads(cmd, repo_path, reads)
+
+
+def _walk_transcript_obj(obj, repo_path, reads):
+    if isinstance(obj, list):
+        for item in obj:
+            _walk_transcript_obj(item, repo_path, reads)
+        return
+    if not isinstance(obj, dict):
+        return
+    tname = obj.get("name") or obj.get("tool") or obj.get("tool_name")
+    if isinstance(tname, str):
+        targs = obj.get("input") or obj.get("arguments") or obj.get("args") or obj.get("parameters") or obj
+        _record_tool_call(tname, targs, repo_path, reads)
+    for v in obj.values():
+        if isinstance(v, (dict, list)):
+            _walk_transcript_obj(v, repo_path, reads)
+
+
+def _parse_transcript_reads(transcript_path, repo_path):
+    reads = {}
+    with open(transcript_path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            s = line.strip()
+            if not s:
+                continue
+            try:
+                obj = json.loads(s)
+            except ValueError:
+                continue
+            _walk_transcript_obj(obj, repo_path, reads)
+    return reads
+
+
+def _ranges_cover_all(spans, total_lines):
+    if total_lines <= 0:
+        return True
+    intervals = []
+    for s, e in spans:
+        lo = max(1, int(s))
+        hi = total_lines if e is None else min(total_lines, int(e))
+        if hi >= lo:
+            intervals.append((lo, hi))
+    if not intervals:
+        return False
+    intervals.sort()
+    cur_lo, cur_hi = intervals[0]
+    if cur_lo > 1:
+        return False
+    for lo, hi in intervals[1:]:
+        if lo > cur_hi + 1:
+            return False
+        cur_hi = max(cur_hi, hi)
+    return cur_hi >= total_lines
+
+
+def _check_reviewer_cov_and_transcript(
+    sections, verdict_str, n_read, m_total, osmotreno_read, osmotreno_unread, repo_path, base_override, transcript_path,
+):
+    gaps = []
+    cov_sec = sections.get("покрытие")
+    full_read, partial_read, cov_unread = _parse_coverage_section(cov_sec[1]) if cov_sec else (set(), set(), set())
+    non_bin_cov_unread = sorted(p for p in cov_unread if not _is_binary_repo_file(repo_path, p))
+    if n_read is not None and m_total is not None and n_read == m_total and non_bin_cov_unread:
+        gaps.append("в «Осмотрено» указано M из M, но в «## Покрытие» названы неоткрытые небинарные файлы: "
+                    + ", ".join(non_bin_cov_unread))
+    if verdict_str == "CHANGES REQUESTED" and repo_path:
+        all_unread = set(osmotreno_unread) | cov_unread
+        if all_unread:
+            mods = _modified_existing_paths(repo_path, base_override=base_override)
+            bad_main = sorted(
+                p for p in all_unread
+                if p in mods and (p.startswith("src/main/") or "/src/main/" in p)
+                and not _is_binary_repo_file(repo_path, p)
+            )
+            if bad_main:
+                gaps.append("при VERDICT: CHANGES REQUESTED не прочитаны изменённые файлы продукта: "
+                            + ", ".join(bad_main))
+    if transcript_path:
+        try:
+            reads = _parse_transcript_reads(transcript_path, repo_path)
+        except OSError as e:
+            return gaps + [f"протокол сеанса {transcript_path} не читается: {e.strerror or e}"]
+        claimed = (full_read | partial_read) if (full_read or partial_read) else set(osmotreno_read)
+        for p in sorted(claimed):
+            spans = reads.get(p)
+            if not spans:
+                gaps.append(f"в «## Покрытие» заявлено чтение «{p}», но файл не открывался в протоколе сеанса")
+            elif p in full_read and repo_path:
+                abs_p = os.path.join(repo_path, p)
+                if os.path.isfile(abs_p):
+                    with open(abs_p, encoding="utf-8", errors="replace") as f:
+                        total = len(f.read().splitlines())
+                    if not _ranges_cover_all(spans, total):
+                        gaps.append(f"в «## Покрытие» файл «{p}» заявлен прочитанным целиком, но протокол покрывает не все {total} строк")
+    return gaps
+
+
+def reviewer_gaps(text, repo_path=None, base_override=None, checklist=False, strict=False, transcript_path=None):
+    """Mechanical checks for a reviewer report (VERDICT, Осмотрено with strict --since != HEAD, Residual risks), plus
+    the 7 section/checklist/severity/file:line/coverage/transcript checks when --checklist/--strict/--transcript is
+    given or any gauntlet/roles/reviewer.md H2 section is present."""
     clean_text = _strip_reviewer_fences(text)
     gaps = []
     verdict_all = list(re.finditer(r"^VERDICT:[ \t]*(.*)$", clean_text, re.M))
     verdict_m = re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)[ \t]*$", clean_text, re.M)
+    verdict_str = verdict_m.group(1) if verdict_m else None
     if len(verdict_all) > 1:
         gaps.append("несколько строк «VERDICT: …» вне блоков кода")
     elif not verdict_m:
@@ -53651,14 +57027,17 @@ def reviewer_gaps(text, repo_path=None):
     line_body = inspected_m.group(1) if inspected_m else ""
     counts_m = re.search(r"файлы\s+диффа\s+(\d+)\s+из\s+(\d+)\b(.*)$", line_body, re.I) if inspected_m else None
     feat_m = re.search(r"фичи\s+(\d+)\s+из\s+(\d+)\b", line_body, re.I) if inspected_m else None
-    if feat_m and int(feat_m.group(1)) < int(feat_m.group(2)) and verdict_m and verdict_m.group(1) == "APPROVED":
+    if feat_m and int(feat_m.group(1)) < int(feat_m.group(2)) and verdict_str == "APPROVED":
         gaps.append(f"VERDICT: APPROVED запрещён при неполном осмотре фич ({feat_m.group(1)} из {feat_m.group(2)})")
+    n_read_val, m_total_val = None, None
+    osmotreno_read, osmotreno_unread = set(), set()
     if inspected_m is not None or not inspected_all:
         if not counts_m:
             gaps.append("нет строки «Осмотрено: файлы диффа N из M — <path>, …» "
                         "(или компактного sha256 при M > 15 и N == M)")
         else:
             n_read, m_total, tail = int(counts_m.group(1)), int(counts_m.group(2)), counts_m.group(3).strip()
+            n_read_val, m_total_val = n_read, m_total
             digest_m = REVIEWER_DIGEST_RE.search(tail)
             k_val = digest_m.group("k") if digest_m else None
             has_digest = bool(digest_m and (k_val is None or int(k_val) <= m_total))
@@ -53670,12 +57049,17 @@ def reviewer_gaps(text, repo_path=None):
             if n_read > m_total:
                 gaps.append(f"в «Осмотрено» N={n_read} больше M={m_total}")
             elif n_read < m_total:
-                if verdict_m and verdict_m.group(1) == "APPROVED":
+                if verdict_str == "APPROVED":
                     gaps.append(f"VERDICT: APPROVED запрещён при неполном осмотре ({n_read} из {m_total})")
                 if not unread_m:
                     gaps.append("при N < M явно перечислите непрочитанные пути в «Осмотрено»")
                 else:
                     form = "unread"
+                    mark = REVIEWER_UNREAD_MARK_RE.match(tail, unread_m.start())
+                    osmotreno_unread = _reviewer_path_set(_reviewer_unread_text(tail[mark.end():]), closing=".)")
+                    before = tail[:unread_m.start()]
+                    if "—" in before:
+                        osmotreno_read = _reviewer_path_set(before.split("—", 1)[1], closing=";,.(—–")
             elif m_total > 15:
                 if has_any_sha and not has_digest:
                     gaps.append("некорректная компактная форма «Осмотрено» (sha256/since; литерал since=HEAD запрещён)")
@@ -53683,14 +57067,28 @@ def reviewer_gaps(text, repo_path=None):
                     gaps.append("при M > 15 и полном покрытии укажите компактный sha256 или перечислите все N путей после «—»")
                 else:
                     form = "digest" if has_digest else "paths"
+                    if form == "paths" and dash_m:
+                        osmotreno_read = _reviewer_path_set(dash_m.group(1))
             elif m_total > 0 and not has_paths:
                 gaps.append("при M <= 15 перечислите осмотренные файлы после «—»")
             elif m_total > 0:
                 form = "paths"
+                osmotreno_read = _reviewer_path_set(dash_m.group(1))
             if repo_path:
-                gaps.extend(_reviewer_git_gaps(repo_path, n_read, m_total, tail, form, digest_m, dash_m, unread_m))
+                gaps.extend(_reviewer_git_gaps(repo_path, n_read, m_total, tail, form, digest_m, dash_m, unread_m,
+                                               base_override=base_override))
     if not re.search(r"^Residual risks:", clean_text, re.M):
         gaps.append("нет строки «Residual risks: …»")
+    if checklist or strict or transcript_path or _has_reviewer_role_sections(clean_text):
+        sections = _parse_reviewer_sections(clean_text)
+        gaps.extend(_check_reviewer_sections(sections, strict))
+        gaps.extend(_check_reviewer_checklist(sections))
+        gaps.extend(_check_reviewer_severity(sections, verdict_str))
+        gaps.extend(_check_reviewer_file_refs(clean_text, repo_path))
+        gaps.extend(_check_reviewer_cov_and_transcript(
+            sections, verdict_str, n_read_val, m_total_val, osmotreno_read, osmotreno_unread,
+            repo_path, base_override, transcript_path,
+        ))
     return gaps
 
 
@@ -53719,10 +57117,18 @@ def main(argv=None):
                     help="check a reviewer report (VERDICT / Осмотрено / Residual risks); inside a git work tree (the "
                          "current one, or --repo) «Осмотрено» is verified against the configured base (baseRef): M, "
                          "the paths or sha256, since and K")
+    ap.add_argument("--base", default=None, help="override base ref in --reviewer mode")
+    ap.add_argument("--checklist", action="store_true", help="require full 7-section reviewer.md format in --reviewer mode")
+    ap.add_argument("--strict", action="store_true", help="require ## Классы риска table in --reviewer mode (implies --checklist)")
+    ap.add_argument("--transcript", default=None, help="JSONL session transcript to verify ## Покрытие in --reviewer mode")
     try:
         opts = ap.parse_args(args)
-        if opts.hook and (opts.report or opts.run or opts.rev is not None or opts.json or opts.reviewer or opts.repo is not None):
+        reviewer_only = opts.base is not None or opts.checklist or opts.strict or opts.transcript is not None
+        if opts.hook and (opts.report or opts.run or opts.rev is not None or opts.json or opts.reviewer
+                          or opts.repo is not None or reviewer_only):
             raise CallError("--hook takes the event on stdin and no other argument")
+        if reviewer_only and not opts.reviewer:
+            raise CallError("--base, --checklist, --strict and --transcript require --reviewer")
         if opts.reviewer and (opts.run or opts.rev is not None):
             raise CallError("--reviewer cannot be combined with --run or --rev")
         if not opts.hook and not opts.report:
@@ -53751,13 +57157,19 @@ def main(argv=None):
         else:
             checked = reviewer_repo(repo_path)
         if repo_explicit and not checked:
-            gaps = reviewer_gaps(text, repo_path=None) + [f"--repo {repo_path}: не рабочее дерево git"]
+            gaps = reviewer_gaps(
+                text, repo_path=None, base_override=opts.base, checklist=opts.checklist,
+                strict=opts.strict, transcript_path=opts.transcript,
+            ) + [f"--repo {repo_path}: не рабочее дерево git"]
             mode, how = "form", "вне git"
         else:
-            gaps = reviewer_gaps(text, repo_path=checked)
+            gaps = reviewer_gaps(
+                text, repo_path=checked, base_override=opts.base, checklist=opts.checklist,
+                strict=opts.strict, transcript_path=opts.transcript,
+            )
             # the mode is printed with the verdict: an OK of the form alone (outside git) is not an OK against git
             if checked:
-                base, _ = _reviewer_base(checked)
+                base, _ = _reviewer_base(checked, base_override=opts.base)
                 mode, how = "git", f"сверено с git, база {base or 'не определена'}"
             else:
                 mode, how = "form", "только форма: вне git"

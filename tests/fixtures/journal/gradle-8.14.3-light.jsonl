@@ -1,6 +1,7 @@
 {"run":"bcb6b887-ad41-43f2-ba9c-d08ef28089e1","journal":1,"gradle":"8.14.3","root":"/work/lab"}
 {"run":"bcb6b887-ad41-43f2-ba9c-d08ef28089e1","task":":integrityCheck","outcome":"EXECUTED"}
 {"run":"bcb6b887-ad41-43f2-ba9c-d08ef28089e1","task":":gauntletScope","outcome":"EXECUTED"}
+{"run":"bcb6b887-ad41-43f2-ba9c-d08ef28089e1","task":":standardsGate","outcome":"EXECUTED"}
 {"run":"bcb6b887-ad41-43f2-ba9c-d08ef28089e1","kitSkip":":checkstyleGate","tree":true,"rootBuild":true,"reason":"no Java source in scope"}
 {"run":"bcb6b887-ad41-43f2-ba9c-d08ef28089e1","task":":checkstyleGate","outcome":"SKIPPED","skip":"SKIPPED"}
 {"run":"bcb6b887-ad41-43f2-ba9c-d08ef28089e1","task":":compileJava","outcome":"EXECUTED"}
@@ -31,4 +32,4 @@
 {"run":"bcb6b887-ad41-43f2-ba9c-d08ef28089e1","task":":riskProbes","outcome":"SKIPPED","skip":"SKIPPED"}
 {"run":"bcb6b887-ad41-43f2-ba9c-d08ef28089e1","task":":testCensus","outcome":"EXECUTED"}
 {"run":"bcb6b887-ad41-43f2-ba9c-d08ef28089e1","task":":gauntletFast","outcome":"EXECUTED"}
-{"run":"bcb6b887-ad41-43f2-ba9c-d08ef28089e1","end":true,"tasks":29}
+{"run":"bcb6b887-ad41-43f2-ba9c-d08ef28089e1","end":true,"tasks":30}

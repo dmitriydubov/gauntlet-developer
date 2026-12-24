@@ -175,3 +175,18 @@
      `agy_hooks.py`, Docker/colima, управление автосжатием и индикатором контекста, пакетный раннер карточек);
    - `docs/vendors/grok-build/cli.md` — пошаговая инструкция по настройке `Grok Build CLI` (`~/.grok/config.toml`,
      песочница, `deny`-правила, окно `500k`, сессионный адаптер для всех ролей).
+4. **Ужесточение `standardsGate` по находкам ревью раскатки `5.4.1` (`rvl-history-run#4`, `rvl-online#388`, `medius#93`, `medsi-integration#32`):**
+   - **Fail-closed проверка имён ключей `standards.<name>`** (`gauntlet/tools/StandardsGate.java:208-223`): отклонять
+     неизвестные односегментные ключи `standards.<typo>` вне `KNOWN_STANDARDS` (чтобы опечатка вроде
+     `standards.nullSaftey=on` роняла `standardsGate`, а не проходила молча как допустимое значение `on`);
+   - **Проверка `git.commitPattern` на `detached HEAD` в CI** (`gauntlet/tools/StandardsGate.java:453-488`): при
+     `standards.gitConventions=on` и `git symbolic-ref --quiet --short HEAD != 0` пропускать только `git.branchPattern`,
+     но выполнять сверку заголовков коммитов `mergeBase..HEAD` по `git.commitPattern`;
+   - **Compile-time анализатор и полное покрытие пакетов для `standards.nullSafety=on`**
+     (`gauntlet/gradle/standards.gradle:97-165`): требовать активный compile-time анализатор в `compileJava` (`NullAway` /
+     `CheckerFramework`), а при использовании JSpecify `@NullMarked` — покрытие всех непустых пакетов `src/main` под
+     `basePackage` (либо `module-info.java`), а не одного `package-info.java` по `anyMatch`;
+   - **Проверки для `standards.{apiLint,sast,supplyChain}=on` без поломки `standards.releaseTags=on`**
+     (`gauntlet/tools/StandardsGate.java:39-43, 180-196` и `standards.gradle`): для `apiLint=on` проверять наличие
+     активной задачи/линтера описания API в сборке, для `sast=on` и `supplyChain=on` — наличие соответствующих job/шагов
+     в CI workflow репозитория, оставив `standards.releaseTags=on` валидным ответом каталога для шага 12 `coordinator.md`.

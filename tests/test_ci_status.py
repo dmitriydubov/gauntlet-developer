@@ -20,8 +20,9 @@ def write_gh_stub(root, routes, fail_on=None):
     routes_file = os.path.join(root, "routes.json")
     seq_file = os.path.join(root, "seq.json")
     order_file = os.path.join(root, "order.json")
+    fail_map = dict(fail_on) if isinstance(fail_on, dict) else {ep: f"HTTP 500 on {ep}" for ep in (fail_on or [])}
     with open(routes_file, "w", encoding="utf-8") as f:
-        json.dump({"routes": routes, "fail_on": fail_on or []}, f)
+        json.dump({"routes": routes, "fail_on": fail_map}, f)
     with open(seq_file, "w", encoding="utf-8") as f:
         json.dump({}, f)
     with open(order_file, "w", encoding="utf-8") as f:
@@ -33,7 +34,7 @@ def write_gh_stub(root, routes, fail_on=None):
 import json, os, sys
 data = json.load(open({routes_file!r}, encoding="utf-8"))
 routes = data["routes"]
-fail_on = set(data["fail_on"])
+fail_on = data["fail_on"]
 args = sys.argv[1:]
 if args[:2] == ["repo", "view"]:
     val = routes.get("repo_view")
@@ -49,7 +50,7 @@ if args and args[0] == "api":
     with open({order_file!r}, "w", encoding="utf-8") as f:
         json.dump(order, f)
     if endpoint in fail_on:
-        sys.stderr.write(f"HTTP 500 on {{endpoint}}\\n")
+        sys.stderr.write(f"{{fail_on[endpoint]}}\\n")
         sys.exit(1)
     if endpoint not in routes:
         sys.stderr.write(f"unexpected endpoint: {{endpoint}}\\n")
@@ -1375,6 +1376,239 @@ class CiStatusTests(unittest.TestCase):
         r = kit.run([sys.executable, "-I", self.script, "--pr", "7"], env=env, cwd=self.tmp.name)
         self.assertEqual(r.code, 2, r)
         self.assertIn("pass --repo <owner/repo>", r.out)
+
+    # ------------------------------------------------------------------------------------------- 5.4.1, AC-1
+
+    FORBIDDEN_403 = "gh: Resource not accessible by integration (HTTP 403)"
+    FORBIDDEN_NOTE = "  (note: commits check-runs API returned HTTP 403 without checks:read; classified from Actions runs/jobs)"
+
+    @staticmethod
+    def actions_job(jid, name, rid, status="completed", conclusion="success", steps=None,
+                    runner_id=42, runner_name="GitHub Actions 1"):
+        if steps is None:
+            steps = [{"name": "Run step", "status": "completed", "conclusion": conclusion}]
+        return {
+            "id": jid,
+            "name": name,
+            "status": status,
+            "conclusion": conclusion,
+            "html_url": f"https://github.com/owner/repo/actions/runs/{rid}/job/{jid}",
+            "steps": steps,
+            "runner_id": runner_id,
+            "runner_name": runner_name,
+        }
+
+    def forbidden_routes(self, pr, branch_prs, runs, jobs_by_run, mergeable_state="clean"):
+        pr_copy = dict(pr)
+        if mergeable_state is None:
+            pr_copy.pop("mergeable_state", None)
+        else:
+            pr_copy["mergeable_state"] = mergeable_state
+        routes = self.routes_522(pr_copy, branch_prs, [], runs)
+        check_ep = f"repos/owner/repo/commits/{self.SHA}/check-runs?filter=all"
+        routes.pop(check_ep, None)
+        for rid, jobs in jobs_by_run.items():
+            routes[f"repos/owner/repo/actions/runs/{rid}/jobs?filter=all"] = {
+                "total_count": len(jobs),
+                "jobs": list(jobs),
+            }
+        return routes, {check_ep: self.FORBIDDEN_403}
+
+    def test_5_4_1_checks_403_passed_and_non_default_base_and_skips_other_pr_runs(self):
+        # Default base branch + another PR's run on same commit (must not query its jobs, annotations, or actions/jobs/{id})
+        pr, branch_prs = self.two_prs()
+        runs = [
+            self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+            self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"),
+            self.wf_run(200, "gauntlet", "pull_request", "failure", pr=8, base="release"),
+        ]
+        jobs_by_run = {
+            100: [self.actions_job(1001, "plan", 100), self.actions_job(1002, "gauntlet", 100)],
+            101: [self.actions_job(1011, "kit files", 101)],
+        }
+        routes, fail_on = self.forbidden_routes(pr, branch_prs, runs, jobs_by_run)
+        r = self.run_cli(routes, fail_on=fail_on)
+        self.assertEqual(r.code, 0, r)
+        lines = r.out.splitlines()
+        self.assertTrue(lines[0].startswith("PR #7 (owner/repo @ "), lines)
+        self.assertEqual(lines[1], self.FORBIDDEN_NOTE, lines)
+        self.assertIn("gauntlet: passed (success)", r.out)
+        self.assertIn("gauntlet kit unchanged: passed (success)", r.out)
+        self.assertIn("ci_status: passed", r.out)
+        order = json.loads(kit.read(os.path.join(self.tmp.name, "order.json")))
+        self.assertFalse(any("/annotations" in ep or "/actions/jobs/" in ep or "/runs/200/jobs" in ep for ep in order), order)
+
+        # Non-default base branch -> synthesizes `gauntlet kit unchanged (release)`
+        pr_rel = self.pr_doc(9, "release")
+        runs_rel = [
+            self.wf_run(300, "gauntlet", "pull_request", "success", pr=9, base="release"),
+            self.wf_run(301, "gauntlet kit", "pull_request_target", "success", pr=9, base="release"),
+        ]
+        jobs_rel = {
+            300: [self.actions_job(3001, "gauntlet", 300)],
+            301: [self.actions_job(3011, "kit files", 301)],
+        }
+        routes_rel, fail_rel = self.forbidden_routes(pr_rel, [pr_rel], runs_rel, jobs_rel)
+        r_rel = self.run_cli(routes_rel, pr="9", fail_on=fail_rel)
+        self.assertEqual(r_rel.code, 0, r_rel)
+        self.assertIn("gauntlet kit unchanged (release): passed (success)", r_rel.out)
+        self.assertIn("ci_status: passed", r_rel.out)
+
+    def test_5_4_1_checks_403_mergeable_state_guard(self):
+        pr, branch_prs = self.one_pr()
+        runs_ok = [
+            self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+            self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"),
+        ]
+        jobs_ok = {
+            100: [self.actions_job(1001, "gauntlet", 100)],
+            101: [self.actions_job(1011, "kit files", 101)],
+        }
+        for state in ("clean", "has_hooks"):
+            with self.subTest(allowed_mergeable_state=state):
+                routes, fail_on = self.forbidden_routes(pr, branch_prs, runs_ok, jobs_ok, mergeable_state=state)
+                r = self.run_cli(routes, fail_on=fail_on)
+                self.assertEqual(r.code, 0, r)
+                self.assertIn("ci_status: passed", r.out)
+                self.assertNotIn("non-Actions checks", r.out)
+
+        for state, shown in (("unstable", "unstable"), ("blocked", "blocked"), ("unknown", "unknown"),
+                             ("behind", "behind"), (None, "unknown")):
+            with self.subTest(blocked_mergeable_state=state):
+                routes, fail_on = self.forbidden_routes(pr, branch_prs, runs_ok, jobs_ok, mergeable_state=state)
+                r = self.run_cli(routes, fail_on=fail_on)
+                self.assertEqual(r.code, 4, r)
+                self.assertIn(
+                    f"non-Actions checks: pending (check-runs API недоступен (HTTP 403 без checks:read), "
+                    f"mergeable_state={shown} не подтверждает прохождение внешних проверок)",
+                    r.out,
+                )
+                self.assertIn("ci_status: pending", r.out)
+
+        # Failed and not-started verdicts are never overwritten by mergeable_state
+        runs_fail = [
+            self.wf_run(100, "gauntlet", "pull_request", "failure", pr=7, base="main"),
+            self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"),
+        ]
+        jobs_fail = {
+            100: [self.actions_job(1001, "gauntlet", 100, conclusion="failure",
+                                   steps=[{"name": "Run gauntlet", "status": "completed", "conclusion": "failure"}])],
+            101: [self.actions_job(1011, "kit files", 101)],
+        }
+        routes_f, fail_f = self.forbidden_routes(pr, branch_prs, runs_fail, jobs_fail, mergeable_state="unstable")
+        r_f = self.run_cli(routes_f, fail_on=fail_f)
+        self.assertEqual(r_f.code, 1, r_f)
+        self.assertIn("ci_status: failed", r_f.out)
+        self.assertNotIn("non-Actions checks", r_f.out)
+
+        runs_ns = [
+            self.wf_run(100, "gauntlet", "pull_request", "failure", pr=7, base="main"),
+            self.wf_run(101, "gauntlet kit", "pull_request_target", "failure", pr=7, base="main"),
+        ]
+        jobs_ns = {
+            100: [self.actions_job(1001, "plan", 100, conclusion="failure", steps=[], runner_id=0, runner_name="")],
+            101: [self.actions_job(1011, "kit files", 101, conclusion="failure", steps=[], runner_id=0, runner_name="")],
+        }
+        routes_ns, fail_ns = self.forbidden_routes(pr, branch_prs, runs_ns, jobs_ns, mergeable_state="unstable")
+        r_ns = self.run_cli(routes_ns, fail_on=fail_ns)
+        self.assertEqual(r_ns.code, 3, r_ns)
+        self.assertIn("ci_status: not-started", r_ns.out)
+        self.assertNotIn("non-Actions checks", r_ns.out)
+
+    def test_5_4_1_checks_403_failed_step_not_started_no_runner_and_pending_in_progress(self):
+        pr, branch_prs = self.one_pr()
+
+        # 1. Failed step -> failed (exit 1)
+        runs_fail = [
+            self.wf_run(100, "gauntlet", "pull_request", "failure", pr=7, base="main"),
+            self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"),
+        ]
+        jobs_fail = {
+            100: [self.actions_job(1001, "gauntlet", 100, conclusion="failure",
+                                   steps=[{"name": "Run gauntlet", "status": "completed", "conclusion": "failure"}])],
+            101: [self.actions_job(1011, "kit files", 101)],
+        }
+        routes, fail_on = self.forbidden_routes(pr, branch_prs, runs_fail, jobs_fail)
+        r_fail = self.run_cli(routes, fail_on=fail_on)
+        self.assertEqual(r_fail.code, 1, r_fail)
+        self.assertIn(self.FORBIDDEN_NOTE, r_fail.out)
+        self.assertIn("gauntlet: failed", r_fail.out)
+        self.assertIn("ci_status: failed", r_fail.out)
+
+        # 2. Zero steps + runner_id=0 + empty runner_name -> not-started (exit 3)
+        runs_ns = [
+            self.wf_run(100, "gauntlet", "pull_request", "failure", pr=7, base="main"),
+            self.wf_run(101, "gauntlet kit", "pull_request_target", "failure", pr=7, base="main"),
+        ]
+        jobs_ns = {
+            100: [self.actions_job(1001, "plan", 100, conclusion="failure", steps=[], runner_id=0, runner_name="")],
+            101: [self.actions_job(1011, "kit files", 101, conclusion="failure", steps=[], runner_id=0, runner_name="")],
+        }
+        routes_ns, fail_ns = self.forbidden_routes(pr, branch_prs, runs_ns, jobs_ns)
+        r_ns = self.run_cli(routes_ns, fail_on=fail_ns)
+        self.assertEqual(r_ns.code, 3, r_ns)
+        self.assertIn("no runner allocated (0 steps executed; check-runs API unavailable without checks:read)", r_ns.out)
+        self.assertIn("ci_status: not-started", r_ns.out)
+        self.assertNotIn("не создана", r_ns.out)
+
+        # Cancelled job with 0 steps and runner_id=0 stays failed (1), not not-started (3)
+        runs_canc = [
+            self.wf_run(100, "gauntlet", "pull_request", "cancelled", pr=7, base="main"),
+            self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"),
+        ]
+        jobs_canc = {
+            100: [self.actions_job(1001, "gauntlet", 100, conclusion="cancelled", steps=[], runner_id=0, runner_name="")],
+            101: [self.actions_job(1011, "kit files", 101)],
+        }
+        routes_canc, fail_canc = self.forbidden_routes(pr, branch_prs, runs_canc, jobs_canc)
+        r_canc = self.run_cli(routes_canc, fail_on=fail_canc)
+        self.assertEqual(r_canc.code, 1, r_canc)
+        self.assertIn("ci_status: failed", r_canc.out)
+
+        # 3. in_progress job/run -> pending (exit 4)
+        runs_pend = [
+            self.wf_run(100, "gauntlet", "pull_request", None, pr=7, base="main", status="in_progress"),
+            self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"),
+        ]
+        jobs_pend = {
+            100: [self.actions_job(1001, "gauntlet", 100, status="in_progress", conclusion=None, steps=[])],
+            101: [self.actions_job(1011, "kit files", 101)],
+        }
+        routes_pend, fail_pend = self.forbidden_routes(pr, branch_prs, runs_pend, jobs_pend)
+        r_pend = self.run_cli(routes_pend, fail_on=fail_pend)
+        self.assertEqual(r_pend.code, 4, r_pend)
+        self.assertIn("gauntlet: pending (in_progress)", r_pend.out)
+        self.assertIn("ci_status: pending", r_pend.out)
+
+    def test_5_4_1_checks_500_or_other_403_exits_2_and_unmarked_two_prs_is_pending(self):
+        pr, branch_prs = self.two_prs()
+        check_ep = f"repos/owner/repo/commits/{self.SHA}/check-runs?filter=all"
+        runs = [
+            self.wf_run(100, "gauntlet", "pull_request", "success"),
+            self.wf_run(101, "gauntlet kit", "pull_request_target", "success"),
+        ]
+        jobs_by_run = {
+            100: [self.actions_job(1001, "gauntlet", 100)],
+            101: [self.actions_job(1011, "kit files", 101)],
+        }
+
+        # Unmarked runs on a branch with two PRs under 403 fallback -> pending (4), never passed (5.2.2 attribution)
+        routes_unm, fail_unm = self.forbidden_routes(pr, branch_prs, runs, jobs_by_run)
+        r_unm = self.run_cli(routes_unm, fail_on=fail_unm)
+        self.assertEqual(r_unm.code, 4, r_unm)
+        self.assertIn("принадлежность PR не подтверждена", r_unm.out)
+        self.assertIn("ci_status: pending", r_unm.out)
+
+        # HTTP 500 or another HTTP 403 without "Resource not accessible by integration" -> exit 2
+        for label, err_msg in (
+            ("HTTP 500", "gh: Internal Server Error (HTTP 500)"),
+            ("other HTTP 403", "gh: API rate limit exceeded (HTTP 403)"),
+        ):
+            with self.subTest(label=label):
+                r_err = self.run_cli(routes_unm, fail_on={check_ep: err_msg})
+                self.assertEqual(r_err.code, 2, r_err)
+                self.assertIn("ci_status:", r_err.out)
+                self.assertNotIn("ci_status: passed", r_err.out)
 
 
 if __name__ == "__main__":

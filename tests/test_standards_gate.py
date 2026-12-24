@@ -1,0 +1,393 @@
+"""Tests for gauntlet/tools/StandardsGate.java (5.4.1 AC-1, AC-2, AC-4)."""
+import os
+import shutil
+import stat
+import subprocess
+import tempfile
+import unittest
+
+import kit
+
+
+def git(cwd, *args):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(
+        GIT_AUTHOR_NAME="t",
+        GIT_AUTHOR_EMAIL="t@example.com",
+        GIT_COMMITTER_NAME="t",
+        GIT_COMMITTER_EMAIL="t@example.com",
+    )
+    r = subprocess.run(["git", *args], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    assert r.returncode == 0, f"git {' '.join(args)} failed:\n{r.stdout}"
+    return r.stdout.strip()
+
+
+class StandardsGateTest(unittest.TestCase):
+    """Fail-closed validation of standards.*, secretScan, gitConventions, dependencyLocking,
+    package structure, bidirectional docs/navigation.md, and tests.redOnBase."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="gauntlet-stdgate-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.repo = os.path.join(self.tmp, "repo")
+        os.makedirs(os.path.join(self.repo, "gauntlet", "config"), exist_ok=True)
+        shutil.copy2(os.path.join(kit.kit(), "gauntlet", "config", "gauntlet.properties"),
+                     os.path.join(self.repo, "gauntlet", "config", "gauntlet.properties"))
+        shutil.copy2(os.path.join(kit.kit(), "gauntlet", "config", "architecture.properties"),
+                     os.path.join(self.repo, "gauntlet", "config", "architecture.properties"))
+
+    def run_gate(self, *extra):
+        return kit.tool("StandardsGate", "--root", self.repo,
+                        "--gauntlet-dir", os.path.join(self.repo, "gauntlet"), *extra)
+
+    def init_git(self, branch="feat/demo"):
+        git(self.repo, "init", "-q", "-b", "main")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "chore: base")
+        git(self.repo, "remote", "add", "origin", self.repo + "-unused.git")
+        base = git(self.repo, "rev-parse", "HEAD")
+        git(self.repo, "update-ref", "refs/remotes/origin/main", base)
+        if branch != "main":
+            git(self.repo, "checkout", "-q", "-b", branch)
+        return base
+
+    def test_fail_closed_validation_of_all_standards_keys(self):
+        self.assertEqual(self.run_gate().code, 0)
+        keys = (
+            "format", "style", "staticAnalysis", "nullSafety", "compilerChecks",
+            "architecture", "dependencyLocking", "secretScan", "gitConventions",
+            "docStructure", "packageStructure", "releaseTags", "supplyChain", "sast", "apiLint",
+        )
+        for val in ("", "off", "later"):
+            args = [x for k in keys for x in ("--override", f"standards.{k}={val}")]
+            r = self.run_gate(*args)
+            self.assertEqual(r.code, 0, f"value={val!r}: {r}")
+        for k in keys:
+            with self.subTest(key=k):
+                r = self.run_gate("--override", f"standards.{k}=true")
+                self.assertEqual(r.code, 1, r)
+                self.assertIn(f"standards.{k}", r.out)
+                self.assertIn("true", r.out)
+        r_bad_red = self.run_gate("--override", "tests.redOnBase=yes")
+        self.assertEqual(r_bad_red.code, 1, r_bad_red)
+        self.assertIn("tests.redOnBase", r_bad_red.out)
+
+    def test_dependency_locking_checks_non_empty_lockfiles(self):
+        r_miss = self.run_gate("--override", "standards.dependencyLocking=on")
+        self.assertEqual(r_miss.code, 1, r_miss)
+        self.assertIn("dependencyLocking", r_miss.out)
+        lock = os.path.join(self.repo, "gradle.lockfile")
+        kit.write(lock, "# Gradle lockfile\nempty=compileClasspath,runtimeClasspath\n")
+        r_empty = self.run_gate("--override", "standards.dependencyLocking=on")
+        self.assertEqual(r_empty.code, 1, r_empty)
+        self.assertIn("empty lock", r_empty.out)
+        kit.write(lock, "# Gradle lockfile\norg.slf4j:slf4j-api:2.0.16=compileClasspath\nempty=annotationProcessor\n")
+        self.assertEqual(self.run_gate("--override", "standards.dependencyLocking=on").code, 0)
+        os.remove(lock)
+        kit.write(os.path.join(self.repo, "gradle", "dependency-locks", "compileClasspath.lockfile"),
+                  "org.slf4j:slf4j-api:2.0.16=compileClasspath\n")
+        self.assertEqual(self.run_gate("--override", "standards.dependencyLocking=on").code, 0)
+
+    def test_secret_scan_detects_without_leaking_and_honors_allowlist(self):
+        self.init_git()
+        fake_aws = "AKIA" + "IOSFODNN7EXAMPLE"
+        fake_gh = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
+        fake_key = "-----" + "BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA\n"
+        kit.write(os.path.join(self.repo, "src", "leak.txt"), f"aws={fake_aws}\ngh={fake_gh}\n{fake_key}")
+        kit.write(os.path.join(self.repo, "src", "bin.dat"), b"\x00\x01" + fake_aws.encode("ascii"))
+        r = self.run_gate("--override", "standards.secretScan=on", "--scope", "changed")
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("src/leak.txt:1: secretScan [AWS_ACCESS_KEY]", r.out)
+        self.assertIn("src/leak.txt:2: secretScan [GITHUB_TOKEN]", r.out)
+        self.assertIn("src/leak.txt:3: secretScan [PRIVATE_KEY]", r.out)
+        self.assertNotIn(fake_aws, r.out)
+        self.assertNotIn(fake_gh, r.out)
+        self.assertNotIn("bin.dat", r.out)
+        allow = os.path.join(self.repo, "gauntlet", "config", "secret-scan-allowlist.txt")
+        kit.write(allow, "src/leak.txt\n")
+        r_no_reason = self.run_gate("--override", "standards.secretScan=on", "--scope", "changed")
+        self.assertEqual(r_no_reason.code, 1, r_no_reason)
+        self.assertIn("missing '# reason'", r_no_reason.out)
+        kit.write(allow, "src/leak.txt # synthetic fixture reviewed by human\n")
+        r_ok = self.run_gate("--override", "standards.secretScan=on", "--scope", "changed")
+        self.assertEqual(r_ok.code, 0, r_ok)
+
+    def test_git_conventions_doc_branch_and_commits(self):
+        self.init_git(branch="bad_branch_name")
+        r_miss = self.run_gate("--override", "standards.gitConventions=on")
+        self.assertEqual(r_miss.code, 1, r_miss)
+        self.assertIn("missing", r_miss.out)
+        doc = os.path.join(self.repo, "docs", "git-conventions.md")
+        kit.write(doc, "   \n")
+        self.assertEqual(self.run_gate("--override", "standards.gitConventions=on").code, 1)
+        kit.write(doc, "# Git conventions\n\n- `git.branchPattern`: `^(feat|fix)/[a-z0-9-]+$`\n"
+                       "- `git.commitPattern`: `^(feat|fix|chore): .+`\n")
+        r_bad_br = self.run_gate("--override", "standards.gitConventions=on")
+        self.assertEqual(r_bad_br.code, 1, r_bad_br)
+        self.assertIn("bad_branch_name", r_bad_br.out)
+        git(self.repo, "checkout", "-q", "-b", "feat/valid-123")
+        kit.write(os.path.join(self.repo, "a.txt"), "1\n")
+        git(self.repo, "add", "a.txt")
+        git(self.repo, "commit", "-q", "-m", "WIP broken commit msg")
+        r_bad_msg = self.run_gate("--override", "standards.gitConventions=on")
+        self.assertEqual(r_bad_msg.code, 1, r_bad_msg)
+        self.assertIn("WIP broken commit msg", r_bad_msg.out)
+        git(self.repo, "checkout", "-q", "-b", "feat/clean-456", "main")
+        kit.write(doc, "# Git conventions\n\n- `git.branchPattern`: `^(feat|fix)/[a-z0-9-]+$`\n"
+                       "- `git.commitPattern`: `^(feat|fix|chore): .+`\n")
+        git(self.repo, "add", "docs/git-conventions.md")
+        git(self.repo, "commit", "-q", "-m", "feat: add git conventions")
+        r_ok = self.run_gate("--override", "standards.gitConventions=on")
+        self.assertEqual(r_ok.code, 0, r_ok)
+
+    def test_package_depth_max_classes_mirror_tests_and_navigation(self):
+        base_dir = os.path.join(self.repo, "src", "main", "java", "com", "example", "service")
+        kit.write(os.path.join(base_dir, "domain", "Order.java"),
+                  "package com.example.service.domain;\npublic class Order {}\n")
+        kit.write(os.path.join(base_dir, "api", "OrderController.java"),
+                  "package com.example.service.api;\npublic class OrderController {}\n")
+        nav = os.path.join(self.repo, "docs", "navigation.md")
+        kit.write(nav, "# Навигация\n\n| Пакет | Назначение | С какого класса начинать читать |\n"
+                       "|---|---|---|\n"
+                       "| `.domain` | Модель | `Order` |\n"
+                       "| `com.example.service.api` | HTTP | `OrderController.java` |\n")
+        test_base = os.path.join(self.repo, "src", "test", "java", "com", "example", "service")
+        kit.write(os.path.join(test_base, "domain", "OrderTest.java"),
+                  "package com.example.service.domain;\nclass OrderTest {}\n")
+        kit.write(os.path.join(test_base, "blackbox", "OrderBlackboxTest.java"),
+                  "package com.example.service.blackbox;\nclass OrderBlackboxTest {}\n")
+        r_ok = self.run_gate("--override", "standards.packageStructure=on")
+        self.assertEqual(r_ok.code, 0, r_ok)
+
+        # Too deep package (> 3 segments after basePackage)
+        kit.write(os.path.join(base_dir, "a", "b", "c", "d", "Deep.java"),
+                  "package com.example.service.a.b.c.d;\npublic class Deep {}\n")
+        r_deep = self.run_gate("--override", "package.maxDepth=3")
+        self.assertEqual(r_deep.code, 1, r_deep)
+        self.assertIn("package.maxDepth", r_deep.out)
+        shutil.rmtree(os.path.join(base_dir, "a"))
+
+        # Too many top-level files in one package
+        for i in range(4):
+            kit.write(os.path.join(base_dir, "domain", f"Extra{i}.java"),
+                      f"package com.example.service.domain;\nclass Extra{i} {{}}\n")
+        r_cls = self.run_gate("--override", "package.maxClasses=3")
+        self.assertEqual(r_cls.code, 1, r_cls)
+        self.assertIn("package.maxClasses", r_cls.out)
+
+        # Orphan test package fails mirrorTests (while blackbox stays exempt)
+        kit.write(os.path.join(test_base, "orphan", "OrphanTest.java"),
+                  "package com.example.service.orphan;\nclass OrphanTest {}\n")
+        r_mir = self.run_gate("--override", "package.mirrorTests=on")
+        self.assertEqual(r_mir.code, 1, r_mir)
+        self.assertIn("OrphanTest.java", r_mir.out)
+        shutil.rmtree(os.path.join(test_base, "orphan"))
+
+        # Bidirectional navigation.md failures: missing src/main pkg, ghost pkg, missing starter class
+        kit.write(nav, "# Навигация\n\n| Пакет | Назначение | С какого класса начать |\n"
+                       "|---|---|---|\n"
+                       "| `.domain` | Модель | `MissingStarter` |\n"
+                       "| `.ghost` | Нет такого | `Ghost` |\n")
+        r_nav = self.run_gate("--override", "navigation.check=on")
+        self.assertEqual(r_nav.code, 1, r_nav)
+        self.assertIn("MissingStarter", r_nav.out)
+        self.assertIn("com.example.service.ghost", r_nav.out)
+        self.assertIn("com.example.service.api", r_nav.out)
+
+    def test_red_on_base_compile_fail_test_fail_green_fail_and_allowlist(self):
+        main_src = os.path.join(self.repo, "src", "main", "java", "com", "example", "service", "Calc.java")
+        test_src = os.path.join(self.repo, "src", "test", "java", "com", "example", "service", "CalcTest.java")
+        kit.write(main_src, "package com.example.service;\npublic class Calc { int f() { return 1; } }\n")
+        kit.write(test_src, "package com.example.service;\nimport org.junit.jupiter.api.Test;\n"
+                            "class CalcTest { @Test void t() {} }\n")
+        # Fake gradlew committed on base: compiles/runs according to marker comments in CalcTest.java
+        fake_gradlew = os.path.join(self.repo, "gradlew")
+        kit.write(fake_gradlew, (
+            "#!/usr/bin/env bash\n"
+            "f=src/test/java/com/example/service/CalcTest.java\n"
+            "if [ \"$1\" = \"compileTestJava\" ]; then\n"
+            "  grep -q 'NEW_API_CALL' \"$f\" && exit 1 || exit 0\n"
+            "fi\n"
+            "if [ \"$1\" = \"test\" ]; then\n"
+            "  grep -q 'ASSERT_NEW_BEHAVIOR' \"$f\" && exit 1 || exit 0\n"
+            "fi\n"
+            "exit 0\n"
+        ))
+        os.chmod(fake_gradlew, os.stat(fake_gradlew).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        self.init_git()
+
+        # Touch src/main so redOnBase activates
+        kit.write(main_src, "package com.example.service;\npublic class Calc { int f() { return 2; } }\n")
+
+        # 1. Test fails to compile on base (calls new API) -> OK
+        kit.write(test_src, "package com.example.service;\nimport org.junit.jupiter.api.Test;\n"
+                            "class CalcTest { @Test void t() { /* NEW_API_CALL */ } }\n")
+        r_comp = self.run_gate("--override", "tests.redOnBase=on", "--scope", "changed")
+        self.assertEqual(r_comp.code, 0, r_comp)
+
+        # 2. Test compiles on base and fails on base -> OK
+        kit.write(test_src, "package com.example.service;\nimport org.junit.jupiter.api.Test;\n"
+                            "class CalcTest { @Test void t() { /* ASSERT_NEW_BEHAVIOR */ } }\n")
+        r_fail = self.run_gate("--override", "tests.redOnBase=on", "--scope", "changed")
+        self.assertEqual(r_fail.code, 0, r_fail)
+
+        # 3. Test compiles and passes green on base -> FAIL
+        kit.write(test_src, "package com.example.service;\nimport org.junit.jupiter.api.Test;\n"
+                            "class CalcTest { @Test void t() { int x = 1; } }\n")
+        r_green = self.run_gate("--override", "tests.redOnBase=on", "--scope", "changed")
+        self.assertEqual(r_green.code, 1, r_green)
+        self.assertIn("com.example.service.CalcTest", r_green.out)
+        self.assertIn("passed green on base", r_green.out)
+
+        # 4. Listed with reason in green-on-base-tests.txt -> OK
+        allow = os.path.join(self.repo, "gauntlet", "config", "green-on-base-tests.txt")
+        kit.write(allow, "com.example.service.CalcTest: characterization test for refactor\n")
+        r_allow = self.run_gate("--override", "tests.redOnBase=on", "--scope", "changed")
+        self.assertEqual(r_allow.code, 0, r_allow)
+        # Ensure temporary worktree was cleaned up
+        wt_list = git(self.repo, "worktree", "list", "--porcelain")
+        self.assertEqual(wt_list.count("worktree "), 1, wt_list)
+
+    def test_red_on_base_method_selector_allows_only_named_method(self):
+        main_src = os.path.join(self.repo, "src", "main", "java", "com", "example", "service", "Calc.java")
+        test_src = os.path.join(self.repo, "src", "test", "java", "com", "example", "service", "CalcTest.java")
+        kit.write(main_src, "package com.example.service;\npublic class Calc { int f() { return 1; } }\n")
+        kit.write(test_src, "package com.example.service;\nimport org.junit.jupiter.api.Test;\n"
+                            "class CalcTest { @Test void kept() {} }\n")
+        fake_gradlew = os.path.join(self.repo, "gradlew")
+        kit.write(fake_gradlew, (
+            "#!/usr/bin/env bash\n"
+            "if [ \"$1\" = \"compileTestJava\" ]; then exit 0; fi\n"
+            "if [ \"$1\" = \"test\" ] && [ \"$2\" = \"--tests\" ]; then\n"
+            "  case \"$3\" in\n"
+            "    *.redMethod) exit 1 ;;\n"
+            "    *) exit 0 ;;\n"
+            "  esac\n"
+            "fi\n"
+            "exit 0\n"
+        ))
+        os.chmod(fake_gradlew, os.stat(fake_gradlew).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        self.init_git()
+        kit.write(main_src, "package com.example.service;\npublic class Calc { int f() { return 2; } }\n")
+        kit.write(
+            test_src,
+            "package com.example.service;\nimport org.junit.jupiter.api.Test;\n"
+            "class CalcTest {\n"
+            "    @Test void allowedGreen() {}\n"
+            "    @Test void sneakyGreen() {}\n"
+            "    @Test void redMethod() {}\n"
+            "}\n",
+        )
+        allow = os.path.join(self.repo, "gauntlet", "config", "green-on-base-tests.txt")
+        kit.write(allow, "com.example.service.CalcTest#allowedGreen: characterization test\n")
+        r = self.run_gate("--override", "tests.redOnBase=on", "--scope", "changed")
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("com.example.service.CalcTest#sneakyGreen", r.out)
+        self.assertNotIn("allowedGreen", r.out)
+        self.assertNotIn("redMethod", r.out)
+
+        # Allowlisting both green methods while redMethod fails on base -> OK
+        kit.write(allow,
+                  "com.example.service.CalcTest#allowedGreen: characterization test\n"
+                  "com.example.service.CalcTest#sneakyGreen: also characterization\n")
+        self.assertEqual(self.run_gate("--override", "tests.redOnBase=on", "--scope", "changed").code, 0)
+
+    def test_red_on_base_resources_trigger_and_single_target_with_broken_helper(self):
+        res_file = os.path.join(self.repo, "src", "main", "resources", "app.yml")
+        test_src = os.path.join(self.repo, "src", "test", "java", "com", "example", "service", "CfgTest.java")
+        helper_src = os.path.join(self.repo, "src", "test", "java", "com", "example", "service", "Helper.java")
+        kit.write(res_file, "mode: v1\n")
+        kit.write(test_src, "package com.example.service;\nimport org.junit.jupiter.api.Test;\nclass CfgTest { @Test void a() {} }\n")
+        fake_gradlew = os.path.join(self.repo, "gradlew")
+        kit.write(fake_gradlew, (
+            "#!/usr/bin/env bash\n"
+            "if [ \"$1\" = \"compileTestJava\" ]; then\n"
+            "  [ -f src/test/java/com/example/service/Helper.java ] && exit 1 || exit 0\n"
+            "fi\n"
+            "exit 0\n"
+        ))
+        os.chmod(fake_gradlew, os.stat(fake_gradlew).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        self.init_git()
+        # Only src/main/resources/app.yml changes (no src/main/java edit!) + 1 test + 1 broken helper
+        kit.write(res_file, "mode: v2\n")
+        kit.write(test_src, "package com.example.service;\nimport org.junit.jupiter.api.Test;\nclass CfgTest { @Test void b() {} }\n")
+        kit.write(helper_src, "package com.example.service;\nclass Helper { /* breaks batch compile */ }\n")
+        r = self.run_gate("--override", "tests.redOnBase=on", "--scope", "changed")
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("com.example.service.CfgTest", r.out)
+        self.assertIn("passed green on base", r.out)
+
+    def test_secret_scan_fails_closed_when_git_diff_or_ls_files_fails(self):
+        self.init_git()
+        real_git = shutil.which("git")
+        fake_bin = os.path.join(self.tmp, "fake-bin")
+        os.makedirs(fake_bin, exist_ok=True)
+        fake_git = os.path.join(fake_bin, "git")
+        kit.write(fake_git, (
+            "#!/usr/bin/env bash\n"
+            "for a in \"$@\"; do\n"
+            "  if [ \"$a\" = \"diff\" ] || [ \"$a\" = \"ls-files\" ]; then\n"
+            "    echo 'fatal: simulated git failure' >&2\n"
+            "    exit 1\n"
+            "  fi\n"
+            "done\n"
+            f"exec \"{real_git}\" \"$@\"\n"
+        ))
+        os.chmod(fake_git, os.stat(fake_git).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        env = kit.java_env()
+        env["PATH"] = fake_bin + os.pathsep + env.get("PATH", "")
+        r = kit.run(["java", "-cp", kit.classes(), "StandardsGate", "--root", self.repo,
+                     "--gauntlet-dir", os.path.join(self.repo, "gauntlet"),
+                     "--override", "standards.secretScan=on", "--scope", "changed"], env=env)
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("git diff failed (exit 1)", r.out)
+        self.assertIn("simulated git failure", r.out)
+
+    def test_package_max_classes_counts_multiple_top_level_types_excluding_nested(self):
+        base_dir = os.path.join(self.repo, "src", "main", "java", "com", "example", "service", "domain")
+        kit.write(os.path.join(base_dir, "Multi.java"),
+                  "package com.example.service.domain;\n"
+                  "public class Multi { static class Inner {} }\n"
+                  "class PackageSibling {}\n")
+        # 2 top-level types (Multi + PackageSibling), Inner excluded -> maxClasses=2 passes, maxClasses=1 fails
+        self.assertEqual(self.run_gate("--override", "package.maxClasses=2").code, 0)
+        r_fail = self.run_gate("--override", "package.maxClasses=1")
+        self.assertEqual(r_fail.code, 1, r_fail)
+        self.assertIn("has 2 top-level classes (max 1)", r_fail.out)
+
+    def test_scan_java_packages_records_read_error_for_unreadable_subdir(self):
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            self.skipTest("root bypasses chmod 000 directory permissions")
+        main_pkg = os.path.join(self.repo, "src", "main", "java", "com", "example", "service", "domain")
+        kit.write(os.path.join(main_pkg, "Order.java"),
+                  "package com.example.service.domain;\npublic class Order {}\n")
+        locked_main = os.path.join(self.repo, "src", "main", "java", "com", "example", "service", "locked")
+        os.makedirs(locked_main, exist_ok=True)
+        kit.write(os.path.join(locked_main, "Hidden.java"),
+                  "package com.example.service.locked;\npublic class Hidden {}\n")
+        os.chmod(locked_main, 0o000)
+        try:
+            r_main = self.run_gate("--override", "package.maxDepth=3")
+            self.assertEqual(r_main.code, 1, r_main)
+            self.assertIn("packageStructure: cannot walk source root", r_main.out)
+        finally:
+            os.chmod(locked_main, 0o755)
+        # Positive control after restoring permissions: main walk succeeds
+        self.assertEqual(self.run_gate("--override", "package.maxDepth=3").code, 0)
+
+        # Also check test root walk via package.mirrorTests
+        locked_test = os.path.join(self.repo, "src", "test", "java", "com", "example", "service", "locked_test")
+        os.makedirs(locked_test, exist_ok=True)
+        kit.write(os.path.join(locked_test, "HiddenTest.java"),
+                  "package com.example.service.locked_test;\nclass HiddenTest {}\n")
+        os.chmod(locked_test, 0o000)
+        try:
+            r_test = self.run_gate("--override", "package.mirrorTests=on")
+            self.assertEqual(r_test.code, 1, r_test)
+            self.assertIn("packageStructure: cannot walk source root", r_test.out)
+        finally:
+            os.chmod(locked_test, 0o755)
+
+
+if __name__ == "__main__":
+    unittest.main()

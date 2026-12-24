@@ -4,7 +4,7 @@
     python3 tests/run.py              # everything that needs only python3, git, bash and a JDK 21+ (about 2 min)
     python3 tests/run.py --fast       # skip the hooks' own selftest (the slow part)
     python3 tests/run.py --gradle     # also the real-Gradle scenarios (Gradle 8.14+, Maven Central; several minutes)
-    python3 tests/run.py --gradle-only   # only the real-Gradle scenarios (the second job of the kit's CI)
+    python3 tests/run.py --gradle-only   # only the real-Gradle scenarios and Gradle-cache tests (the second job of the kit's CI)
     python3 tests/run.py -k crap      # only the tests whose id contains "crap"
     GAUNTLET_VENDORS=all python3 tests/run.py   # include frozen vendor drafts (codex, kimi, qwen)
 
@@ -30,7 +30,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--fast", action="store_true", help="skip gauntlet/hooks/selftest.py")
     ap.add_argument("--gradle", action="store_true", help="run the real-Gradle scenarios too")
-    ap.add_argument("--gradle-only", action="store_true", help="run only the real-Gradle scenarios")
+    ap.add_argument("--gradle-only", action="store_true", help="run only the real-Gradle scenarios and Gradle-cache tests")
     ap.add_argument("-k", dest="pattern", default="", help="run only tests whose id contains this text")
     ap.add_argument("-v", "--verbose", action="store_true")
     opts = ap.parse_args()

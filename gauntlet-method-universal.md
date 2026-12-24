@@ -9,9 +9,9 @@
 > способом установки на стек, отличный от эталонного.
 
 Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS-фронтенд и Node,
-другие) в Claude Code, облачные и локальные сессии. Ревизия 5.4.0, 2026-12-21. Источник: эталонный набор
+другие) в Claude Code, облачные и локальные сессии. Ревизия 5.4.1, 2026-12-24. Источник: эталонный набор
 `gauntlet/` (Java 21, Gradle, Spring Boot 4), обкатанный на реальном проекте, и бандл `gauntlet-kit-bundle.md` ревизии
-5.4.0. Имён, пакетов и предметной области эталонного проекта здесь нет: предметную область нового проекта `start`
+5.4.1. Имён, пакетов и предметной области эталонного проекта здесь нет: предметную область нового проекта `start`
 определяет по его репозиторию.
 
 Термины. «Многоагентный прогон» — несколько сабагентов, запущенных координатором параллельно (инструмент
@@ -19,7 +19,7 @@ workflow, если он есть в сессии и человек разреш�
 С CI-workflow он не связан.
 
 Документ рассчитан на двух читателей: человека (разделы 1–7) и Claude (раздел 8, протокол). Полная хронология ревизий
-1 … 5.4.0 с таблицами размеров файлов вынесена в `CHANGELOG.md`, разбор инженерных решений и отвергнутых альтернатив —
+1 … 5.4.1 с таблицами размеров файлов вынесена в `CHANGELOG.md`, разбор инженерных решений и отвергнутых альтернатив —
 в `docs/decisions.md` (в контекст сессии протокола история ревизий не загружается).
 
 **Как запустить в новом проекте.** Нужны два файла, оба самодостаточны, доступ к чужим репозиториям
@@ -950,22 +950,24 @@ gauntlet/
   install.sh              переносит claude/ → .claude/, ci/ → workflow, ставит CODEOWNERS, добавляет @gauntlet/RULES.md
   subagents.md            правило тщательности, приёмка отчётов, формат отчёта, карточки сабагентов и их маршрут —
                           общее для всех вендоров
-  run.sh                  единственная точка входа гейтов в новом стеке (в эталоне Java — gauntlet.gradle + модули в gradle/*.gradle)
+  run.sh                  единственная точка входа гейтов в новом стеке (в эталоне Java — gauntlet.gradle + модули в gradle/*.gradle, включая standards.gradle для standardsGate)
   config/
     gauntlet.properties   spec.approval, subagents.route, subagents.turbo*, module=, scope, baseRef, basePackage/paths, exclude, пороги,
                           версии инструментов (каталог источников технологий — SOURCES.md, предметная область — в CLAUDE.md)
     architecture.*        компоненты и разрешённые рёбра, forbidden, fail.on.cycles
     <style-config>        checkstyle.xml | ruff.toml + pylintrc + complexipy | eslint.gauntlet.config.js
     <antipattern-config>  pmd-ruleset.xml | pylintrc | eslint sonarjs
+    prose.properties      пороги длины, словарь проекта и исключения для prose_check.py (5.4.1)
     integrity-allowlist.txt, crap-allowlist.txt, pit-runerror-allowlist.txt (мутанты, на которых упал прогон
                           тестов: строку заносит человек, прочитав тесты)
     <module>/             оверлей модуля монорепо
-  tools/                  integrity, size_gate, crap_gate, dry_gate, gherkin_mutator, mutation_summary — на языке
-                          стека; report_check.py (Python 3, сверка отчётов сабагентов и SubagentStop-хук роли checker):
-                          цитаты сверяет на любом стеке, а из команд стека повторяет только javap, prose_check.py и
+  tools/                  integrity, StandardsGate.java (standardsGate), size_gate, crap_gate, dry_gate, gherkin_mutator,
+                          mutation_summary — на языке стека; report_check.py (Python 3, сверка отчётов сабагентов,
+                          ревьюера `--reviewer --checklist` и SubagentStop-хук роли checker): цитаты сверяет на любом
+                          стеке, а из команд стека повторяет только javap (включая `-cp` по кэшу Gradle), prose_check.py и
                           symbol_map.py — остальные помечает «не перезапускалась» и выходит с кодом 3, а не 0;
                           prose_check.py (Python 3, read-only проверка документации контура по правилу 15, относительных
-                          Markdown-ссылок и опционального readme.maxChars); symbol_map.py (Python 3, read-only индекс
+                          Markdown-ссылок, правил П1–П26 и конфига prose.properties); symbol_map.py (Python 3, read-only индекс
                           пакетов, символов, вызовов и точек входа Java/Kotlin); docs_registry.py (Python 3, read-only
                           сверка реестра фактов 4.2 verified-docs.md против версий сборки gauntletInfo/dependencies);
                           turbo.py (Python 3, режим Турбо: карточки только для чтения и второй ревьюер параллельно
@@ -980,7 +982,7 @@ gauntlet/
                           Gradle; при start их выносят в gauntlet.properties (раздел 8.1, шаг 2, п. 1)
   templates/              конфигурация приёмки стека, пример фичи
   adapters/antigravity/   адаптер Google Antigravity (agy_hooks.py, agy_card_check.py, refactor.md, coordinator.md,
-                          settings.permissions.json и шаблоны корня project/{GEMINI.md,.agents/**})
+                          settings.permissions.json и шаблоны корня project/{GEMINI.md,.agents/**}, включая 9-й агент precheck-card)
   claude/, ci/            только до установки: settings.json, agents/*.md (specifier, hardener, reviewer, checker),
                           workflow
 ```

@@ -3,6 +3,139 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.4.1 — 2026-12-24
+
+Переход на облачный Google Antigravity (`Remote Agents`), единая продуктовая шкала тяжести, автоматические проверки
+раздела 17 контракта `docs/drafts/kit-5.4.0/contract.md` (редакция 12) и системные защиты по итогам живых облачных и
+Swarm-сессий (пакеты `5.4.1-pkg1` .. `5.4.1-pkg4`, PR #43–#46 и финальная пересборка; в манифесте `134` файла, +4 новых
+файла относительно `5.4.0`).
+
+### Облачный контур Antigravity и каталог `docs/vendors/`
+
+- Вне бандла создан каталог пошаговой настройки вендоров `docs/vendors/`: сводная матрица ролей и моделей
+  `docs/vendors/README.md`, руководство облачной ВМ Antigravity `docs/vendors/antigravity/cloud.md` и исполняемый скрипт
+  `docs/vendors/antigravity/setup-cloud-vm.sh`, руководство внешнего кросс-вендорного ревьюера `Grok Build 4.7 (xhigh,
+  500k)` на macOS `docs/vendors/grok-build/mac-reviewer.md` и архивная справка миграции `docs/vendors/claude-code/README.md`.
+- В корневом `README.md` **Google Antigravity (`agy`)** переведён в статус **«Основной»**, а **Claude Code** — в
+  статус **«База совместимости (миграция на Antigravity)»**.
+- Адаптер `gauntlet/adapters/antigravity/`: многоролевой `project/GEMINI.md` (`≤ 8 000` Б) с маршрутизацией всех 4 ролей
+  `5.4.0` и работой в облачных `Remote Agents` без `.agents/hooks.json`; удалён жёсткий CLI-список `tools:` из
+  YAML-шапок всех `.agents/agents/*/agent.md` для совместимости с облачными инструментами; добавлен 9-й read-only
+  сабагент ревью карточки `precheck-card/agent.md`; протокол длинных прогонов `IsDaemon: true` с окнами `kill -0`
+  по `≤ 300 с`, явный `refspec` `single-branch` и защита от автосжатия `# Resuming from a compaction`.
+
+### Облегчённый цикл `light` и единая шкала тяжести
+
+- В `gauntlet/roles/executor.md`, `templates/task-card.md` и `templates/pr-body.md` облегчён пред-PR цикл профиля
+  `light`: исполнитель прогоняет `test`, `gauntletQuick` и `riskProbes`, проводит ревью сабагентом `reviewer` в сессии
+  и заполняет «Разбор перед PR» без локального 25-минутного `acceptanceTest` и `mutationGate`; `risk_map.py --metric`
+  отмечена в `pr-body.md` как `strict`-only.
+- Единая продуктовая шкала тяжести закреплена в `reviewer.md`, `tester.md`, `coordinator.md` и `executor.md`: `blocker`
+  и `major` ставятся строго за реальные дефекты работы продукта или регрессию поведения кода (плюс незакрытый класс
+  карты рисков / отклонённый отказ в `strict`), тогда как пробелы модульных тестов и выжившие `:pitest`-мутации без
+  дефекта продукта — `minor`.
+- Доработаны `coordinator.md` (правила `retro-1.md`, чтение изменённого продуктового файла и класса входов целиком,
+  убраны мёртвые ссылки на отсутствующий в сервисе `gauntlet-method-universal.md`, постоянный `<registry.dir>/verified-docs.md`,
+  шапка статуса `journal.md`, `git write-tree` и явное утверждение карточки человеком), `tester.md` и `tester-report.md`
+  (detached `worktree`, `./gradlew blackboxStyleGate`, фикстуры до первой проверки новой ручки, `<задача>-tester.md`,
+  дельта-пробы в `/tmp` и разделение Testcontainers со стендовым продовым дампом в `release`), `subagents.md` и
+  `.claude/agents/checker.md` (решение `2026-12-22` о модели и уровне `xhigh` карточек), `RULES.md` и `registry.md`.
+
+### Инструменты обновления, `ci_status.py` и `blackboxStyleGate`
+
+- `gauntlet/tools/ci_status.py`: при `HTTP 403 Resource not accessible by integration` на `commits/{sha}/check-runs`
+  (отсутствие `checks:read` в облачной ВМ) скрипт автоматически переходит на резервный маршрут `actions/runs` +
+  `actions/runs/{id}/jobs?filter=all` (распознавая `not-started` при `conclusion == "failure"`, пустых `steps` и без
+  раннера) и страхует `passed` проверкой `mergeable_state` (`clean` / `has_hooks`, иначе fail-closed `pending`).
+- `gauntlet/tools/kit_update.py` сохраняет запрет прямой записи `gauntlet/RULES.md` (`NEVER_WRITTEN`), но пишет в
+  `<stage_dir>/RULES.md.proposed` предложение трёхстороннего слияния `git merge-file`; `gauntlet/install.sh` печатает
+  `WARNING:` при отсутствии любого раздела шаблона `RULES.md` этой ревизии.
+- Добавлена задача `./gradlew blackboxStyleGate` (`checkstyleBlackbox` + `pmdBlackbox` в `gradle/checks.gradle` и
+  `gradle/scope.gradle`, вне графа `gauntletFast`) для проверки `src/test/**/blackbox/**/*.java` ролью `tester`.
+
+### Автоматические проверки раздела 17
+
+- `standardsGate` (новые `gauntlet/tools/StandardsGate.java` и `gauntlet/gradle/standards.gradle`, включён в
+  `gauntletQuick` и `gauntletFast` сразу после `integrityCheck`, а также в `stop_gate.py`, `IntegrityCheck.java`,
+  `agy_hooks.py` и `prose_check.py`): безусловная fail-closed проверка допустимости значений всех ключей `standards.*`
+  (`""|on|off|later`), а при включении ключей — проверка форматирования (`standards.format`), null-безопасности
+  (`standards.nullSafety`), `-Werror` (`standards.compilerChecks`), активного `dependencyLocking` и непустых lock-файлов
+  (`standards.dependencyLocking`), сканера секретов без утечки в лог (`standards.secretScan`), соглашений веток и
+  коммитов (`standards.gitConventions`), структуры и зеркала пакетов (`standards.packageStructure`), двусторонней сверки
+  `docs/navigation.md` (`navigation.check`), правил текстов (`standards.docStructure`) и падения новых/изменённых тестов
+  на базовом коммите в изолированном `git worktree` (`tests.redOnBase=on` с `green-on-base-tests.txt` на уровне класса
+  и `Класс#метод`); в `scanJavaPackages` ошибки обхода `Files.walk` записываются в `findings` вместо немого `catch`.
+- `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` и `config/architecture.properties`: опциональные
+  точечные запреты `forbidden.classes[.<слой>]`, `forbidden.methods[.<слой>]`, `forbidden.annotations[.<слой>]` и
+  правила суффиксов слоёв `package.layerSuffixes` / `suffixes.<слой>`.
+- `gauntlet/tools/prose_check.py` и новый `gauntlet/config/prose.properties`: безусловное обнаружение следа процесса
+  `решение человека`, опциональные проверки структуры документов и правил `П1..П26` по ключам `prose.properties`.
+- `gauntlet/tools/report_check.py`: сверка 7-секционных отчётов ревьюера (`--reviewer --checklist` с 30 строками
+  чек-листа, следом поиска, цитатами `файл:строка` и запретом ложного `M из M` при сохранении обратной совместимости
+  с 3-строчными отчётами `refactor`) и поддержка `javap -cp` по `.jar` из кэша Gradle в `--run` без `outside_reads`.
+
+### Системные защиты по итогам живых облачных и Swarm-сессий
+
+- В `gauntlet/roles/coordinator.md` (`≤ 10 000` символов) и `docs/vendors/antigravity/cloud.md` закреплён потолок объёма
+  одной карточки/пакета (`≤ 1 500–2 000` новых строк / `≤ 2–3` связных подсистем, иначе деление на серию карточек).
+- В `gauntlet/adapters/antigravity/project/GEMINI.md` (`≤ 8 000` байт) и `docs/vendors/antigravity/cloud.md` (`### 4.4`)
+  введён обязательный блок `Открытые пробы (правило 12)` в чекпоинте `/tmp/gauntlet-step-state.md` (переживает
+  автосжатие и обязан быть пуст до коммита).
+- В `docs/vendors/antigravity/cloud.md` уточнены разделитель `;` после `rm -f` без блокирующего `wait` (`### 4.2`),
+  резервный маршрут `ci_status.py` при `HTTP 403` (`### 4.3`) и добавлен подраздел `### 4.5` о 3-пунктной самопроверке
+  диффа и обязательном пред-PR ревью свежим read-only воркером `reviewer-<pkg>` в Swarm с `report_check.py --reviewer --checklist`.
+- Обновлены `gauntlet/README.md`, `gauntlet/REFERENCE.md`, `gauntlet-method-universal.md`, `README.md` и `docs/decisions.md`.
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (5.4.0), байт | Стало (5.4.1), байт |
+|---|---:|---:|
+| `.claude/agents/checker.md` | 8835 | 8846 |
+| `gauntlet/README.md` | 238198 | 239586 |
+| `gauntlet/REFERENCE.md` | 102264 | 103974 |
+| `gauntlet/RULES.md` | 9341 | 9219 |
+| `gauntlet/adapters/antigravity/README.md` | 67184 | 70557 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 70361 | 70445 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 28066 | 28216 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5720 | 5718 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-card/agent.md` | — | 4431 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` | 4379 | 4325 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` | 5408 | 5376 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` | 4923 | 4882 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` | 4625 | 4562 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` | 4115 | 4061 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 8779 | 8785 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 4427 | 4401 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 7989 | 7924 |
+| `gauntlet/adapters/antigravity/refactor.md` | 23957 | 23765 |
+| `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` | 7999 | 20397 |
+| `gauntlet/config/architecture.properties` | 1436 | 2266 |
+| `gauntlet/config/gauntlet.properties` | 17170 | 17465 |
+| `gauntlet/config/prose.properties` | — | 1643 |
+| `gauntlet/gauntlet.gradle` | 29123 | 29600 |
+| `gauntlet/gradle/checks.gradle` | 17219 | 19895 |
+| `gauntlet/gradle/scope.gradle` | 21772 | 23900 |
+| `gauntlet/gradle/standards.gradle` | — | 14769 |
+| `gauntlet/hooks/stop_gate.py` | 119654 | 119996 |
+| `gauntlet/install.sh` | 41944 | 42884 |
+| `gauntlet/prose-documents.md` | 13462 | 13503 |
+| `gauntlet/prose-rules.md` | 29854 | 29835 |
+| `gauntlet/roles/coordinator.md` | 14068 | 16307 |
+| `gauntlet/roles/executor.md` | 10927 | 11091 |
+| `gauntlet/roles/reviewer.md` | 11942 | 11586 |
+| `gauntlet/roles/tester.md` | 5436 | 7965 |
+| `gauntlet/subagents.md` | 100658 | 100870 |
+| `gauntlet/templates/pr-body.md` | 3547 | 3733 |
+| `gauntlet/templates/registry.md` | 2045 | 2050 |
+| `gauntlet/templates/task-card.md` | 6625 | 7177 |
+| `gauntlet/templates/tester-report.md` | 1517 | 3009 |
+| `gauntlet/tools/IntegrityCheck.java` | 84958 | 84390 |
+| `gauntlet/tools/StandardsGate.java` | — | 63992 |
+| `gauntlet/tools/ci_status.py` | 47784 | 54445 |
+| `gauntlet/tools/kit_update.py` | 39315 | 40816 |
+| `gauntlet/tools/prose_check.py` | 49234 | 83251 |
+| `gauntlet/tools/report_check.py` | 138038 | 164086 |
+
 ## Ревизия 5.4.0 — 2026-12-21
 
 Правки по контракту `docs/drafts/kit-5.4.0/contract.md`, редакция 12; решения человека — в разделах 19 и 23, правки

@@ -1,4 +1,5 @@
 """The bundle as a container: manifest, byte-exact round trip, well-formed files, consistent revision marks."""
+import hashlib
 import json
 import os
 import py_compile
@@ -823,11 +824,56 @@ class RevisionMarks(unittest.TestCase):
         number = self.revision.group(1)
         header = self.bundle.split("\n## Как распаковать", 1)[0]
         self.assertIn(f"Полная история ревизий 1 … {number} вынесена", header)
+        self.assertIn("tools/StandardsGate.java", header)
         self.assertIn(f"1 … {number} с таблицами размеров файлов", self.method)
         decisions = kit.read(os.path.join(kit.REPO, "docs", "decisions.md"))
         self.assertTrue(decisions.startswith(f"# Решения по правкам ревизий 4.2–{number}\n"), decisions[:80])
         self.assertRegex(decisions, rf"(?m)^## Ревизия {re.escape(number)}: ")
         self.assertIn(f"Обоснование правок ревизий 4.2–{number}:", self.readme)
+
+    def test_changelog_5_4_1_size_table_covers_every_changed_and_added_file_since_5_4_0(self):
+        released_5_4_0 = "d9b6f583181681d12a9bfc5dcc14c269adafddf1"
+        r_bundle = subprocess.run(
+            ["git", "-C", kit.REPO, "show", f"{released_5_4_0}:gauntlet-kit-bundle.md"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        self.assertEqual(0, r_bundle.returncode, r_bundle.stderr.decode("utf-8", "replace"))
+        old_bundle = r_bundle.stdout.decode("utf-8")
+        old_sizes = manifest(old_bundle)
+        new_sizes = manifest(self.bundle)
+        body_re = re.compile(r"^===== BEGIN FILE (.+?) =====\n(.*?)\n===== END FILE \1 =====$", re.S | re.M)
+        old_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(old_bundle)}
+        new_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(self.bundle)}
+        expected = {
+            path: (str(old_sizes[path]) if path in old_sizes else "—", str(new_sizes[path]))
+            for path in sorted(set(old_sizes) | set(new_sizes))
+            if old_hashes.get(path) != new_hashes.get(path)
+        }
+        section = self.changelog.split("## Ревизия 5.4.1 ", 1)[1].split("\n## Ревизия ", 1)[0]
+        rows = re.findall(r"^\| `(.+?)` \| (\d+|—) \| (\d+) \|$", section, re.M)
+        self.assertEqual({p: (old, new) for p, old, new in rows}, expected)
+
+        # 5.4.0..EOF must remain byte-for-byte identical to the released 5.4.0 CHANGELOG.md
+        r_cl = subprocess.run(
+            ["git", "-C", kit.REPO, "show", f"{released_5_4_0}:CHANGELOG.md"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        self.assertEqual(0, r_cl.returncode, r_cl.stderr.decode("utf-8", "replace"))
+        marker = "## Ревизия 5.4.0 — 2026-12-21".encode("utf-8")
+        cur_bytes = open(os.path.join(kit.REPO, "CHANGELOG.md"), "rb").read()
+        self.assertEqual(cur_bytes.split(marker, 1)[1], r_cl.stdout.split(marker, 1)[1])
+
+    def test_5_4_1_kit_docs_cover_standards_gate_blackbox_prose_and_ci_status_fallback(self):
+        for rel in ("gauntlet/README.md", "gauntlet/REFERENCE.md"):
+            text = re.sub(r"\s+", " ", kit.read(os.path.join(kit.kit(), rel)))
+            for needle in ("standardsGate", "StandardsGate.java", "standards.gradle", "blackboxStyleGate",
+                           "prose.properties", "HTTP 403", "actions/runs", "mergeable_state"):
+                self.assertIn(needle, text, f"{rel} misses {needle!r}")
+        ci_doc = re.sub(
+            r"\s+", " ", kit.read(os.path.join(kit.kit(), "gauntlet", "tools", "ci_status.py")).split("\nimport ", 1)[0]
+        )
+        for needle in ("HTTP 403", "Resource not accessible by integration", "actions/runs", "mergeable_state"):
+            self.assertIn(needle, ci_doc, f"ci_status.py docstring misses {needle!r}")
 
     def test_5_1_documents_describe_the_risk_contour(self):
         # 5.1.0, contract item 11: what the contour checks, what closes a trigger, how to read the gates and the metric
@@ -1416,6 +1462,7 @@ class RolesOfTheKit(unittest.TestCase):
             "до явного утверждения карточки человеком", "git fetch origin <ветка>:refs/remotes/origin/<ветка>",
             "изменённый продуктовый файл и класс входов целиком", "`report_check.py`",
             "`<registry.dir>/verified-docs.md`", "# Resuming from a compaction",
+            "~1 500–2 000 новых строк", "больше трёх разнородных подсистем", "дели на серию карточек",
             "Строго после слияния PR задачи, PR документации координатора и PR `blackbox`-тестов"), work)
         self.assertEqual(len(re.findall(r"(?m)^(\d+)\. ", self.text("gauntlet/roles/coordinator.md")
                                         .split("### Цикл задачи\n", 1)[1].split("\n### ", 1)[0])), 12)

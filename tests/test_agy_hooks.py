@@ -1313,6 +1313,7 @@ class AgyHooksTests(unittest.TestCase):
             "`view_file` / `read_file`",
             "`<registry.dir>/journal.md`",
             "`/tmp/gauntlet-step-state.md`",
+            "Открытые пробы (правило 12)",
             "# Resuming from a compaction",
             "git fetch origin <ветка>:refs/remotes/origin/<ветка>",
             "`single-branch`",

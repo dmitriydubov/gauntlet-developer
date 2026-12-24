@@ -355,6 +355,39 @@ class StandardsGateTest(unittest.TestCase):
         self.assertEqual(r_fail.code, 1, r_fail)
         self.assertIn("has 2 top-level classes (max 1)", r_fail.out)
 
+    def test_scan_java_packages_records_read_error_for_unreadable_subdir(self):
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            self.skipTest("root bypasses chmod 000 directory permissions")
+        main_pkg = os.path.join(self.repo, "src", "main", "java", "com", "example", "service", "domain")
+        kit.write(os.path.join(main_pkg, "Order.java"),
+                  "package com.example.service.domain;\npublic class Order {}\n")
+        locked_main = os.path.join(self.repo, "src", "main", "java", "com", "example", "service", "locked")
+        os.makedirs(locked_main, exist_ok=True)
+        kit.write(os.path.join(locked_main, "Hidden.java"),
+                  "package com.example.service.locked;\npublic class Hidden {}\n")
+        os.chmod(locked_main, 0o000)
+        try:
+            r_main = self.run_gate("--override", "package.maxDepth=3")
+            self.assertEqual(r_main.code, 1, r_main)
+            self.assertIn("packageStructure: cannot walk source root", r_main.out)
+        finally:
+            os.chmod(locked_main, 0o755)
+        # Positive control after restoring permissions: main walk succeeds
+        self.assertEqual(self.run_gate("--override", "package.maxDepth=3").code, 0)
+
+        # Also check test root walk via package.mirrorTests
+        locked_test = os.path.join(self.repo, "src", "test", "java", "com", "example", "service", "locked_test")
+        os.makedirs(locked_test, exist_ok=True)
+        kit.write(os.path.join(locked_test, "HiddenTest.java"),
+                  "package com.example.service.locked_test;\nclass HiddenTest {}\n")
+        os.chmod(locked_test, 0o000)
+        try:
+            r_test = self.run_gate("--override", "package.mirrorTests=on")
+            self.assertEqual(r_test.code, 1, r_test)
+            self.assertIn("packageStructure: cannot walk source root", r_test.out)
+        finally:
+            os.chmod(locked_test, 0o755)
+
 
 if __name__ == "__main__":
     unittest.main()

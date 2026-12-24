@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.4.0 от 2026-12-21)
+# Бандл эталонного набора gauntlet (ревизия 5.4.1 от 2026-12-24)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
-Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
+Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая проверку стандартов `tools/StandardsGate.java` и SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py`, карта рисков `tools/risk_map.py` и статус CI `tools/ci_status.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.4.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.4.1 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -71,9 +71,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (45853 байт)
 - `gauntlet/PROCESS.md` (21577 байт)
-- `gauntlet/README.md` (238198 байт)
+- `gauntlet/README.md` (239586 байт)
 - `gauntlet/REFACTOR.md` (7475 байт)
-- `gauntlet/REFERENCE.md` (102264 байт)
+- `gauntlet/REFERENCE.md` (103974 байт)
 - `gauntlet/RULES.md` (9219 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (70557 байт)
@@ -93,7 +93,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4401 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2721 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7466 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (7813 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (7924 байт)
 - `gauntlet/adapters/antigravity/refactor.md` (23765 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4320 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (20397 байт)
@@ -145,7 +145,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RiskProbes.java` (4639 байт)
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
 - `gauntlet/risks.md` (23767 байт)
-- `gauntlet/roles/coordinator.md` (16210 байт)
+- `gauntlet/roles/coordinator.md` (16307 байт)
 - `gauntlet/roles/executor.md` (11091 байт)
 - `gauntlet/roles/reviewer-checklist.md` (7851 байт)
 - `gauntlet/roles/reviewer.md` (11586 байт)
@@ -168,9 +168,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84390 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/StandardsGate.java` (63726 байт)
+- `gauntlet/tools/StandardsGate.java` (63992 байт)
 - `gauntlet/tools/TestCensus.java` (77280 байт)
-- `gauntlet/tools/ci_status.py` (53811 байт)
+- `gauntlet/tools/ci_status.py` (54445 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
@@ -2822,23 +2822,26 @@ gauntlet/
   install.sh              механическая часть установки (запускает Claude, шаг 7 INSTALL.md)
   subagents.md            правило тщательности, приёмка отчётов сабагентов, формат отчёта, карточки, маршрут
   gauntlet.gradle         точка входа гейтов (build.gradle(.kts) подключает её последней строкой; модули — в gradle/)
-  gradle/                 модульные скрипты гейтов (scope, jvm, checks, tests, metrics, pit-impact, pit, gherkin-env, gherkin-tasks, lock, risks)
+  gradle/                 модульные скрипты гейтов (scope, jvm, checks, tests, metrics, pit-impact, pit, gherkin-env, gherkin-tasks, lock, risks),
+                          а также standards.gradle (standardsGate) и задача blackboxStyleGate в checks.gradle
   config/                 пороги (gauntlet.properties), архитектура, checkstyle.xml, pmd-ruleset.xml, allowlist'ы,
                           risks.properties (расширение каталога рисков) и risk-baseline.txt (базовый список
-                          долга старого кода), файлы человека;
+                          долга старого кода), файлы человека; prose.properties (gauntlet/config/prose.properties —
+                          пороги длины, словарь и исключения prose_check.py);
                           config/<module>/ — то, что у модуля монорепо своё
-  tools/                  IntegrityCheck, TestCensus, CrapGate, DryGate, PitSummary, GherkinMutator + tools/gherkin/*
-                          и tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory} (Java); report_check.py (Python 3
-                          — механическая сверка отчёта сабагента и SubagentStop-хук роли checker, subagents.md п. 2.2),
-                          prose_check.py (Python 3 — read-only проверка документации контура по правилу 15, относительных
-                          Markdown-ссылок и опционального readme.maxChars), symbol_map.py (Python 3 — read-only индекс
-                          пакетов, символов, вызовов и точек входа Java/Kotlin), docs_registry.py (Python 3 — read-only
-                          сверка реестра фактов 4.2 verified-docs.md против версий сборки gauntletInfo/dependencies),
+  tools/                  IntegrityCheck, StandardsGate (standardsGate), TestCensus, CrapGate, DryGate, PitSummary,
+                          GherkinMutator + tools/gherkin/* и tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory} (Java);
+                          report_check.py (Python 3 — механическая сверка отчёта сабагента и ревьюера, SubagentStop-хук роли
+                          checker, subagents.md п. 2.2), prose_check.py (Python 3 — read-only проверка документации контура по
+                          правилу 15, относительных Markdown-ссылок и настроек prose.properties), symbol_map.py (Python 3 —
+                          read-only индекс пакетов, символов, вызовов и точек входа Java/Kotlin), docs_registry.py (Python 3 —
+                          read-only сверка реестра фактов 4.2 verified-docs.md против версий сборки gauntletInfo/dependencies),
                           turbo.py (Python 3 — режим Турбо: карточки только для чтения и второй ревьюер параллельно
                           в Grok Build, приёмка отчётов через report_check.py; subagents.md, раздел 5),
                           kit_update.py (Python 3 и git — обновление установленного набора до новой ревизии
                           трёхсторонним слиянием; INSTALL.md, «Обновление набора»), risk_map.py (Python 3 и git — карта
-                          рисков диффа, перепись riskCensus и метрика; risks.md)
+                          рисков диффа, перепись riskCensus и метрика; risks.md), ci_status.py (Python 3 — классификация
+                          проверок CI на PR, с резервным маршрутом actions/runs + mergeable_state при HTTP 403 без checks:read)
   archtest/               ArchUnit-тест, читающий config/architecture.properties
   risk/                   GauntletRiskListener.java (слушатель JUnit Platform прогона переписи рисков) и probe/ — движок
                           riskProbes (граничные входы через MockMvc, проба обработчика ошибок БД)
@@ -2883,8 +2886,10 @@ gauntlet/
 | Gradle-задача | Инструмент | Порог по умолчанию | Где менять |
 |---|---|---|---|
 | `integrityCheck` | свой (`IntegrityCheck.java`) | 0 находок | `config/integrity-allowlist.txt` |
+| `standardsGate` | свой (`StandardsGate.java`, `gradle/standards.gradle`) | 0 находок: fail-closed проверка `standards.*`, опциональные стандарты (`format`, `nullSafety`, `compilerChecks`, `dependencyLocking`, `secretScan`, `gitConventions`, `docStructure`, `packageStructure`), зеркало пакетов, двусторонняя сверка `docs/navigation.md`, `tests.redOnBase` и `prose_check.py` | `config/gauntlet.properties`, `config/architecture.properties`, `config/prose.properties` |
 | `checkstyleGate` | Checkstyle 12.3.1 (CLI) | метод ≤ 25 строк, ≤ 4 параметров, CC ≤ 3, NPath ≤ 20, файл ≤ 300 строк, fan-out ≤ 20, вложенность if ≤ 2, magic numbers, фигурные скобки | `config/checkstyle.xml` |
 | `pmdGate` | PMD 7.27 (CLI) | 0 антипаттернов: god class, > 12 методов, cognitive complexity ≥ 10, сырые/проглоченные исключения, неиспользуемое, незакрытые ресурсы, потоки, крипто, именование | `config/pmd-ruleset.xml` |
+| `blackboxStyleGate` | Checkstyle + PMD по `src/test/**/blackbox/**/*.java` (`gradle/checks.gradle`) | стиль и антипаттерны для тестов чёрного ящика роли `tester` (отдельно от `gauntletFast`) | `config/checkstyle.xml`, `config/pmd-ruleset.xml` |
 | `test` | JUnit, как у вас | — | — |
 | `archTest` | ArchUnit 1.5.1 | разрешённые рёбра, без циклов | `config/architecture.properties` |
 | `testCensus` | свой (`TestCensus.java`) по записям слушателя JUnit Platform набора (`census/GauntletCensusListener.java`) у задач `test` и `archTest` | каждый тестовый метод, который они скомпилировали, выполнен: у его узла есть запись исхода (иначе T6, у шаблона и фабрики без вызова — «0 calls»); ни один узел не пропущен и не прерван (T7) и не упал в прошедшей задаче (T8); скрипт сборки и код тестов не называют канал записей (T9) | `config/integrity-allowlist.txt`, правила T6–T9, строка `<glob>[:<метод>]` |
@@ -2904,7 +2909,7 @@ gauntlet/
 гейтов отдельно от Java приложения; локальный путь — только `GAUNTLET_GATE_JAVA_HOME` или
 `-Pgauntlet.gateJavaHome`, вне git. Минимум Java 17 проверяется и у них: набор спрашивает версию у `java`
 этого JDK, когда стартует первая задача гейта, и JDK ниже 17 или `java`, которая версию не назвала, — отказ
-каждой задачи гейта и `gauntletInfo`. Все шесть single-file Java-инструментов `gauntlet/tools/*.java` компилируются один
+каждой задачи гейта и `gauntletInfo`. Все семь single-file Java-инструментов `gauntlet/tools/*.java` компилируются один
 раз на комбинацию `(javac гейта + SHA-256 исходников)` в общий кэш `${GRADLE_USER_HOME}/caches/gauntlet-tools/` (с
 автоматическим откатом к source-launch при отсутствии `javac`). CI и роли читают эту конфигурацию (`./gradlew gauntletInfo`).
 Если плагин или init-скрипт зафиксировал launcher задачи гейта раньше набора, задача при старте называет
@@ -4336,6 +4341,14 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   скомпилированный под `--release 17`). При ошибке компиляции базы анализ отключается (fail-open к полной мутации).
   SHA-256 содержимого `unchanged-methods.tsv` входит в `<pitEnvStamp>`, поэтому суженный и полный прогоны не делят файл
   истории.
+- **Гейт стандартов (`standardsGate`) и стиль чёрного ящика (`blackboxStyleGate`)**: задача `standardsGate`
+  (`gauntlet/gradle/standards.gradle`, `gauntlet/tools/StandardsGate.java`) стоит после `integrityCheck` в
+  `gauntletQuick` и `gauntletFast`; без ключа fail-closed проверяет допустимость значений `standards.*` (`""|on|off|later`),
+  а при включении ключей проверяет форматирование, null-безопасность, `-Werror`, lock-файлы зависимостей, сканер
+  секретов, соглашения git, структуру и зеркало пакетов, двустороннюю сверку `docs/navigation.md`, `tests.redOnBase`
+  и правила текстов `prose_check.py` с конфигом `gauntlet/config/prose.properties`. Задача `blackboxStyleGate`
+  (`gradle/checks.gradle`) прогоняет Checkstyle и PMD по `src/test/**/blackbox/**/*.java` для роли `tester` отдельно
+  от `gauntletFast`.
 - **Двухступенчатый fail-fast в `gauntletFast` (`gauntletQuick`)**: задача `gauntletQuick` объединяет 11 доприёмочных
   задач (`gauntletFast` без `acceptanceTest` и `acceptanceCheck`). При запуске Stop-хука или `--run-logged` для
   `gauntletFast` (если не задан `GAUNTLET_FAST_FAILFAST=0` и `acceptanceTest` не исключён) сначала выполняется
@@ -4518,7 +4531,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 - **CI не запустился (`gauntlet/tools/ci_status.py`)**: `python3 gauntlet/tools/ci_status.py --pr <n>` читает через
   `gh api` проверки и workflow-прогоны головы PR (`commits/{sha}/check-runs?filter=all` — все, не последняя на имя:
   после перезапуска старого прогона она заслоняет проверку нового; аннотации заданий и `actions/runs`) и
-  печатает по строке на проверку и итоговую строку `ci_status: passed | failed | not-started | pending`. Коды выхода:
+  печатает по строке на проверку и итоговую строку `ci_status: passed | failed | not-started | pending`. Если токен
+  без права `checks:read` получает `HTTP 403 Resource not accessible by integration` от `commits/{sha}/check-runs`,
+  скрипт автоматически переходит на резервный маршрут `actions/runs` + `actions/runs/{id}/jobs?filter=all` (распознавая
+  `not-started` при `conclusion == "failure"`, пустых `steps` и отсутствии раннера) и страхует `passed` по
+  `mergeable_state` (`clean` или `has_hooks`, иначе `pending` против скрытых внешних проверок). Коды выхода:
   `0` — `passed`, `1` — `failed`, `3` — `not-started`, `4` — `pending`, `2` — ошибка аргументов, отсутствия `gh` или
   API. В `not-started` попадают незапущенные задания с аннотацией о биллинге, лимите расходов или минутах Actions
   (текст аннотации приводится дословно) и прогоны с `startup_failure`. При смеси исходов старшинство такое: `failed` →
@@ -7901,8 +7918,9 @@ hooks:
    файлу роли; правила среды — в разделах 1–2 без хуков.
 2. Прочитай `gauntlet/RULES.md` через `view_file` / `read_file`, докажи чтение (`wc -l gauntlet/RULES.md` и `##`),
    затем прочитай файл роли. Перед крупными шагами пиши чекпоинт (`<registry.dir>/journal.md` у координатора,
-   `/tmp/gauntlet-step-state.md` у исполнителя/тестировщика); после `# Resuming from a compaction` сначала перечитай
-   его, `git status` / `git log`, `gauntlet/RULES.md` и роль; SHA — только из `git`.
+   `/tmp/gauntlet-step-state.md` у исполнителя/тестировщика с блоком `Открытые пробы (правило 12)`, пустым перед
+   коммитом); после `# Resuming from a compaction` сначала перечитай его, `git status` / `git log`,
+   `gauntlet/RULES.md` и роль; SHA — только из `git`.
 3. Проверь среду без вопроса: `docker info` (нет демона и есть права — подними `dockerd`; при `CgroupDriver=none` —
    `gauntlet/hooks/docker_pause_shim.py` и `DOCKER_HOST=unix:///tmp/docker-pause-shim.sock`), JDK (`project.java.version`,
    `gate.java.version` → `JAVA_HOME`, `GAUNTLET_GATE_JAVA_HOME`) и `ORG_GRADLE_PROJECT_publicRepositories=true`.
@@ -33758,8 +33776,9 @@ final class Shapes {
 2. Проверь несущие факты задачи по порядку доверия (раздел «Источники» ниже).
 3. Задай вопросы человеку.
 4. Напиши карточку по `gauntlet/templates/task-card.md` в `<registry.dir>/tasks/<задача>.md` своей ветки. Факты о коде
-   пиши цитатой с `файл:строка` и сверяй на ревизии до ревью карточки и после каждой правки; пределы размера файлов и
-   времени прогонов оценивай по замеру с таблицей запаса до старта исполнителя.
+   пиши цитатой с `файл:строка`, сверяя до ревью и после правки; пределы размера и времени оценивай с таблицей запаса
+   до старта. Задачу объёмом свыше ~1 500–2 000 новых строк или затрагивающую больше трёх разнородных подсистем дели на
+   серию карточек.
 5. Отдай карточку на ревью: сабагент по карточке «Ревью карточки» `gauntlet/subagents.md` (класс «высокий» вторым
    читает модель другого вендора). На каждую находку ответь правкой или причиной; до явного утверждения карточки
    человеком исполнитель и тестировщик не стартуют.
@@ -38604,6 +38623,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39113,7 +39133,7 @@ class StandardsGate {
         if (maxDepth < 0 && maxClasses < 0 && !mirrorOn && !navOn) {
             return;
         }
-        Map<String, List<JavaFileInfo>> mainPkgs = scanJavaPackages(mainRoots, basePkg);
+        Map<String, List<JavaFileInfo>> mainPkgs = scanJavaPackages(mainRoots, basePkg, findings);
         if (maxDepth >= 0 && !basePkg.isEmpty()) {
             for (String pkg : mainPkgs.keySet()) {
                 int depth = pkg.equals(basePkg) ? 0 : pkg.substring(basePkg.length() + 1).split("\\.").length;
@@ -39142,7 +39162,7 @@ class StandardsGate {
     static void checkMirrorTests(
             List<Path> testRoots, Map<String, List<JavaFileInfo>> mainPkgs,
             String basePkg, Set<String> excludes, List<String> findings) {
-        Map<String, List<JavaFileInfo>> testPkgs = scanJavaPackages(testRoots, basePkg);
+        Map<String, List<JavaFileInfo>> testPkgs = scanJavaPackages(testRoots, basePkg, findings);
         for (Map.Entry<String, List<JavaFileInfo>> e : testPkgs.entrySet()) {
             String pkg = e.getKey();
             if (isBlackboxPkg(pkg) || isMirrorExcluded(pkg, basePkg, excludes)) {
@@ -39343,7 +39363,8 @@ class StandardsGate {
         return false;
     }
 
-    static Map<String, List<JavaFileInfo>> scanJavaPackages(List<Path> roots, String basePkg) {
+    static Map<String, List<JavaFileInfo>> scanJavaPackages(
+            List<Path> roots, String basePkg, List<String> findings) {
         Map<String, List<JavaFileInfo>> byPkg = new TreeMap<>();
         for (Path r : roots) {
             if (!Files.isDirectory(r)) {
@@ -39368,8 +39389,9 @@ class StandardsGate {
                             byPkg.computeIfAbsent(pkg, k -> new ArrayList<>())
                                     .add(new JavaFileInfo(p, pkg, name, declaredTypes(text)));
                         });
-            } catch (IOException ignored) {
-                // missing or unreadable source root
+            } catch (IOException | UncheckedIOException e) {
+                Throwable cause = e instanceof UncheckedIOException && e.getCause() != null ? e.getCause() : e;
+                findings.add("packageStructure: cannot walk source root '" + r + "': " + cause);
             }
         }
         return byPkg;
@@ -41675,6 +41697,13 @@ A run counts for the PR only when it is the PR's own (5.2.2): its run-name mark 
 names this PR and base and carries the run's own id, or - without a mark - the head branch has exactly one PR. A run
 of another PR on the same head commit is left out; a run that cannot be tied to the PR (several PRs of the branch and
 no mark, a PR from a fork) is pending, never passed. The required checks count only from the PR's own runs.
+
+Fallback without `checks:read` (5.4.1): when `commits/{sha}/check-runs` fails with `HTTP 403 Resource not accessible
+by integration` (for example, in cloud VMs whose GitHub token lacks `checks:read`), classification automatically falls
+back to `actions/runs?head_sha={sha}` and `actions/runs/{id}/jobs?filter=all` (recognizing `not-started` when a job
+ended with `conclusion == "failure"`, empty `steps`, and no `runner_id`/`runner_name`). Under this fallback, `passed`
+is guarded by the PR's `mergeable_state` (`clean` or `has_hooks` only; any other state downgrades to `pending` so
+unseen non-Actions checks cannot silently pass).
 
 Exit codes distinguish all four outcomes (plus 2 for CLI/API errors):
     0  passed       all checks completed successfully (or skipped optional jobs)

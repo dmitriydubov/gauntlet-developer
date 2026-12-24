@@ -131,8 +131,19 @@ class VendorsDocsCatalogue(unittest.TestCase):
             "gauntlet/roles/coordinator.md",
             "gauntlet/roles/executor.md",
             "gauntlet/roles/tester.md",
+            "rm -f /tmp/gauntlet-gate.log /tmp/gauntlet-gate.rc /tmp/gauntlet-gate.pid;",
+            "Открытые пробы (правило 12)",
+            "actions/runs",
+            "mergeable_state",
+            "### 4.5. Декомпозиция пакетов и пред-PR барьер в облаке и Swarm",
+            "1 500–2 000",
+            "reviewer-<pkg>",
+            "report_check.py --reviewer --checklist",
         ):
             self.assertIn(needle, text, f"cloud.md misses {needle!r}")
+        sec42 = text.split("### 4.2.", 1)[1].split("### 4.3.", 1)[0]
+        self.assertNotIn("rm -f /tmp/gauntlet-gate.log /tmp/gauntlet-gate.rc /tmp/gauntlet-gate.pid &&", sec42)
+        self.assertNotIn("\nwait\n", sec42)
 
     def test_grok_mac_reviewer_doc_covers_tui_context_window_sandbox_and_report_check(self):
         text = self.texts["docs/vendors/grok-build/mac-reviewer.md"]

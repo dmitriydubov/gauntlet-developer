@@ -586,6 +586,27 @@ class ProseCheckSec17Test(unittest.TestCase):
         self.assertEqual(r_dict.returncode, 1, r_dict.stdout)
         self.assertIn("prose:P6-dict", r_dict.stdout)
 
+        # P18 catches multi-word PascalCase outside backticks (while allowing P18_ALLOWED_DEFAULT like PostgreSQL)
+        pascal_doc = kit.write(
+            os.path.join(self.tmp, "docs", "pascal.md"),
+            "# Сервис\n\nМодуль использует PostgreSQL и вызывает OrderService напрямую.\n",
+        )
+        r_pascal = self.run_prose("--prose-rules", pascal_doc)
+        self.assertEqual(r_pascal.returncode, 1, r_pascal.stdout)
+        self.assertIn("prose:P18", r_pascal.stdout)
+        self.assertIn("OrderService", r_pascal.stdout)
+        self.assertNotIn("PostgreSQL", r_pascal.stdout)
+
+    def test_module_instruction_doc_checked_for_traces_and_broken_links(self):
+        mod_doc = kit.write(
+            os.path.join(self.tmp, "billing", "CLAUDE.md"),
+            "# Инструкция модуля\n\nПорог поднят по решению человека. См. [схему](missing.md).\n",
+        )
+        r = self.run_prose(mod_doc)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("out-of-contour:human-decision", r.stdout)
+        self.assertIn("broken-link", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

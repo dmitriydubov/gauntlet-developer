@@ -248,6 +248,113 @@ class StandardsGateTest(unittest.TestCase):
         wt_list = git(self.repo, "worktree", "list", "--porcelain")
         self.assertEqual(wt_list.count("worktree "), 1, wt_list)
 
+    def test_red_on_base_method_selector_allows_only_named_method(self):
+        main_src = os.path.join(self.repo, "src", "main", "java", "com", "example", "service", "Calc.java")
+        test_src = os.path.join(self.repo, "src", "test", "java", "com", "example", "service", "CalcTest.java")
+        kit.write(main_src, "package com.example.service;\npublic class Calc { int f() { return 1; } }\n")
+        kit.write(test_src, "package com.example.service;\nimport org.junit.jupiter.api.Test;\n"
+                            "class CalcTest { @Test void kept() {} }\n")
+        fake_gradlew = os.path.join(self.repo, "gradlew")
+        kit.write(fake_gradlew, (
+            "#!/usr/bin/env bash\n"
+            "if [ \"$1\" = \"compileTestJava\" ]; then exit 0; fi\n"
+            "if [ \"$1\" = \"test\" ] && [ \"$2\" = \"--tests\" ]; then\n"
+            "  case \"$3\" in\n"
+            "    *.redMethod) exit 1 ;;\n"
+            "    *) exit 0 ;;\n"
+            "  esac\n"
+            "fi\n"
+            "exit 0\n"
+        ))
+        os.chmod(fake_gradlew, os.stat(fake_gradlew).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        self.init_git()
+        kit.write(main_src, "package com.example.service;\npublic class Calc { int f() { return 2; } }\n")
+        kit.write(
+            test_src,
+            "package com.example.service;\nimport org.junit.jupiter.api.Test;\n"
+            "class CalcTest {\n"
+            "    @Test void allowedGreen() {}\n"
+            "    @Test void sneakyGreen() {}\n"
+            "    @Test void redMethod() {}\n"
+            "}\n",
+        )
+        allow = os.path.join(self.repo, "gauntlet", "config", "green-on-base-tests.txt")
+        kit.write(allow, "com.example.service.CalcTest#allowedGreen: characterization test\n")
+        r = self.run_gate("--override", "tests.redOnBase=on", "--scope", "changed")
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("com.example.service.CalcTest#sneakyGreen", r.out)
+        self.assertNotIn("allowedGreen", r.out)
+        self.assertNotIn("redMethod", r.out)
+
+        # Allowlisting both green methods while redMethod fails on base -> OK
+        kit.write(allow,
+                  "com.example.service.CalcTest#allowedGreen: characterization test\n"
+                  "com.example.service.CalcTest#sneakyGreen: also characterization\n")
+        self.assertEqual(self.run_gate("--override", "tests.redOnBase=on", "--scope", "changed").code, 0)
+
+    def test_red_on_base_resources_trigger_and_single_target_with_broken_helper(self):
+        res_file = os.path.join(self.repo, "src", "main", "resources", "app.yml")
+        test_src = os.path.join(self.repo, "src", "test", "java", "com", "example", "service", "CfgTest.java")
+        helper_src = os.path.join(self.repo, "src", "test", "java", "com", "example", "service", "Helper.java")
+        kit.write(res_file, "mode: v1\n")
+        kit.write(test_src, "package com.example.service;\nimport org.junit.jupiter.api.Test;\nclass CfgTest { @Test void a() {} }\n")
+        fake_gradlew = os.path.join(self.repo, "gradlew")
+        kit.write(fake_gradlew, (
+            "#!/usr/bin/env bash\n"
+            "if [ \"$1\" = \"compileTestJava\" ]; then\n"
+            "  [ -f src/test/java/com/example/service/Helper.java ] && exit 1 || exit 0\n"
+            "fi\n"
+            "exit 0\n"
+        ))
+        os.chmod(fake_gradlew, os.stat(fake_gradlew).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        self.init_git()
+        # Only src/main/resources/app.yml changes (no src/main/java edit!) + 1 test + 1 broken helper
+        kit.write(res_file, "mode: v2\n")
+        kit.write(test_src, "package com.example.service;\nimport org.junit.jupiter.api.Test;\nclass CfgTest { @Test void b() {} }\n")
+        kit.write(helper_src, "package com.example.service;\nclass Helper { /* breaks batch compile */ }\n")
+        r = self.run_gate("--override", "tests.redOnBase=on", "--scope", "changed")
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("com.example.service.CfgTest", r.out)
+        self.assertIn("passed green on base", r.out)
+
+    def test_secret_scan_fails_closed_when_git_diff_or_ls_files_fails(self):
+        self.init_git()
+        real_git = shutil.which("git")
+        fake_bin = os.path.join(self.tmp, "fake-bin")
+        os.makedirs(fake_bin, exist_ok=True)
+        fake_git = os.path.join(fake_bin, "git")
+        kit.write(fake_git, (
+            "#!/usr/bin/env bash\n"
+            "for a in \"$@\"; do\n"
+            "  if [ \"$a\" = \"diff\" ] || [ \"$a\" = \"ls-files\" ]; then\n"
+            "    echo 'fatal: simulated git failure' >&2\n"
+            "    exit 1\n"
+            "  fi\n"
+            "done\n"
+            f"exec \"{real_git}\" \"$@\"\n"
+        ))
+        os.chmod(fake_git, os.stat(fake_git).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        env = kit.java_env()
+        env["PATH"] = fake_bin + os.pathsep + env.get("PATH", "")
+        r = kit.run(["java", "-cp", kit.classes(), "StandardsGate", "--root", self.repo,
+                     "--gauntlet-dir", os.path.join(self.repo, "gauntlet"),
+                     "--override", "standards.secretScan=on", "--scope", "changed"], env=env)
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("git diff failed (exit 1)", r.out)
+        self.assertIn("simulated git failure", r.out)
+
+    def test_package_max_classes_counts_multiple_top_level_types_excluding_nested(self):
+        base_dir = os.path.join(self.repo, "src", "main", "java", "com", "example", "service", "domain")
+        kit.write(os.path.join(base_dir, "Multi.java"),
+                  "package com.example.service.domain;\n"
+                  "public class Multi { static class Inner {} }\n"
+                  "class PackageSibling {}\n")
+        # 2 top-level types (Multi + PackageSibling), Inner excluded -> maxClasses=2 passes, maxClasses=1 fails
+        self.assertEqual(self.run_gate("--override", "package.maxClasses=2").code, 0)
+        r_fail = self.run_gate("--override", "package.maxClasses=1")
+        self.assertEqual(r_fail.code, 1, r_fail)
+        self.assertIn("has 2 top-level classes (max 1)", r_fail.out)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -144,7 +144,7 @@
 | `gauntlet/templates/task-report.md` | — | 933 |
 | `gauntlet/templates/tester-report.md` | — | 3009 |
 | `gauntlet/tools/kit_update.py` | 35969 | 40816 |
-| `gauntlet/tools/prose_check.py` | 48310 | 83290 |
+| `gauntlet/tools/prose_check.py` | 48310 | 83251 |
 | `gauntlet/tools/turbo.py` | 72898 | 72896 |
 
 Удалены: `gauntlet/prompts/review.md`, `gauntlet/prompts/task-card.md`.

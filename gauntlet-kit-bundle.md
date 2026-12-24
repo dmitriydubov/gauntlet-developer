@@ -120,7 +120,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/pit.gradle` (29212 байт)
 - `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (23900 байт)
-- `gauntlet/gradle/standards.gradle` (13633 байт)
+- `gauntlet/gradle/standards.gradle` (14769 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/check_profile.py` (7433 байт)
 - `gauntlet/hooks/diff_digest.py` (9285 байт)
@@ -168,7 +168,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84390 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/StandardsGate.java` (57701 байт)
+- `gauntlet/tools/StandardsGate.java` (63726 байт)
 - `gauntlet/tools/TestCensus.java` (77280 байт)
 - `gauntlet/tools/ci_status.py` (53811 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
@@ -190,7 +190,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/kit_update.py` (40816 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
-- `gauntlet/tools/prose_check.py` (83290 байт)
+- `gauntlet/tools/prose_check.py` (83251 байт)
 - `gauntlet/tools/report_check.py` (164086 байт)
 - `gauntlet/tools/risk_map.py` (178053 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
@@ -14496,7 +14496,8 @@ def collectCompilerArgs = { JavaCompile compile ->
     compile.options.compilerArgumentProviders.each { prov ->
         try {
             all.addAll(prov.asArguments().collect { it.toString() })
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            logger.warn("standardsGate: cannot read compilerArgumentProvider ${prov.class.name}: ${e.message}")
         }
     }
     return all
@@ -14574,7 +14575,8 @@ def checkNullSafety = { List<String> errors ->
                 if (compile.options.annotationProcessorPath != null) {
                     apFiles.addAll(compile.options.annotationProcessorPath.files)
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                logger.warn("standardsGate: cannot resolve compileJava.options.annotationProcessorPath: ${e.message}")
             }
             for (String cfgName : ['annotationProcessor', 'errorprone', 'checkerFramework']) {
                 def cfg = configurations.findByName(cfgName)
@@ -14625,6 +14627,13 @@ def checkGradleStandards = { List<String> errors ->
         def mode = project.dependencyLocking?.lockMode?.getOrNull()?.toString()
         if (mode == 'LENIENT') {
             errors << 'standards.dependencyLocking=on: dependencyLocking.lockMode is LENIENT'
+        }
+        def cpCfgs = ['compileClasspath', 'runtimeClasspath'].collect { configurations.findByName(it) }.findAll { it != null }
+        boolean lockingActive = cpCfgs
+                ? cpCfgs.every { it.resolutionStrategy.dependencyLockingEnabled == true }
+                : configurations.findAll { it.canBeResolved }.any { it.resolutionStrategy.dependencyLockingEnabled == true }
+        if (!lockingActive) {
+            errors << 'standards.dependencyLocking=on: dependency locking is not activated on compileClasspath/runtimeClasspath (call dependencyLocking { lockAllConfigurations() } or activateDependencyLocking())'
         }
     }
 }
@@ -14716,7 +14725,8 @@ def runProseStandards = { ->
                 throw new GradleException("standardsGate: prose_check.py failed with exit code ${rc}")
             }
             return
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            logger.warn("standardsGate: cannot run ${py} for prose_check.py: ${e.message}")
         }
     }
     throw new GradleException('standardsGate: python3 is not available for prose_check.py')
@@ -14746,8 +14756,10 @@ tasks.register('standardsGate', Exec) {
         if (basePackage) {
             args '--base-package', basePackage
         }
+        def mainResRoots = (sourceSets.main.resources.srcDirs as List).collect { it.absolutePath }
         args '--arch-properties', configFile('architecture.properties').absolutePath,
                 '--main-roots-file', pathList('standards-main-roots', mainSourceRoots()*.absolutePath),
+                '--main-resource-roots-file', pathList('standards-main-res-roots', mainResRoots),
                 '--test-roots-file', pathList('standards-test-roots', testSourceRoots()*.absolutePath)
         def greenOnBase = effectiveStd('greenOnBase', '')
         if (greenOnBase) {
@@ -38620,7 +38632,7 @@ import java.util.stream.Stream;
  * git conventions, package structure, bidirectional docs/navigation.md check,
  * and tests.redOnBase verification on merge-base in an isolated git worktree.
  */
-public class StandardsGate {
+class StandardsGate {
 
     static final Set<String> KNOWN_STANDARDS = Set.of(
             "format", "style", "staticAnalysis", "nullSafety", "compilerChecks",
@@ -38677,6 +38689,7 @@ public class StandardsGate {
         String baseRefOpt = null;
         String basePkgOpt = null;
         Path mainRootsFile = null;
+        Path mainResRootsFile = null;
         Path testRootsFile = null;
         String greenOnBaseCli = "";
         String gradlewOpt = null;
@@ -38699,6 +38712,7 @@ public class StandardsGate {
                     case "--base-ref" -> baseRefOpt = nextArg(args, ++i, a).trim();
                     case "--base-package" -> basePkgOpt = nextArg(args, ++i, a).trim();
                     case "--main-roots-file" -> mainRootsFile = Paths.get(nextArg(args, ++i, a));
+                    case "--main-resource-roots-file" -> mainResRootsFile = Paths.get(nextArg(args, ++i, a));
                     case "--test-roots-file" -> testRootsFile = Paths.get(nextArg(args, ++i, a));
                     case "--green-on-base" -> greenOnBaseCli = nextArg(args, ++i, a).trim();
                     case "--gradlew" -> gradlewOpt = nextArg(args, ++i, a).trim();
@@ -38757,6 +38771,7 @@ public class StandardsGate {
                 : (!prop(archProps, "base.package", "").isEmpty()
                         ? prop(archProps, "base.package", "") : prop(props, "basePackage", ""));
         List<Path> mainRoots = loadRoots(mainRootsFile, root.resolve("src/main/java"));
+        List<Path> mainResRoots = loadRoots(mainResRootsFile, root.resolve("src/main/resources"));
         List<Path> testRoots = loadRoots(testRootsFile, root.resolve("src/test/java"));
 
         List<String> findings = new ArrayList<>();
@@ -38774,7 +38789,7 @@ public class StandardsGate {
         checkPackageStructure(root, repo, props, archProps, mainRoots, testRoots, basePkg, findings);
         if (forceRedOnBase || "on".equals(prop(props, "tests.redOnBase", ""))) {
             checkRedOnBase(repo, root, gauntletDir, module, props, scope, baseRef,
-                    mainRoots, testRoots, greenOnBaseCli, gradlewOpt, gradleArgs, findings);
+                    mainRoots, mainResRoots, testRoots, greenOnBaseCli, gradlewOpt, gradleArgs, findings);
         }
 
         if (!findings.isEmpty()) {
@@ -38957,10 +38972,10 @@ public class StandardsGate {
                     findings.add("secretScan: cannot resolve merge-base of HEAD and '" + baseRef + "'");
                     return out;
                 }
-                rels.addAll(gitZ(root, "diff", "-z", "--relative", "--name-only", "--diff-filter=ACMR", mb));
-                rels.addAll(gitZ(root, "ls-files", "-z", "--others", "--exclude-standard"));
+                rels.addAll(gitZ(root, findings, "diff", "-z", "--relative", "--name-only", "--diff-filter=ACMR", mb));
+                rels.addAll(gitZ(root, findings, "ls-files", "-z", "--others", "--exclude-standard"));
             } else {
-                rels.addAll(gitZ(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"));
+                rels.addAll(gitZ(root, findings, "ls-files", "-z", "--cached", "--others", "--exclude-standard"));
             }
             for (String rel : rels) {
                 Path p = root.resolve(rel).normalize();
@@ -39109,9 +39124,10 @@ public class StandardsGate {
         }
         if (maxClasses >= 0) {
             for (Map.Entry<String, List<JavaFileInfo>> e : mainPkgs.entrySet()) {
-                if (e.getValue().size() > maxClasses) {
+                int totalTypes = e.getValue().stream().mapToInt(f -> Math.max(1, f.types().size())).sum();
+                if (totalTypes > maxClasses) {
                     findings.add("package.maxClasses: package '" + e.getKey() + "' has "
-                            + e.getValue().size() + " top-level files (max " + maxClasses + ")");
+                            + totalTypes + " top-level classes (max " + maxClasses + ")");
                 }
             }
         }
@@ -39361,7 +39377,7 @@ public class StandardsGate {
 
     static void checkRedOnBase(
             Path repo, Path root, Path gauntletDir, String module, Properties props,
-            String scope, String baseRef, List<Path> mainRoots, List<Path> testRoots,
+            String scope, String baseRef, List<Path> mainRoots, List<Path> mainResRoots, List<Path> testRoots,
             String greenOnBaseCli, String gradlewOpt, List<String> gradleArgs, List<String> findings) {
         if (!"changed".equals(scope)) {
             return;
@@ -39376,13 +39392,15 @@ public class StandardsGate {
             return;
         }
         Set<String> allDiff = new LinkedHashSet<>();
-        allDiff.addAll(gitZ(root, "diff", "-z", "--relative", "--name-only", "--no-renames", mb));
-        allDiff.addAll(gitZ(root, "ls-files", "-z", "--others", "--exclude-standard"));
+        allDiff.addAll(gitZ(root, findings, "diff", "-z", "--relative", "--name-only", "--no-renames", mb));
+        allDiff.addAll(gitZ(root, findings, "ls-files", "-z", "--others", "--exclude-standard"));
         Set<String> testInputs = csv(prop(props, "test.inputs", ""));
         boolean mainChanged = false;
         for (String rel : allDiff) {
+            String normRel = rel.replace('\\', '/');
             Path p = root.resolve(rel).normalize();
-            if (underAny(p, mainRoots) || testInputs.contains(rel)) {
+            if (underAny(p, mainRoots) || underAny(p, mainResRoots)
+                    || normRel.startsWith("src/main/") || testInputs.contains(normRel)) {
                 mainChanged = true;
                 break;
             }
@@ -39391,14 +39409,14 @@ public class StandardsGate {
             return;
         }
         Set<String> addedOrMod = new LinkedHashSet<>();
-        addedOrMod.addAll(gitZ(root, "diff", "-z", "--relative", "--name-only", "--diff-filter=ACMR", mb));
-        addedOrMod.addAll(gitZ(root, "ls-files", "-z", "--others", "--exclude-standard"));
+        addedOrMod.addAll(gitZ(root, findings, "diff", "-z", "--relative", "--name-only", "--diff-filter=ACMR", mb));
+        addedOrMod.addAll(gitZ(root, findings, "ls-files", "-z", "--others", "--exclude-standard"));
         Map<String, String> allowMap = loadGreenOnBaseAllowlist(
                 configFile(gauntletDir, module, "green-on-base-tests.txt"), greenOnBaseCli, findings);
         runRedOnBaseWorktree(repo, root, module, mb, addedOrMod, testRoots, allowMap, gradlewOpt, gradleArgs, findings);
     }
 
-    record TestTarget(String relPath, String fqcn, String simpleName) {}
+    record TestTarget(String relPath, String fqcn, String simpleName, List<String> methods) {}
 
     static void runRedOnBaseWorktree(
             Path repo, Path root, String module, String mb, Set<String> addedOrMod, List<Path> testRoots,
@@ -39435,10 +39453,21 @@ public class StandardsGate {
             }
             String simple = fn.substring(0, fn.length() - 5);
             String fqcn = pkg.isEmpty() ? simple : pkg + "." + simple;
-            if (isGreenOnBaseAllowed(allowMap, fqcn, simple)) {
+            if (isWholeClassAllowed(allowMap, fqcn, simple)) {
                 continue;
             }
-            targets.add(new TestTarget(rel, fqcn, simple));
+            Set<String> allowedMethods = allowedMethodsForClass(allowMap, fqcn, simple);
+            List<String> remainingMethods = Collections.emptyList();
+            if (!allowedMethods.isEmpty()) {
+                List<String> allMethods = extractTestMethods(stripped);
+                if (!allMethods.isEmpty()) {
+                    remainingMethods = allMethods.stream().filter(m -> !allowedMethods.contains(m)).toList();
+                    if (remainingMethods.isEmpty()) {
+                        continue;
+                    }
+                }
+            }
+            targets.add(new TestTarget(rel, fqcn, simple, remainingMethods));
         }
         if (targets.isEmpty()) {
             return;
@@ -39458,15 +39487,9 @@ public class StandardsGate {
             CmdResult comp = runGradle(wtMod, gradleCmd, gradleArgs, "compileTestJava", "--no-daemon", "--rerun-tasks");
             if (comp.code() == 0) {
                 for (TestTarget t : targets) {
-                    CmdResult run = runGradle(wtMod, gradleCmd, gradleArgs,
-                            "test", "--tests", t.fqcn(), "--no-daemon", "--rerun-tasks");
-                    if (run.code() == 0) {
-                        findings.add("redOnBase: test " + t.fqcn() + " passed green on base "
-                                + mb.substring(0, Math.min(10, mb.length()))
-                                + " (add with reason to green-on-base-tests.txt if intentional)");
-                    }
+                    runTargetOnBase(wtMod, gradleCmd, gradleArgs, mb, t, findings);
                 }
-            } else if (targets.size() > 1) {
+            } else if (targets.size() > 1 || !supportTestFiles.isEmpty()) {
                 verifyTargetsIndividually(repo, root, wtDir, wtMod, mb, gradleCmd, gradleArgs,
                         supportTestFiles, targets, findings);
             }
@@ -39476,6 +39499,29 @@ public class StandardsGate {
             if (wtDir != null) {
                 runGit(repo, "worktree", "remove", "--force", wtDir.toString());
                 deleteTree(wtDir);
+            }
+        }
+    }
+
+    static void runTargetOnBase(
+            Path wtMod, String gradleCmd, List<String> gradleArgs, String mb,
+            TestTarget t, List<String> findings) {
+        String mbShort = mb.substring(0, Math.min(10, mb.length()));
+        if (t.methods().isEmpty()) {
+            CmdResult run = runGradle(wtMod, gradleCmd, gradleArgs,
+                    "test", "--tests", t.fqcn(), "--no-daemon", "--rerun-tasks");
+            if (run.code() == 0) {
+                findings.add("redOnBase: test " + t.fqcn() + " passed green on base " + mbShort
+                        + " (add with reason to green-on-base-tests.txt if intentional)");
+            }
+            return;
+        }
+        for (String method : t.methods()) {
+            CmdResult run = runGradle(wtMod, gradleCmd, gradleArgs,
+                    "test", "--tests", t.fqcn() + "." + method, "--no-daemon", "--rerun-tasks");
+            if (run.code() == 0) {
+                findings.add("redOnBase: test " + t.fqcn() + "#" + method + " passed green on base " + mbShort
+                        + " (add with reason to green-on-base-tests.txt if intentional)");
             }
         }
     }
@@ -39497,13 +39543,7 @@ public class StandardsGate {
                 comp = runGradle(wtMod, gradleCmd, gradleArgs, "compileTestJava", "--no-daemon", "--rerun-tasks");
             }
             if (comp.code() == 0) {
-                CmdResult run = runGradle(wtMod, gradleCmd, gradleArgs,
-                        "test", "--tests", t.fqcn(), "--no-daemon", "--rerun-tasks");
-                if (run.code() == 0) {
-                    findings.add("redOnBase: test " + t.fqcn() + " passed green on base "
-                            + mb.substring(0, Math.min(10, mb.length()))
-                            + " (add with reason to green-on-base-tests.txt if intentional)");
-                }
+                runTargetOnBase(wtMod, gradleCmd, gradleArgs, mb, t, findings);
             }
         }
     }
@@ -39554,14 +39594,100 @@ public class StandardsGate {
         out.put(key, reason);
     }
 
-    static boolean isGreenOnBaseAllowed(Map<String, String> map, String fqcn, String simple) {
+    static boolean isWholeClassAllowed(Map<String, String> map, String fqcn, String simple) {
         for (String k : map.keySet()) {
-            String cls = k.contains("#") ? k.substring(0, k.indexOf('#')) : k;
-            if (cls.equals(fqcn) || cls.equals(simple)) {
+            if (!k.contains("#") && (k.equals(fqcn) || k.equals(simple))) {
                 return true;
             }
         }
         return false;
+    }
+
+    static Set<String> allowedMethodsForClass(Map<String, String> map, String fqcn, String simple) {
+        Set<String> methods = new LinkedHashSet<>();
+        for (String k : map.keySet()) {
+            int hash = k.indexOf('#');
+            if (hash > 0 && hash < k.length() - 1) {
+                String cls = k.substring(0, hash).trim();
+                String method = k.substring(hash + 1).trim();
+                if ((cls.equals(fqcn) || cls.equals(simple)) && !method.isEmpty()) {
+                    methods.add(method);
+                }
+            }
+        }
+        return methods;
+    }
+
+    static List<String> extractTestMethods(String stripped) {
+        List<String> methods = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        Matcher m = JUNIT_TEST_ANN.matcher(stripped);
+        int n = stripped.length();
+        while (m.find()) {
+            int i = skipBalancedParens(stripped, m.end());
+            while (i < n) {
+                while (i < n && Character.isWhitespace(stripped.charAt(i))) {
+                    i++;
+                }
+                if (i < n && stripped.charAt(i) == '@') {
+                    i++;
+                    while (i < n && (Character.isJavaIdentifierPart(stripped.charAt(i)) || stripped.charAt(i) == '.')) {
+                        i++;
+                    }
+                    i = skipBalancedParens(stripped, i);
+                } else {
+                    break;
+                }
+            }
+            int paren = -1;
+            for (int j = i; j < n; j++) {
+                char c = stripped.charAt(j);
+                if (c == '(') {
+                    paren = j;
+                    break;
+                }
+                if (c == ';' || c == '{' || c == '}') {
+                    break;
+                }
+            }
+            if (paren > i) {
+                int end = paren - 1;
+                while (end >= i && Character.isWhitespace(stripped.charAt(end))) {
+                    end--;
+                }
+                int start = end;
+                while (start >= i && Character.isJavaIdentifierPart(stripped.charAt(start))) {
+                    start--;
+                }
+                String name = stripped.substring(start + 1, end + 1);
+                if (!name.isEmpty() && seen.add(name)) {
+                    methods.add(name);
+                }
+            }
+        }
+        return methods;
+    }
+
+    static int skipBalancedParens(String s, int pos) {
+        int n = s.length();
+        int i = pos;
+        while (i < n && Character.isWhitespace(s.charAt(i))) {
+            i++;
+        }
+        if (i >= n || s.charAt(i) != '(') {
+            return pos;
+        }
+        int depth = 1;
+        i++;
+        while (i < n && depth > 0) {
+            char c = s.charAt(i++);
+            if (c == '(') {
+                depth++;
+            } else if (c == ')') {
+                depth--;
+            }
+        }
+        return i;
     }
 
     static String resolveGradlew(Path wtMod, Path wtDir, String gradlewOpt) {
@@ -39607,23 +39733,38 @@ public class StandardsGate {
         return exec(pb);
     }
 
-    static List<String> gitZ(Path dir, String... args) {
+    static List<String> gitZ(Path dir, List<String> findings, String... args) {
+        String subcmd = args.length > 0 ? args[0] : "";
         List<String> cmd = new ArrayList<>();
         cmd.add("git");
         cmd.add("--no-optional-locks");
         cmd.add("-c");
         cmd.add("core.quotePath=false");
         cmd.addAll(Arrays.asList(args));
-        ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile())
-                .redirectError(ProcessBuilder.Redirect.DISCARD);
+        ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
         Map<String, String> env = pb.environment();
         env.put("GIT_OPTIONAL_LOCKS", "0");
         env.put("GIT_TERMINAL_PROMPT", "0");
         try {
             Process p = pb.start();
             p.getOutputStream().close();
+            ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
+            Thread errDrainer = new Thread(() -> {
+                try (InputStream es = p.getErrorStream()) {
+                    es.transferTo(errBuf);
+                } catch (IOException ignored) {
+                    // process closed error stream
+                }
+            });
+            errDrainer.setDaemon(true);
+            errDrainer.start();
             byte[] data = p.getInputStream().readAllBytes();
-            if (p.waitFor() != 0) {
+            int code = p.waitFor();
+            errDrainer.join(5000);
+            if (code != 0) {
+                String errMsg = errBuf.toString(StandardCharsets.UTF_8).trim();
+                findings.add("git " + subcmd + " failed (exit " + code + ")"
+                        + (errMsg.isEmpty() ? "" : ": " + errMsg));
                 return Collections.emptyList();
             }
             List<String> res = new ArrayList<>();
@@ -39641,6 +39782,10 @@ public class StandardsGate {
             }
             return res;
         } catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            findings.add("git " + subcmd + " failed: " + e.getMessage());
             return Collections.emptyList();
         }
     }
@@ -39876,8 +40021,25 @@ public class StandardsGate {
     }
 
     static Set<String> declaredTypes(String src) {
+        String stripped = stripJavaComments(src);
+        StringBuilder topLevel = new StringBuilder(stripped.length());
+        int depth = 0;
+        for (int i = 0; i < stripped.length(); i++) {
+            char c = stripped.charAt(i);
+            if (c == '{') {
+                depth++;
+                topLevel.append(' ');
+            } else if (c == '}') {
+                depth = Math.max(0, depth - 1);
+                topLevel.append(' ');
+            } else if (depth == 0) {
+                topLevel.append(c);
+            } else if (c == '\n') {
+                topLevel.append('\n');
+            }
+        }
         Set<String> types = new LinkedHashSet<>();
-        Matcher m = TYPE_DECL.matcher(stripJavaComments(src));
+        Matcher m = TYPE_DECL.matcher(topLevel);
         while (m.find()) {
             types.add(m.group(1));
         }
@@ -53354,7 +53516,8 @@ P18_ALLOWED_DEFAULT = frozenset({
     "MySQL", "MariaDB", "MongoDB", "DynamoDB", "Keycloak", "JaCoCo", "DevOps", "macOS", "iOS", "gRPC",
 })
 P18_IDENT_RE = re.compile(
-    r"(?<![A-Za-z0-9_`/])(?:[a-z]+[A-Z][A-Za-z0-9]*|[a-z]+_[a-z0-9_]+|/[A-Za-z0-9._-]+/[A-Za-z0-9._/-]*)(?![A-Za-z0-9_`])"
+    r"(?<![A-Za-z0-9_`/])(?:[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+|[a-z]+[A-Z][A-Za-z0-9]*|"
+    r"[a-z]+_[a-z0-9_]+|/[A-Za-z0-9._-]+/[A-Za-z0-9._/-]*)(?![A-Za-z0-9_`])"
 )
 P20_NUM_RE = re.compile(r"(?<![\d.,:-])\d{5,}(?![\d.,:-])")
 P20_DOT_UNIT_RE = re.compile(r"(?<!\d)\d+\.\d+\s+(?:с|мс|мин|ч|дн|Б|КБ|МБ|ГБ|ТБ|шт|%|раз)(?!\w)")
@@ -53810,25 +53973,24 @@ def main(argv=None):
                 continue
             abs_path = os.path.join(repo_root, *rel.split("/"))
             do_traces = rel in trace_set
-            if not is_module_instruction_doc(rel):
-                findings.extend(
-                    check_file_traces_and_links(
-                        repo_root,
-                        rel,
-                        abs_path,
-                        anchor_cache,
-                        check_traces=do_traces,
-                        check_links=True,
-                        touched_paths=None if do_traces else touched_paths,
-                        in_base_mode=in_base_mode,
-                        ignore_cache=ignore_cache,
-                        trace_allowed=prose_cfg["trace.allowed"],
-                    )
+            findings.extend(
+                check_file_traces_and_links(
+                    repo_root,
+                    rel,
+                    abs_path,
+                    anchor_cache,
+                    check_traces=do_traces,
+                    check_links=True,
+                    touched_paths=None if do_traces else touched_paths,
+                    in_base_mode=in_base_mode,
+                    ignore_cache=ignore_cache,
+                    trace_allowed=prose_cfg["trace.allowed"],
                 )
-                if do_traces:
-                    findings.extend(check_readme_length(rel, abs_path, common_props, modules, overlays))
-                    if do_prose_rules:
-                        findings.extend(check_prose_rules(rel, abs_path, prose_cfg))
+            )
+            if do_traces:
+                findings.extend(check_readme_length(rel, abs_path, common_props, modules, overlays))
+                if do_prose_rules and not is_module_instruction_doc(rel):
+                    findings.extend(check_prose_rules(rel, abs_path, prose_cfg))
         if do_doc_structure:
             struct_targets = list(trace_set) if opts.files else list(readable_targets)
             findings.extend(

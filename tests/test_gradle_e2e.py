@@ -486,7 +486,7 @@ class WholeGauntlet(GradleCase):
         r = self.gradle("gauntlet", "-Pgauntlet.scope=all", "--continue")
         self.assert_build(r, True)
         for line in ("Integrity check: OK", "Checkstyle: OK", "PMD: OK", "Acceptance: 3 scenario(s), none skipped - OK",
-                     "Test census: OK - test methods run (ran/compiled): test 1/1 in 1 class, archTest 6/6 in 1 class",
+                     "Test census: OK - test methods run (ran/compiled): test 1/1 in 1 class, archTest 12/12 in 1 class",
                      "CRAP gate: OK", "DRY gate: OK", "riskCensus: nothing to check (all the code)",
                      "PIT summary: 2 mutant(s) {KILLED=2}",
                      "Gherkin mutation: 9 mutant(s) - 9 killed, 0 survived, 0 error(s); 6 control(s) - 6 passed",
@@ -2331,7 +2331,7 @@ class Census(GradleCase):
     def assert_census_ok(self, result, ran=CENSUS_COUNTED, classes=CENSUS_CLASSES):
         self.assert_build(result, True)
         self.assertIn(f"Test census: OK - test methods run (ran/compiled): test {ran}/{ran} in {classes} classes, archTest "
-                      "6/6 in 1 class", result.out)
+                      "12/12 in 1 class", result.out)
 
     def test_every_test_method_ran_and_each_filter_names_the_method_it_kept_out(self):
         self.census_project()
@@ -2354,7 +2354,7 @@ class Census(GradleCase):
                 self.assert_build(r, False)
                 self.assertEqual(self.not_run(r), slow)
                 self.assertIn(f"Test census: FAILED - 1 T6; test methods run (ran/compiled): test {CENSUS_COUNTED - 1}/"
-                              f"{CENSUS_COUNTED} in {CENSUS_CLASSES} classes, archTest 6/6 in 1 class.", r.out)
+                              f"{CENSUS_COUNTED} in {CENSUS_CLASSES} classes, archTest 12/12 in 1 class.", r.out)
         with self.subTest("a PostDiscoveryFilter of the test platform, outside the build script"):
             self.build("dependencies { testImplementation 'org.junit.platform:junit-platform-launcher' }")
             self.file(DOMAIN_TEST + "NoSlowTests.java", NO_SLOW_TESTS)
@@ -2379,7 +2379,7 @@ class Census(GradleCase):
                                            ("HollowOrdersTest.java", "zero"): zero,
                                            ("HollowOrdersTest.java", "empty"): zero})
         self.assertIn(f"Test census: FAILED - 5 T6; test methods run (ran/compiled): test {CENSUS_COUNTED - 1}/"
-                      f"{CENSUS_COUNTED + 4} in {CENSUS_CLASSES + 1} classes, archTest 6/6 in 1 class.", r.out)
+                      f"{CENSUS_COUNTED + 4} in {CENSUS_CLASSES + 1} classes, archTest 12/12 in 1 class.", r.out)
 
     def test_5_3_0_the_six_backlog_forms_with_a_filter_by_method_are_t6(self):
         # contract 5.3.0, section 1, item 3 and section 14, item 4: the census red on each, B2 as in 5.2.2
@@ -2722,7 +2722,7 @@ class OrdersKtTest {
                   "src/test/kotlin/**/OrdersKtTest.kt:subtracts the discount T6   # a name with spaces\n")
         r = self.gradle("testCensus")
         self.assert_build(r, True)
-        self.assertIn("Test census: OK - test methods run (ran/compiled): test 3/5 in 4 classes, archTest 6/6 in 1 class "
+        self.assertIn("Test census: OK - test methods run (ran/compiled): test 3/5 in 4 classes, archTest 12/12 in 1 class "
                       "(2 allowlisted)", r.out)
 
 
@@ -2854,7 +2854,7 @@ class Outcomes(GradleCase):
         self.assertEqual(set(Census.not_run(r, rule="T8")), {("FailingOrdersTest.java", "fails"),
                                                              ("AfterAllOrdersTest.java", None)})
         self.assertIn("Test census: FAILED - 6 T7, 2 T8; test methods run (ran/compiled): test 4/11 in 9 classes, "
-                      "archTest 6/6 in 1 class.", r.out)
+                      "archTest 12/12 in 1 class.", r.out)
         with self.subTest("junit.jupiter.conditions.deactivate runs the disabled and the conditional class"):
             for name in ("FailingOrdersTest", "AfterAllOrdersTest", "AssumingOrdersTest", "AssumeInTestOrdersTest",
                          "ConditionOrdersTest", "NeverOnCi", "DisabledMethodOrdersTest"):
@@ -5899,6 +5899,21 @@ class StandardsGateOnGradle(GradleCase):
                   "@Retention(RetentionPolicy.CLASS)\npublic @interface NullMarked {}\n")
         self.file(DOMAIN + "package-info.java",
                   "@org.jspecify.annotations.NullMarked\npackage com.example.service.domain;\n")
+        self.assert_build(self.gradle("standardsGate"), True)
+
+        # 4. standards.dependencyLocking=on rejects stale non-empty lockfile when locking is not activated in Gradle
+        kit.set_property(self.lab, "standards.dependencyLocking", "on")
+        self.file("gradle.lockfile",
+                  "# Gradle lockfile\norg.slf4j:slf4j-api:2.0.16=compileClasspath,runtimeClasspath\nempty=annotationProcessor\n")
+        r_unlocked = self.gradle("standardsGate")
+        self.assert_build(r_unlocked, False)
+        self.assertIn("dependency locking is not activated", r_unlocked.out)
+
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
+            "compileJava { options.compilerArgs += ['-Xlint:all', '-Werror'] }\n"
+            "tasks.register('checkFormat') { doLast { println 'format OK' } }\n"
+            "dependencyLocking { lockAllConfigurations() }"
+        )))
         self.assert_build(self.gradle("standardsGate"), True)
 
 

@@ -91,7 +91,11 @@ class BundleContainer(unittest.TestCase):
         # 5.4.0: gauntlet/hooks/check_profile.py and diff_digest.py; five files of gauntlet/roles/ instead of the two of
         # gauntlet/prompts/; six new handover templates (contract section 13); the rules of texts and the page of git
         # 5.4.1-pkg2b: +1 file (gauntlet/adapters/antigravity/project/.agents/agents/precheck-card/agent.md) -> 131
-        self.assertEqual(len(self.manifest), 131)
+        # 5.4.1-pkg3: +3 files (standards.gradle, StandardsGate.java, prose.properties) -> 134
+        self.assertEqual(len(self.manifest), 134)
+        for path in ("gauntlet/gradle/standards.gradle", "gauntlet/tools/StandardsGate.java",
+                     "gauntlet/config/prose.properties"):
+            self.assertIn(path, self.manifest)
         self.assertIn("gauntlet/hooks/check_profile.py", self.manifest)
         self.assertIn("gauntlet/hooks/diff_digest.py", self.manifest)
         self.assertIn("gauntlet/tools/ci_status.py", self.manifest)
@@ -1184,7 +1188,9 @@ class LimitsOfTheHuman(unittest.TestCase):
         self.assertEqual(len(re.findall(r"(?m)^### П(\d+)\. ", prose)), 26)
         self.assertIn("[prose-documents.md](prose-documents.md)", prose)
         self.assertIn("[правила русских текстов](prose-rules.md)", self.text("gauntlet/prose-documents.md"))
-        self.assertIn("До неё их выполняет читатель", prose)
+        self.assertIn("prose_check.py --prose-rules", prose)
+        self.assertIn("gauntlet/config/prose.properties", prose)
+        self.assertIn("gauntlet/config/prose.properties", self.text("gauntlet/prose-documents.md"))
         rules = self.text("gauntlet/RULES.md")
         self.assertEqual(re.findall(r"(?m)^## (.+)$", rules), ["1. Проект", "2. Жёсткие правила", "3. Тесты вместо Gherkin",
                                                                "4. Тексты", "5. Вопросы человеку"])

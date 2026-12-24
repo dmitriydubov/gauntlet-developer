@@ -1747,17 +1747,21 @@ class ReviewerFormOfTheRole(unittest.TestCase):
     the kit's text with the paths put in, passes report_check.py --reviewer at N = M; at N < M the tail that the
     sentence after the block gives passes with CHANGES REQUESTED (probes/reviewer_form_1.py, reviewer_form_2.py)."""
 
-    BODY = """
+    CHECKLIST_ROWS = "\n".join(
+        ["| 1 | да | AC-1: `OrderTest.total`, строки 1-1, assertEquals упадёт |",
+         "| 2 | не применимо | в PR нет таблицы статусов |"]
+        + [f"| {n} | не применимо | не затронуто диффом |" for n in range(3, 31)]
+    )
+    BODY = f"""
 ## Чек-лист
 
 | № | Значение | Доказательство |
 |---|---|---|
-| 1 | да | AC-1: `OrderTest.total`, строки 1-1, assertEquals упадёт |
-| 2 | не применимо | в PR нет таблицы статусов |
+{CHECKLIST_ROWS}
 
 ## Находки
 
-Нет.
+{{findings}}
 
 ## Правила
 
@@ -1805,10 +1809,10 @@ class ReviewerFormOfTheRole(unittest.TestCase):
         r = kit.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *args], cwd=self.root)
         self.assertEqual(r.code, 0, r)
 
-    def check(self, verdict, seen):
+    def check(self, verdict, seen, findings="Нет."):
         path = kit.write(os.path.join(self.tmp.name, "report.md"),
                          f"VERDICT: {verdict}\n{seen}\nResidual risks: нет новых — дифф меняет одно поле — ничем\n"
-                         + self.BODY)
+                         + self.BODY.format(findings=findings))
         return kit.run([sys.executable, "-B", "gauntlet/tools/report_check.py", "--reviewer", path], cwd=self.root)
 
     def test_the_line_of_the_form_block_passes_with_the_paths_put_in(self):
@@ -1821,7 +1825,7 @@ class ReviewerFormOfTheRole(unittest.TestCase):
         self.assertIsNotNone(tail, self.after[:300])
         seen = (self.line.replace("N из M", "1 из 2").replace("<пути>", self.PATHS[0])
                 + tail.group(1).replace("<пути>", self.PATHS[1]))
-        r = self.check("CHANGES REQUESTED", seen)
+        r = self.check("CHANGES REQUESTED", seen, findings="- [major] `src/main/java/x/Order.java:1`: незащищённое поле")
         self.assertEqual(r.code, 0, (seen, r.out))
 
 
@@ -2702,6 +2706,184 @@ class Revision422FilterKeyGitCannotTakeTest(Base):
                          ["filter.gauntlet-cut-at-nul.clean=", "filter.gauntlet-cut-at-nul.process=",
                           "filter.gauntlet-cut-at-nul.required=false", "filter.gauntlet-cut-at-nul.smudge="])
         self.assertEqual(module().Repo(self.repo).dirty(), ([], None))
+
+
+class ReviewerSec17ChecksTest(unittest.TestCase):
+    """5.4.1 AC-5 and AC-6: all 7 mechanical checks of --reviewer and javap -cp Gradle cache in --run."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.repo = kit.copy_kit(os.path.join(self.tmp.name, "repo"))
+        kit.set_property(self.repo, "module", "")
+        self.foo = "src/main/java/com/acme/Foo.java"
+        self.foo_test = "src/test/java/com/acme/FooTest.java"
+        kit.write(os.path.join(self.repo, self.foo), "package com.acme;\nclass Foo {\n    int v() { return 1; }\n}\n")
+        self.git("init", "-q", "-b", "main")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("checkout", "-q", "-b", "feat/sec17")
+        kit.write(os.path.join(self.repo, self.foo), "package com.acme;\nclass Foo {\n    int v() { return 2; }\n}\n")
+        kit.write(os.path.join(self.repo, self.foo_test), "package com.acme;\nclass FooTest {\n    void ok() {}\n}\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "change")
+
+    def git(self, *args):
+        r = kit.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *args], cwd=self.repo)
+        self.assertEqual(r.code, 0, r)
+
+    def make_report(self, verdict="APPROVED", seen=None, rows_override=None, drop_rows=(),
+                    findings="blocker и major отсутствуют.", coverage=None, drop_section=None, extra_section=""):
+        if seen is None:
+            seen = f"Осмотрено: файлы диффа 2 из 2 — {self.foo}, {self.foo_test}"
+        rows = []
+        for n in range(1, 31):
+            if n in drop_rows:
+                continue
+            if rows_override and n in rows_override:
+                rows.append(rows_override[n])
+            elif n in (4, 20, 23, 26, 27):
+                rows.append(f"| {n} | Проверка {n} | да | `rg \"pattern\" src/` -> 0 совпадений |")
+            else:
+                rows.append(f"| {n} | Проверка {n} | не применимо | не затронуто диффом |")
+        if coverage is None:
+            coverage = (f"- Целиком: `{self.foo}`, `{self.foo_test}`.\n"
+                        "- Частично: нет.\n- Не открытые: нет.")
+        secs = [
+            ("Чек-лист", "| № | Строка | Значение | Доказательство |\n|---|---|---|---|\n" + "\n".join(rows)),
+            ("Находки", findings),
+            ("Правила", "Нет."),
+            ("Отброшенные гипотезы", f"Проверено `{self.foo}:3`: «int v() {{ return 2; }}»."),
+            ("Не проверено", "Нет."),
+            ("Риски решений карточки", "Нет."),
+            ("Покрытие", coverage),
+        ]
+        body = "\n\n".join(f"## {k}\n\n{v}" for k, v in secs if k != drop_section)
+        if extra_section:
+            body += "\n\n" + extra_section
+        return f"VERDICT: {verdict}\n{seen}\nResidual risks: нет\n\n{body}\n"
+
+    def run_rev(self, text, *extra):
+        path = kit.write(os.path.join(self.tmp.name, "rep.md"), text)
+        return kit.run([sys.executable, "-B", tool(), "--reviewer", "--repo", self.repo, *extra, path])
+
+    def test_all_seven_reviewer_checks_pass_and_catch_each_defect(self):
+        # 0. Valid full 7-section report -> OK (and --base origin/main works)
+        self.assertEqual(self.run_rev(self.make_report(), "--base", "origin/main").code, 0)
+        # 1. Missing section + --strict missing Классы риска + Осмотрено inside Покрытие
+        self.assertIn("отсутствуют разделы", self.run_rev(self.make_report(drop_section="Правила")).out)
+        self.assertIn("Классы риска", self.run_rev(self.make_report(), "--strict").out)
+        strict_sec = "## Классы риска\n\n| Класс | Триггер или отказ | Вердикт | Доказательство |\n|---|---|---|---|\n| risk-x | нет | закрыт | тест |"
+        self.assertEqual(self.run_rev(self.make_report(extra_section=strict_sec), "--strict").code, 0)
+        self.assertIn("Покрытие", self.run_rev(self.make_report(coverage="Осмотрено: всё")).out)
+        # 2. < 30 rows & «не применимо» without reason
+        self.assertIn("отсутствуют строки: 30", self.run_rev(self.make_report(drop_rows=(30,))).out)
+        self.assertIn("без причины", self.run_rev(self.make_report(rows_override={2: "| 2 | X | не применимо | — |"})).out)
+        # 3. Missing search command or count on row 23
+        self.assertIn("след поиска", self.run_rev(self.make_report(rows_override={23: "| 23 | X | да | проверено глазами |"})).out)
+        self.assertIn("след поиска", self.run_rev(self.make_report(rows_override={23: "| 23 | X | да | `rg catch src/` — чисто |"})).out)
+        # 4. blocker/major on APPROVED fails
+        r_sev = self.run_rev(self.make_report(verdict="APPROVED", findings="- [major] баг в `Foo.java`"))
+        self.assertEqual(r_sev.code, 1, r_sev)
+        self.assertIn("blocker/major", r_sev.out)
+        # 5. file:line nonexistent / out-of-range / wrong quote
+        self.assertIn("несуществующий", self.run_rev(self.make_report(findings="См. `src/NoSuch.java:1`.")).out)
+        self.assertIn("выходит за пределы", self.run_rev(self.make_report(findings=f"См. `{self.foo}:99`.")).out)
+        self.assertIn("цитата", self.run_rev(self.make_report(findings=f"См. `{self.foo}:3`: «return 999;»")).out)
+        # 6a. CHANGES REQUESTED with unread modified existing src/main file fails
+        r_unr = self.run_rev(self.make_report(
+            verdict="CHANGES REQUESTED",
+            seen=f"Осмотрено: файлы диффа 1 из 2 — {self.foo_test}; не прочитаны: {self.foo}",
+            findings=f"- [major] `{self.foo_test}:1`: дефект",
+            coverage=f"- Целиком: `{self.foo_test}`.\n- Не открытые: `{self.foo}`.",
+        ))
+        self.assertEqual(r_unr.code, 1, r_unr)
+        self.assertIn("изменённые файлы продукта", r_unr.out)
+        # 6b. M из M contradicted by non-binary unread in ## Покрытие
+        r_lie = self.run_rev(self.make_report(
+            coverage=f"- Целиком: `{self.foo}`.\n- Не открытые: `{self.foo_test}`.",
+        ))
+        self.assertEqual(r_lie.code, 1, r_lie)
+        self.assertIn("неоткрытые небинарные файлы", r_lie.out)
+
+    def test_transcript_cross_checks_coverage_full_and_partial_reads(self):
+        rep = self.make_report()
+        # Only Foo.java opened partially (lines 1-2 of 4), FooTest.java never opened -> FAIL
+        tr_bad = kit.write(
+            os.path.join(self.tmp.name, "bad.jsonl"),
+            json.dumps({"type": "tool_use", "name": "Read", "input": {"file_path": self.foo, "offset": 1, "limit": 2}}) + "\n",
+        )
+        r_bad = self.run_rev(rep, "--transcript", tr_bad)
+        self.assertEqual(r_bad.code, 1, r_bad)
+        self.assertIn("не открывался в протоколе", r_bad.out)
+        self.assertIn("покрывает не все", r_bad.out)
+        # Full reads via Claude Read + Antigravity view_file -> OK
+        tr_ok = kit.write(
+            os.path.join(self.tmp.name, "ok.jsonl"),
+            json.dumps({"type": "tool_use", "name": "Read", "input": {"file_path": os.path.join(self.repo, self.foo)}}) + "\n"
+            + json.dumps({"name": "view_file", "arguments": {"AbsolutePath": os.path.join(self.repo, self.foo_test),
+                                                             "StartLine": 1, "EndLine": 10}}) + "\n",
+        )
+        r_ok = self.run_rev(rep, "--transcript", tr_ok)
+        self.assertEqual(r_ok.code, 0, r_ok)
+
+    def test_run_javap_gradle_cache_jar_allowed_and_outside_jar_blocked(self):
+        # Compile a tiny class into two jars: one inside GRADLE_USER_HOME cache, one in /tmp outside cache
+        src_dir = os.path.join(self.tmp.name, "jsrc")
+        cls_dir = os.path.join(self.tmp.name, "jcls")
+        os.makedirs(cls_dir, exist_ok=True)
+        src_file = kit.write(os.path.join(src_dir, "demo", "Ping.java"),
+                             "package demo;\npublic class Ping { public String hi() { return \"ok\"; } }\n")
+        self.assertEqual(kit.run(["javac", "-d", cls_dir, src_file]).code, 0)
+        gradle_home = os.path.join(self.tmp.name, "gradle-home")
+        cache_jar = os.path.join(gradle_home, "caches", "modules-2", "files-2.1",
+                                 "demo", "ping", "1.0", "abc", "ping-1.0.jar")
+        outside_jar = os.path.join(self.tmp.name, "outside.jar")
+        os.makedirs(os.path.dirname(cache_jar), exist_ok=True)
+        self.assertEqual(kit.run(["jar", "cf", cache_jar, "-C", cls_dir, "demo/Ping.class"]).code, 0)
+        shutil.copy2(cache_jar, outside_jar)
+
+        sha = kit.run(["git", "rev-parse", "HEAD"], cwd=self.repo).out.strip()
+        env = dict(os.environ, GRADLE_USER_HOME=gradle_home, PYTHONDONTWRITEBYTECODE="1")
+
+        # 1. javap -cp <gradle cache jar>: matching signature -> exit 0; mismatch -> output visible (not hidden)
+        rep_ok = kit.write(
+            os.path.join(self.tmp.name, "javap-ok.md"),
+            report(sha, (
+                "1. Сигнатура `Ping.hi` [гарантия]",
+                f"   - команда: `javap -cp {cache_jar} demo.Ping` (код 0) → «java.lang.String hi();»",
+            ), coverage="1 из 1"),
+        )
+        r_ok = subprocess.run([sys.executable, "-B", tool(), "--repo", self.repo, "--run", rep_ok],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        self.assertEqual(r_ok.returncode, 0, r_ok.stdout + r_ok.stderr)
+        rep_miss = kit.write(
+            os.path.join(self.tmp.name, "javap-miss.md"),
+            report(sha, (
+                "1. Сигнатура `Ping.missing` [гарантия]",
+                f"   - команда: `javap -cp {cache_jar} demo.Ping` (код 0) → «java.lang.String missing();»",
+            ), coverage="1 из 1"),
+        )
+        r_miss = subprocess.run([sys.executable, "-B", tool(), "--repo", self.repo, "--run", rep_miss],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        self.assertEqual(r_miss.returncode, 1, r_miss.stdout + r_miss.stderr)
+        self.assertIn("java.lang.String hi();", r_miss.stdout)
+        self.assertNotIn("вне репозитория, содержимое не выводится", r_miss.stdout)
+
+        # 2. javap -cp <outside jar>: mismatch -> outside_reads blocks and hides output
+        rep_out = kit.write(
+            os.path.join(self.tmp.name, "javap-out.md"),
+            report(sha, (
+                "1. Внешний jar [гарантия]",
+                f"   - команда: `javap -cp {outside_jar} demo.Ping` (код 0) → «java.lang.String missing();»",
+            ), coverage="1 из 1"),
+        )
+        r_out = subprocess.run([sys.executable, "-B", tool(), "--repo", self.repo, "--run", rep_out],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        self.assertEqual(r_out.returncode, 1, r_out.stdout + r_out.stderr)
+        self.assertIn("вне репозитория, содержимое не выводится", r_out.stdout)
+        self.assertNotIn("java.lang.String hi();", r_out.stdout)
 
 
 if __name__ == "__main__":

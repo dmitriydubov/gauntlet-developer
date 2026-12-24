@@ -20,7 +20,7 @@ import tempfile
 REPO = os.environ.get("GAUNTLET_REPO") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUNDLE = os.path.join(REPO, "gauntlet-kit-bundle.md")
 METHOD = os.path.join(REPO, "gauntlet-method-universal.md")
-TOOLS = ("CrapGate", "DryGate", "GherkinMutator", "IntegrityCheck", "PitSummary", "TestCensus")
+TOOLS = ("CrapGate", "DryGate", "GherkinMutator", "IntegrityCheck", "PitSummary", "StandardsGate", "TestCensus")
 _state = {}
 
 

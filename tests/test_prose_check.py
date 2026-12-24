@@ -489,5 +489,103 @@ class ProseCheckTest(unittest.TestCase):
                 self.assertEqual(out.get("permissionDecision"), "deny", f"{role}: expected deny for {bad_cmd}")
 
 
+class ProseCheckSec17Test(unittest.TestCase):
+    """5.4.1 AC-3 and AC-6: unconditional 'решение человека' trace, prose.properties, --doc-structure and --prose-rules."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="gauntlet-prose17-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.script = os.path.join(kit.kit(), "gauntlet", "tools", "prose_check.py")
+        os.makedirs(os.path.join(self.tmp, "gauntlet", "config"), exist_ok=True)
+        shutil.copy2(os.path.join(kit.kit(), "gauntlet", "config", "prose.properties"),
+                     os.path.join(self.tmp, "gauntlet", "config", "prose.properties"))
+
+    def run_prose(self, *args):
+        return subprocess.run(
+            [sys.executable, "-I", self.script, "--repo", self.tmp, *args],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+
+    def test_unconditional_human_decision_trace_and_exclusions(self):
+        for idx, line in enumerate((
+            "Лимит поднят по решению человека.\n",
+            "Правило введено решением человека.\n",
+            "Выпуск прошёл после одобрения человека.\n",
+            "Порог изменён после согласования человека.\n",
+            "Получен апрув человека на отключение кэша.\n",
+        )):
+            doc = kit.write(os.path.join(self.tmp, "docs", f"h{idx}.md"), f"# Сервис\n\n{line}")
+            r = self.run_prose(doc)
+            self.assertEqual(r.returncode, 1, f"{line}: {r.stdout + r.stderr}")
+            self.assertIn("out-of-contour:human-decision", r.stdout)
+        # Excluded paths: gauntlet/** and docs/registry/**
+        kit_doc = kit.write(os.path.join(self.tmp, "gauntlet", "note.md"), "По решению человека.\n")
+        reg_doc = kit.write(os.path.join(self.tmp, "docs", "registry", "plan.md"), "По решению человека.\n")
+        self.assertEqual(self.run_prose(kit_doc).returncode, 0)
+        self.assertEqual(self.run_prose(reg_doc).returncode, 0)
+
+    def test_doc_structure_limits_toc_and_adr_names(self):
+        kit.write(os.path.join(self.tmp, "README.md"), "# Сервис\n\nОписание сервиса.\n")
+        kit.write(os.path.join(self.tmp, "docs", "huge.md"), "# Большой\n\n" + ("текст " * 6000) + "\n")
+        kit.write(os.path.join(self.tmp, "docs", "adr", "bad-name.md"), "# ADR\n\nТекст.\n")
+        kit.write(os.path.join(self.tmp, "billing", "CLAUDE.md"), "# Модуль\n\n" + ("правило " * 1500) + "\n")
+        r = self.run_prose("--doc-structure")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("doc-structure:max-bytes", r.stdout)
+        self.assertIn("doc-structure:module-instruction-size", r.stdout)
+        self.assertIn("doc-structure:adr-name", r.stdout)
+        self.assertIn("doc-structure:toc", r.stdout)
+
+        # Fix all four and verify clean pass (also override moduleInstruction.maxBytes via prose.properties)
+        kit.write(os.path.join(self.tmp, "docs", "huge.md"), "# Короткий\n\nТекст.\n")
+        os.remove(os.path.join(self.tmp, "docs", "adr", "bad-name.md"))
+        kit.write(os.path.join(self.tmp, "docs", "adr", "0001-use-postgres.md"), "# ADR\n\nТекст.\n")
+        kit.write(os.path.join(self.tmp, "docs", "README.md"), "# Документы\n\n- [Короткий](huge.md)\n")
+        kit.write(os.path.join(self.tmp, "gauntlet", "config", "prose.properties"),
+                  "doc.structure=on\nmoduleInstruction.maxBytes=24000\n")
+        r_ok = self.run_prose()
+        self.assertEqual(r_ok.returncode, 0, r_ok.stdout + r_ok.stderr)
+
+    def test_prose_rules_and_properties_exceptions(self):
+        bad_doc = kit.write(
+            os.path.join(self.tmp, "docs", "style.md"),
+            "# Заголовок\n\n"
+            "### Скачок\n\n"
+            "Важно отметить, что сервис осуществляет проверку ручки через listener-ы и лучше ждать 30s.\n\n"
+            "Сервис принимает ДМС и обрабатывает orderService за 20000 заказов 01.02.2026 сегодня.\n\n"
+            "Слишком длинное предложение " + "слово " * 26 + "(в этих скобках больше восьми разных слов сразу сейчас).\n\n"
+            "- Единственный пункт списка.\n\n"
+            "| Заголовок | |\n|---|---|\n| раз / два | |\n\n"
+            "```\necho hi\n```\n"
+            "Невидимый\u200bсимвол и задача PROJ-42.\n",
+        )
+        r = self.run_prose("--prose-rules", bad_doc)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        for rule in ("prose:P1", "prose:P2", "prose:P3", "prose:P4", "prose:P5", "prose:P6",
+                     "prose:P11", "prose:P14", "prose:P15", "prose:P16", "prose:P18",
+                     "prose:P20", "prose:P21", "prose:P22", "prose:P16-list", "prose:P25",
+                     "prose:P26", "prose:P25-chars"):
+            self.assertIn(f"[{rule}]", r.stdout, f"missing {rule} in:\n{r.stdout}")
+
+        # Verify prose.properties exceptions (stoplist.exceptions, trace.allowed, dictionary.acronyms, dictionary.forbidden)
+        cfg = kit.write(
+            os.path.join(self.tmp, "custom-prose.properties"),
+            "stoplist.exceptions=ключевое слово\n"
+            "trace.allowed=PROJ-42\n"
+            "dictionary.acronyms=ДМС\n"
+            "dictionary.forbidden=костыль=>обходное решение\n",
+        )
+        exc_doc = kit.write(
+            os.path.join(self.tmp, "docs", "clean.md"),
+            "# Сервис\n\n"
+            "Запрос передаёт ключевое слово для ДМС по шаблону PROJ-42.\n",
+        )
+        self.assertEqual(self.run_prose("--prose-rules", "--config", cfg, exc_doc).returncode, 0)
+        dict_bad = kit.write(os.path.join(self.tmp, "docs", "dict.md"), "# Сервис\n\nВ коде остался костыль.\n")
+        r_dict = self.run_prose("--prose-rules", "--config", cfg, dict_bad)
+        self.assertEqual(r_dict.returncode, 1, r_dict.stdout)
+        self.assertIn("prose:P6-dict", r_dict.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

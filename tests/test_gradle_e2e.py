@@ -5843,5 +5843,132 @@ class ForksCensusMatchTest(unittest.TestCase):
             "Acceptance census: 0 of 1 scenario(s) in 1 feature file(s) ran\n"))
 
 
+class StandardsGateOnGradle(GradleCase):
+    """5.4.1 AC-1 and AC-6: standardsGate enforces standards.compilerChecks, standards.format and standards.nullSafety
+    against a real Gradle build."""
+
+    def test_standards_gate_compiler_checks_format_and_null_safety(self):
+        self.project()
+        # Default (keys empty): standardsGate passes
+        self.assert_build(self.gradle("standardsGate"), True)
+
+        # 1. standards.compilerChecks=on fails without -Werror, then passes with -Werror and -Xlint:all
+        kit.set_property(self.lab, "standards.compilerChecks", "on")
+        r_no_werr = self.gradle("standardsGate")
+        self.assert_build(r_no_werr, False)
+        self.assertIn("-Werror", r_no_werr.out)
+
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra="compileJava { options.compilerArgs += ['-Werror', '-nowarn'] }"))
+        r_nowarn = self.gradle("standardsGate")
+        self.assert_build(r_nowarn, False)
+        self.assertIn("-nowarn", r_nowarn.out)
+
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra="compileJava { options.compilerArgs += ['-Xlint:all', '-Werror'] }"))
+        self.assert_build(self.gradle("standardsGate"), True)
+
+        # 2. standards.format=on fails without formatter task, fails when disabled, passes when registered & green
+        kit.set_property(self.lab, "standards.format", "on")
+        r_no_fmt = self.gradle("standardsGate")
+        self.assert_build(r_no_fmt, False)
+        self.assertIn("not registered", r_no_fmt.out)
+
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
+            "compileJava { options.compilerArgs += ['-Xlint:all', '-Werror'] }\n"
+            "tasks.register('checkFormat') { enabled = false }"
+        )))
+        r_dis_fmt = self.gradle("standardsGate")
+        self.assert_build(r_dis_fmt, False)
+        self.assertIn("enabled=false", r_dis_fmt.out)
+
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
+            "compileJava { options.compilerArgs += ['-Xlint:all', '-Werror'] }\n"
+            "tasks.register('checkFormat') { doLast { println 'format OK' } }"
+        )))
+        r_fmt_ok = self.gradle("standardsGate")
+        self.assert_build(r_fmt_ok, True)
+        self.assertIn("format OK", r_fmt_ok.out)
+
+        # 3. standards.nullSafety=on fails without tool or @NullMarked, passes with @NullMarked package-info.java
+        kit.set_property(self.lab, "standards.nullSafety", "on")
+        r_no_ns = self.gradle("standardsGate")
+        self.assert_build(r_no_ns, False)
+        self.assertIn("standards.nullSafety=on", r_no_ns.out)
+
+        self.file("src/main/java/org/jspecify/annotations/NullMarked.java",
+                  "package org.jspecify.annotations;\nimport java.lang.annotation.*;\n"
+                  "@Retention(RetentionPolicy.CLASS)\npublic @interface NullMarked {}\n")
+        self.file(DOMAIN + "package-info.java",
+                  "@org.jspecify.annotations.NullMarked\npackage com.example.service.domain;\n")
+        self.assert_build(self.gradle("standardsGate"), True)
+
+
+class ArchitecturePointBansAndPackageRulesOnGradle(GradleCase):
+    """5.4.1 AC-2 and AC-6: ArchitectureTest enforces forbidden.classes, forbidden.methods, forbidden.annotations,
+    package.layerSuffixes, package.maxDepth and package.maxClasses."""
+
+    def test_arch_test_point_bans_and_package_rules(self):
+        self.project()
+        arch_path = os.path.join(self.lab, "gauntlet", "config", "architecture.properties")
+        base_arch = kit.read(arch_path)
+
+        # 1. forbidden.classes
+        kit.write(arch_path, base_arch + "\nforbidden.classes.domain=java.util.Date\n")
+        self.file(DOMAIN + "UsesDate.java",
+                  "package com.example.service.domain;\nimport java.util.Date;\n"
+                  "public class UsesDate { Date now() { return new Date(); } }\n")
+        r_cls = self.gradle("archTest")
+        self.assert_build(r_cls, False)
+        self.assertIn("noForbiddenClasses", r_cls.out)
+        os.remove(os.path.join(self.lab, DOMAIN + "UsesDate.java"))
+
+        # 2. forbidden.methods
+        kit.write(arch_path, base_arch + "\nforbidden.methods=java.lang.System#exit\n")
+        self.file(DOMAIN + "Exiter.java",
+                  "package com.example.service.domain;\npublic class Exiter { void stop() { System.exit(1); } }\n")
+        r_meth = self.gradle("archTest")
+        self.assert_build(r_meth, False)
+        self.assertIn("noForbiddenMethods", r_meth.out)
+        os.remove(os.path.join(self.lab, DOMAIN + "Exiter.java"))
+
+        # 3. forbidden.annotations (including on method parameters)
+        self.file(DOMAIN + "BanMe.java",
+                  "package com.example.service.domain;\nimport java.lang.annotation.*;\n"
+                  "@Retention(RetentionPolicy.RUNTIME)\npublic @interface BanMe {}\n")
+        self.file(DOMAIN + "Annotated.java",
+                  "package com.example.service.domain;\npublic class Annotated { void f(@BanMe int x) {} }\n")
+        kit.write(arch_path, base_arch + "\nforbidden.annotations=com.example.service.domain.BanMe\n")
+        r_ann = self.gradle("archTest")
+        self.assert_build(r_ann, False)
+        self.assertIn("noForbiddenAnnotations", r_ann.out)
+        os.remove(os.path.join(self.lab, DOMAIN + "Annotated.java"))
+
+        # 4. package.layerSuffixes, package.maxDepth, package.maxClasses
+        self.file(DOMAIN + "BadController.java",
+                  "package com.example.service.domain;\npublic class BadController {}\n")
+        kit.write(arch_path, base_arch + "\npackage.layerSuffixes=Controller:api\n")
+        r_suf = self.gradle("archTest")
+        self.assert_build(r_suf, False)
+        self.assertIn("layerSuffixesStayInTheirPackages", r_suf.out)
+        os.remove(os.path.join(self.lab, DOMAIN + "BadController.java"))
+
+        self.file(DOMAIN + "a/b/DeepClass.java",
+                  "package com.example.service.domain.a.b;\npublic class DeepClass {}\n")
+        kit.write(arch_path, base_arch + "\npackage.maxDepth=2\n")
+        r_dep = self.gradle("archTest")
+        self.assert_build(r_dep, False)
+        self.assertIn("packageDepthWithinLimit", r_dep.out)
+        shutil.rmtree(os.path.join(self.lab, DOMAIN + "a"))
+
+        self.file(DOMAIN + "ExtraA.java", "package com.example.service.domain;\npublic class ExtraA {}\n")
+        kit.write(arch_path, base_arch + "\npackage.maxClasses=2\n")
+        r_cnt = self.gradle("archTest")
+        self.assert_build(r_cnt, False)
+        self.assertIn("packageClassCountWithinLimit", r_cnt.out)
+
+        os.remove(os.path.join(self.lab, DOMAIN + "ExtraA.java"))
+        kit.write(arch_path, base_arch + "\npackage.maxDepth=3\npackage.maxClasses=25\npackage.layerSuffixes=Controller:api\n")
+        self.assert_build(self.gradle("archTest"), True)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -159,7 +159,7 @@ class GrokVerifyAndTemplatesTests(unittest.TestCase):
         adapter = os.path.join(kit.kit(), "gauntlet", "adapters", "grok")
         budgets = {
             "README.md": 24_000,
-            "grok_hooks.py": 45_000,
+            "grok_hooks.py": 48_000,
             "project/AGENTS.md": 8_000,
             "project/.cursor/rules/gauntlet.mdc": 1_500,
             "project/.cursor/hooks.json": 4_500,
@@ -212,6 +212,10 @@ class GrokVerifyAndTemplatesTests(unittest.TestCase):
         src = kit.read(os.path.join(adapter, "grok_hooks.py"))
         self.assertNotIn("guard.HUMAN_OWNED =", src)
         self.assertNotIn("user_config_violation =", src)
+        from test_bundle import check_py39_syntax
+        check_py39_syntax(src, "grok_hooks.py")
+        with self.assertRaises(SyntaxError):
+            check_py39_syntax('x = f"bad={re.sub(r\'[\\\\x00]\', \'\', raw)}"\n', "bad_py39.py")
 
         toml = kit.read(os.path.join(adapter, "project/.grok/config.toml"))
         for rule in ("Edit(gauntlet/**)", "Edit(.cursor/**)", "Edit(.grok/**)", "Edit(AGENTS.md)",
@@ -565,7 +569,20 @@ class GrokStopAndReportTests(unittest.TestCase):
                             "lastAssistantMessage": good_card, "workspaceRoot": p.root, "cwd": p.root})
         self.assertEqual(r_card_ok.stdout.strip(), "")
 
-        clipped_card = "## Итог\nГотово.\n## Проверено (покрытие: 1 из 1)\n- файл: `a:1` «x» [+500 chars]"
+        short_clipped = "## Итог\nГотово.\n## Проверено (покрытие: 1 из 1)\n- файл: `a:1` «x» [+500 chars]"
+        r_short_clip = p.hook(["report", "--surface", "cursor"],
+                              {"hook_event_name": "subagentStop", "subagent_type": "precheck-card", "subagent_id": "c-short",
+                               "status": "completed", "result": short_clipped, "workspace_roots": [p.root], "cwd": p.root})
+        self.assertIn("нет раздела «## Не проверено»", json.loads(r_short_clip.stdout)["followup_message"])
+        self.assertTrue(os.path.isfile(p.path(".git/gauntlet-hook/grok-report-c-short")))
+        # Subsequent valid report cleans up the counter file
+        r_short_fixed = p.hook(["report", "--surface", "cursor"],
+                               {"hook_event_name": "subagentStop", "subagent_type": "precheck-card", "subagent_id": "c-short",
+                                "status": "completed", "result": good_card, "workspace_roots": [p.root], "cwd": p.root})
+        self.assertEqual(json.loads(r_short_fixed.stdout), {})
+        self.assertFalse(os.path.exists(p.path(".git/gauntlet-hook/grok-report-c-short")))
+
+        clipped_card = "## Итог\nГотово.\n## Проверено (покрытие: 1 из 1)\n- файл: `a:1` «x»\n" + ("x" * 16_000) + " [+500 chars]"
         r_clip = p.hook(["report", "--surface", "cursor"],
                         {"hook_event_name": "subagentStop", "subagent_type": "precheck-card", "subagent_id": "c-clip",
                          "status": "completed", "result": clipped_card, "workspace_roots": [p.root], "cwd": p.root})
@@ -577,12 +594,21 @@ class GrokStopAndReportTests(unittest.TestCase):
                            {"hook_event_name": "subagentStop", "subagent_type": "precheck-mapper", "subagent_id": "c-bad",
                             "status": "completed", "result": bad_card, "workspace_roots": [p.root], "cwd": p.root})
             self.assertIn(f"возврат {attempt} из 2", json.loads(r_ret.stdout)["followup_message"])
-        # 3rd attempt releases with warning on stderr and {} on stdout
+        # 3rd attempt releases with warning on stderr, {} on stdout, and removes counter file
         r_3 = p.hook(["report", "--surface", "cursor"],
                      {"hook_event_name": "subagentStop", "subagent_type": "precheck-mapper", "subagent_id": "c-bad",
                       "status": "completed", "result": bad_card, "workspace_roots": [p.root], "cwd": p.root})
         self.assertEqual(json.loads(r_3.stdout), {})
         self.assertIn("после 2 возвратов", r_3.stderr)
+        self.assertFalse(os.path.exists(p.path(".git/gauntlet-hook/grok-report-c-bad")))
+
+        # CLI aborted report event skips blocking; malformed report event emits unchecked warning
+        r_cli_abort = p.hook(["report", "--surface", "cli"],
+                             {"hook_event_name": "SubagentStop", "subagentType": "precheck-card", "subagentId": "c-ab",
+                              "reason": "error", "lastAssistantMessage": bad_card, "workspaceRoot": p.root, "cwd": p.root})
+        self.assertEqual(r_cli_abort.stdout.strip(), "")
+        r_bad_json = p.hook(["report", "--surface", "cli"], raw_stdin="{broken")
+        self.assertIn("отчёт не проверен", json.loads(r_bad_json.stdout)["systemMessage"])
 
         # Outside git: reviewer report fails closed with «отчёт не проверен» and releases immediately with systemMessage
         plain = os.path.join(self.tmp.name, "no-git")
@@ -593,6 +619,46 @@ class GrokStopAndReportTests(unittest.TestCase):
         msg = json.loads(r_out.stdout)["systemMessage"]
         self.assertIn("отчёт не проверен", msg)
         self.assertIn("не проверено", msg)
+
+    def test_cli_subagent_stop_hardener_malformed_stop_and_truncated_multiedit(self):
+        p = GrokProject(os.path.join(self.tmp.name, "hd-cli"), profile="strict")
+        p.set_gradlew(_red_gradlew())
+        # Clean tree with malformed Stop JSON passes without blocking
+        self.assertEqual(json.loads(p.hook(["stop", "--surface", "cursor", "--task", "gauntletFast"], raw_stdin="{bad").stdout), {})
+        self.assertEqual(p.gradle_calls(), [])
+
+        self._start_and_touch(p, "src/test/java/com/example/AppTest.java", "package com.example;\nclass AppTest { int k; }\n")
+        # CLI SubagentStop hardener with emergency reason (error / aborted) skips stop_gate.py
+        for bad_reason in ("error", "aborted"):
+            r_err = p.hook(["stop", "--surface", "cli", "--task", "mutationGate", "--agent", "hardener"],
+                           {"hook_event_name": "SubagentStop", "subagentType": "hardener", "reason": bad_reason,
+                            "cwd": p.root, "backgroundTasks": [{"id": "bg1", "type": "shell", "status": "running", "command": "./gradlew gauntletFast"}]},
+                           GAUNTLET_MODE="refactor")
+            self.assertEqual(r_err.stdout.strip(), "", bad_reason)
+        self.assertEqual(p.gradle_calls(), [])
+
+        # CLI SubagentStop hardener with running backgroundTasks blocks before launching mutationGate
+        r_bg = p.hook(["stop", "--surface", "cli", "--task", "mutationGate", "--agent", "hardener"],
+                      {"hook_event_name": "SubagentStop", "subagentType": "hardener", "reason": "end_turn", "cwd": p.root,
+                       "backgroundTasks": [{"id": "bg2", "type": "shell", "status": "running", "command": "./gradlew gauntletFast"}]},
+                      GAUNTLET_MODE="refactor")
+        self.assertEqual(json.loads(r_bg.stdout)["decision"], "block")
+        self.assertIn("bg2", json.loads(r_bg.stdout)["reason"])
+        self.assertEqual(p.gradle_calls(), [])
+
+        # Malformed / empty Stop JSON on dirty unverified tree still runs stop_gate.py and blocks on both surfaces
+        r_mal_cur = p.hook(["stop", "--surface", "cursor", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"], raw_stdin="{not-json")
+        self.assertIn("followup_message", json.loads(r_mal_cur.stdout))
+        r_mal_cli = p.hook(["stop", "--surface", "cli", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"], raw_stdin="")
+        self.assertEqual(json.loads(r_mal_cli.stdout)["decision"], "block")
+        self.assertGreaterEqual(len(p.gradle_calls()), 1)
+
+        # Truncated MultiEdit is denied fail-closed
+        r_me = p.hook(["guard", "--surface", "cursor", "--event", "pre-tool"],
+                      {"hook_event_name": "preToolUse", "tool_name": "MultiEdit",
+                       "tool_input": {"file_path": "src/main/java/com/example/App.java", "edits": []},
+                       "toolInputTruncated": True, "cwd": p.root})
+        self.assertEqual(json.loads(r_me.stdout)["decision"], "deny")
 
     def test_report_multi_root_workspace_selects_repo_matching_cwd(self):
         # First workspace root is an unrelated git repo without gauntlet; second is the target repo matching cwd

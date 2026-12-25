@@ -97,7 +97,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/refactor.md` (23765 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4486 байт)
 - `gauntlet/adapters/grok/README.md` (18481 байт)
-- `gauntlet/adapters/grok/grok_hooks.py` (44939 байт)
+- `gauntlet/adapters/grok/grok_hooks.py` (45955 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/hardener.md` (4271 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md` (4447 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md` (4260 байт)
@@ -8524,6 +8524,7 @@ REPORT_SECTIONS = ("## Итог", "## Проверено", "## Не провер
 COVERAGE = re.compile(r"покрытие:[^\n]*?\d+\s*из\s*\d+", re.I)
 EVIDENCE = re.compile(r"(?:доказательство:|^\s*-\s*(?:команда|файл|источник):)", re.I | re.M)
 CLIPPED = re.compile(r"\[\+\d+ chars\]\s*$")
+CLIPPED_MIN_CHARS = 16000
 MAX_RETURNS = 2
 CUT = (
     "[gauntlet guard] Grok Build cut this call's input for the hooks (over 128 KiB), so the guard cannot read all of "
@@ -8552,19 +8553,26 @@ def main(argv):
     try:
         if cmd == "guard":
             return emit(handle_guard(event, parse_err, surface, ekind))
-        if parse_err:
-            return emit({} if surface == "cursor" else None)
-        project = project_of(event)
+        if cmd == "report" and parse_err:
+            return emit(release_note(surface, f"[gauntlet] {UNCHECKED}: {parse_err}"))
+        ev = event if isinstance(event, dict) else {}
+        project = project_of(ev)
         if cmd == "session-start":
-            return emit(handle_session_start(event, project, surface))
+            return emit(handle_session_start(ev, project, surface))
         if cmd == "stop":
-            return emit(handle_stop(event, project, rest, surface))
+            return emit(handle_stop(ev, project, rest, surface))
         if cmd == "report":
-            return emit(handle_report(event, surface))
+            return emit(handle_report(ev, surface))
     except Exception as err:
         sys.stderr.write(f"[gauntlet grok] {cmd} failed: {err!r}\n")
-        return emit(guard_deny(surface, ekind, f"[gauntlet grok] internal guard error: {err!r}") if cmd == "guard"
-                    else ({} if surface == "cursor" else None))
+        if cmd == "guard":
+            return emit(guard_deny(surface, ekind, f"[gauntlet grok] internal guard error: {err!r}"))
+        if cmd == "stop" and os.environ.get("GAUNTLET_STOP_HOOK", "").lower() != "off":
+            msg = f"[gauntlet grok] internal stop error: {err!r}"
+            return emit({"followup_message": msg} if surface == "cursor" else {"decision": "block", "reason": msg})
+        if cmd == "report":
+            return emit(release_note(surface, f"[gauntlet] {UNCHECKED}: internal report error ({err!r})"))
+        return emit({} if surface == "cursor" else None)
     sys.stderr.write(f"[gauntlet grok] unknown command {cmd!r}\n")
     return 0
 
@@ -8744,7 +8752,8 @@ def grok_mode():
     raw = os.environ["GAUNTLET_MODE"]
     if raw in ("daily", "refactor"):
         return raw, None
-    return "refactor", f"WARNING: GAUNTLET_MODE='{re.sub(r'[\\x00-\\x1f]', '', raw)}' is neither daily nor refactor, the checks stay on"
+    clean = re.sub(r"[\x00-\x1f]", "", raw)
+    return "refactor", f"WARNING: GAUNTLET_MODE='{clean}' is neither daily nor refactor, the checks stay on"
 
 
 def all_builds_light(project):
@@ -8921,7 +8930,8 @@ def handle_guard(event, parse_err, surface, ekind):
             return deny(f"[gauntlet grok] tool {tool!r} has malformed JSON input")
     else:
         params = {} if raw_p is None else raw_p
-    if trunc and (not isinstance(params, dict) or tool in BASH_TOOLS or tool in PATCH_TOOLS):
+    if trunc and (not isinstance(params, dict) or tool in BASH_TOOLS or tool in PATCH_TOOLS
+                  or tool == "MultiEdit" or "edits" in params or "Edits" in params):
         return deny(CUT)
     if not isinstance(params, dict):
         return deny(f"[gauntlet grok] tool {tool!r} input is not an object")
@@ -9010,7 +9020,8 @@ def on_tester_blackbox_only(project, sid):
             return False
         prefixes = tuple("src/test/" if m == "." else f"{m}/src/test/" for m in (sg.MODULES or ["."]))
         return all(p.startswith(prefixes) for p in changed)
-    except Exception:
+    except (OSError, subprocess.SubprocessError) as err:
+        sys.stderr.write(f"[gauntlet grok] blackbox check failed: {err!r}\n")
         return False
     finally:
         os.chdir(prev_cwd)
@@ -9024,13 +9035,12 @@ def handle_stop(event, project, args, surface):
     if surface == "cursor":
         if event.get("status") not in (None, "completed"):
             return {}
-    elif ev_name != "SubagentStop" and not agent and event.get("reason") not in (None, "end_turn"):
+    elif event.get("reason") not in (None, "end_turn"):
         return None
     daily = grok_mode()[0] == "daily"
-    if agent:
-        if daily:
-            return {} if surface == "cursor" else None
-    elif surface == "cli":
+    if agent and daily:
+        return {} if surface == "cursor" else None
+    if surface == "cli":
         waiting = still_running(event)
         if waiting:
             return {"decision": "block", "reason": (
@@ -9089,7 +9099,7 @@ def repository_of(event):
 
 
 def card_gaps(text):
-    req = REPORT_SECTIONS[:2] if CLIPPED.search(text) else REPORT_SECTIONS
+    req = REPORT_SECTIONS[:2] if (len(text) >= CLIPPED_MIN_CHARS and CLIPPED.search(text)) else REPORT_SECTIONS
     gaps = [f"нет раздела «{s}»" for s in req if s not in text]
     if "## Проверено" in text:
         if not COVERAGE.search(text):
@@ -9121,15 +9131,20 @@ def handle_report(event, surface):
         return {} if surface == "cursor" else None
     if surface == "cursor" and event.get("status") not in (None, "completed"):
         return {}
+    if surface == "cli" and event.get("reason") not in (None, "end_turn"):
+        return None
     text = next((event[k] for k in ("lastAssistantMessage", "last_assistant_message", "result") if isinstance(event.get(k), str) and event[k]), "")
     sub_type = first_str(event, "subagentType", "subagent_type", "agent_type", "agentType")
     sub_id = first_str(event, "subagentId", "subagent_id", "agent_id", "conversation_id", "session_id", default="unknown")
     root = repository_of(event)
-    gaps = reviewer_gaps(text, root, event) if sub_type == "reviewer" else card_gaps(text)
-    if not gaps:
-        return {} if surface == "cursor" else None
     folder = state_dir(root) if root else None
     counter = os.path.join(folder, "grok-report-" + safe(sub_id)) if folder else None
+    gaps = reviewer_gaps(text, root, event) if sub_type == "reviewer" else card_gaps(text)
+    if not gaps:
+        if counter:
+            with contextlib.suppress(OSError):
+                os.unlink(counter)
+        return {} if surface == "cursor" else None
     returns = 0
     if counter and os.path.exists(counter):
         try:
@@ -9139,6 +9154,9 @@ def handle_report(event, surface):
             returns = 0
     who, joined = sub_type or "unknown", "; ".join(gaps)
     if returns >= MAX_RETURNS:
+        if counter:
+            with contextlib.suppress(OSError):
+                os.unlink(counter)
         return release_note(surface, f"[gauntlet] Отчёт {who} не по форме после {MAX_RETURNS} возвратов ({joined}). Пометка «не проверено» и вопрос человеку.")
     try:
         if not counter:

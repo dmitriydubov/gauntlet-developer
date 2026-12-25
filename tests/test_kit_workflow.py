@@ -45,6 +45,9 @@ VENDOR_FILES = {
     ".gemini/": ".gemini/config.json",
     ".agents/": ".agents/hooks.json",                 # Antigravity's hooks and agents
     ".grok/": ".grok/hooks/gauntlet.json",
+    ".cursor/": ".cursor/hooks.json",                 # Grok Build (Agents Window / Cursor) hooks, rules and agents
+    ".cursorignore": ".cursorignore",
+    ".cursorindexingignore": ".cursorindexingignore",
     ".kimi-code/": ".kimi-code/AGENTS.md",
     "QWEN.md": "QWEN.md",
     ".qwen/": ".qwen/settings.json",
@@ -321,7 +324,8 @@ class KitCheck(unittest.TestCase):
     def test_vendor_paths_in_any_letter_case(self):
         # as the guard compares (and Kimi Code reads agents.md as AGENTS.md)
         spelled = ("AGENTS.MD", "agents.md", "Agents.Override.md", ".Codex/config.toml", "gemini.md",
-                   ".GEMINI/settings.json", ".Agents/skills/x/SKILL.md", ".GROK/rules/x.md", ".Kimi-Code/AGENTS.md",
+                   ".GEMINI/settings.json", ".Agents/skills/x/SKILL.md", ".GROK/rules/x.md", ".Cursor/hooks.json",
+                   ".CursorIgnore", ".CursorIndexingIgnore", ".Kimi-Code/AGENTS.md",
                    "Qwen.md", ".Qwen/x", ".QWENIGNORE", ".AgentIgnore", ".AIignore", ".MCP.JSON")
         r = self.check(together(blob(rel, rel + "\n") for rel in spelled))
         self.assert_red(r, *(f"added        {rel}" for rel in spelled))

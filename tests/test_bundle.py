@@ -61,7 +61,19 @@ class JournalIsTheProof(unittest.TestCase):
             "gauntlet/adapters/antigravity/refactor.md", "gauntlet/adapters/antigravity/project/GEMINI.md",
             "gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md",
             "gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md",
-            "gauntlet/adapters/antigravity/agy_hooks.py")
+            "gauntlet/adapters/antigravity/agy_hooks.py",
+            "gauntlet/adapters/grok/README.md", "gauntlet/adapters/grok/grok_hooks.py",
+            "gauntlet/adapters/grok/project/AGENTS.md",
+            "gauntlet/adapters/grok/project/.cursor/rules/gauntlet.mdc",
+            "gauntlet/adapters/grok/project/.cursor/agents/reviewer.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-mapper.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-framework.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-refuter.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/review-repro.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/specifier.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/hardener.md")
 
     def test_no_document_takes_task_lines_for_a_run(self):
         for rel in self.DOCS:
@@ -93,7 +105,8 @@ class BundleContainer(unittest.TestCase):
         # gauntlet/prompts/; six new handover templates (contract section 13); the rules of texts and the page of git
         # 5.4.1-pkg2b: +1 file (gauntlet/adapters/antigravity/project/.agents/agents/precheck-card/agent.md) -> 131
         # 5.4.1-pkg3: +3 files (standards.gradle, StandardsGate.java, prose.properties) -> 134
-        self.assertEqual(len(self.manifest), 134)
+        # 5.4.2-pkg1: +16 files (gauntlet/adapters/grok/) -> 150
+        self.assertEqual(len(self.manifest), 150)
         for path in ("gauntlet/gradle/standards.gradle", "gauntlet/tools/StandardsGate.java",
                      "gauntlet/config/prose.properties"):
             self.assertIn(path, self.manifest)
@@ -147,6 +160,22 @@ class BundleContainer(unittest.TestCase):
             "gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md",
             "gauntlet/adapters/antigravity/project/.agents/agents/precheck-card/agent.md",
             "gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md",
+            "gauntlet/adapters/grok/README.md",
+            "gauntlet/adapters/grok/grok_hooks.py",
+            "gauntlet/adapters/grok/project/AGENTS.md",
+            "gauntlet/adapters/grok/project/.cursor/rules/gauntlet.mdc",
+            "gauntlet/adapters/grok/project/.cursor/hooks.json",
+            "gauntlet/adapters/grok/project/.grok/hooks/gauntlet.json",
+            "gauntlet/adapters/grok/project/.grok/config.toml",
+            "gauntlet/adapters/grok/project/.cursor/agents/reviewer.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-mapper.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-framework.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-refuter.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/review-repro.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/specifier.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/hardener.md",
         ):
             self.assertIn(adapter_file, self.manifest)
 

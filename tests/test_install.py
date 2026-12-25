@@ -225,6 +225,48 @@ class FreshInstall(InstallCase):
                 else:
                     self.assertFalse(os.path.exists(p.path(".agents")))
 
+    def test_missing_grok_hooks_is_refused_before_any_change(self):
+        rel = "gauntlet/adapters/grok/grok_hooks.py"
+        p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+        os.remove(p.path(rel))
+        r = p.install()
+        self.assert_refused_before_any_change(p, r, f"{rel} is missing - incomplete kit unpack? Nothing was changed.")
+
+    def test_grok_root_files_prompt_owner_copy_without_touching_them(self):
+        p_plain = Project(tempfile.mkdtemp(dir=self.tmp.name))
+        r_plain = p_plain.install()
+        self.assertEqual(r_plain.code, 0, r_plain)
+        self.assertNotIn("grok_hooks.py verify", r_plain.out)
+
+        for variant in ("agents_md", "cursor_dir", "grok_dir", "all"):
+            with self.subTest(variant=variant):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                old_agents = "# custom AGENTS.md\n"
+                old_cursor = '{"custom": true}\n'
+                old_grok = "[permission]\ndeny = []\n"
+                if variant in ("agents_md", "all"):
+                    kit.write(p.path("AGENTS.md"), old_agents)
+                if variant in ("cursor_dir", "all"):
+                    kit.write(p.path(".cursor/hooks.json"), old_cursor)
+                if variant in ("grok_dir", "all"):
+                    kit.write(p.path(".grok/config.toml"), old_grok)
+                r = p.install()
+                self.assertEqual(r.code, 0, r)
+                self.assertIn("gauntlet/adapters/grok/project/", r.out)
+                self.assertIn("grok_hooks.py verify", r.out)
+                if variant in ("agents_md", "all"):
+                    self.assertEqual(kit.read(p.path("AGENTS.md")), old_agents)
+                else:
+                    self.assertFalse(os.path.exists(p.path("AGENTS.md")))
+                if variant in ("cursor_dir", "all"):
+                    self.assertEqual(kit.read(p.path(".cursor/hooks.json")), old_cursor)
+                else:
+                    self.assertFalse(os.path.exists(p.path(".cursor")))
+                if variant in ("grok_dir", "all"):
+                    self.assertEqual(kit.read(p.path(".grok/config.toml")), old_grok)
+                else:
+                    self.assertFalse(os.path.exists(p.path(".grok")))
+
     def test_claude_md_import_is_appended_once(self):
         p = self.project()
         kit.write(p.path("CLAUDE.md"), "# service\n")

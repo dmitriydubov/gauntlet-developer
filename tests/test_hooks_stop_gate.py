@@ -1845,6 +1845,41 @@ class LoggedGreenStamp(StampCase):
         r = p.stop(first=True)
         self.assertEqual((r.returncode, len(self.calls(p))), (0, before), r.stderr)
 
+    def test_gauntlet_quick_is_covered_by_gauntlet_fast_and_gauntlet_and_cleared_on_red(self):
+        gate = kit.stop_gate()
+        self.assertEqual(gate.covering_tasks("gauntletQuick"), ["gauntletQuick", "gauntletFast", "gauntlet"])
+        self.assertEqual(gate.covering_tasks(":sub:gauntletQuick"),
+                         [":sub:gauntletQuick", ":sub:gauntletFast", ":sub:gauntlet"])
+        self.assertIn("gauntletQuick", gate.covered_tasks("gauntletFast"))
+        self.assertIn(":sub:gauntletQuick", gate.covered_tasks(":sub:gauntletFast"))
+        self.assertIn("gauntletQuick", gate.covered_tasks("gauntlet"))
+        self.assertIn(":sub:gauntletQuick", gate.covered_tasks(":sub:gauntlet"))
+
+        for covering in ("gauntletFast", "gauntlet"):
+            with self.subTest(covering=covering):
+                p = Project(self.subdir(covering))
+                p.gradlew(green_gradlew(":"))
+                p.change()
+                self.assertEqual(self.logged(p, covering, timeout=0).returncode, 0)
+                before = len(self.calls(p))
+                r = p.hook({"session_id": "s", "hook_event_name": "Stop", "stop_hook_active": False},
+                           "--task", "gauntletQuick", "--max-attempts", "3", "--timeout", "60")
+                self.assertEqual((r.returncode, len(self.calls(p))), (0, before), r.stderr)
+
+        p = Project(self.subdir("red-invalidates-quick"))
+        p.gradlew(green_gradlew(":"))
+        p.change()
+        self.assertEqual(self.logged(p, "gauntletQuick").returncode, 0)
+        self.assertEqual(len(self.stamps(p)), 1)
+        p.gradlew('#!/bin/sh\necho "$*" >> gradle-calls\necho "CRAP FAIL com.example.X#y"\nexit 1\n')
+        self.assertEqual(self.logged(p, "gauntletFast").returncode, 1)
+        self.assertEqual(self.stamps(p), [])
+        before = len(self.calls(p))
+        r = p.hook({"session_id": "s", "hook_event_name": "Stop", "stop_hook_active": False},
+                   "--task", "gauntletQuick", "--max-attempts", "3", "--timeout", "60")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertGreater(len(self.calls(p)), before)
+
     def test_two_builds_and_a_stamp_of_one_runs_gradle(self):                                   # (g)
         p = Project(self.tmp.name, module="core")
         p.gradlew(green_gradlew(":"))

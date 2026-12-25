@@ -134,7 +134,7 @@ class VendorsDocsCatalogue(unittest.TestCase):
             "~/.grok/config.toml",
             "[compat.claude]",
             "hooks = false",
-            "[permissions]",
+            "[permission]",
             ".grok/hooks/gauntlet.json",
             "grok_hooks.py verify",
             "/context-window",

@@ -29,7 +29,7 @@ default_reasoning_effort = "xhigh"
 [compat.claude]
 hooks = false
 
-[permissions]
+[permission]
 deny = [
   "Bash(gh pr merge:*)",
   "Bash(git push --force:*)",
@@ -54,7 +54,7 @@ deny = [
 Зачем нужна каждая секция:
 
 - `[compat.claude] hooks = false` отключает загрузку `.claude/settings.json`, чтобы CLI не запускал хуки Claude Code параллельно с `.grok/hooks/gauntlet.json`.
-- `[permissions] deny` добавляет второй защитный слой на уровне CLI против слияния запроса на слияние (PR) командой `gh pr merge`, переписывания истории (`force-push`, `--amend`, `rebase`) и правки файлов набора, конфигов агентов, workflow и `CODEOWNERS`.
+- `[permission] deny` добавляет второй защитный слой на уровне CLI против слияния запроса на слияние (PR) командой `gh pr merge`, переписывания истории (`force-push`, `--amend`, `rebase`) и правки файлов набора, конфигов агентов, workflow и `CODEOWNERS`.
 - На уровне репозитория адаптер поставляет проектный файл `.grok/config.toml` с секцией `[permission]` и списком `deny` для всех охраняемых путей.
 
 ## 2. Проектные хуки `.grok/hooks/gauntlet.json` и проверка установки

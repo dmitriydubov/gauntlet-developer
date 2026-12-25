@@ -9,7 +9,7 @@
 ```zsh
 export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
 export SDKMAN_DIR="$HOME/.sdkman"
-export JAVA_HOME="$SDKMAN_DIR/candidates/java/21-tem"
+export JAVA_HOME="$SDKMAN_DIR/candidates/java/current"
 export GAUNTLET_GATE_JAVA_HOME="$JAVA_HOME"
 export ORG_GRADLE_PROJECT_publicRepositories=true
 export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"

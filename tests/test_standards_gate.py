@@ -486,7 +486,7 @@ class StandardsGateTest(unittest.TestCase):
             "run: snyk code test",
         ):
             with self.subTest(token=token):
-                kit.write(wf, f"name: Snyk Code\njobs:\n  sast:\n    steps:\n      - {token}\n")
+                kit.write(wf, f"name: Security\njobs:\n  sast:\n    steps:\n      - {token}\n")
                 r_sast = self.run_gate("--override", "standards.sast=on")
                 self.assertEqual(r_sast.code, 0, r_sast)
                 r_sc = self.run_gate("--override", "standards.supplyChain=on")

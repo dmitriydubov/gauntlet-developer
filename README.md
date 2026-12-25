@@ -49,10 +49,11 @@
   PR идёт CI `gauntlet`, ночью — полный прогон `scope=all`.
 - **Защита от обхода проверок.** На стороне GitHub: проверка `gauntlet kit unchanged` краснеет на PR, который меняет
   файлы набора и агентов, `CODEOWNERS` требует ревью владельца. В `daily` Antigravity дополнительно работают два хука в
-  сессии — облегчённый guard (`PreToolUse` за fail-closed `sh`-обёрткой) и `Stop` на `gauntletFast`. В режиме
-  `refactor` (Claude Code и Antigravity) действует полная охрана в сессии: хуки `PreToolUse` и `Stop`, роли `specifier`,
-  `hardener`, `reviewer` и карточки только для чтения (`checker` / `precheck-*`), сверка цитат и диффа отчётов
-  (`report_check.py`).
+  сессии — облегчённый guard (`PreToolUse` за fail-closed `sh`-обёрткой) и `Stop` с маршрутизацией по роли и профилю
+  (`test/*` с правками только в `src/test/` → `blackboxStyleGate`, `light` → `gauntletQuick`, `strict` → `gauntletFast`).
+  В режиме `refactor` (Claude Code и Antigravity) действует полная охрана в сессии: хуки `PreToolUse` и `Stop`, роли
+  `specifier`, `hardener`, `reviewer` и карточки только для чтения (`checker` / `precheck-*`), сверка цитат и диффа
+  отчётов (`report_check.py`).
 - **Независимое ревью.** Ревьюер другого вендора проверяет PR по карточке, `gauntlet/roles/reviewer.md` и чек-листу
   `gauntlet/roles/reviewer-checklist.md`. Он доказывает вывод по каждому критерию и проверяет сбои и гонки, деньги и
   время, контракт API, удалённые тесты. Кругов доработки не больше двух, ответ на ревью в Antigravity подписан.
@@ -60,9 +61,10 @@
 Режимы задаёт переменная `GAUNTLET_MODE` облачной среды или процесса CLI. `daily` (по умолчанию) — ежедневная работа по
 `gauntlet/RULES.md` и файлам ролей. У Claude Code в `daily` хуки выключены, готовность — пред-PR гейты профиля, PR и
 зелёный CI. У Antigravity — короткий `GEMINI.md` ≤ 8 000 байт (для CLI и облачных `Remote Agents`), облегчённый guard
-без внешних маршрутов, `Stop` на `gauntletFast` и `ci_status.py` / `gh pr checks --watch`. Сабагенты в CLI закрыты,
-кроме `reviewer` в `light`; `mutationGate` перед PR идёт в `strict`, в `light` — только по строке «Проверок готовности»
-карточки. `refactor` — полный процесс 4.22 со всеми хуками и ролями (`gauntlet/REFACTOR.md` в Claude Code,
+без внешних маршрутов, ролевой `Stop` (`blackboxStyleGate` / `gauntletQuick` / `gauntletFast`) и `ci_status.py` /
+`gh pr checks --watch`. В `light` в CLI разрешены все 7 read-only сабагентов (`reviewer`, `precheck-*`, `review-repro`),
+в `strict` сабагенты в CLI закрыты; `mutationGate` перед PR идёт в `strict`, в `light` — только по строке «Проверок
+готовности» карточки. `refactor` — полный процесс 4.22 со всеми хуками и ролями (`gauntlet/REFACTOR.md` в Claude Code,
 `gauntlet/adapters/antigravity/refactor.md` в Antigravity).
 
 С ревизии 5.4.0 в `daily` четыре роли: координатор, исполнитель, ревьюер и тестировщик. У каждой свой файл в

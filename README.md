@@ -14,16 +14,16 @@
 | Файл | Что это |
 |---|---|
 | [`gauntlet-method-universal.md`](gauntlet-method-universal.md) | Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS и Node, другие). Метод, правила, роли, протоколы `start` / `scan` / `coordinate` / `contract`. Рассчитана на двух читателей: человека (разделы 1–7) и агента (раздел 8). |
-| [`gauntlet-kit-bundle.md`](gauntlet-kit-bundle.md) | Бандл эталонного набора: файлы `gauntlet/` (включая адаптер `gauntlet/adapters/antigravity/`), `.claude/`, `CLAUDE.md` и CI-workflow эталона (Java 21, Gradle, Spring Boot 4), очищенные от имён и предметной области эталонного проекта, как текст между маркерами `===== BEGIN FILE … =====` со скриптом распаковки в заголовке. Нужен только для протокола `start`. |
+| [`gauntlet-kit-bundle.md`](gauntlet-kit-bundle.md) | Бандл эталонного набора: файлы `gauntlet/` (включая адаптеры `gauntlet/adapters/antigravity/` и `gauntlet/adapters/grok/`), `.claude/`, `CLAUDE.md` и CI-workflow эталона (Java 21, Gradle, Spring Boot 4), очищенные от имён и предметной области эталонного проекта, как текст между маркерами `===== BEGIN FILE … =====` со скриптом распаковки в заголовке. Нужен только для протокола `start`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | История ревизий: что изменилось и что было до правок. |
-| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–5.4.1: почему каждая мера и каждый фикс сделаны именно так. |
+| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–5.4.2: почему каждая мера и каждый фикс сделаны именно так. |
 | [`docs/review-audit.md`](docs/review-audit.md) | Аудит ревью ревизии 4.3: 131 замечание ревьюеров воспроизведено на своём коммите и на голове PR — что подтвердилось, что завышено, что исполнители закрыли не полностью; что нашло независимое ревью правок этой ветки |
-| [`docs/vendors/`](docs/vendors/README.md) | Пошаговые руководства и скрипты настройки вендоров: матрица ролей и моделей, облачная среда Antigravity (`Remote Agents`) со скриптом ВМ [`setup-cloud-vm.sh`](docs/vendors/antigravity/setup-cloud-vm.sh), внешний ревьюер Grok Build 4.7 на macOS и справка по миграции с Claude Code. В бандл не входят. |
+| [`docs/vendors/`](docs/vendors/README.md) | Пошаговые руководства и скрипты настройки вендоров: матрица ролей и моделей, облако Antigravity ([`cloud.md`](docs/vendors/antigravity/cloud.md), [`setup-cloud-vm.sh`](docs/vendors/antigravity/setup-cloud-vm.sh)) и локальный CLI ([`antigravity/cli.md`](docs/vendors/antigravity/cli.md)), резервная платформа Grok Build ([`grok-build/desktop.md`](docs/vendors/grok-build/desktop.md), [`grok-build/cli.md`](docs/vendors/grok-build/cli.md), [`mac-reviewer.md`](docs/vendors/grok-build/mac-reviewer.md)) и миграция с Claude Code. В бандл не входят. |
 | [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, черновики адаптеров вендоров (активный черновик сессий Grok Build и замороженные с 4.18.0 Codex, Kimi Code и Qwen Code; адаптер Antigravity в 4.17.0 перенесён в бандл `gauntlet/adapters/antigravity/`, а `gemini.md` оставлен историческим справочником) и пакет теневого пилота. В бандл не входят. `tests/run.py` по умолчанию гоняет хуки Grok (`test_grok_draft.py`, `test_reviewer_verdict_parity.py`); тесты замороженных черновиков (`test_codex_hooks.py` и ветка Codex в `test_reviewer_verdict_parity.py`) включаются переменной `GAUNTLET_VENDORS=all`. |
 | [`.github/workflows/kit-tests.yml`](.github/workflows/kit-tests.yml) | CI этого репозитория: регрессионный набор `tests/` двумя параллельными заданиями на каждый pull request и push в `main` — `tests` без сценариев Gradle и `gradle-scenarios` с `--gradle-only`; на pull request при правке `IntegrityCheck.java` в бандле — переборы `tests/diff/` (задание `integrity-diffs`) |
 | [`tests/`](tests/README.md) | Регрессионный набор самого дистрибутива: `python3 tests/run.py` распаковывает бандл скриптом из его шапки и проверяет манифест, побайтную пересборку, хуки, Java-инструменты набора, установщик, shell-шаги CI и механическую сверку отчётов сабагентов и документации контура. В бандл не входит. |
 
-Текущая ревизия обоих документов — **5.4.1 (2026-12-24)**. Эталонный набор в бандле — Java-референс; при
+Текущая ревизия обоих документов — **5.4.2 (2026-12-25)**. Эталонный набор в бандле — Java-референс; при
 `start` агент переписывает всё стек-зависимое под целевой проект, сохраняя смысл ролей, права и формат итога.
 
 ## Как это работает
@@ -171,9 +171,12 @@
    - Исполнитель прогоняет локальные гейты (`gauntletFast`, в Antigravity в `strict` ещё `mutationGate`) и открывает PR по
      `gauntlet/templates/pr-body.md`; CI зелёный.
    - Ревьюер проверяет PR по `gauntlet/roles/reviewer.md` и чек-листу, затем мерж за вами.
-   - Пошаговая настройка облачной среды Antigravity (`Remote Agents`) описана в
-     [`docs/vendors/antigravity/cloud.md`](docs/vendors/antigravity/cloud.md), запуск внешнего кросс-вендорного
-     ревьюера на macOS — в [`docs/vendors/grok-build/mac-reviewer.md`](docs/vendors/grok-build/mac-reviewer.md).
+    - Пошаговая настройка облачной среды Antigravity (`Remote Agents`) описана в
+      [`docs/vendors/antigravity/cloud.md`](docs/vendors/antigravity/cloud.md), локального `agy` CLI на macOS — в
+      [`docs/vendors/antigravity/cli.md`](docs/vendors/antigravity/cli.md), резервной платформы Grok Build — в
+      [`docs/vendors/grok-build/desktop.md`](docs/vendors/grok-build/desktop.md) и
+      [`docs/vendors/grok-build/cli.md`](docs/vendors/grok-build/cli.md), запуск внешнего кросс-вендорного ревьюера на
+      macOS — в [`docs/vendors/grok-build/mac-reviewer.md`](docs/vendors/grok-build/mac-reviewer.md).
 3. **Полный процесс (`refactor`)** — `GAUNTLET_MODE=refactor`: в Claude Code среда `<repo> refactor` и сообщение
    «выполни `gauntlet/REFACTOR.md`»; в Antigravity — `GAUNTLET_MODE=refactor agy --settings <файл>` (файл разрешений
    печатает `agy_hooks.py settings --repo <копия>`) по `gauntlet/adapters/antigravity/refactor.md` и протоколы `scan`,
@@ -189,8 +192,8 @@
 | Вендор | Статус | Что есть в наборе | Как разморозить |
 |---|---|---|---|
 | **Claude Code** | **База совместимости (миграция на Antigravity)** | Полный набор (`gauntlet/`, `.claude/`, `CLAUDE.md`, `install.sh`); с 5.0 — режимы `daily` (`gauntlet/RULES.md`, карточка задачи, ревью другой моделью, `CODEOWNERS`) и `refactor` (`gauntlet/REFACTOR.md`, все роли и хуки, вызов режима Турбо); справка по миграции — [`docs/vendors/claude-code/README.md`](docs/vendors/claude-code/README.md) | Не заморожен |
-| **Google Antigravity (`agy`)** | **Основной** | Адаптер в наборе с 4.17.0 (`gauntlet/adapters/antigravity/`, 19 файлов); с 5.2 — режимы `daily` по умолчанию (короткий `GEMINI.md` ≤ 8 КБ, `gauntlet/RULES.md`, облегчённый guard с fail-closed `sh`-обёрткой `PreToolUse`, `Stop` на `gauntletFast`, `mutationGate` перед PR в `strict`, сабагент `reviewer` в `light`, внешнее ревью) и `refactor` (`refactor.md`, роли, `coordinator.md`, внешний маршрут карточек/ревьюера `subagents.route=agy` с `agy_hooks.py` и `agy_card_check.py`); настройка облачного контура — [`docs/vendors/antigravity/cloud.md`](docs/vendors/antigravity/cloud.md) | Не заморожен (режим Турбо при координаторе в `agy` — отдельная ревизия по issue #26) |
-| **Grok Build (`grok`)** | **Турбо и маршрут карточек (черновик сессий активен)** | Режим Турбо (`gauntlet/tools/turbo.py`) и внешний маршрут `subagents.route=grok` в наборе; руководство внешнего ревьюера и второго чтеца карточки на macOS — [`docs/vendors/grok-build/mac-reviewer.md`](docs/vendors/grok-build/mac-reviewer.md); черновой адаптер сессий [`docs/drafts/round23/adapters/grok`](docs/drafts/round23/adapters/grok.md) остаётся в черновиках и не замораживается (`tests/test_grok_draft.py`, `tests/test_reviewer_verdict_parity.py`) | Не заморожен |
+| **Google Antigravity (`agy`)** | **Основной** | Адаптер в наборе с 4.17.0 (`gauntlet/adapters/antigravity/`, 19 файлов, с 5.4.1 + `precheck-card` — 20 файлов); с 5.2 — режимы `daily` по умолчанию (короткий `GEMINI.md` ≤ 8 КБ, `gauntlet/RULES.md`, облегчённый guard с fail-closed `sh`-обёрткой `PreToolUse`, паритет 4 ролей `daily` с 7 read-only сабагентами в `light` и маршрутизацией `Stop` на `blackboxStyleGate`/`gauntletQuick`/`gauntletFast`, `mutationGate` перед PR в `strict`, внешнее ревью; `Gemini 4 Helium Extra` — равноправный основной исполнитель профиля `light` наряду с `Gemini 4 Neon Extra`) и `refactor` (`refactor.md`, роли, `coordinator.md`, внешний маршрут `subagents.route=agy` с `agy_hooks.py` и `agy_card_check.py`); руководства — [`docs/vendors/antigravity/cloud.md`](docs/vendors/antigravity/cloud.md) и [`docs/vendors/antigravity/cli.md`](docs/vendors/antigravity/cli.md) | Не заморожен (режим Турбо при координаторе в `agy` — отдельная ревизия по issue #26) |
+| **Grok Build (`grok`)** | **Резервный контур (`Grok Build.app` + `grok` CLI), внешний ревьюер, Турбо и маршрут карточек** | Нативный адаптер резервной связки в бандле с 5.4.2 (`gauntlet/adapters/grok/`, 16 файлов: `grok_hooks.py`, `AGENTS.md` ≤ 8 КБ, `.cursor/hooks.json`, `.grok/hooks/gauntlet.json`, 9 сабагентов `.cursor/agents/*.md`, связка `Grok 4.7 xhigh` + `Composer 2.5`), режим Турбо (`gauntlet/tools/turbo.py`) и внешний маршрут `subagents.route=grok`; руководства — [`docs/vendors/grok-build/desktop.md`](docs/vendors/grok-build/desktop.md), [`docs/vendors/grok-build/cli.md`](docs/vendors/grok-build/cli.md) и [`docs/vendors/grok-build/mac-reviewer.md`](docs/vendors/grok-build/mac-reviewer.md); исторический черновик [`docs/drafts/round23/adapters/grok`](docs/drafts/round23/adapters/grok.md) сохранён (`tests/test_grok_draft.py`, `tests/test_reviewer_verdict_parity.py`) | Не заморожен |
 | **OpenAI Codex CLI (`codex`)** | **Заморожен с 4.18.0** | Охрана путей и CLI (`AGENTS.md`, `AGENTS.override.md`, `.codex/`, `~/.codex`, `/etc/codex`, `CODEX_HOME`, отказ `codex` сабагенту в `VENDOR_CLIS`, `prose_check.py`, `gauntlet-kit.yml`, правила `deny` адаптера Antigravity); явный `subagents.route=codex` даёт отказ маршрута по п. 5.4 `subagents.md`, команда запуска перенесена дословно в [`docs/drafts/round23/adapters/codex.md`](docs/drafts/round23/adapters/codex.md) | Решением владельца отдельной ревизией со сверкой черновика с набором, включением тестов (`GAUNTLET_VENDORS=codex`) и живой проверкой |
 | **Qwen Code (`qwen`)** | **Заморожен с 4.18.0** | Охрана путей и CLI (`QWEN.md`, `.qwen/`, `.qwenignore`, `~/.qwen`, `/etc/qwen-code`, `QWEN_HOME`, отказ `qwen` сабагенту в `VENDOR_CLIS`, `prose_check.py`, `gauntlet-kit.yml`, правила `deny` адаптера Antigravity); явный `subagents.route=qwen` даёт отказ маршрута по п. 5.4 `subagents.md`, команда запуска перенесена дословно в [`docs/drafts/round23/adapters/qwen.md`](docs/drafts/round23/adapters/qwen.md) | Решением владельца отдельной ревизией со сверкой черновика с набором, включением тестов (`GAUNTLET_VENDORS=qwen`) и живой проверкой |
 | **Kimi Code CLI (`kimi`)** | **Заморожен с 4.18.0** | Охрана путей и CLI (`.kimi-code/`, `~/.kimi-code`, `KIMI_CODE_HOME`, отказ `kimi` сабагенту в `VENDOR_CLIS`, `prose_check.py`, `gauntlet-kit.yml`, правила `deny` адаптера Antigravity); явный `subagents.route=kimi` даёт отказ маршрута по п. 5.4 `subagents.md`, команда запуска перенесена дословно в [`docs/drafts/round23/adapters/kimi.md`](docs/drafts/round23/adapters/kimi.md) | Решением владельца отдельной ревизией со сверкой черновика с набором, включением тестов (`GAUNTLET_VENDORS=kimi`) и живой проверкой |
@@ -204,6 +207,22 @@
 
 ## Ревизии
 
+- **5.4.2 (2026-12-25)** — нативный адаптер резервной платформы Grok Build, четыре ужесточения `standardsGate`
+  (`docs/drafts/kit-5.4.0/contract.md`, редакция 12), паритет 4 ролей `daily` в `agy_hooks.py`, облачные оптимизации и
+  полный каталог локальных руководств `docs/vendors/` (в манифесте `151` файл, `+17` новых): добавлен двуповерхностный
+  адаптер `gauntlet/adapters/grok/` (`16` файлов, `AGENTS.md` ≤ `8 000` Б, `.cursor/hooks.json` для `Grok Build.app` и
+  `.grok/hooks/gauntlet.json` для `grok` CLI, `grok_hooks.py`, связка `Grok 4.7 xhigh` + `Composer 2.5`), сквозная охрана
+  `.cursor/`, `~/.cursor` и `cursor-agent` (`4011` проверок `selftest.py`), проверка синтаксиса Python `3.9`
+  (`check_py39_syntax`) и покрытие `gauntletQuick` штампами `gauntletFast`/`gauntlet`; в `standardsGate` добавлены
+  fail-closed отказ на неизвестных `standards.*`, `git.commitPattern` на `detached HEAD`, compile-time анализатор +
+  полное покрытие `@NullMarked` для `nullSafety=on` и проверки `apiLint`, `sast` (включая симметричный `SNYK_CODE_TOKEN`),
+  `supplyChain` (разведение Snyk SAST/SCA) при сохранении `releaseTags=on`; в `report_check.py` поддержаны `--card-repo`
+  и литеральный `;$"`; в `agy_hooks.py` открыты 7 read-only сабагентов в `daily`/`light` и маршрутизация `Stop` на
+  `blackboxStyleGate`/`gauntletQuick`; добавлен шаблон `gauntlet/templates/test-report.md`, двурежимный `self` в
+  `Remote Agents`, статус `Gemini 4 Helium Extra` как равноправного основного исполнителя `light` и руководства
+  [`docs/vendors/antigravity/cli.md`](docs/vendors/antigravity/cli.md),
+  [`docs/vendors/grok-build/desktop.md`](docs/vendors/grok-build/desktop.md),
+  [`docs/vendors/grok-build/cli.md`](docs/vendors/grok-build/cli.md).
 - **5.4.1 (2026-12-24)** — переход на облачный Google Antigravity (`Remote Agents`), единая продуктовая шкала тяжести,
   автоматические проверки раздела 17 (`docs/drafts/kit-5.4.0/contract.md`, редакция 12) и системные защиты по итогам живых
   облачных и Swarm-сессий (в манифесте 134 файла):

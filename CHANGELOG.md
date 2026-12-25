@@ -3,6 +3,95 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.4.2 — 2026-12-25
+
+Нативный адаптер резервной платформы Grok Build (`Grok Build.app` + `grok` CLI), сквозная охрана `.cursor/`,
+четыре ужесточения `standardsGate` (раздел 17 контракта `docs/drafts/kit-5.4.0/contract.md`, редакция 12), паритет
+всех 4 ролей `daily` в `agy_hooks.py`, облачные и ролевые оптимизации по итогам живого прогона `5.4.1` и полный
+комплект руководств вендоров в `docs/vendors/` (пакеты `5.4.2-pkg1` .. `5.4.2-pkg3`, PR #49–#51; в манифесте `151`
+файл, `+17` новых файлов относительно `5.4.1`).
+
+### Адаптер резервной платформы Grok Build и охрана `.cursor/` (`5.4.2-pkg1`)
+
+- Добавлен нативный адаптер `gauntlet/adapters/grok/` (`16` файлов, из них `14` шаблонов корня в `project/`): единая
+  прослойка `grok_hooks.py` (совместимость с Python `3.9.6`, подкоманды `session-start`, `guard`, `stop`, `report`,
+  `selftest`, `verify`), корневой `AGENTS.md` (`≤ 8 000` Б), правило `.cursor/rules/gauntlet.mdc` (`alwaysApply: true`),
+  fail-closed хуки `.cursor/hooks.json` (`Agents Window`) и `.grok/hooks/gauntlet.json` (`grok` CLI), проектный
+  `.grok/config.toml` и `9` сабагентов `.cursor/agents/*.md` (`reviewer.md` закреплён на `grok-4.7` `500k` `xhigh`
+  `fast=false`).
+- Сквозная охрана `.cursor/`, `.cursorignore`, `.cursorindexingignore`, `~/.cursor` и CLI `cursor-agent` внесена в
+  `guard.py`, `stop_gate.py`, `selftest.py` (`4011` проверок), `.github/workflows/gauntlet-kit.yml`, `CODEOWNERS`,
+  `settings.permissions.json`, `install.sh` и `subagents.md`; в `stop_gate.py` зелёные штампы `gauntletFast` и
+  `gauntlet` покрывают `gauntletQuick`. В `tests/test_bundle.py` добавлена проверка совместимости синтаксиса Python
+  `3.9` (`check_py39_syntax`) для всех `.py`-файлов бандла.
+
+### Ужесточение `standardsGate`, `report_check.py`, 4 роли `daily` в `agy` и облачные оптимизации (`5.4.2-pkg2` и `5.4.2-pkg3`)
+
+- `StandardsGate.java` и `standards.gradle`: fail-closed отклонение неизвестных односегментных ключей `standards.*`,
+  проверка `git.commitPattern` на `detached HEAD`, обязательный compile-time анализатор (`NullAway`/`CheckerFramework`)
+  и полное покрытие `@NullMarked` всех непустых пакетов под `basePackage` при `standards.nullSafety=on`, проверки
+  `standards.{apiLint,sast,supplyChain}=on` (включая симметричное распознавание `SNYK_CODE_TOKEN` в `checkSast` и
+  разведение Snyk SAST/SCA в `checkSupplyChain`, дизъюнкцию `dependabot`/`renovate` с workflow, выбор первой включённой
+  задачи и fail-closed запись `IOException` в `findings`) при сохранении декларативного `standards.releaseTags=on`.
+- `report_check.py`: литеральный `$` перед закрывающей двойной кавычкой (`;$"`, POSIX XCU §2.6.2) в `split_words()` и
+  флаг `--card-repo <dir>` в `--reviewer` для проверки ссылок на карточку вне ветки PR.
+- `agy_hooks.py`: паритет всех 4 ролей `daily` — все 7 read-only сабагентов (`reviewer`, `precheck-*`, `review-repro`)
+  и `send_message` родителю в `profile=light`, маршрутизация `Stop` на `blackboxStyleGate` (`test/*` с правками только
+  в `src/test/`), `gauntletQuick` (`light`) и `gauntletFast` (`strict`/`refactor`).
+- Облако и роли: двурежимный маршрут read-only сабагентов (`agy` CLI vs `TypeName: "self"` с `GIT_INDEX_FILE` в
+  `Remote Agents`), ускорение `profile=light` без 25-минутного отката `gauntletFast` при `not-started` по умолчанию,
+  обновление `GEMINI.md`, `AGENTS.md`, `subagents.md`, `coordinator.md`, `executor.md`, `reviewer.md`, `tester.md`,
+  `tester-report.md` и новый шаблон отчёта входа `test` `gauntlet/templates/test-report.md`.
+
+### Руководства вендоров `5.4.2` (`docs/vendors/`, `5.4.2-pkg3`)
+
+- Обновлён `docs/vendors/README.md` (`Gemini 4 Helium` `Extra`/`XHigh` как равноправный основной исполнитель `light`,
+  полная резервная связка Grok Build `Grok 4.7 xhigh` + `Composer 2.5`) и добавлены три новых руководства:
+  `docs/vendors/grok-build/desktop.md`, `docs/vendors/grok-build/cli.md` и `docs/vendors/antigravity/cli.md`.
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (5.4.1) | Стало (5.4.2) |
+|---|---|---|
+| `.github/workflows/gauntlet-kit.yml` | 11925 | 11970 |
+| `gauntlet/README.md` | 239586 | 242239 |
+| `gauntlet/REFERENCE.md` | 103974 | 106174 |
+| `gauntlet/adapters/antigravity/README.md` | 70557 | 72196 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 70445 | 73001 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 7924 | 7882 |
+| `gauntlet/adapters/antigravity/settings.permissions.json` | 4320 | 4486 |
+| `gauntlet/adapters/grok/README.md` | — | 18535 |
+| `gauntlet/adapters/grok/grok_hooks.py` | — | 45955 |
+| `gauntlet/adapters/grok/project/.cursor/agents/hardener.md` | — | 4271 |
+| `gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md` | — | 4447 |
+| `gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md` | — | 4260 |
+| `gauntlet/adapters/grok/project/.cursor/agents/precheck-framework.md` | — | 4944 |
+| `gauntlet/adapters/grok/project/.cursor/agents/precheck-mapper.md` | — | 4735 |
+| `gauntlet/adapters/grok/project/.cursor/agents/precheck-refuter.md` | — | 4438 |
+| `gauntlet/adapters/grok/project/.cursor/agents/review-repro.md` | — | 3982 |
+| `gauntlet/adapters/grok/project/.cursor/agents/reviewer.md` | — | 6967 |
+| `gauntlet/adapters/grok/project/.cursor/agents/specifier.md` | — | 3665 |
+| `gauntlet/adapters/grok/project/.cursor/hooks.json` | — | 3645 |
+| `gauntlet/adapters/grok/project/.cursor/rules/gauntlet.mdc` | — | 1422 |
+| `gauntlet/adapters/grok/project/.grok/config.toml` | — | 712 |
+| `gauntlet/adapters/grok/project/.grok/hooks/gauntlet.json` | — | 2751 |
+| `gauntlet/adapters/grok/project/AGENTS.md` | — | 7886 |
+| `gauntlet/gradle/standards.gradle` | 14769 | 20517 |
+| `gauntlet/hooks/guard.py` | 310442 | 310660 |
+| `gauntlet/hooks/selftest.py` | 310522 | 310801 |
+| `gauntlet/hooks/stop_gate.py` | 119996 | 120533 |
+| `gauntlet/install.sh` | 42884 | 43607 |
+| `gauntlet/roles/coordinator.md` | 16307 | 16286 |
+| `gauntlet/roles/executor.md` | 11091 | 9561 |
+| `gauntlet/roles/reviewer.md` | 11586 | 11768 |
+| `gauntlet/roles/tester.md` | 7965 | 7444 |
+| `gauntlet/subagents.md` | 100870 | 102395 |
+| `gauntlet/templates/CODEOWNERS` | 1088 | 1163 |
+| `gauntlet/templates/test-report.md` | — | 2912 |
+| `gauntlet/templates/tester-report.md` | 3009 | 2608 |
+| `gauntlet/tools/StandardsGate.java` | 63992 | 73969 |
+| `gauntlet/tools/report_check.py` | 164086 | 165119 |
+
 ## Ревизия 5.4.1 — 2026-12-24
 
 Переход на облачный Google Antigravity (`Remote Agents`), единая продуктовая шкала тяжести, автоматические проверки
@@ -91,12 +180,11 @@ Swarm-сессий (пакеты `5.4.1-pkg1` .. `5.4.1-pkg4`, PR #43–#46 и �
 | Файл | Было (5.4.0), байт | Стало (5.4.1), байт |
 |---|---:|---:|
 | `.claude/agents/checker.md` | 8835 | 8846 |
-| `.github/workflows/gauntlet-kit.yml` | 11925 | 11970 |
 | `gauntlet/README.md` | 238198 | 239586 |
 | `gauntlet/REFERENCE.md` | 102264 | 103974 |
 | `gauntlet/RULES.md` | 9341 | 9219 |
 | `gauntlet/adapters/antigravity/README.md` | 67184 | 70557 |
-| `gauntlet/adapters/antigravity/agy_hooks.py` | 70361 | 73001 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 70361 | 70445 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 28066 | 28216 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5720 | 5718 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/precheck-card/agent.md` | — | 4431 |
@@ -107,25 +195,8 @@ Swarm-сессий (пакеты `5.4.1-pkg1` .. `5.4.1-pkg4`, PR #43–#46 и �
 | `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` | 4115 | 4061 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 8779 | 8785 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 4427 | 4401 |
-| `gauntlet/adapters/antigravity/project/GEMINI.md` | 7989 | 7882 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 7989 | 7924 |
 | `gauntlet/adapters/antigravity/refactor.md` | 23957 | 23765 |
-| `gauntlet/adapters/antigravity/settings.permissions.json` | 4320 | 4486 |
-| `gauntlet/adapters/grok/README.md` | — | 18535 |
-| `gauntlet/adapters/grok/grok_hooks.py` | — | 45955 |
-| `gauntlet/adapters/grok/project/.cursor/agents/hardener.md` | — | 4271 |
-| `gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md` | — | 4447 |
-| `gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md` | — | 4260 |
-| `gauntlet/adapters/grok/project/.cursor/agents/precheck-framework.md` | — | 4944 |
-| `gauntlet/adapters/grok/project/.cursor/agents/precheck-mapper.md` | — | 4735 |
-| `gauntlet/adapters/grok/project/.cursor/agents/precheck-refuter.md` | — | 4438 |
-| `gauntlet/adapters/grok/project/.cursor/agents/review-repro.md` | — | 3982 |
-| `gauntlet/adapters/grok/project/.cursor/agents/reviewer.md` | — | 6967 |
-| `gauntlet/adapters/grok/project/.cursor/agents/specifier.md` | — | 3665 |
-| `gauntlet/adapters/grok/project/.cursor/hooks.json` | — | 3645 |
-| `gauntlet/adapters/grok/project/.cursor/rules/gauntlet.mdc` | — | 1422 |
-| `gauntlet/adapters/grok/project/.grok/config.toml` | — | 712 |
-| `gauntlet/adapters/grok/project/.grok/hooks/gauntlet.json` | — | 2751 |
-| `gauntlet/adapters/grok/project/AGENTS.md` | — | 7886 |
 | `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` | 7999 | 20397 |
 | `gauntlet/config/architecture.properties` | 1436 | 2266 |
 | `gauntlet/config/gauntlet.properties` | 17170 | 17465 |
@@ -133,30 +204,26 @@ Swarm-сессий (пакеты `5.4.1-pkg1` .. `5.4.1-pkg4`, PR #43–#46 и �
 | `gauntlet/gauntlet.gradle` | 29123 | 29600 |
 | `gauntlet/gradle/checks.gradle` | 17219 | 19895 |
 | `gauntlet/gradle/scope.gradle` | 21772 | 23900 |
-| `gauntlet/gradle/standards.gradle` | — | 20517 |
-| `gauntlet/hooks/guard.py` | 310442 | 310660 |
-| `gauntlet/hooks/selftest.py` | 310522 | 310801 |
-| `gauntlet/hooks/stop_gate.py` | 119654 | 120533 |
-| `gauntlet/install.sh` | 41944 | 43607 |
+| `gauntlet/gradle/standards.gradle` | — | 14769 |
+| `gauntlet/hooks/stop_gate.py` | 119654 | 119996 |
+| `gauntlet/install.sh` | 41944 | 42884 |
 | `gauntlet/prose-documents.md` | 13462 | 13503 |
 | `gauntlet/prose-rules.md` | 29854 | 29835 |
-| `gauntlet/roles/coordinator.md` | 14068 | 16286 |
-| `gauntlet/roles/executor.md` | 10927 | 9561 |
-| `gauntlet/roles/reviewer.md` | 11942 | 11768 |
-| `gauntlet/roles/tester.md` | 5436 | 7444 |
-| `gauntlet/subagents.md` | 100658 | 102395 |
-| `gauntlet/templates/CODEOWNERS` | 1088 | 1163 |
+| `gauntlet/roles/coordinator.md` | 14068 | 16307 |
+| `gauntlet/roles/executor.md` | 10927 | 11091 |
+| `gauntlet/roles/reviewer.md` | 11942 | 11586 |
+| `gauntlet/roles/tester.md` | 5436 | 7965 |
+| `gauntlet/subagents.md` | 100658 | 100870 |
 | `gauntlet/templates/pr-body.md` | 3547 | 3733 |
 | `gauntlet/templates/registry.md` | 2045 | 2050 |
 | `gauntlet/templates/task-card.md` | 6625 | 7177 |
-| `gauntlet/templates/test-report.md` | — | 2912 |
-| `gauntlet/templates/tester-report.md` | 1517 | 2608 |
+| `gauntlet/templates/tester-report.md` | 1517 | 3009 |
 | `gauntlet/tools/IntegrityCheck.java` | 84958 | 84390 |
-| `gauntlet/tools/StandardsGate.java` | — | 73929 |
+| `gauntlet/tools/StandardsGate.java` | — | 63992 |
 | `gauntlet/tools/ci_status.py` | 47784 | 54445 |
 | `gauntlet/tools/kit_update.py` | 39315 | 40816 |
 | `gauntlet/tools/prose_check.py` | 49234 | 83251 |
-| `gauntlet/tools/report_check.py` | 138038 | 165119 |
+| `gauntlet/tools/report_check.py` | 138038 | 164086 |
 
 ## Ревизия 5.4.0 — 2026-12-21
 

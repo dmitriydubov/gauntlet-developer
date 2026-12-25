@@ -13,6 +13,9 @@ VENDOR_FILES = (
     "docs/vendors/README.md",
     "docs/vendors/antigravity/cloud.md",
     "docs/vendors/antigravity/setup-cloud-vm.sh",
+    "docs/vendors/antigravity/cli.md",
+    "docs/vendors/grok-build/desktop.md",
+    "docs/vendors/grok-build/cli.md",
     "docs/vendors/grok-build/mac-reviewer.md",
     "docs/vendors/claude-code/README.md",
 )
@@ -85,21 +88,84 @@ class VendorsDocsCatalogue(unittest.TestCase):
             "reviewer",
             "Gemini 4 Carbon",
             "Gemini 4 Neon",
+            "Gemini 4 Helium",
             "Grok Build 4.7",
+            "Composer 2.5",
             "500k",
             "4.14",
             "antigravity/cloud.md",
             "antigravity/setup-cloud-vm.sh",
+            "antigravity/cli.md",
+            "grok-build/desktop.md",
+            "grok-build/cli.md",
             "grok-build/mac-reviewer.md",
             "claude-code/README.md",
             "5.4.2",
-            "antigravity/cli.md",
-            "grok-build/cli.md",
         ):
             self.assertIn(needle, text, f"docs/vendors/README.md misses {needle!r}")
-        # 5.4.2 CLI docs are roadmap-only: must not be markdown links to missing files
-        self.assertNotRegex(text, r"\]\([^)]*antigravity/cli\.md\)")
-        self.assertNotRegex(text, r"\]\([^)]*grok-build/cli\.md\)")
+        for target in ("antigravity/cli.md", "grok-build/desktop.md", "grok-build/cli.md"):
+            self.assertRegex(text, rf"\]\({re.escape(target)}\)", f"missing clickable link to {target}")
+
+    def test_grok_desktop_doc_covers_env_autorun_no_allowlist_models_and_cdn(self):
+        rel = "docs/vendors/grok-build/desktop.md"
+        text = self.texts[rel]
+        self.assertLessEqual(len(text.encode("utf-8")), 30_000)
+        for needle in (
+            "Grok Build.app 3.36+",
+            "~/.zshenv",
+            "Third-Party Imports",
+            "Run Everything",
+            "terminalAllowlist",
+            "Seatbelt",
+            "Grok 4.7",
+            "Composer 2.5",
+            "grok_hooks.py verify",
+            "CDN: Failed to fetch",
+            "https://cursor-cdn.com/",
+        ):
+            self.assertIn(needle, text, f"{rel} misses {needle!r}")
+
+    def test_grok_cli_doc_covers_config_hooks_context_window_zsh_and_report_check(self):
+        rel = "docs/vendors/grok-build/cli.md"
+        text = self.texts[rel]
+        self.assertLessEqual(len(text.encode("utf-8")), 30_000)
+        for needle in (
+            "grok 1.0.116+",
+            "~/.grok/config.toml",
+            "[compat.claude]",
+            "hooks = false",
+            "[permissions]",
+            ".grok/hooks/gauntlet.json",
+            "grok_hooks.py verify",
+            "/context-window",
+            "500k",
+            "pbcopy <<'EOF'",
+            "NO_INTERACTIVECOMMENTS",
+            "report_check.py --run",
+            "--reviewer --checklist",
+            "--card-repo",
+        ):
+            self.assertIn(needle, text, f"{rel} misses {needle!r}")
+
+    def test_antigravity_cli_doc_covers_settings_daily_hooks_telemetry_and_card_runner(self):
+        rel = "docs/vendors/antigravity/cli.md"
+        text = self.texts[rel]
+        self.assertLessEqual(len(text.encode("utf-8")), 30_000)
+        for needle in (
+            "agy_hooks.py verify",
+            "agy_hooks.py settings --repo",
+            "--settings",
+            "blackboxStyleGate",
+            "gauntletQuick",
+            "gauntletFast",
+            "AGY_CLI_AUTO_COMPACT_OVERRIDE",
+            "usageIndicators",
+            "statusLine",
+            "transcript_full.jsonl",
+            "agy_card_check.py",
+            "report_check.py --run",
+        ):
+            self.assertIn(needle, text, f"{rel} misses {needle!r}")
 
     def test_antigravity_cloud_doc_covers_projects_env_domains_and_operations(self):
         text = self.texts["docs/vendors/antigravity/cloud.md"]
@@ -211,12 +277,22 @@ class VendorsDocsCatalogue(unittest.TestCase):
                     )
                     self.assertEqual(findings, [], f"broken relative links/anchors in {rel}: {findings}")
 
+        for rel in VENDOR_DOCS:
+            with self.subTest(size=rel):
+                self.assertLessEqual(os.path.getsize(os.path.join(self.repo, rel)), 30_000)
+
     def test_root_readme_lists_vendors_catalogue_and_marks_antigravity_primary(self):
         contents = self.readme.split("## Состав репозитория", 1)[1].split("\n## ", 1)[0]
         self.assertIn("[`docs/vendors/`](docs/vendors/README.md)", contents)
+        self.assertIn("docs/vendors/antigravity/cli.md", contents)
+        self.assertIn("docs/vendors/grok-build/desktop.md", contents)
+        self.assertIn("docs/vendors/grok-build/cli.md", contents)
 
         launch = self.readme.split("## Как запустить в новом проекте", 1)[1].split("\n## ", 1)[0]
         self.assertIn("[`docs/vendors/antigravity/cloud.md`](docs/vendors/antigravity/cloud.md)", launch)
+        self.assertIn("[`docs/vendors/antigravity/cli.md`](docs/vendors/antigravity/cli.md)", launch)
+        self.assertIn("[`docs/vendors/grok-build/desktop.md`](docs/vendors/grok-build/desktop.md)", launch)
+        self.assertIn("[`docs/vendors/grok-build/cli.md`](docs/vendors/grok-build/cli.md)", launch)
         self.assertIn("[`docs/vendors/grok-build/mac-reviewer.md`](docs/vendors/grok-build/mac-reviewer.md)", launch)
 
         statuses = self.readme.split("## Статусы вендоров", 1)[1].split("\n## ", 1)[0]
@@ -227,8 +303,14 @@ class VendorsDocsCatalogue(unittest.TestCase):
         }
         self.assertIn("**Основной**", rows["Google Antigravity (`agy`)"])
         self.assertIn("docs/vendors/antigravity/cloud.md", rows["Google Antigravity (`agy`)"])
+        self.assertIn("docs/vendors/antigravity/cli.md", rows["Google Antigravity (`agy`)"])
+        self.assertIn("Gemini 4 Helium Extra", rows["Google Antigravity (`agy`)"])
         self.assertIn("**База совместимости (миграция на Antigravity)**", rows["Claude Code"])
         self.assertIn("docs/vendors/claude-code/README.md", rows["Claude Code"])
+        self.assertIn("Резервный контур", rows["Grok Build (`grok`)"])
+        self.assertIn("gauntlet/adapters/grok/", rows["Grok Build (`grok`)"])
+        self.assertIn("docs/vendors/grok-build/desktop.md", rows["Grok Build (`grok`)"])
+        self.assertIn("docs/vendors/grok-build/cli.md", rows["Grok Build (`grok`)"])
         self.assertIn("docs/vendors/grok-build/mac-reviewer.md", rows["Grok Build (`grok`)"])
 
 

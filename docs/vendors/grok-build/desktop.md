@@ -1,0 +1,107 @@
+# Десктопное приложение Grok Build (`Grok Build.app`) на macOS
+
+Руководство описывает настройку десктопного приложения `Grok Build.app 3.36+` (`Agents Window`) на macOS для работы резервной связки Gauntlet `Grok 4.7` + `Composer 2.5` на базе нативного адаптера `gauntlet/adapters/grok/`.
+
+Приложение читает корневой `AGENTS.md`, правило `.cursor/rules/gauntlet.mdc` (`alwaysApply: true`), девять ролевых сабагентов `.cursor/agents/*.md` и хуки `.cursor/hooks.json`. Для терминальной работы на той же рабочей копии используйте [руководство `grok` CLI](cli.md).
+
+## 1. Окружение macOS (`~/.zshenv`)
+
+Графическое приложение macOS запускает дочерние оболочки неинтерактивно и не читает `~/.zshrc`. Добавьте маркерный блок `gauntlet-mac-env` в `~/.zshenv` (через `$HOME`, без личных путей), чтобы инструменты видели JDK и Docker:
+
+```zsh
+# >>> gauntlet-mac-env >>>
+export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
+
+export SDKMAN_DIR="$HOME/.sdkman"
+export JAVA_HOME="$SDKMAN_DIR/candidates/java/21-tem"
+export GAUNTLET_GATE_JAVA_HOME="$JAVA_HOME"
+export PATH="$JAVA_HOME/bin:$PATH"
+
+export ORG_GRADLE_PROJECT_publicRepositories=true
+export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
+export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE="/var/run/docker.sock"
+# <<< gauntlet-mac-env <<<
+```
+
+Для репозиториев на Java 25 (например, `quorum-code`) подставьте путь установленной JDK 25 в `JAVA_HOME` и `GAUNTLET_GATE_JAVA_HOME` либо переопределяйте их перед запуском сессии. После правки `~/.zshenv` полностью перезапустите `Grok Build.app` (`Cmd+Q` и повторный запуск), чтобы процесс приложения перечитал переменные окружения.
+
+Перед запуском интеграционных тестов и `riskProbes` убедитесь, что демон Colima запущен и отвечает:
+
+```bash
+colima start
+docker info --format '{{.ServerVersion}} {{.CgroupDriver}}'
+```
+
+## 2. Настройки приложения и отказ от `terminalAllowlist`
+
+### 2.1. Конфигурация редактора и отключение `Third-Party Imports`
+
+Настройки пользовательского профиля хранятся в `~/Library/Application Support/Cursor/User/settings.json` (или в `~/Library/Application Support/Grok Build/User/settings.json` при раздельных профилях). Проверьте три параметра:
+
+1. **Включите `Privacy Mode`** в настройках аккаунта приложения, чтобы исходный код проектов не уходил на обучение.
+2. **Выключите `Third-Party Imports` (`Third-Party Imports: OFF`)**, чтобы `Grok Build.app` не импортировал `.claude/settings.json` и `.agents/hooks.json` и не запускал дублирующие хуки поверх `.cursor/hooks.json`.
+3. **Задайте предел числа рабочих деревьев (`cursor.worktreeMaxCount`)**, например `6` или `8`, чтобы фоновые worktree-сессии не заполнили диск кэшами Gradle:
+
+```json
+{
+  "cursor.worktreeMaxCount": 8
+}
+```
+
+### 2.2. Вкладка `Agents → Auto-Run` и запрет `terminalAllowlist`
+
+Откройте вкладку настроек **`Agents → Auto-Run`** и выставьте параметры:
+
+- **Режим запуска:** `Run Everything` — при нём команды терминала идут без блокирующего запроса на каждый шаг, а все запреты держит fail-closed хук `beforeShellExecution` в `.cursor/hooks.json`.
+- **`Command Allowlist`:** оставьте **пустым**, а в файле `~/.cursor/permissions.json` **не задавайте ключ `terminalAllowlist`**. Любой непустой список разрешённых команд активирует встроенную песочницу Seatbelt в macOS, которая блокирует локальные сокеты `localhost`, Colima (`docker.sock`) и Gradle Daemon.
+- **Защитные переключатели:** включите `Auto-Approve Reads`, `External-File Protection` и `Dotfile Protection`.
+- **`Allowed Domains`:** при выбранном режиме `Run Everything` этот список заполнять не требуется.
+
+## 3. Установка шаблонов адаптера в проект
+
+Ни `gauntlet/install.sh`, ни агенты корневые файлы адаптера не создают. Человек копирует `14` шаблонов из `gauntlet/adapters/grok/project/` в корень репозитория отдельным запросом на слияние (PR) и проверяет совпадение:
+
+```bash
+cp -R gauntlet/adapters/grok/project/. .
+env -u GAUNTLET_GUARD python3 -I -B gauntlet/adapters/grok/grok_hooks.py verify
+```
+
+Команда `verify` работает только на чтение и завершается кодом `0`, когда:
+
+- все `14` шаблонов корня побайтно совпадают с эталоном (`14 root files match project/ byte for byte`): `AGENTS.md`, `.cursor/rules/gauntlet.mdc`, `.cursor/hooks.json`, `.cursor/agents/*.md` (`9` файлов), `.grok/hooks/gauntlet.json` и `.grok/config.toml`;
+- самопроверка хуков проходит на всех четырёх сочетаниях `cursor|cli × daily|refactor` (`selftest (cursor/daily): PASSED`, `selftest (cursor/refactor): PASSED`, `selftest (cli/daily): PASSED`, `selftest (cli/refactor): PASSED`).
+
+Если в корне проекта уже лежит `GEMINI.md`, `verify` печатает предупреждение `WARNING:` (код возврата `0`), напоминая, что оба адаптера установлены рядом. CI-проверка `gauntlet kit unchanged` и шаблон `CODEOWNERS` охраняют `AGENTS.md`, `.cursor/`, `.cursorignore`, `.cursorindexingignore` и `.grok/` наравне с `gauntlet/`.
+
+## 4. Выбор моделей в интерфейсе по ролям и правила сессии
+
+| Роль | Модель в UI | Параметры | Контекст |
+|---|---|---|---|
+| Координатор (`coordinator`) | `Grok 4.7` | `Extra High` (`xhigh`), `Max Mode` выключен, без `Fast` | `256k` |
+| Ревьюер (`reviewer`), шаг 8, карточка `4.14` | `Grok 4.7` | `Extra High` (`xhigh`), `Max Mode` включён, без `Fast` | `500k` |
+| Исполнитель (`executor`) и тестировщик (`tester`) | `Composer 2.5` | без `Fast` (`fast=false`, в `6×` экономичнее `Fast` при той же точности) | `200k` |
+
+YAML-шапка `.cursor/agents/reviewer.md` закрепляет `grok-4.7[context=500k,reasoning_effort=xhigh,fast=false]` и `readonly: true`. Благодаря этому исполнитель на `Composer 2.5` в профиле `light` автоматически запускает внутрисессионное состязательное ревью на `Grok 4.7` (`500k`, `xhigh`). Передача явного аргумента `model` при вызове сабагента отклоняется хуком.
+
+Правила запуска и работы в `Agents Window`:
+
+- открывайте отдельную сессию на каждую задачу и называйте роль первым сообщением: `Ты — <роль>: работай по gauntlet/roles/<роль>.md`;
+- в первом ответе агент приводит содержимое `.git/gauntlet-hook/grok-session-status.txt` и доказательство чтения `gauntlet/RULES.md` (`wc -l` и заголовки `##`);
+- встроенные команды `/goal`, `/workflow` и `/deep-research` в сессиях набора не используются;
+- в режиме `daily` хук `stop` автоматически ведёт ветку тестировщика `test/*` (правки только в `src/test/`) на `blackboxStyleGate`, профиль `light` — на `gauntletQuick`, профиль `strict` и режим `refactor` — на `gauntletFast`.
+
+## 5. Диагностика сети (`Network Diagnostics`) и чек-лист проверки
+
+### Ложный сбой `CDN: Failed to fetch`
+
+Встроенная проверка **`Network Diagnostics`** в `Grok Build.app` версий `3.35–3.36` может показывать красную строку `CDN: Failed to fetch`. Причина — технический ответ `404` без CORS-заголовков на корневом URL `https://cursor-cdn.com/`.
+
+Если проверки **`API`**, **`Agent`**, **`Marketplace`** и **`Authentication`** зелёные, ошибка `CDN: Failed to fetch` на работу агентов не влияет. Дополнительные сетевые настройки не требуются.
+
+### Чек-лист перед первой задачей
+
+1. `colima start` и `docker info` отвечают без ошибок; в `~/.zshenv` прописан блок `gauntlet-mac-env`.
+2. В приложении включён `Privacy Mode`, выключен `Third-Party Imports`, в `Agents → Auto-Run` выбран `Run Everything`, `Command Allowlist` пуст, а в `~/.cursor/permissions.json` нет `terminalAllowlist`.
+3. `env -u GAUNTLET_GUARD python3 -I -B gauntlet/adapters/grok/grok_hooks.py verify` завершается кодом `0` (`14 root files match project/ byte for byte` и 4 строки `selftest (...): PASSED`).
+4. После старта новой сессии создан свежий `.git/gauntlet-hook/grok-session-status.txt`, а модель вывела его в первом сообщении.
+5. Пробный вызов сабагента `reviewer` идёт на `Grok 4.7` (`500k`, `xhigh`), не может править файлы и проходит `python3 -B gauntlet/tools/report_check.py --reviewer --checklist`.

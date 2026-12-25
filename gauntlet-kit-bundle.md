@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.4.1 от 2026-12-24)
+# Бандл эталонного набора gauntlet (ревизия 5.4.2 от 2026-12-25)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая проверку стандартов `tools/StandardsGate.java` и SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
-отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py`, карта рисков `tools/risk_map.py` и статус CI `tools/ci_status.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
+отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py`, карта рисков `tools/risk_map.py` и статус CI `tools/ci_status.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптеры Google Antigravity (`gauntlet/adapters/antigravity/`) и Grok Build (`gauntlet/adapters/grok/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.4.1 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.4.2 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -71,12 +71,12 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (45853 байт)
 - `gauntlet/PROCESS.md` (21577 байт)
-- `gauntlet/README.md` (239586 байт)
+- `gauntlet/README.md` (242239 байт)
 - `gauntlet/REFACTOR.md` (7475 байт)
-- `gauntlet/REFERENCE.md` (103974 байт)
+- `gauntlet/REFERENCE.md` (106174 байт)
 - `gauntlet/RULES.md` (9219 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
-- `gauntlet/adapters/antigravity/README.md` (70557 байт)
+- `gauntlet/adapters/antigravity/README.md` (72196 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (73001 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (28216 байт)
@@ -185,7 +185,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84390 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/StandardsGate.java` (73929 байт)
+- `gauntlet/tools/StandardsGate.java` (73969 байт)
 - `gauntlet/tools/TestCensus.java` (77280 байт)
 - `gauntlet/tools/ci_status.py` (54445 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
@@ -2848,17 +2848,18 @@ gauntlet/
                           config/<module>/ — то, что у модуля монорепо своё
   tools/                  IntegrityCheck, StandardsGate (standardsGate), TestCensus, CrapGate, DryGate, PitSummary,
                           GherkinMutator + tools/gherkin/* и tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory} (Java);
-                          report_check.py (Python 3 — механическая сверка отчёта сабагента и ревьюера, SubagentStop-хук роли
-                          checker, subagents.md п. 2.2), prose_check.py (Python 3 — read-only проверка документации контура по
-                          правилу 15, относительных Markdown-ссылок и настроек prose.properties), symbol_map.py (Python 3 —
-                          read-only индекс пакетов, символов, вызовов и точек входа Java/Kotlin), docs_registry.py (Python 3 —
-                          read-only сверка реестра фактов 4.2 verified-docs.md против версий сборки gauntletInfo/dependencies),
-                          turbo.py (Python 3 — режим Турбо: карточки только для чтения и второй ревьюер параллельно
-                          в Grok Build, приёмка отчётов через report_check.py; subagents.md, раздел 5),
-                          kit_update.py (Python 3 и git — обновление установленного набора до новой ревизии
-                          трёхсторонним слиянием; INSTALL.md, «Обновление набора»), risk_map.py (Python 3 и git — карта
-                          рисков диффа, перепись riskCensus и метрика; risks.md), ci_status.py (Python 3 — классификация
-                          проверок CI на PR, с резервным маршрутом actions/runs + mergeable_state при HTTP 403 без checks:read)
+                          report_check.py (Python 3 — механическая сверка отчёта сабагента и ревьюера с --card-repo и
+                          литеральным ;$", SubagentStop-хук роли checker, subagents.md п. 2.2), prose_check.py (Python 3 —
+                          read-only проверка документации контура по правилу 15, относительных Markdown-ссылок и настроек
+                          prose.properties), symbol_map.py (Python 3 — read-only индекс пакетов, символов, вызовов и точек
+                          входа Java/Kotlin), docs_registry.py (Python 3 — read-only сверка реестра фактов 4.2
+                          verified-docs.md против версий сборки gauntletInfo/dependencies), turbo.py (Python 3 — режим
+                          Турбо: карточки только для чтения и второй ревьюер параллельно в Grok Build, приёмка отчётов
+                          через report_check.py; subagents.md, раздел 5), kit_update.py (Python 3 и git — обновление
+                          установленного набора до новой ревизии трёхсторонним слиянием; INSTALL.md, «Обновление набора»),
+                          risk_map.py (Python 3 и git — карта рисков диффа, перепись riskCensus и метрика; risks.md),
+                          ci_status.py (Python 3 — классификация проверок CI на PR, с резервным маршрутом actions/runs +
+                          mergeable_state при HTTP 403 без checks:read)
   archtest/               ArchUnit-тест, читающий config/architecture.properties
   risk/                   GauntletRiskListener.java (слушатель JUnit Platform прогона переписи рисков) и probe/ — движок
                           riskProbes (граничные входы через MockMvc, проба обработчика ошибок БД)
@@ -2871,16 +2872,23 @@ gauntlet/
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
                           check_profile.py (5.4.0: профиль проверок сборки для stop_gate.py, хука agy и workflow),
                           diff_digest.py (5.4.0: расчёт stop_gate.py --diff-digest),
-                          selftest.py (3753 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py),
+                          selftest.py (4011 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py),
                           mode.sh (5.0: в daily хуки выходят до запуска Python)
-  templates/              шаблоны передачи (5.4.0): task-card.md, pr-body.md, series-plan.md, registry.md,
-                          navigation.md, task-report.md, project-review.md, tester-report.md; CODEOWNERS;
+  templates/              шаблоны передачи (5.4.0–5.4.2): task-card.md, pr-body.md, series-plan.md, registry.md,
+                          navigation.md, task-report.md, project-review.md, test-report.md, tester-report.md; CODEOWNERS;
                           acceptanceTest/ — конфигурация Cucumber+Spring и пример фичи для проектов с Gherkin
-  adapters/antigravity/   адаптер Google Antigravity (agy 1.5.22 / 1.5.28, Gemini 4 Carbon/Neon; с 5.2 — режимы daily по
-                          умолчанию и refactor): прослойка agy_hooks.py (verify и selftest обоих режимов, settings с
-                          risk_map.py), двухшаговая приёмка карточек agy_card_check.py, refactor.md (полный процесс),
-                          coordinator.md, шаблон разрешений и шаблоны корня project/{GEMINI.md (≤ 8 КБ),.agents/** (с
-                          fail-closed обёрткой PreToolUse)} (в корень копирует человек своим PR)
+  adapters/antigravity/   адаптер Google Antigravity (agy 1.5.22 / 1.5.28 / 1.5.29 и Remote Agents, Gemini 4
+                          Carbon/Neon/Helium; режимы daily по умолчанию и refactor): прослойка agy_hooks.py (паритет 4
+                          ролей daily: 7 read-only сабагентов в light и Stop на blackboxStyleGate/gauntletQuick; verify,
+                          selftest и settings с risk_map.py), двухшаговая приёмка карточек agy_card_check.py,
+                          refactor.md (полный процесс), coordinator.md, шаблон разрешений и шаблоны корня
+                          project/{GEMINI.md (≤ 8 КБ),.agents/** (с fail-closed обёрткой PreToolUse)} (в корень копирует
+                          человек своим PR)
+  adapters/grok/          нативный адаптер резервной связки Grok Build (16 файлов, всего 151 файл в манифесте бандла;
+                          Grok Build.app 3.36+ Agents Window и grok 1.0.116+ CLI; Grok 4.7 + Composer 2.5): grok_hooks.py
+                          (verify и selftest 4 сочетаний cursor|cli × daily|refactor), шаблоны project/{AGENTS.md
+                          (≤ 8 000 Б), .cursor/rules/gauntlet.mdc, .cursor/hooks.json, .cursor/agents/*.md,
+                          .grok/hooks/gauntlet.json, .grok/config.toml} (в корень копирует человек своим PR)
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
 
@@ -2892,18 +2900,18 @@ gauntlet/
 Роли живут в `.claude/agents/` репозитория: только они доходят до облачной сессии, пользовательские
 `~/.claude/agents/` остаются на машине. Всё остальное — в `gauntlet/`. Хук защищает и то, и другое. С ревизии 4.5
 он охраняет и то, что другие агентные инструменты читают как свои инструкции, роли и настройки: `AGENTS.md`,
-`AGENTS.override.md`, `GEMINI.md`, `QWEN.md`, `.codex/`, `.gemini/`, `.agents/`, `.grok/`, `.kimi-code/`, `.qwen/`,
-`.qwenignore`, `.agentignore`, `.aiignore`, `.mcp.json` в корне репозитория, — и пользовательские настройки и профиль
-машины (`~/.codex`, `~/.gemini`, `~/.agents`, `~/.grok`, `~/.kimi-code`, `~/.qwen`, `~/.config/gauntlet`,
-`~/.gradle/{gradle.properties,init.gradle,init.d}`, `~/.env`, `/etc/codex`, `/etc/grok`, `/etc/qwen-code`). Если такие
-файлы уже есть в проекте, меняет их только человек.
+`AGENTS.override.md`, `GEMINI.md`, `QWEN.md`, `.codex/`, `.cursor/`, `.cursorignore`, `.cursorindexingignore`,
+`.gemini/`, `.agents/`, `.grok/`, `.kimi-code/`, `.qwen/`, `.qwenignore`, `.agentignore`, `.aiignore`, `.mcp.json` в
+корне репозитория, — и пользовательские настройки и профиль машины (`~/.codex`, `~/.cursor`, `~/.gemini`, `~/.agents`,
+`~/.grok`, `~/.kimi-code`, `~/.qwen`, `~/.config/gauntlet`, `~/.gradle/{gradle.properties,init.gradle,init.d}`, `~/.env`,
+`/etc/codex`, `/etc/grok`, `/etc/qwen-code`). Если такие файлы уже есть в проекте, меняет их только человек.
 
 ## 3. Гейты
 
 | Gradle-задача | Инструмент | Порог по умолчанию | Где менять |
 |---|---|---|---|
 | `integrityCheck` | свой (`IntegrityCheck.java`) | 0 находок | `config/integrity-allowlist.txt` |
-| `standardsGate` | свой (`StandardsGate.java`, `gradle/standards.gradle`) | 0 находок: fail-closed проверка `standards.*`, опциональные стандарты (`format`, `nullSafety`, `compilerChecks`, `dependencyLocking`, `secretScan`, `gitConventions`, `docStructure`, `packageStructure`), зеркало пакетов, двусторонняя сверка `docs/navigation.md`, `tests.redOnBase` и `prose_check.py` | `config/gauntlet.properties`, `config/architecture.properties`, `config/prose.properties` |
+| `standardsGate` | свой (`StandardsGate.java`, `gradle/standards.gradle`) | 0 находок: fail-closed проверка значений и имён односегментных ключей `standards.*`, опциональные стандарты (`format`, `nullSafety` с compile-time анализатором `NullAway`/`CheckerFramework` и полным покрытием `@NullMarked`, `compilerChecks`, `dependencyLocking`, `secretScan`, `gitConventions` с проверкой `git.commitPattern` на `detached HEAD`, `docStructure`, `packageStructure`, `apiLint`, `sast` с `SNYK_CODE_TOKEN`, `supplyChain` с разведением Snyk SAST/SCA, декларативный `releaseTags`), зеркало пакетов, двусторонняя сверка `docs/navigation.md`, `tests.redOnBase` и `prose_check.py` | `config/gauntlet.properties`, `config/architecture.properties`, `config/prose.properties` |
 | `checkstyleGate` | Checkstyle 12.3.1 (CLI) | метод ≤ 25 строк, ≤ 4 параметров, CC ≤ 3, NPath ≤ 20, файл ≤ 300 строк, fan-out ≤ 20, вложенность if ≤ 2, magic numbers, фигурные скобки | `config/checkstyle.xml` |
 | `pmdGate` | PMD 7.27 (CLI) | 0 антипаттернов: god class, > 12 методов, cognitive complexity ≥ 10, сырые/проглоченные исключения, неиспользуемое, незакрытые ресурсы, потоки, крипто, именование | `config/pmd-ruleset.xml` |
 | `blackboxStyleGate` | Checkstyle + PMD по `src/test/**/blackbox/**/*.java` (`gradle/checks.gradle`) | стиль и антипаттерны для тестов чёрного ящика роли `tester` (отдельно от `gauntletFast`) | `config/checkstyle.xml`, `config/pmd-ruleset.xml` |
@@ -3190,26 +3198,38 @@ Auto-fix (кнопка в CI status bar сессии): на упавший CI и
 ### Адаптер Antigravity
 
 Каталог `gauntlet/adapters/antigravity/` переносит процесс, роли, хуки и приёмку карточек набора в Google Antigravity
-(`agy` CLI, проверено на `1.5.22`, и приложение Antigravity 2.x; модели Gemini 4 Carbon `High` и Gemini 4 Neon
-`High`/`XHigh`) без правки хуков, инструментов и ролей базового набора. Набор, `install.sh` и агенты корневые файлы не
-ставят: шаблоны `project/GEMINI.md` и `project/.agents/` в корень репозитория копирует только человек отдельным PR
-(`cp gauntlet/adapters/antigravity/project/GEMINI.md GEMINI.md && mkdir -p .agents && cp -R
-gauntlet/adapters/antigravity/project/.agents/. .agents/` — одноимённые файлы в `.agents/` перезапишутся — и `env -u
-GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify`, сверяющий 13 файлов шаблона; проверка
-`gauntlet kit unchanged` на таком PR красная намеренно), а настройки разрешений с абсолютными путями для каждой рабочей
-копии печатает `agy_hooks.py settings --repo <путь>` (`--settings <файл>`, обязателен и при `agy -c` / `--conversation`).
-Без скопированных корневых файлов проект работает как в базовом наборе, и сессии Claude Code адаптер не видят.
+(`agy` CLI, проверено на `1.5.22`, `1.5.28` и `1.5.29`, и облачные `Remote Agents`; модели Gemini 4 Carbon `High`,
+Gemini 4 Neon `High`/`XHigh` и Gemini 4 Helium `XHigh` в `light`) без правки хуков, инструментов и ролей базового
+набора. Набор, `install.sh` и агенты корневые файлы не ставят: шаблоны `project/GEMINI.md` и `project/.agents/` в
+корень репозитория копирует только человек отдельным PR (`cp gauntlet/adapters/antigravity/project/GEMINI.md GEMINI.md
+&& mkdir -p .agents && cp -R gauntlet/adapters/antigravity/project/.agents/. .agents/` — одноимённые файлы в `.agents/`
+перезапишутся — и `env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify`, сверяющий 14
+файлов шаблона; проверка `gauntlet kit unchanged` на таком PR красная намеренно), а настройки разрешений с абсолютными
+путями для каждой рабочей копии печатает `agy_hooks.py settings --repo <путь>` (`--settings <файл>`, обязателен и при
+`agy -c` / `--conversation`). В `daily` `agy_hooks.py` поддерживает все 4 роли: 7 read-only сабагентов (`reviewer`,
+`precheck-*`, `review-repro`) в профиле `light` и маршрутизацию `Stop` на `blackboxStyleGate` (`test/*`), `gauntletQuick`
+(`light`) и `gauntletFast` (`strict`). Без скопированных корневых файлов проект работает как в базовом наборе, и сессии
+Claude Code адаптер не видят.
 
-Ключевые пределы на `agy 1.5.22`: флаг `--sandbox` ставится только на фоновые read-only прогоны (карточки без прогонов и
+Ключевые пределы на `agy 1.5.22+`: флаг `--sandbox` ставится только на фоновые read-only прогоны (карточки без прогонов и
 внешний `reviewer` на копии; в песочнице терминала нет сети и сокета Docker, поэтому Gradle там не запускается, а сессия
 задачи идёт без `--sandbox` в отдельной VM или контейнере); вложенный `agy -p` из `run_command` внутри сессии падает в
 песочнице, поэтому координатор в `agy` вызывает карточки через `invoke_subagent` и принимает отчёт `report_check.py --run`
 (решение 2.15); вывод `SessionStart` не попадает в контекст модели и читается из `.git/gauntlet-hook/agy-session-status.txt`;
 гейты запускаются без ухода в фон с числовым `WaitMsBeforeAsync` не меньше `10000` (максимум `agy`) и ожиданием через
 `manage_task(status)`; `agy` обходит группы `hooks.json` по алфавиту до первого `deny` или `continue`; `invoke_subagent`
-разрешён только для восьми агентов адаптера без параметра `Model`; карточка 4.2 в CLI `agy` проверяет `javap` и локальные
-jar из `~/.gradle/caches`, но не читает веб-страницы по URL; режим Турбо при координаторе в `agy` в ревизии 4.17 выключен
-(`Турбо: off`). Полное руководство, чек-лист A.6 и таблица сопоставления — `gauntlet/adapters/antigravity/README.md`.
+разрешён только для девяти агентов адаптера без параметра `Model`; карточка 4.2 в CLI `agy` проверяет `javap` и локальные
+jar из `~/.gradle/caches`, но не читает веб-страницы по URL; режим Турбо при координаторе в `agy` выключен (`Турбо: off`).
+Полное руководство, чек-лист A.6 и таблица сопоставления — `gauntlet/adapters/antigravity/README.md`.
+
+### Адаптер Grok Build
+
+Каталог `gauntlet/adapters/grok/` (16 файлов в манифесте, всего 151 файл бандла) переносит режимы `daily` и `refactor`,
+хуки и роли в резервную платформу Grok Build (`Grok Build.app 3.36+` `Agents Window` и `grok 1.0.116+` CLI; модели
+`Grok 4.7 xhigh` `256k`/`500k` и `Composer 2.5` `200k` без `Fast`). Человек копирует 14 шаблонов `project/` в корень
+отдельным PR (`AGENTS.md` ≤ 8 000 Б, `.cursor/rules/gauntlet.mdc`, `.cursor/hooks.json`, 9 сабагентов `.cursor/agents/*.md`,
+`.grok/hooks/gauntlet.json`, `.grok/config.toml`) и проверяет совпадение командой
+`env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/grok/grok_hooks.py verify`. Полное описание — `gauntlet/adapters/grok/README.md`.
 
 ## 7. Почему агент не может «договориться» с гейтами
 
@@ -4360,12 +4380,19 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   истории.
 - **Гейт стандартов (`standardsGate`) и стиль чёрного ящика (`blackboxStyleGate`)**: задача `standardsGate`
   (`gauntlet/gradle/standards.gradle`, `gauntlet/tools/StandardsGate.java`) стоит после `integrityCheck` в
-  `gauntletQuick` и `gauntletFast`; без ключа fail-closed проверяет допустимость значений `standards.*` (`""|on|off|later`),
-  а при включении ключей проверяет форматирование, null-безопасность, `-Werror`, lock-файлы зависимостей, сканер
-  секретов, соглашения git, структуру и зеркало пакетов, двустороннюю сверку `docs/navigation.md`, `tests.redOnBase`
-  и правила текстов `prose_check.py` с конфигом `gauntlet/config/prose.properties`. Задача `blackboxStyleGate`
-  (`gradle/checks.gradle`) прогоняет Checkstyle и PMD по `src/test/**/blackbox/**/*.java` для роли `tester` отдельно
-  от `gauntletFast`.
+  `gauntletQuick` и `gauntletFast`; без ключа fail-closed проверяет допустимость значений и имён односегментных ключей
+  `standards.*` (`""|on|off|later`, неизвестные ключи вроде `standards.nullSaftey` дают код 1), а при включении ключей
+  проверяет форматирование (`format`), null-безопасность (`nullSafety`: активный compile-time анализатор
+  `NullAway`/`CheckerFramework` в `compileJava` и полное покрытие `@NullMarked` всех непустых пакетов под `basePackage`
+  или `module-info.java`), `-Werror` (`compilerChecks`), lock-файлы зависимостей (`dependencyLocking`), сканер секретов
+  (`secretScan`), соглашения git (`gitConventions`, включая проверку `git.commitPattern` на `detached HEAD` в CI),
+  структуру и зеркало пакетов (`packageStructure`), двустороннюю сверку `docs/navigation.md`, `apiLint` (включённая
+  задача API-линтера либо непустая спецификация OpenAPI + контрактный тест), `sast` (задача или workflow с SAST-инструментом,
+  включая `SNYK_CODE_TOKEN`), `supplyChain` (`dependabot`/`renovate` или workflow проверки зависимостей с разведением Snyk
+  SAST/SCA), декларативный `releaseTags`, `tests.redOnBase` и правила текстов `prose_check.py` с конфигом
+  `gauntlet/config/prose.properties`. Задача `blackboxStyleGate` (`gradle/checks.gradle`) прогоняет Checkstyle и PMD по
+  `src/test/**/blackbox/**/*.java` для роли `tester` (отчёт входа `test` — по шаблону `gauntlet/templates/test-report.md`)
+  отдельно от `gauntletFast`.
 - **Двухступенчатый fail-fast в `gauntletFast` (`gauntletQuick`)**: задача `gauntletQuick` объединяет 11 доприёмочных
   задач (`gauntletFast` без `acceptanceTest` и `acceptanceCheck`). При запуске Stop-хука или `--run-logged` для
   `gauntletFast` (если не задан `GAUNTLET_FAST_FAILFAST=0` и `acceptanceTest` не исключён) сначала выполняется
@@ -4660,17 +4687,24 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   предок HEAD, K — его `changed_since`; в «N из N — пути» перечень равен списку `--diff-digest --list`; при `N < M`
   «не прочитаны» называет ровно M − N путей диффа, а прочитанные, если перечислены перед ним, — все остальные.
   `--repo <копия>` — те же правила для внешней базовой копии (запуск из доверенной базовой копии); вне git
-  проверяется только форма. Черновые адаптеры Grok и замороженный с 4.18.0 Codex вызывают эту же проверку
-  (`reviewer_report_gaps`) из корня рабочего дерева git (Grok — дерево `workspaceRoot` события, иначе его `cwd`; Codex —
-  дерево `CLAUDE_PROJECT_DIR`) и вне git, как и без `report_check.py`, отчёт не принимают («отчёт не проверен»). Внешний
-  маршрут карточек (`subagents.route` в `gauntlet/config/gauntlet.properties`: `ask`, `own`, `agy`, `grok`; маршруты
-  `codex`, `kimi`, `qwen` заморожены — при явном значении отказ по п. 5.4 `subagents.md`) описан в `gauntlet/subagents.md`,
-  раздел 5. В адаптере Antigravity (`gauntlet/adapters/antigravity/`, маршрут `agy` открыт при `env -u GAUNTLET_GUARD
-  python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify` = `0` и группе `gauntlet` в `agy -p "/hooks"` копии) хука
-  `SubagentHandback` нет: карточку через `invoke_subagent` в сессии координатора в `agy` принимающий проверяет
-  `report_check.py --run`, внешний прогон `agy -p` — в два шага (`agy_card_check.py` + `report_check.py --run --repo <копия>`
-  для карточки и `agy_card_check.py --reviewer` + `report_check.py --reviewer --repo <копия>` для `reviewer` на копии), а
-  отчёт `reviewer` в сессии задачи — основной агент через `report_check.py --reviewer` с выводом в PR.
+  проверяется только форма. Флаг `--card-repo <путь>` (только вместе с `--reviewer`) разрешает проверять ссылки
+  `файл:строка` на карточку задачи (например, `docs/registry/tasks/<задача>.md:42`) из ветки/worktree координатора,
+  когда файла карточки нет в ветке PR; в `split_words()` (`--run` и `--reviewer`) символ `$` непосредственно перед
+  закрывающей двойной кавычкой (`;$"`, POSIX XCU §2.6.2) принимается как литеральный конец строки регулярного выражения.
+  Нативный адаптер резервной связки Grok Build (`gauntlet/adapters/grok/`, 16 файлов, всего 151 файл в манифесте бандла:
+  `AGENTS.md` ≤ 8 000 Б, `.cursor/hooks.json`, `.grok/hooks/gauntlet.json`, `grok_hooks.py`) и замороженный черновик
+  Codex вызывают ту же проверку (`reviewer_report_gaps`) из корня рабочего дерева git и вне git, как и без
+  `report_check.py`, отчёт не принимают («отчёт не проверен»). Внешний маршрут карточек (`subagents.route` в
+  `gauntlet/config/gauntlet.properties`: `ask`, `own`, `agy`, `grok`; маршруты `codex`, `kimi`, `qwen` заморожены — при
+  явном значении отказ по п. 5.4 `subagents.md`) описан в `gauntlet/subagents.md`, раздел 5. В адаптере Antigravity
+  (`gauntlet/adapters/antigravity/`, маршрут `agy` открыт при `env -u GAUNTLET_GUARD python3 -I
+  gauntlet/adapters/antigravity/agy_hooks.py verify` = `0` и группе `gauntlet` в `agy -p "/hooks"` копии; с 5.4.2
+  `agy_hooks.py` поддерживает все 4 роли `daily` — 7 read-only сабагентов в `light` и маршрутизацию `Stop` на
+  `blackboxStyleGate`/`gauntletQuick`) хука `SubagentHandback` нет: карточку через `invoke_subagent` в сессии
+  координатора в `agy` принимающий проверяет `report_check.py --run`, внешний прогон `agy -p` — в два шага
+  (`agy_card_check.py` + `report_check.py --run --repo <копия>` для карточки и `agy_card_check.py --reviewer` +
+  `report_check.py --reviewer --repo <копия>` для `reviewer` на копии), а отчёт `reviewer` в сессии задачи — основной
+  агент через `report_check.py --reviewer` с выводом в PR.
 
 ### Режим Турбо: ключи, строка статуса, `summary.json`
 Порядок работы — `gauntlet/subagents.md`, раздел 5, «Режим Турбо»; здесь — справка по ключам и файлам.
@@ -4787,9 +4821,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 ### Файлы человека (к правилу 1)
 - В проекте: `gauntlet/`, `.claude/`, `CLAUDE.md`, `.github/workflows/gauntlet.yml` и `gauntlet-kit.yml`, `CODEOWNERS`,
   `.git/`; инструкции, роли, настройки и хуки других агентов — `AGENTS.md`, `AGENTS.override.md`, `GEMINI.md`,
-  `QWEN.md`, `.codex/`, `.gemini/`, `.agents/`, `.grok/`, `.kimi-code/`, `.qwen/`, `.qwenignore`, `.agentignore`,
-  `.aiignore`, `.mcp.json` (в любом регистре букв и в любом `git worktree` репозитория).
-- Вне проекта: `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents`, `~/.grok`, `~/.kimi-code`, `~/.qwen`,
+  `QWEN.md`, `.codex/`, `.cursor/`, `.cursorignore`, `.cursorindexingignore`, `.gemini/`, `.agents/`, `.grok/`,
+  `.kimi-code/`, `.qwen/`, `.qwenignore`, `.agentignore`, `.aiignore`, `.mcp.json` (в любом регистре букв и в любом
+  `git worktree` репозитория).
+- Вне проекта: `~/.claude`, `~/.codex`, `~/.cursor`, `~/.gemini`, `~/.agents`, `~/.grok`, `~/.kimi-code`, `~/.qwen`,
   `~/.config/gauntlet`, `~/.gradle/{gradle.properties,init.gradle,init.gradle.kts,init.d}`, `~/.env`, `/etc/codex`,
   `/etc/grok`, `/etc/qwen-code` (и то же место, куда их переносят `CODEX_HOME`, `GROK_HOME`, `KIMI_CODE_HOME`,
   `QWEN_HOME`, `XDG_CONFIG_HOME`, `GRADLE_USER_HOME`).
@@ -5285,6 +5320,10 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 `docs/vendors/antigravity/cloud.md` репозитория дистрибутива. Ключевые отличия облачной ВМ от локального `agy` CLI:
 - `.agents/hooks.json` не вызывается и `agy-session-status.txt` отсутствует — агент следует корневому `GEMINI.md`,
   `gauntlet/RULES.md` и файлу роли из первого сообщения (`coordinator`, `executor`, `reviewer`, `tester`);
+- для read-only карточек и внутрисессионного ревью в `light` вместо кастомных агентов `.agents/agents/*` (которым в
+  облаке не монтируются `run_command` и веб-поиск) `coordinator` и `executor` сразу вызывают `TypeName: "self"` с
+  записью отчёта в `/tmp/*.report.md` и проверкой чистоты дерева и неотслеживаемых файлов через временный
+  `GIT_INDEX_FILE=/tmp/g-idx.$$` (`git add -A && git write-tree`);
 - клон репозитория идёт в режиме `single-branch`, поэтому чужие и базовые ветки тянутся явным `refspec`:
   `git fetch origin <ветка>:refs/remotes/origin/<ветка>`;
 - обычный `run_command` ограничен `~594 с`, а конец хода усыпляет ВМ: прогоны `> 10 мин` запускаются с `IsDaemon: true`
@@ -5357,12 +5396,12 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | # | Режим | Механизм Gauntlet | Механизм Antigravity | Статус | Запасной путь |
 |---|---|---|---|---|---|
 | 1 | `оба` | `CLAUDE.md` с `@gauntlet/RULES.md` (`daily`) / `@gauntlet/PROCESS.md` (`refactor`) | `daily`: короткий `GEMINI.md` (≤ 8 000 байт) + чтение `gauntlet/RULES.md` целиком; `refactor`: `gauntlet/adapters/antigravity/refactor.md` (≤ 24 000 байт) + чтение `gauntlet/PROCESS.md` целиком | частично (инструкция), проверено вживую на стенде (`gauntlet-bench#3`, `exp4b` на `1.5.29`) | доказательство чтения (`wc -l`, заголовки `##`), перечитывание после сжатия |
-| 2 | `refactor` (`daily`: выкл.) | Роли `.claude/agents/*.md` | `refactor`: `.agents/agents/<роль>/agent.md`, вызов `invoke_subagent` (`TypeName` из 9 агентов адаптера, включая `precheck-card`); `daily`: сабагенты отключены (`invoke_subagent`, `manage_subagents`, `send_message` отклоняет `agy_hooks.py`), кроме `reviewer` в профиле проверок `light` с 5.4.0: вызов, запись только для чтения, итог — `send_message` основной сессии, когда все охраняемые сборки в `light` | подтверждено (`D3`, `L1`, `L3`, `L12`); исключение 5.4.0 вживую не проверялось | в `daily` — одна сессия исполнителя и ревью на PR; в `refactor` — запрет `self`/`research` и непустого `Model` |
-| 3 | `refactor` (`daily`: выкл.) | Область роли по `agent_type` в `guard.py` | `refactor`: ролевой `hooks.json` (`--role <роль>`) без жёсткого `tools:` в `agent.md` (ради совместимости с облачными `Remote Agents`); `daily`: области ролей отключены (`profile="daily"`) | подтверждено (`D2`, `L3`, `L12`) | правила роли, отказ `BypassSandbox` у read-only ролей, `git status` / `git write-tree`, CI |
+| 2 | `refactor` (`daily`: `light` — 7 read-only) | Роли `.claude/agents/*.md` | `refactor`: `.agents/agents/<роль>/agent.md`, вызов `invoke_subagent` (`TypeName` из 9 агентов адаптера, включая `precheck-card`); `daily`: в `strict` сабагенты отключены (`invoke_subagent`, `manage_subagents`, `send_message` отклоняет `agy_hooks.py`), а в профиле проверок `light` (когда все охраняемые сборки в `light`) разрешены все 7 read-only сабагентов (`reviewer`, `precheck-mapper`, `precheck-framework`, `precheck-critic`, `precheck-refuter`, `precheck-card`, `review-repro`) с ролевым хуком только на чтение и возвратом итога через `send_message` основной сессии; в облачных `Remote Agents` вместо них сразу используется `TypeName: "self"` с записью в `/tmp/*.report.md` и проверкой `GIT_INDEX_FILE` | подтверждено (`D3`, `L1`, `L3`, `L12`, модульные тесты `5.4.2`) | в `daily` `strict` — одна сессия исполнителя и ревью на PR; в `refactor` — запрет `self`/`research` и непустого `Model` |
+| 3 | `refactor` (`daily`: read-only в `light`) | Область роли по `agent_type` в `guard.py` | `refactor`: ролевой `hooks.json` (`--role <роль>`) без жёсткого `tools:` в `agent.md` (ради совместимости с облачными `Remote Agents`); `daily`: у 7 read-only сабагентов в `light` действует `../reviewer/hooks.json`, у основной сессии — `profile="daily"` | подтверждено (`D2`, `L3`, `L12`) | правила роли, отказ `BypassSandbox` у read-only ролей, `git status` / `git write-tree`, CI |
 | 4 | `оба` | `PreToolUse` `guard.py`: набор, домашние конфиги, git, `gh pr merge`, внешние маршруты | `.agents/hooks.json` (fail-closed `sh`-обёртка `PreToolUse`, п. 15.3) → `agy_hooks.py` (таблица точных имён п. 2.3) → `guard.py` (`profile="daily"` в `daily`: + запрет `VENDOR_CLIS`/`turbo.py` основному агенту и новых `.feature`; `profile="full"` в `refactor`) | подтверждено (`D2`, `L2`, `L10`, при доверенной папке `L1`/`L8`): `1.5.22` — fail-closed платформы, `1.5.28` — fail-open платформы, fail-closed держит обёртка набора (`gauntlet hook failed: <код>`, выход `0`); на `1.5.29` хуки `daily` работают (замер `exp4b`) | `permissions.deny` (`--settings`) + CI `gauntlet kit unchanged` |
 | 5 | `оба` | `permissions.deny` / `allow` Claude Code | `permissions.deny` с абсолютными `<REPO>/…` и `<HOME>/…` и `allow` (включая `risk_map.py` и `ci_status.py`) через `agy_hooks.py settings` | подтверждено (`L0`, заменяет пользовательский `settings.json`; с `PreToolUse` — два слоя с непостоянным порядком) | shell-запись судит `guard.py` (строка 4); CI |
 | 6 | `refactor` (`daily`: только запрет новых `.feature`) | Заморозка спецификации и запрет кодеру до заморозки | `daily`: заморозка и запрет правки сняты — правка существующего `.feature` разрешена, создание нового `.feature` отклоняется (`gauntlet/RULES.md`, «Тесты вместо Gherkin»); `refactor`: до коммита `spec:` основная беседа (`conversationId == rootConversationId`) отклоняется, `specifier` пишет, после `spec:` при `spec.approval=chat` закрыто для всех | подтверждено (`D2`, `L3`, `L13`) | правило `refactor.md` / `RULES.md`, утверждение человеком в чате и diff PR |
-| 7 | `оба` | `Stop`: удержание на красном `gauntletFast` | `Stop` `{"decision":"continue"}` (`continuationActive` или `executionNum > 0`) → `stop_gate.py` + `agy-last-stop.txt` (без `sh`-обёртки, чтобы сбой `Stop` не запирал ход; в `daily` передаётся `profile="daily"` — отключена ветка `specs_pending_approval`, 5.2.4) | подтверждено (`D4`, `D5`, `L4`, `L5`; потолок среды — 10 продолжений) | `GEMINI.md` / `refactor.md` (`--run-logged` на переднем плане с `WaitMsBeforeAsync` не меньше `10000` в CLI и `IsDaemon: true` + окна `kill -0` ≤ 300 с для прогонов > 10 мин в облаке, `L11`), CI `gauntlet` |
+| 7 | `оба` | `Stop`: удержание на красном гейте (`blackboxStyleGate` / `gauntletQuick` / `gauntletFast`) | `Stop` `{"decision":"continue"}` (`continuationActive` или `executionNum > 0`) → `stop_gate.py` + `agy-last-stop.txt` (без `sh`-обёртки; в `daily` передаётся `profile="daily"` без `specs_pending_approval`, 5.2.4; ветка `test/*` с правками только в `src/test/` → `blackboxStyleGate`, профиль `light` → `gauntletQuick` с зачётом штампов `gauntletFast`/`gauntlet`, `strict`/`refactor` → `gauntletFast`) | подтверждено (`D4`, `D5`, `L4`, `L5`, модульные тесты `5.4.2`; потолок среды — 10 продолжений) | `GEMINI.md` / `refactor.md` (`--run-logged` на переднем плане с `WaitMsBeforeAsync` не меньше `10000` в CLI и `IsDaemon: true` + окна `kill -0` ≤ 300 с для прогонов > 10 мин в облаке, `L11`), CI `gauntlet` |
 | 8 | `refactor` (`daily`: нет ролей) | `SubagentStop` `hardener`: `mutationGate` | `refactor`: `Stop` в `hardener/hooks.json` (`--agent hardener`, свой счётчик); `daily`: возвращает `{}` без запуска Gradle (в профиле `strict` `mutationGate` перед PR запускает сама сессия через `--run-logged`, а в профиле `light` исполнитель `mutationGate` перед PR не запускает) | подтверждено (`L6`, `gauntlet-bench#3` 101/101) | в `daily` (`strict`) — шаг 4 `GEMINI.md` (`--run-logged mutationGate --timeout 3300`) и CI; в `light` — CI, ночной прогон и `tester`; в `refactor` — страховочный повторный `--run-logged mutationGate` в `refactor.md` |
 | 9 | `оба` | `SessionStart`: режим, база, снимок, Docker, строка статуса | `SessionStart` → `session_start.sh --agy` + запись `agy-session-status.txt` (1-я строка — режим `daily`/`refactor`, 2-я — окружение, последняя — `written:`; без `sh`-обёртки) | запись файла подтверждена (`D1`, `L7`; на `1.5.29` в замере `exp4b` подтверждена строка `[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: daily; stop: gauntletFast`); в контекст модели `stdout` не попадает (`нет`, `#1615`, `L7`) | агент читает `.git/gauntlet-hook/agy-session-status.txt` первым действием |
 | 10 | `refactor` | Облачный `stop-hook-git-check.sh` Claude | — | нет и не нужен | на шаге 3 черновик фич не коммитится |
@@ -5461,8 +5500,10 @@ route -n get daily-cloudcode-pa.googleapis.com | grep -E 'gateway|interface'
    `Remote Agents` и с ролевым хуком `../reviewer/hooks.json` в CLI): любой другой тип (`self`,
    `research`, `image-generator` и др.) и вызов без `TypeName` отклоняются, так как `agy` не сообщает хуку рабочей
    области роль вызывающего агента (#922, #1527), и `guard.py` принял бы такого сабагента за основного агента (разрешив
-   ему запуск `turbo.py`, CLI других вендоров и запись продакшен-кода). В `daily` сабагенты отключены, кроме
-   `reviewer` в профиле проверок `light` (5.4.0): только чтение, итог — сообщением основной сессии.
+   ему запуск `turbo.py`, CLI других вендоров и запись продакшен-кода). В `daily` сабагенты отключены в `strict`, а в
+   профиле проверок `light` (когда все охраняемые сборки в `light`, с 5.4.2) разрешены все 7 read-only сабагентов
+   (`reviewer`, `precheck-*`, `review-repro`) под ролевым хуком только на чтение с возвратом итога через `send_message`
+   основной сессии (в облачных `Remote Agents` вместо них используется `TypeName: "self"`).
 4. **Модели (п. 2.4):** координатор и карточки — Carbon (`High`), шаг — Carbon (`High`) или Neon (`High`/`XHigh`); без
    `Orchestrator`, `Low` и `Medium`.
 5. **Подпись ответа внешнему ревьюеру (п. 2.5):** «Ответ Antigravity (<модель>) на комментарий <ревьюер>».
@@ -41063,7 +41104,7 @@ class StandardsGate {
         List<String> tools = List.of(
                 "codeql", "semgrep", "sonarqube", "sonar-scanner", "spotbugs", "snyk code", "snyk/code", "qodana");
         if (hasWorkflowMatching(root, repo, customWf, "standards.sast=on", findings,
-                body -> tools.stream().anyMatch(body::contains))) {
+                body -> tools.stream().anyMatch(body::contains) || SNYK_CODE_TOKEN.matcher(body).find())) {
             return;
         }
         findings.add("standards.sast=on: configure standards.sast.task or add a non-empty SAST workflow "

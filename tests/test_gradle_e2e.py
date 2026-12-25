@@ -5888,17 +5888,43 @@ class StandardsGateOnGradle(GradleCase):
         self.assert_build(r_fmt_ok, True)
         self.assertIn("format OK", r_fmt_ok.out)
 
-        # 3. standards.nullSafety=on fails without tool or @NullMarked, passes with @NullMarked package-info.java
+        # 3. standards.nullSafety=on: (1) fails without analyzer or @NullMarked, (2) fails with @NullMarked alone,
+        # (3) fails with analyzer when a second non-empty package lacks @NullMarked, (4) passes once all packages covered
         kit.set_property(self.lab, "standards.nullSafety", "on")
         r_no_ns = self.gradle("standardsGate")
         self.assert_build(r_no_ns, False)
-        self.assertIn("standards.nullSafety=on", r_no_ns.out)
+        self.assertIn("compile-time nullability analyzer", r_no_ns.out)
 
         self.file("src/main/java/org/jspecify/annotations/NullMarked.java",
                   "package org.jspecify.annotations;\nimport java.lang.annotation.*;\n"
                   "@Retention(RetentionPolicy.CLASS)\npublic @interface NullMarked {}\n")
         self.file(DOMAIN + "package-info.java",
                   "@org.jspecify.annotations.NullMarked\npackage com.example.service.domain;\n")
+        r_only_ann = self.gradle("standardsGate")
+        self.assert_build(r_only_ann, False)
+        self.assertIn("compile-time nullability analyzer", r_only_ann.out)
+
+        import zipfile
+        jar_path = os.path.join(self.lab, "libs", "nullaway-0.12.0.jar")
+        os.makedirs(os.path.dirname(jar_path), exist_ok=True)
+        with zipfile.ZipFile(jar_path, "w") as zf:
+            zf.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n")
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
+            "compileJava {\n"
+            "  options.compilerArgs += ['-Xlint:all', '-Werror']\n"
+            "  options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar')\n"
+            "}\n"
+            "tasks.register('checkFormat') { doLast { println 'format OK' } }"
+        )))
+        self.file("src/main/java/com/example/service/app/AppService.java",
+                  "package com.example.service.app;\npublic class AppService {}\n")
+        r_uncovered = self.gradle("standardsGate")
+        self.assert_build(r_uncovered, False)
+        self.assertIn("missing @NullMarked package-info.java", r_uncovered.out)
+        self.assertIn("com.example.service.app", r_uncovered.out)
+
+        self.file("src/main/java/com/example/service/app/package-info.java",
+                  "@org.jspecify.annotations.NullMarked\npackage com.example.service.app;\n")
         self.assert_build(self.gradle("standardsGate"), True)
 
         # 4. standards.dependencyLocking=on rejects stale non-empty lockfile when locking is not activated in Gradle
@@ -5910,11 +5936,55 @@ class StandardsGateOnGradle(GradleCase):
         self.assertIn("dependency locking is not activated", r_unlocked.out)
 
         self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
-            "compileJava { options.compilerArgs += ['-Xlint:all', '-Werror'] }\n"
+            "compileJava {\n"
+            "  options.compilerArgs += ['-Xlint:all', '-Werror']\n"
+            "  options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar')\n"
+            "}\n"
             "tasks.register('checkFormat') { doLast { println 'format OK' } }\n"
             "dependencyLocking { lockAllConfigurations() }"
         )))
         self.assert_build(self.gradle("standardsGate"), True)
+
+        # 5. standards.apiLint=on fails without task or spec+test, passes with enabled openApiValidate task via dependsOn
+        kit.set_property(self.lab, "standards.apiLint", "on")
+        r_no_api = self.gradle("standardsGate")
+        self.assert_build(r_no_api, False)
+        self.assertIn("standards.apiLint=on", r_no_api.out)
+
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
+            "compileJava {\n"
+            "  options.compilerArgs += ['-Xlint:all', '-Werror']\n"
+            "  options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar')\n"
+            "}\n"
+            "tasks.register('checkFormat') { doLast { println 'format OK' } }\n"
+            "tasks.register('openApiValidate') { doLast { println 'openapi OK' } }\n"
+            "dependencyLocking { lockAllConfigurations() }"
+        )))
+        r_api_ok = self.gradle("standardsGate")
+        self.assert_build(r_api_ok, True)
+        self.assertIn("openapi OK", r_api_ok.out)
+
+        # Disabled openApiValidate/spotlessCheck must be skipped in favor of enabled spectralLint/checkFormat
+        # and standards.sast.task must execute via dependsOn
+        kit.set_property(self.lab, "standards.sast", "on")
+        kit.set_property(self.lab, "standards.sast.task", "spotbugsMain")
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
+            "compileJava {\n"
+            "  options.compilerArgs += ['-Xlint:all', '-Werror']\n"
+            "  options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar')\n"
+            "}\n"
+            "tasks.register('spotlessCheck') { enabled = false }\n"
+            "tasks.register('checkFormat') { doLast { println 'format OK' } }\n"
+            "tasks.register('openApiValidate') { enabled = false }\n"
+            "tasks.register('spectralLint') { doLast { println 'spectral OK' } }\n"
+            "tasks.register('spotbugsMain') { doLast { println 'sast OK' } }\n"
+            "dependencyLocking { lockAllConfigurations() }"
+        )))
+        r_fallback_ok = self.gradle("standardsGate")
+        self.assert_build(r_fallback_ok, True)
+        self.assertIn("format OK", r_fallback_ok.out)
+        self.assertIn("spectral OK", r_fallback_ok.out)
+        self.assertIn("sast OK", r_fallback_ok.out)
 
 
 class ArchitecturePointBansAndPackageRulesOnGradle(GradleCase):

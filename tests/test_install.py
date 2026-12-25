@@ -170,7 +170,9 @@ class FreshInstall(InstallCase):
                     "gauntlet/REFACTOR.md", "gauntlet/roles/coordinator.md", "gauntlet/roles/executor.md",
                     "gauntlet/roles/reviewer.md", "gauntlet/roles/reviewer-checklist.md", "gauntlet/roles/tester.md",
                     "gauntlet/hooks/check_profile.py", "gauntlet/hooks/diff_digest.py",
-                    "gauntlet/templates/task-card.md", "gauntlet/templates/pr-body.md", "gauntlet/templates/CODEOWNERS"):
+                    "gauntlet/templates/task-card.md", "gauntlet/templates/pr-body.md",
+                    "gauntlet/templates/test-report.md", "gauntlet/templates/tester-report.md",
+                    "gauntlet/templates/CODEOWNERS"):
             with self.subTest(missing=rel):
                 p = Project(tempfile.mkdtemp(dir=self.tmp.name))
                 os.remove(p.path(rel))

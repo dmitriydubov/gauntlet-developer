@@ -477,12 +477,21 @@ class StandardsGateTest(unittest.TestCase):
 
     def test_snyk_code_satisfies_sast_but_not_supply_chain(self):
         wf = os.path.join(self.repo, ".github", "workflows", "snyk.yml")
-        kit.write(wf, "name: Snyk Code\njobs:\n  sast:\n    steps:\n      - uses: snyk/code-action@v1\n")
-        r_sast = self.run_gate("--override", "standards.sast=on")
-        self.assertEqual(r_sast.code, 0, r_sast)
-        r_sc = self.run_gate("--override", "standards.supplyChain=on")
-        self.assertEqual(r_sc.code, 1, r_sc)
-        kit.write(wf, "name: Snyk\njobs:\n  scan:\n    steps:\n      - uses: snyk/code-action@v1\n      - run: snyk test\n")
+        for token in (
+            "uses: snyk/code-action@v1",
+            "uses: example/snyk-code-action@v1",
+            "run: snyk-code test",
+            "run: snyk.code test",
+            "run: snyk_code test",
+            "run: snyk code test",
+        ):
+            with self.subTest(token=token):
+                kit.write(wf, f"name: Security\njobs:\n  sast:\n    steps:\n      - {token}\n")
+                r_sast = self.run_gate("--override", "standards.sast=on")
+                self.assertEqual(r_sast.code, 0, r_sast)
+                r_sc = self.run_gate("--override", "standards.supplyChain=on")
+                self.assertEqual(r_sc.code, 1, r_sc)
+        kit.write(wf, "name: Snyk\njobs:\n  scan:\n    steps:\n      - uses: example/snyk-code-action@v1\n      - run: snyk test\n")
         self.assertEqual(self.run_gate("--override", "standards.supplyChain=on").code, 0)
         self.assertEqual(self.run_gate("--override", "standards.sast=on").code, 0)
 

@@ -136,7 +136,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/pit.gradle` (29212 байт)
 - `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (23900 байт)
-- `gauntlet/gradle/standards.gradle` (19368 байт)
+- `gauntlet/gradle/standards.gradle` (20517 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/check_profile.py` (7433 байт)
 - `gauntlet/hooks/diff_digest.py` (9285 байт)
@@ -185,7 +185,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84390 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/StandardsGate.java` (72035 байт)
+- `gauntlet/tools/StandardsGate.java` (73929 байт)
 - `gauntlet/tools/TestCensus.java` (77280 байт)
 - `gauntlet/tools/ci_status.py` (54445 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
@@ -16163,13 +16163,19 @@ def resolveFormatTask = { ->
     if (custom) {
         return [name: custom, task: tasks.findByName(custom)]
     }
+    def firstDisabled = null
     for (String cand : ['spotlessCheck', 'checkFormat', 'formatCheck']) {
         def t = tasks.findByName(cand)
         if (t != null) {
-            return [name: cand, task: t]
+            if (t.enabled) {
+                return [name: cand, task: t]
+            }
+            if (firstDisabled == null) {
+                firstDisabled = [name: cand, task: t]
+            }
         }
     }
-    return [name: 'spotlessCheck/checkFormat/formatCheck', task: null]
+    return firstDisabled ?: [name: 'spotlessCheck/checkFormat/formatCheck', task: null]
 }
 
 def resolveApiLintTask = { ->
@@ -16177,13 +16183,19 @@ def resolveApiLintTask = { ->
     if (custom) {
         return [name: custom, custom: true, task: tasks.findByName(custom)]
     }
+    def firstDisabled = null
     for (String cand : ['openApiValidate', 'spectralLint', 'apiLint', 'lintOpenApi', 'swaggerValidate']) {
         def t = tasks.findByName(cand)
         if (t != null) {
-            return [name: cand, custom: false, task: t]
+            if (t.enabled) {
+                return [name: cand, custom: false, task: t]
+            }
+            if (firstDisabled == null) {
+                firstDisabled = [name: cand, custom: false, task: t]
+            }
         }
     }
-    return [name: 'openApiValidate/spectralLint/apiLint/lintOpenApi/swaggerValidate', custom: false, task: null]
+    return firstDisabled ?: [name: 'openApiValidate/spectralLint/apiLint/lintOpenApi/swaggerValidate', custom: false, task: null]
 }
 
 def collectCompilerArgs = { JavaCompile compile ->
@@ -16386,6 +16398,10 @@ def checkGradleStandards = { List<String> errors, Map flags ->
                 errors << "standards.sast=on: SAST task '${sastTaskName}' is not registered"
             } else if (!st.enabled) {
                 errors << "standards.sast=on: SAST task '${sastTaskName}' is disabled (enabled=false)"
+            } else if (!gradle.taskGraph.hasTask(st)) {
+                errors << "standards.sast=on: SAST task '${st.name}' was excluded from the task graph"
+            } else if (st.state.skipped && !(st.state.skipMessage in ['UP-TO-DATE', 'FROM-CACHE'])) {
+                errors << "standards.sast=on: SAST task '${st.name}' was skipped (${st.state.skipMessage})"
             }
         }
     }
@@ -16512,7 +16528,7 @@ tasks.named('archTest', Test) { Test t ->
 
 tasks.register('standardsGate', Exec) {
     group = 'gauntlet'
-    description = 'Validates standards.* keys and enforces enabled project standards (format, nullSafety, compilerChecks, dependencyLocking, secretScan, gitConventions, docStructure, packageStructure, tests.redOnBase).'
+    description = 'Validates standards.* keys and enforces enabled project standards (format, nullSafety, compilerChecks, dependencyLocking, secretScan, gitConventions, docStructure, packageStructure, apiLint, sast, supplyChain, tests.redOnBase).'
     dependsOn 'gauntletScope'
     mustRunAfter 'integrityCheck'
     executable javaBin
@@ -16568,6 +16584,15 @@ afterEvaluate {
         def api = resolveApiLintTask()
         if (api.task != null && api.task.enabled) {
             tasks.named('standardsGate') { dependsOn api.task }
+        }
+    }
+    if (effectiveStd('standards.sast') == 'on') {
+        def sastTaskName = effectiveStd('standards.sast.task', '')
+        if (sastTaskName) {
+            def st = tasks.findByName(sastTaskName)
+            if (st != null && st.enabled) {
+                tasks.named('standardsGate') { dependsOn st }
+            }
         }
     }
 }
@@ -40510,6 +40535,8 @@ class StandardsGate {
     static final Pattern LOCK_COORD = Pattern.compile("^[^#\\s:=]+:[^\\s:=]+:[^\\s=]+=.+$");
     static final Pattern DOC_PATTERN_LINE = Pattern.compile(
             "(?m)^\\s*(?:[-*]\\s*)?`?(git\\.(?:branchPattern|commitPattern))`?\\s*[:=]\\s*`?([^`\\r\\n]+?)`?\\s*$");
+    static final Pattern SNYK_CODE_TOKEN = Pattern.compile("snyk[ \\t/._-]+code[\\w./-]*");
+    static final Pattern SNYK_WORD = Pattern.compile("\\bsnyk\\b");
 
     record SecretRule(String name, Pattern pattern) {}
 
@@ -40980,14 +41007,15 @@ class StandardsGate {
         boolean hasSpec = hasMatchingFile(specDirs, fn -> {
             String low = fn.toLowerCase(Locale.ROOT);
             return low.equals("openapi.yaml") || low.equals("openapi.yml") || low.equals("openapi.json");
-        });
+        }, "standards.apiLint=on", findings);
         List<Path> contractDirs = new ArrayList<>(testRoots);
         Path defaultTestDir = root.resolve("src/test").toAbsolutePath().normalize();
         if (!contractDirs.contains(defaultTestDir)) {
             contractDirs.add(defaultTestDir);
         }
         boolean hasContractTest = hasMatchingFile(contractDirs, fn ->
-                fn.endsWith("Test.java") && (fn.contains("OpenApi") || fn.endsWith("ApiContractTest.java")));
+                fn.endsWith("Test.java") && (fn.contains("OpenApi") || fn.endsWith("ApiContractTest.java")),
+                "standards.apiLint=on", findings);
         if (!hasSpec || !hasContractTest) {
             findings.add("standards.apiLint=on: register an enabled API lint Gradle task (or set standards.apiLint.task) "
                     + "or keep both a non-empty OpenAPI spec (openapi.yaml/yml/json under docs/ or src/) and a contract test "
@@ -40996,7 +41024,8 @@ class StandardsGate {
         }
     }
 
-    static boolean hasMatchingFile(List<Path> dirs, java.util.function.Predicate<String> namePred) {
+    static boolean hasMatchingFile(
+            List<Path> dirs, java.util.function.Predicate<String> namePred, String label, List<String> findings) {
         for (Path dir : dirs) {
             if (dir == null || !Files.isDirectory(dir)) {
                 continue;
@@ -41004,12 +41033,23 @@ class StandardsGate {
             try (Stream<Path> walk = Files.walk(dir)) {
                 boolean found = walk.filter(Files::isRegularFile)
                         .filter(p -> namePred.test(p.getFileName().toString()))
-                        .anyMatch(p -> !readUtf8(p).trim().isEmpty());
+                        .anyMatch(p -> {
+                            try {
+                                String raw = Files.readString(p, StandardCharsets.UTF_8);
+                                String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                                String body = (low.endsWith(".yaml") || low.endsWith(".yml"))
+                                        ? stripYamlComments(raw) : raw;
+                                return !body.trim().isEmpty();
+                            } catch (IOException e) {
+                                throw new UncheckedIOException(e);
+                            }
+                        });
                 if (found) {
                     return true;
                 }
-            } catch (IOException | UncheckedIOException ignored) {
-                // continue scanning other roots
+            } catch (IOException | UncheckedIOException e) {
+                Throwable cause = e instanceof UncheckedIOException && e.getCause() != null ? e.getCause() : e;
+                findings.add(label + ": cannot walk " + dir + ": " + cause);
             }
         }
         return false;
@@ -41021,38 +41061,45 @@ class StandardsGate {
         }
         String customWf = prop(props, "standards.sast.workflow", "");
         List<String> tools = List.of(
-                "codeql", "semgrep", "sonarqube", "sonar-scanner", "spotbugs", "snyk code", "qodana");
-        if (hasWorkflowWithAny(root, repo, customWf, tools)) {
+                "codeql", "semgrep", "sonarqube", "sonar-scanner", "spotbugs", "snyk code", "snyk/code", "qodana");
+        if (hasWorkflowMatching(root, repo, customWf, "standards.sast=on", findings,
+                body -> tools.stream().anyMatch(body::contains))) {
             return;
         }
         findings.add("standards.sast=on: configure standards.sast.task or add a non-empty SAST workflow "
-                + "(codeql, semgrep, sonarqube, sonar-scanner, spotbugs, snyk code, qodana) in "
+                + "(codeql, semgrep, sonarqube, sonar-scanner, spotbugs, snyk code, snyk/code, qodana) in "
                 + (customWf.isEmpty() ? ".github/workflows/" : customWf));
     }
 
     static void checkSupplyChain(Path root, Path repo, Properties props, List<String> findings) {
         String customWf = prop(props, "standards.supplyChain.workflow", "");
-        if (customWf.isEmpty()) {
-            List<Path> bases = uniqueBases(root, repo);
-            List<String> cfgRelPaths = List.of(
-                    ".github/dependabot.yml", ".github/dependabot.yaml",
-                    "renovate.json", ".renovaterc", ".renovaterc.json", ".github/renovate.json");
-            for (Path base : bases) {
-                for (String rel : cfgRelPaths) {
-                    Path p = base.resolve(rel);
-                    if (Files.isRegularFile(p)) {
-                        String raw = readUtf8(p);
-                        String body = rel.endsWith(".yml") || rel.endsWith(".yaml") ? stripYamlComments(raw) : raw;
-                        if (!body.trim().isEmpty()) {
-                            return;
-                        }
+        List<Path> bases = uniqueBases(root, repo);
+        List<String> cfgRelPaths = List.of(
+                ".github/dependabot.yml", ".github/dependabot.yaml",
+                "renovate.json", ".renovaterc", ".renovaterc.json", ".github/renovate.json");
+        for (Path base : bases) {
+            for (String rel : cfgRelPaths) {
+                Path p = base.resolve(rel);
+                if (Files.isRegularFile(p)) {
+                    String raw;
+                    try {
+                        raw = Files.readString(p, StandardCharsets.UTF_8);
+                    } catch (IOException e) {
+                        findings.add("standards.supplyChain=on: cannot read " + p + ": " + e.getMessage());
+                        continue;
+                    }
+                    String body = rel.endsWith(".yml") || rel.endsWith(".yaml") ? stripYamlComments(raw) : raw;
+                    if (!body.trim().isEmpty()) {
+                        return;
                     }
                 }
             }
         }
         List<String> tools = List.of(
-                "dependency-review", "trivy", "grype", "cyclonedx", "dependency-check", "osv-scanner", "snyk");
-        if (hasWorkflowWithAny(root, repo, customWf, tools)) {
+                "dependency-review", "trivy", "grype", "cyclonedx", "dependency-check", "osv-scanner");
+        if (hasWorkflowMatching(root, repo, customWf, "standards.supplyChain=on", findings,
+                body -> tools.stream().anyMatch(body::contains)
+                        || SNYK_WORD.matcher(SNYK_CODE_TOKEN.matcher(body).replaceAll(" ")).find())) {
             return;
         }
         findings.add("standards.supplyChain=on: missing non-empty dependabot/renovate config or supply-chain workflow "
@@ -41071,22 +41118,30 @@ class StandardsGate {
         return bases;
     }
 
-    static boolean hasWorkflowWithAny(Path root, Path repo, String customWf, List<String> keywords) {
-        for (Path wf : workflowFiles(root, repo, customWf)) {
-            String body = stripYamlComments(readUtf8(wf)).toLowerCase(Locale.ROOT);
+    static boolean hasWorkflowMatching(
+            Path root, Path repo, String customWf, String label, List<String> findings,
+            java.util.function.Predicate<String> bodyPred) {
+        for (Path wf : workflowFiles(root, repo, customWf, label, findings)) {
+            String raw;
+            try {
+                raw = Files.readString(wf, StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                findings.add(label + ": cannot read " + wf + ": " + e.getMessage());
+                continue;
+            }
+            String body = stripYamlComments(raw).toLowerCase(Locale.ROOT);
             if (body.trim().isEmpty()) {
                 continue;
             }
-            for (String kw : keywords) {
-                if (body.contains(kw)) {
-                    return true;
-                }
+            if (bodyPred.test(body)) {
+                return true;
             }
         }
         return false;
     }
 
-    static List<Path> workflowFiles(Path root, Path repo, String customWf) {
+    static List<Path> workflowFiles(
+            Path root, Path repo, String customWf, String label, List<String> findings) {
         List<Path> out = new ArrayList<>();
         for (Path base : uniqueBases(root, repo)) {
             Path wfDir = base.resolve(".github/workflows");
@@ -41108,8 +41163,8 @@ class StandardsGate {
                         out.add(p);
                     }
                 });
-            } catch (IOException ignored) {
-                // unreadable workflow dir treated as empty
+            } catch (IOException e) {
+                findings.add(label + ": cannot read " + wfDir + ": " + e.getMessage());
             }
         }
         return out;

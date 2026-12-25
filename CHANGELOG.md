@@ -133,7 +133,7 @@ Swarm-сессий (пакеты `5.4.1-pkg1` .. `5.4.1-pkg4`, PR #43–#46 и �
 | `gauntlet/gauntlet.gradle` | 29123 | 29600 |
 | `gauntlet/gradle/checks.gradle` | 17219 | 19895 |
 | `gauntlet/gradle/scope.gradle` | 21772 | 23900 |
-| `gauntlet/gradle/standards.gradle` | — | 19368 |
+| `gauntlet/gradle/standards.gradle` | — | 20517 |
 | `gauntlet/hooks/guard.py` | 310442 | 310660 |
 | `gauntlet/hooks/selftest.py` | 310522 | 310801 |
 | `gauntlet/hooks/stop_gate.py` | 119654 | 120533 |
@@ -152,7 +152,7 @@ Swarm-сессий (пакеты `5.4.1-pkg1` .. `5.4.1-pkg4`, PR #43–#46 и �
 | `gauntlet/templates/test-report.md` | — | 2912 |
 | `gauntlet/templates/tester-report.md` | 1517 | 2608 |
 | `gauntlet/tools/IntegrityCheck.java` | 84958 | 84390 |
-| `gauntlet/tools/StandardsGate.java` | — | 72035 |
+| `gauntlet/tools/StandardsGate.java` | — | 73929 |
 | `gauntlet/tools/ci_status.py` | 47784 | 54445 |
 | `gauntlet/tools/kit_update.py` | 39315 | 40816 |
 | `gauntlet/tools/prose_check.py` | 49234 | 83251 |

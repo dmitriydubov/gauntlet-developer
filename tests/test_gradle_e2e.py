@@ -5964,6 +5964,28 @@ class StandardsGateOnGradle(GradleCase):
         self.assert_build(r_api_ok, True)
         self.assertIn("openapi OK", r_api_ok.out)
 
+        # Disabled openApiValidate/spotlessCheck must be skipped in favor of enabled spectralLint/checkFormat
+        # and standards.sast.task must execute via dependsOn
+        kit.set_property(self.lab, "standards.sast", "on")
+        kit.set_property(self.lab, "standards.sast.task", "spotbugsMain")
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
+            "compileJava {\n"
+            "  options.compilerArgs += ['-Xlint:all', '-Werror']\n"
+            "  options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar')\n"
+            "}\n"
+            "tasks.register('spotlessCheck') { enabled = false }\n"
+            "tasks.register('checkFormat') { doLast { println 'format OK' } }\n"
+            "tasks.register('openApiValidate') { enabled = false }\n"
+            "tasks.register('spectralLint') { doLast { println 'spectral OK' } }\n"
+            "tasks.register('spotbugsMain') { doLast { println 'sast OK' } }\n"
+            "dependencyLocking { lockAllConfigurations() }"
+        )))
+        r_fallback_ok = self.gradle("standardsGate")
+        self.assert_build(r_fallback_ok, True)
+        self.assertIn("format OK", r_fallback_ok.out)
+        self.assertIn("spectral OK", r_fallback_ok.out)
+        self.assertIn("sast OK", r_fallback_ok.out)
+
 
 class ArchitecturePointBansAndPackageRulesOnGradle(GradleCase):
     """5.4.1 AC-2 and AC-6: ArchitectureTest enforces forbidden.classes, forbidden.methods, forbidden.annotations,

@@ -458,6 +458,65 @@ class StandardsGateTest(unittest.TestCase):
                   "name: Sec\njobs:\n  scan:\n    steps:\n      - uses: aquasecurity/trivy-action@0.28.0\n")
         self.assertEqual(self.run_gate("--override", "standards.supplyChain=on").code, 0)
 
+    def test_supply_chain_dependabot_passes_even_with_custom_workflow_override(self):
+        dep = os.path.join(self.repo, ".github", "dependabot.yml")
+        kit.write(dep, "version: 2\nupdates:\n  - package-ecosystem: gradle\n")
+        kit.write(os.path.join(self.repo, ".github", "workflows", "deps.yml"),
+                  "name: Deps\njobs:\n  build:\n    steps:\n      - run: ./gradlew check\n")
+        r_ok = self.run_gate(
+            "--override", "standards.supplyChain=on",
+            "--override", "standards.supplyChain.workflow=deps.yml",
+        )
+        self.assertEqual(r_ok.code, 0, r_ok)
+        os.remove(dep)
+        r_fail = self.run_gate(
+            "--override", "standards.supplyChain=on",
+            "--override", "standards.supplyChain.workflow=deps.yml",
+        )
+        self.assertEqual(r_fail.code, 1, r_fail)
+
+    def test_snyk_code_satisfies_sast_but_not_supply_chain(self):
+        wf = os.path.join(self.repo, ".github", "workflows", "snyk.yml")
+        kit.write(wf, "name: Snyk Code\njobs:\n  sast:\n    steps:\n      - uses: snyk/code-action@v1\n")
+        r_sast = self.run_gate("--override", "standards.sast=on")
+        self.assertEqual(r_sast.code, 0, r_sast)
+        r_sc = self.run_gate("--override", "standards.supplyChain=on")
+        self.assertEqual(r_sc.code, 1, r_sc)
+        kit.write(wf, "name: Snyk\njobs:\n  scan:\n    steps:\n      - uses: snyk/code-action@v1\n      - run: snyk test\n")
+        self.assertEqual(self.run_gate("--override", "standards.supplyChain=on").code, 0)
+        self.assertEqual(self.run_gate("--override", "standards.sast=on").code, 0)
+
+    def test_api_lint_rejects_comment_only_openapi_yaml(self):
+        kit.write(os.path.join(self.repo, "docs", "openapi.yaml"), "# comment only\n# openapi: 3.1.0\n")
+        kit.write(os.path.join(self.repo, "src", "test", "java", "com", "example", "OrderOpenApiContractTest.java"),
+                  "package com.example;\nclass OrderOpenApiContractTest {}\n")
+        r = self.run_gate("--override", "standards.apiLint=on")
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("spec=missing", r.out)
+
+    def test_sast_and_api_lint_report_unreadable_directories(self):
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            self.skipTest("root bypasses chmod 000 directory permissions")
+        wf_dir = os.path.join(self.repo, ".github", "workflows")
+        kit.write(os.path.join(wf_dir, "codeql.yml"), "name: CodeQL\nuses: github/codeql-action/analyze@v3\n")
+        os.chmod(wf_dir, 0o000)
+        try:
+            r_sast = self.run_gate("--override", "standards.sast=on")
+            self.assertEqual(r_sast.code, 1, r_sast)
+            self.assertIn("cannot read", r_sast.out)
+        finally:
+            os.chmod(wf_dir, 0o755)
+
+        docs_dir = os.path.join(self.repo, "docs")
+        kit.write(os.path.join(docs_dir, "openapi.yaml"), "openapi: 3.1.0\n")
+        os.chmod(docs_dir, 0o000)
+        try:
+            r_api = self.run_gate("--override", "standards.apiLint=on")
+            self.assertEqual(r_api.code, 1, r_api)
+            self.assertIn("cannot walk", r_api.out)
+        finally:
+            os.chmod(docs_dir, 0o755)
+
 
 if __name__ == "__main__":
     unittest.main()

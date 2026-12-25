@@ -388,6 +388,76 @@ class StandardsGateTest(unittest.TestCase):
         finally:
             os.chmod(locked_test, 0o755)
 
+    def test_unknown_standards_keys_fail_closed_while_subkeys_pass(self):
+        for bad in ("standards.nullSaftey=on", "standards.unknownKey=off", "standards.typo="):
+            with self.subTest(bad=bad):
+                r = self.run_gate("--override", bad)
+                self.assertEqual(r.code, 1, r)
+                self.assertIn("unknown standards key", r.out)
+                self.assertIn(bad.split("=", 1)[0], r.out)
+        r_sub = self.run_gate(
+            "--override", "standards.format.task=spotlessCheck",
+            "--override", "standards.apiLint.task=openApiValidate",
+            "--override", "standards.sast.workflow=codeql.yml",
+        )
+        self.assertEqual(r_sub.code, 0, r_sub)
+
+    def test_git_conventions_enforces_commit_pattern_on_detached_head(self):
+        self.init_git(branch="bad_branch_for_detach")
+        doc = os.path.join(self.repo, "docs", "git-conventions.md")
+        kit.write(doc, "# Git conventions\n\n- `git.branchPattern`: `^(feat|fix)/[a-z0-9-]+$`\n"
+                       "- `git.commitPattern`: `^(feat|fix|chore): .+`\n")
+        git(self.repo, "add", "docs/git-conventions.md")
+        git(self.repo, "commit", "-q", "-m", "WIP invalid commit on detached")
+        git(self.repo, "checkout", "-q", "--detach", "HEAD")
+        r_bad = self.run_gate("--override", "standards.gitConventions=on")
+        self.assertEqual(r_bad.code, 1, r_bad)
+        self.assertIn("WIP invalid commit on detached", r_bad.out)
+        self.assertNotIn("git.branchPattern", r_bad.out)
+
+        git(self.repo, "checkout", "-q", "-b", "wrong_branch_still_detached", "main")
+        kit.write(doc, "# Git conventions\n\n- `git.branchPattern`: `^(feat|fix)/[a-z0-9-]+$`\n"
+                       "- `git.commitPattern`: `^(feat|fix|chore): .+`\n")
+        git(self.repo, "add", "docs/git-conventions.md")
+        git(self.repo, "commit", "-q", "-m", "feat: valid commit on detached")
+        git(self.repo, "checkout", "-q", "--detach", "HEAD")
+        r_ok = self.run_gate("--override", "standards.gitConventions=on")
+        self.assertEqual(r_ok.code, 0, r_ok)
+
+    def test_release_tags_api_lint_sast_and_supply_chain_standards(self):
+        self.assertEqual(self.run_gate("--override", "standards.releaseTags=on").code, 0)
+
+        # apiLint: fails without spec/test, fails with spec only, passes with spec + contract test
+        r_api0 = self.run_gate("--override", "standards.apiLint=on")
+        self.assertEqual(r_api0.code, 1, r_api0)
+        self.assertIn("standards.apiLint=on", r_api0.out)
+        kit.write(os.path.join(self.repo, "docs", "openapi.yaml"), "openapi: 3.1.0\ninfo:\n  title: Demo\n")
+        self.assertEqual(self.run_gate("--override", "standards.apiLint=on").code, 1)
+        kit.write(os.path.join(self.repo, "src", "test", "java", "com", "example", "OrderOpenApiContractTest.java"),
+                  "package com.example;\nclass OrderOpenApiContractTest {}\n")
+        self.assertEqual(self.run_gate("--override", "standards.apiLint=on").code, 0)
+
+        # sast: fails without workflow/task, passes with codeql workflow (gauntlet-kit.yml ignored)
+        kit.write(os.path.join(self.repo, ".github", "workflows", "gauntlet-kit.yml"), "name: kit\n# codeql\n")
+        r_sast0 = self.run_gate("--override", "standards.sast=on")
+        self.assertEqual(r_sast0.code, 1, r_sast0)
+        self.assertIn("standards.sast=on", r_sast0.out)
+        kit.write(os.path.join(self.repo, ".github", "workflows", "codeql.yml"),
+                  "name: CodeQL\njobs:\n  analyze:\n    steps:\n      - uses: github/codeql-action/analyze@v3\n")
+        self.assertEqual(self.run_gate("--override", "standards.sast=on").code, 0)
+
+        # supplyChain: fails without dependabot/renovate/workflow, passes with dependabot or trivy workflow
+        r_sc0 = self.run_gate("--override", "standards.supplyChain=on")
+        self.assertEqual(r_sc0.code, 1, r_sc0)
+        self.assertIn("standards.supplyChain=on", r_sc0.out)
+        dep = os.path.join(self.repo, ".github", "dependabot.yml")
+        kit.write(dep, "version: 2\nupdates:\n  - package-ecosystem: gradle\n")
+        self.assertEqual(self.run_gate("--override", "standards.supplyChain=on").code, 0)
+        os.remove(dep)
+        kit.write(os.path.join(self.repo, ".github", "workflows", "sec.yml"),
+                  "name: Sec\njobs:\n  scan:\n    steps:\n      - uses: aquasecurity/trivy-action@0.28.0\n")
+        self.assertEqual(self.run_gate("--override", "standards.supplyChain=on").code, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

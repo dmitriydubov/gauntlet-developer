@@ -140,7 +140,9 @@ class BundleContainer(unittest.TestCase):
         # 5.4.1-pkg2b: +1 file (gauntlet/adapters/antigravity/project/.agents/agents/precheck-card/agent.md) -> 131
         # 5.4.1-pkg3: +3 files (standards.gradle, StandardsGate.java, prose.properties) -> 134
         # 5.4.2-pkg1: +16 files (gauntlet/adapters/grok/) -> 150
-        self.assertEqual(len(self.manifest), 150)
+        # 5.4.2-pkg2: +1 file (gauntlet/templates/test-report.md) -> 151
+        self.assertEqual(len(self.manifest), 151)
+        self.assertIn("gauntlet/templates/test-report.md", self.manifest)
         for path in ("gauntlet/gradle/standards.gradle", "gauntlet/tools/StandardsGate.java",
                      "gauntlet/config/prose.properties"):
             self.assertIn(path, self.manifest)
@@ -1322,7 +1324,7 @@ class TemplatesOfTheKit(unittest.TestCase):
     characters, the card within 4 500; the card has its new sections and the nine questions of data design."""
 
     HANDOVER = ("series-plan", "task-card", "registry", "navigation", "pr-body", "task-report", "project-review",
-                "tester-report")
+                "test-report", "tester-report")
 
     @classmethod
     def setUpClass(cls):
@@ -1404,8 +1406,17 @@ class TemplatesOfTheKit(unittest.TestCase):
         tester = re.sub(r"\s+", " ", self.template("tester-report"))
         for needle in ("`<registry.dir>/release-<голова>.md`", "## Не проверено", "Раздел не бывает пустым",
                        "воспроизведение", "Testcontainers", "продовый дамп", "дельта-пробы",
-                       "Единая шкала тяжести", "`<registry.dir>/tasks/<задача>-tester.md`", "`0` падений"):
+                       "Единая шкала тяжести", "`<registry.dir>/tasks/<задача>-tester.md`", "`0` падений",
+                       "`gauntlet/templates/test-report.md`"):
             self.assertIn(needle, tester)
+        test_rep = self.template("test-report")
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", test_rep), [
+            "Ревизии и стиль", "Итог прогонов", "Покрытие критериев и проектирования данных",
+            "Правки собственных тестов", "Находки", "Не проверено"])
+        test_rep_flat = re.sub(r"\s+", " ", test_rep)
+        for needle in ("`<registry.dir>/tasks/<задача>-tester.md`", "./gradlew blackboxStyleGate",
+                       "N/N PASS", "`0` падений", "src/main", "Раздел не бывает пустым"):
+            self.assertIn(needle, test_rep_flat)
         review = self.template("project-review")
         for needle in ("## Архитектура", "## Классы риска", "## Поведение без тестов", "## Файлы за пределами размера",
                        "## Выкатка и миграции", "## Задачи"):
@@ -1484,6 +1495,8 @@ class RolesOfTheKit(unittest.TestCase):
             "`python3 gauntlet/tools/ci_status.py --pr <номер>`", "`passed`", "`failed`", "`pending` — жди и не заканчивай ход",
             "`not-started`", "`stop_gate.py --run-logged gauntletFast --timeout 0`",
             "/tmp/gauntlet-step-state.md", "# Resuming from a compaction",
+            "checkstyleGate", "pmdGate", "standardsGate", "dryGate", "integrityCheck",
+            "--card-repo", "вручную править `/tmp`-отчёт сабагента запрещено",
             "вдвое больше времени или расхода", "«найдено вне задачи»"), light)
         strict = self.flat("gauntlet/roles/executor.md", "Профиль `strict`", "### ")
         self.assert_all_in(("шаги профиля `light` здесь не применяются", "ревью сабагентом в сессии нет"), strict)
@@ -1527,6 +1540,7 @@ class RolesOfTheKit(unittest.TestCase):
             "изменённый продуктовый файл и класс входов целиком", "`report_check.py`",
             "`<registry.dir>/verified-docs.md`", "# Resuming from a compaction",
             "~1 500–2 000 новых строк", "больше трёх разнородных подсистем", "дели на серию карточек",
+            "detached `worktree`", "--card-repo", "-Ppitest.targetClasses=",
             "Строго после слияния PR задачи, PR документации координатора и PR `blackbox`-тестов"), work)
         self.assertEqual(len(re.findall(r"(?m)^(\d+)\. ", self.text("gauntlet/roles/coordinator.md")
                                         .split("### Цикл задачи\n", 1)[1].split("\n### ", 1)[0])), 12)
@@ -1547,6 +1561,7 @@ class RolesOfTheKit(unittest.TestCase):
         self.assert_all_in(("VERDICT: APPROVED | CHANGES REQUESTED", "Осмотрено: файлы диффа N из M", "Residual risks:",
                             "«Чек-лист», «Находки», «Правила», «Отброшенные гипотезы», «Не проверено», "
                             "«Риски решений карточки», «Покрытие»", "след поиска: команда и число совпадений",
+                            "`rg -e A -e B`", "`/tmp/...`",
                             "| Класс | Триггер или отказ | Вердикт | Доказательство |"), form)
         checklist = self.text("gauntlet/roles/reviewer-checklist.md")
         rows = re.findall(r"(?m)^\| (\d+) \| ([^|]+) \| ([^|]+) \|$", checklist)
@@ -1561,11 +1576,13 @@ class RolesOfTheKit(unittest.TestCase):
             "«Проектирование данных»", "в пакете `blackbox`", '`@Tag("blackbox")` и `@Tag("no-mutate")`',
             "`./gradlew blackboxStyleGate`", "фикстуры подготовки данных выполняются до первой проверки новой ручки",
             "git worktree add --detach /tmp/<задача>-test <голова_PR>", "`0` падений",
+            "без чтения `src/main`", "повтори красный прогон на базовой ревизии",
             "`<registry.dir>/tasks/<задача>-tester.md`", "`./gradlew gauntlet -Pgauntlet.scope=all`",
             "`./gradlew gauntlet -Pgauntlet.scope=changed -Pgauntlet.baseRef=<база>`", "Миграция с базы",
             "Testcontainers", "продовый дамп", "дельта-пробы",
             "Возвращаемые значения проба не меняет", "# Resuming from a compaction"), work)
-        self.assert_all_in(("`gauntlet/templates/tester-report.md`", "`<registry.dir>/release-<голова>.md`"),
+        self.assert_all_in(("`gauntlet/templates/test-report.md`", "`gauntlet/templates/tester-report.md`",
+                            "`<registry.dir>/release-<голова>.md`"),
                            self.flat("gauntlet/roles/tester.md", "Форма результата"))
         self.assert_all_in(("продуктовые `blocker` и `major`", "выжившие unit-мутации `:pitest`", "выпуск не блокирует"),
                            self.flat("gauntlet/roles/tester.md", "Передача"))

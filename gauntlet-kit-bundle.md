@@ -96,7 +96,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/GEMINI.md` (7924 байт)
 - `gauntlet/adapters/antigravity/refactor.md` (23765 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4486 байт)
-- `gauntlet/adapters/grok/README.md` (18481 байт)
+- `gauntlet/adapters/grok/README.md` (18535 байт)
 - `gauntlet/adapters/grok/grok_hooks.py` (45955 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/hardener.md` (4271 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md` (4447 байт)
@@ -8441,8 +8441,8 @@ CI-проверка `gauntlet kit unchanged` и шаблон `CODEOWNERS` пок
 5. **Исчерпание попыток и фоновые задачи:** до 3 красных остановок ход удерживается (`followup_message` в `cursor`,
    `decision: block` в `cli`); на 4-й сообщение пишется в `.git/gauntlet-hook/grok-last-stop.txt` (работа НЕ сделана).
    В `cli` при активных `backgroundTasks` (`subagent` или shell с `gradlew` / `stop_gate.py --run-logged`) завершение
-   хода блокируется до их окончания. На аварийных статусах (`status != "completed"` в `cursor`, `reason != "end_turn"`
-   в `cli`) гейт не запускается.
+   хода блокируется до их окончания. На явно переданных аварийных статусах (`status not in (None, "completed")` в
+   `cursor`, `reason not in (None, "end_turn")` в `cli`) гейт не запускается.
 6. **`hardener` и `report`:** `SubagentStop` для `hardener` в `daily` сразу отпускает ход, а в `refactor` запускает
    `stop_gate.py --task mutationGate` с изолированным `agent_id="hardener"`. `SubagentStop` для `reviewer` проверяет
    отчёт через `gauntlet/tools/report_check.py` (fail-closed со строкой `отчёт не проверен: …`), для остальных

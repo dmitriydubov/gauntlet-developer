@@ -22,6 +22,8 @@ from test_gradle_e2e import needs_gradle_cache, no_jar_in_the_gradle_cache
 def check_py39_syntax(src, filename="<string>"):
     """macOS CommandLineTools ships Python 3.9.6: reject Python 3.10+ grammar and PEP-701 f-string expressions."""
     tree = ast.parse(src, filename=filename, feature_version=(3, 9))
+    if sys.version_info < (3, 12):
+        return  # CPython <3.12 ast.parse already rejects PEP-701 f-strings natively; its FormattedValue col_offset is outer
     offs = [0]
     for ln in src.splitlines(keepends=True):
         offs.append(offs[-1] + len(ln.encode("utf-8")))

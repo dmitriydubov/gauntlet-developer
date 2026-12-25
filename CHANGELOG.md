@@ -110,7 +110,7 @@ Swarm-сессий (пакеты `5.4.1-pkg1` .. `5.4.1-pkg4`, PR #43–#46 и �
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 7989 | 7924 |
 | `gauntlet/adapters/antigravity/refactor.md` | 23957 | 23765 |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 4320 | 4486 |
-| `gauntlet/adapters/grok/README.md` | — | 18481 |
+| `gauntlet/adapters/grok/README.md` | — | 18535 |
 | `gauntlet/adapters/grok/grok_hooks.py` | — | 45955 |
 | `gauntlet/adapters/grok/project/.cursor/agents/hardener.md` | — | 4271 |
 | `gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md` | — | 4447 |

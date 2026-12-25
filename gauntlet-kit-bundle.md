@@ -97,7 +97,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/refactor.md` (23765 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4486 байт)
 - `gauntlet/adapters/grok/README.md` (18535 байт)
-- `gauntlet/adapters/grok/grok_hooks.py` (45955 байт)
+- `gauntlet/adapters/grok/grok_hooks.py` (46425 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/hardener.md` (4271 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md` (4447 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md` (4260 байт)
@@ -208,7 +208,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (83251 байт)
-- `gauntlet/tools/report_check.py` (165119 байт)
+- `gauntlet/tools/report_check.py` (167964 байт)
 - `gauntlet/tools/risk_map.py` (178053 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72896 байт)
@@ -9214,6 +9214,12 @@ def card_gaps(text):
     return gaps
 
 
+def card_repo_of(event):
+    raw = first_str(event, "card_repo", "cardRepo") or os.environ.get("GAUNTLET_CARD_REPO", "")
+    explicit = plain_path(raw) if raw else ""
+    return explicit if explicit and os.path.isdir(explicit) else None
+
+
 def reviewer_gaps(text, root, event):
     if not root:
         return [f"{UNCHECKED}: событие вне рабочего дерева git ({event.get('cwd')!r})"]
@@ -9224,7 +9230,10 @@ def reviewer_gaps(text, root, event):
         spec = importlib.util.spec_from_file_location("gauntlet_grok_report_check", path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        gaps = mod.reviewer_report_gaps(text, root)
+        fn = mod.reviewer_report_gaps
+        card_repo = card_repo_of(event)
+        supports_card = hasattr(fn, "__code__") and "card_repo_path" in fn.__code__.co_varnames
+        gaps = fn(text, root, card_repo_path=card_repo) if (card_repo and supports_card) else fn(text, root)
     except (Exception, SystemExit) as err:
         return [f"{UNCHECKED}: сбой {REPORT_CHECK_REL} ({type(err).__name__}: {err})"]
     return gaps if (isinstance(gaps, list) and all(isinstance(g, str) for g in gaps)) else [f"{UNCHECKED}: неверный результат {REPORT_CHECK_REL}"]
@@ -58657,13 +58666,19 @@ def reviewer_repo(directory):
     return os.path.abspath(top) if code == 0 and top else None
 
 
-def reviewer_report_gaps(text, directory="."):
+def _env_card_repo():
+    val = os.environ.get("GAUNTLET_CARD_REPO", "").strip()
+    return val if val and os.path.isdir(val) else None
+
+
+def reviewer_report_gaps(text, directory=".", card_repo_path=None):
     """The gaps `report_check.py --reviewer REPORT` prints when run from `directory` without --repo (an empty list -
     the report is accepted): inside a git work tree «Осмотрено» is verified against its top level, as with
     --repo <top level> - M, the paths or sha256, since and K against the configured base (reviewer_gaps); outside git
     only the form is checked. The adapters of other agents (gauntlet/adapters/codex, grok) import the project's copy
     of this file and call this function: one check, no copies of it."""
-    return reviewer_gaps(text, repo_path=reviewer_repo(directory))
+    effective_card = card_repo_path if card_repo_path is not None else _env_card_repo()
+    return reviewer_gaps(text, repo_path=reviewer_repo(directory), card_repo_path=effective_card)
 
 
 REVIEWER_CORE_SECTIONS = (
@@ -58854,26 +58869,88 @@ def _repo_modules(repo_path):
     return []
 
 
+def _repo_registry_dir(repo_path):
+    raw = "docs/registry"
+    if repo_path:
+        prop_path = os.path.join(repo_path, *PROPERTIES_REL.split("/"))
+        if os.path.isfile(prop_path):
+            try:
+                raw = property_value(prop_path, "registry.dir") or raw
+            except (OSError, ValueError):
+                pass
+    return raw.replace("\\", "/").strip().strip("/") or "docs/registry"
+
+
+def _is_registry_rel(rel_cand, reg_dir):
+    norm = rel_cand.replace("\\", "/").lstrip("./")
+    return norm == reg_dir or norm.startswith(reg_dir + "/")
+
+
+def _linked_worktrees(repo_path):
+    code, out, _ = run_git(repo_path, "worktree", "list", "--porcelain")
+    if code != 0 or not out:
+        return []
+    real_self = os.path.realpath(repo_path)
+    found = []
+    for line in out.splitlines():
+        if line.startswith("worktree "):
+            wt = line[len("worktree "):].strip()
+            if wt and os.path.isdir(wt) and os.path.realpath(wt) != real_self:
+                found.append(wt)
+    return found
+
+
+def _git_coordinator_file_lines(repo_path, rel_cand):
+    rel_git = rel_cand.replace("\\", "/").lstrip("./")
+    code, out, _ = run_git(
+        repo_path, "for-each-ref", "--sort=-committerdate", "--format=%(refname)",
+        "refs/heads/coordinator", "refs/remotes/origin/coordinator",
+    )
+    if code != 0 or not out:
+        return None
+    for ref in out.splitlines():
+        ref = ref.strip()
+        if ref:
+            c_code, raw_bytes, _ = run_git(repo_path, "show", f"{ref}:{rel_git}", binary=True)
+            if c_code == 0:
+                return raw_bytes.decode("utf-8", "replace").splitlines()
+    return None
+
+
 def _check_reviewer_file_refs(clean_text, repo_path, card_repo_path=None):
     if not repo_path:
         return []
     modules = _repo_modules(repo_path)
     card_modules = _repo_modules(card_repo_path) if card_repo_path else []
+    reg_dir, wt_list = _repo_registry_dir(repo_path), None
     gaps, cache = [], {}
     for line in clean_text.splitlines():
         masked = re.sub(r"https?://\S+", lambda m: " " * len(m.group(0)), line)
         for m in FILE_LINE_REF_RE.finditer(masked):
             rel, s_no, e_no = m.group(1), int(m.group(2)), int(m.group(3) or m.group(2))
-            abs_p = _resolve_repo_file(repo_path, rel, modules)
+            abs_p, lines = _resolve_repo_file(repo_path, rel, modules), None
             if not abs_p and card_repo_path:
                 abs_p = _resolve_repo_file(card_repo_path, rel, card_modules)
-            if not abs_p:
+            if not abs_p and _is_registry_rel(rel, reg_dir):
+                if wt_list is None:
+                    wt_list = [(wt, _repo_modules(wt)) for wt in _linked_worktrees(repo_path)]
+                for wt_path, wt_mods in wt_list:
+                    abs_p = _resolve_repo_file(wt_path, rel, wt_mods)
+                    if abs_p:
+                        break
+                if not abs_p:
+                    rel_key = ("git-ref", rel.replace("\\", "/").lstrip("./"))
+                    if rel_key not in cache:
+                        cache[rel_key] = _git_coordinator_file_lines(repo_path, rel)
+                    lines = cache[rel_key]
+            if not abs_p and lines is None:
                 gaps.append(f"ссылка «{m.group(0)}» указывает на несуществующий файл в {repo_path}")
                 continue
-            if abs_p not in cache:
-                with open(abs_p, encoding="utf-8", errors="replace") as f:
-                    cache[abs_p] = f.read().splitlines()
-            lines = cache[abs_p]
+            if lines is None:
+                if abs_p not in cache:
+                    with open(abs_p, encoding="utf-8", errors="replace") as f:
+                        cache[abs_p] = f.read().splitlines()
+                lines = cache[abs_p]
             if s_no < 1 or e_no < s_no or e_no > len(lines):
                 gaps.append(f"ссылка «{m.group(0)}» выходит за пределы файла ({len(lines)} строк)")
                 continue
@@ -59308,6 +59385,7 @@ def main(argv=None):
     if opts.reviewer:
         if opts.card_repo is not None and not os.path.isdir(opts.card_repo):
             return usage(opts, f"--card-repo {opts.card_repo}: нет такого каталога")
+        effective_card_repo = opts.card_repo if opts.card_repo is not None else _env_card_repo()
         if not repo_explicit:
             checked = reviewer_repo(".")            # what reviewer_report_gaps(text, ".") checks against
         elif not os.path.isdir(repo_path):
@@ -59317,13 +59395,13 @@ def main(argv=None):
         if repo_explicit and not checked:
             gaps = reviewer_gaps(
                 text, repo_path=None, base_override=opts.base, checklist=opts.checklist,
-                strict=opts.strict, transcript_path=opts.transcript, card_repo_path=opts.card_repo,
+                strict=opts.strict, transcript_path=opts.transcript, card_repo_path=effective_card_repo,
             ) + [f"--repo {repo_path}: не рабочее дерево git"]
             mode, how = "form", "вне git"
         else:
             gaps = reviewer_gaps(
                 text, repo_path=checked, base_override=opts.base, checklist=opts.checklist,
-                strict=opts.strict, transcript_path=opts.transcript, card_repo_path=opts.card_repo,
+                strict=opts.strict, transcript_path=opts.transcript, card_repo_path=effective_card_repo,
             )
             # the mode is printed with the verdict: an OK of the form alone (outside git) is not an OK against git
             if checked:

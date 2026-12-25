@@ -77,7 +77,26 @@ def init_single_commit(dest: pathlib.Path, message: str) -> str:
     return res.stdout.strip()
 
 
+def _paths_overlap(a: pathlib.Path, b: pathlib.Path) -> bool:
+    ra, rb = a.resolve(), b.resolve()
+    return ra == rb or ra in rb.parents or rb in ra.parents
+
+
+def _validate_paths(src: pathlib.Path, dest: pathlib.Path, *extra_inputs: pathlib.Path | None) -> None:
+    if not src.is_dir():
+        raise ValueError(f"source directory does not exist: {src}")
+    if _paths_overlap(src, dest):
+        raise ValueError(f"source and destination paths must not overlap: src={src}, dest={dest}")
+    rdest = dest.resolve()
+    for item in extra_inputs:
+        if item is not None:
+            ri = item.resolve()
+            if ri == rdest or rdest in ri.parents:
+                raise ValueError(f"input file lies inside destination directory: input={item}, dest={dest}")
+
+
 def build_raw(src: pathlib.Path, dest: pathlib.Path) -> str:
+    _validate_paths(src, dest)
     if dest.exists():
         shutil.rmtree(dest)
     shutil.copytree(src, dest, symlinks=True)
@@ -104,6 +123,7 @@ def build_card(
     verified_docs: pathlib.Path | None = None,
     tz_file: pathlib.Path | None = None,
 ) -> str:
+    _validate_paths(src, dest, card_file, verified_docs, tz_file)
     if dest.exists():
         shutil.rmtree(dest)
     shutil.copytree(src, dest, symlinks=True)
@@ -145,6 +165,7 @@ def main() -> int:
     ap.add_argument("--tz", type=pathlib.Path, default=None, help="Input TZ markdown file for card/ tree")
     ap.add_argument("--task-slug", default="catalog-history-retention", help="Task card slug under docs/registry/tasks/")
     args = ap.parse_args()
+    _validate_paths(args.src, args.out, args.card, args.verified_docs, args.tz)
     args.out.mkdir(parents=True, exist_ok=True)
     raw_sha = build_raw(args.src, args.out / "raw")
     card_info = build_card(args.src, args.out / "card", args.card, args.task_slug, args.verified_docs, args.tz)

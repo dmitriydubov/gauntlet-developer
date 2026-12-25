@@ -1,6 +1,8 @@
 """Tests for the Grok Build adapter (gauntlet/adapters/grok/): Agents Window (.cursor) and grok CLI (.grok)."""
+import importlib.util
 import json
 import os
+import pathlib
 import re
 import shutil
 import subprocess
@@ -697,6 +699,65 @@ class GrokStopAndReportTests(unittest.TestCase):
         self.assertIn("followup_message", json.loads(r_bad.stdout))
         self.assertTrue(os.path.isfile(target.path(".git/gauntlet-hook/grok-report-rev-multi-bad")))
         self.assertFalse(os.path.exists(os.path.join(other, ".git", "gauntlet-hook", "grok-report-rev-multi-bad")))
+
+    def test_report_reviewer_accepts_external_card_citations_in_hook(self):
+        p = GrokProject(os.path.join(self.tmp.name, "card-hook-repo"))
+        p.git("checkout", "-q", "-b", "coordinator/demo")
+        kit.write(p.path("docs/registry/tasks/demo.md"), "# Demo\nAC-1: 200 OK\n")
+        p.git("add", "docs/registry/tasks/demo.md")
+        p.git("commit", "-q", "-m", "add card")
+        p.git("checkout", "-q", "-b", "feat/demo", "main")
+        kit.write(p.path("src/main/java/com/example/App.java"), "package com.example;\nclass App { int x = 1; }\n")
+
+        rows = "\n".join(
+            f"| {i} | п.{i} | да | `rg -c class src` -> 1; `src/main/java/com/example/App.java:2` |"
+            for i in range(1, 31)
+        )
+        full_rev = (
+            "VERDICT: APPROVED\n"
+            "Осмотрено: файлы диффа 1 из 1 — src/main/java/com/example/App.java\n"
+            "Residual risks: нет\n\n"
+            f"## Чек-лист\n\n| № | Строка | Значение | Доказательство |\n|---|---|---|---|\n{rows}\n\n"
+            "## Находки\n\nСверено с `docs/registry/tasks/demo.md:2`: «AC-1: 200 OK». blocker и major отсутствуют.\n\n"
+            "## Правила\n\nнет\n\n## Отброшенные гипотезы\n\nнет\n\n## Не проверено\n\nнет\n\n"
+            "## Риски решений карточки\n\nнет\n\n## Покрытие\n\nsrc/main/java/com/example/App.java\n"
+        )
+        r_ref = p.hook(["report", "--surface", "cursor"],
+                       {"hook_event_name": "subagentStop", "agentType": "reviewer", "subagent_id": "rev-card-ref",
+                        "status": "completed", "result": full_rev, "cwd": p.root})
+        self.assertEqual(r_ref.returncode, 0, r_ref.stderr)
+        self.assertEqual(json.loads(r_ref.stdout), {})
+
+        ext = os.path.join(self.tmp.name, "ext-cards")
+        kit.write(os.path.join(ext, "docs", "drafts", "ext.md"), "# Ext\nAC-9: внешнего каталога\n")
+        ext_rev = full_rev.replace("docs/registry/tasks/demo.md:2`: «AC-1: 200 OK»",
+                                   "docs/drafts/ext.md:2`: «AC-9: внешнего каталога»")
+        r_deny = p.hook(["report", "--surface", "cursor"],
+                        {"hook_event_name": "subagentStop", "agentType": "reviewer", "subagent_id": "rev-ext-deny",
+                         "status": "completed", "result": ext_rev, "cwd": p.root})
+        self.assertIn("followup_message", json.loads(r_deny.stdout))
+        r_env = p.hook(["report", "--surface", "cursor"],
+                       {"hook_event_name": "subagentStop", "agentType": "reviewer", "subagent_id": "rev-ext-env",
+                        "status": "completed", "result": ext_rev, "cwd": p.root},
+                       GAUNTLET_CARD_REPO=ext)
+        self.assertEqual(json.loads(r_env.stdout), {})
+
+    def test_prepare_bench_repos_rejects_overlapping_paths(self):
+        script = os.path.join(kit.REPO, "docs", "drafts", "antigravity", "benchmarks", "prepare_bench_repos.py")
+        spec = importlib.util.spec_from_file_location("prepare_bench_repos", script)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        out_root = pathlib.Path(self.tmp.name) / "bench"
+        src_inside = out_root / "raw"
+        src_inside.mkdir(parents=True)
+        marker = src_inside / "keep.txt"
+        marker.write_text("alive", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            mod.build_raw(src_inside, out_root / "raw")
+        self.assertTrue(marker.is_file(), "overlapping build_raw must not delete source before failing")
+        with self.assertRaises(ValueError):
+            mod.build_card(src_inside, out_root, None, "demo")
+        self.assertTrue(marker.is_file(), "overlapping build_card must not delete source before failing")
 
 
 if __name__ == "__main__":

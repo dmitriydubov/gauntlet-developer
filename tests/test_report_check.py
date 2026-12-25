@@ -2939,6 +2939,38 @@ class ReviewerSec17ChecksTest(unittest.TestCase):
         self.assertEqual(r_hook.returncode, 0, r_hook.stdout + r_hook.stderr)
         self.assertIn("хук вызван неверно", json.loads(r_hook.stdout)["systemMessage"])
 
+    def test_card_refs_resolve_via_env_worktree_and_coordinator_ref(self):
+        m = module()
+        ext_card = os.path.join(self.tmp.name, "ext-card")
+        kit.write(os.path.join(ext_card, "docs", "drafts", "demo.md"), "# Draft\nAC-1: ok\n")
+        rep_ext = self.make_report(findings="Сверено с `docs/drafts/demo.md:2`: «AC-1: ok». blocker и major отсутствуют.")
+        old_env = os.environ.get("GAUNTLET_CARD_REPO")
+        try:
+            os.environ["GAUNTLET_CARD_REPO"] = ext_card
+            self.assertEqual(m.reviewer_report_gaps(rep_ext, self.repo), [])
+            self.assertEqual(self.run_rev(rep_ext).code, 0)
+        finally:
+            if old_env is None:
+                os.environ.pop("GAUNTLET_CARD_REPO", None)
+            else:
+                os.environ["GAUNTLET_CARD_REPO"] = old_env
+
+        wt_dir = os.path.join(self.tmp.name, "coord-wt")
+        self.git("worktree", "add", "-q", "-b", "coordinator/wt-demo", wt_dir, "main")
+        kit.write(os.path.join(wt_dir, "docs", "registry", "tasks", "wt-demo.md"), "\n# Card\nAC-2: строгий срез\n")
+        kit.write(os.path.join(wt_dir, "src", "OnlyInWt.java"), "class OnlyInWt {}\n")
+        rep_wt = self.make_report(findings="По `docs/registry/tasks/wt-demo.md:3`: «AC-2: строгий срез». blocker и major отсутствуют.")
+        self.assertEqual(m.reviewer_report_gaps(rep_wt, self.repo), [])
+        rep_leak = self.make_report(findings="По `src/OnlyInWt.java:1`. blocker и major отсутствуют.")
+        self.assertTrue(any("OnlyInWt.java:1" in g for g in m.reviewer_report_gaps(rep_leak, self.repo)))
+
+        self.assertEqual(kit.run(["git", "add", "docs/registry/tasks/wt-demo.md"], cwd=wt_dir).code, 0)
+        self.assertEqual(kit.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "card commit"], cwd=wt_dir).code, 0)
+        self.git("worktree", "remove", "--force", wt_dir)
+        self.assertEqual(m.reviewer_report_gaps(rep_wt, self.repo), [])
+        rep_bad = self.make_report(findings="По `docs/registry/tasks/wt-demo.md:3`: «чужая цитата». blocker и major отсутствуют.")
+        self.assertTrue(any("цитата" in g for g in m.reviewer_report_gaps(rep_bad, self.repo)))
+
 
 if __name__ == "__main__":
     unittest.main()

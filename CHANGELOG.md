@@ -33,8 +33,9 @@
   `standards.{apiLint,sast,supplyChain}=on` (включая симметричное распознавание `SNYK_CODE_TOKEN` в `checkSast` и
   разведение Snyk SAST/SCA в `checkSupplyChain`, дизъюнкцию `dependabot`/`renovate` с workflow, выбор первой включённой
   задачи и fail-closed запись `IOException` в `findings`) при сохранении декларативного `standards.releaseTags=on`.
-- `report_check.py`: литеральный `$` перед закрывающей двойной кавычкой (`;$"`, POSIX XCU §2.6.2) в `split_words()` и
-  флаг `--card-repo <dir>` в `--reviewer` для проверки ссылок на карточку вне ветки PR.
+- `report_check.py`: литеральный `$` перед закрывающей двойной кавычкой (`;$"`, POSIX XCU §2.6.2) в `split_words()`,
+  флаг `--card-repo <dir>` / `GAUNTLET_CARD_REPO` в `--reviewer` и `reviewer_report_gaps` (`grok_hooks.py`), а также
+  автоматическое разрешение ссылок `<registry.dir>/...` из связанных `git worktree` и веток `coordinator/*`.
 - `agy_hooks.py`: паритет всех 4 ролей `daily` — все 7 read-only сабагентов (`reviewer`, `precheck-*`, `review-repro`)
   и `send_message` родителю в `profile=light`, маршрутизация `Stop` на `blackboxStyleGate` (`test/*` с правками только
   в `src/test/`), `gauntletQuick` (`light`) и `gauntletFast` (`strict`/`refactor`).
@@ -61,7 +62,7 @@
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 7924 | 7882 |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 4320 | 4486 |
 | `gauntlet/adapters/grok/README.md` | — | 18535 |
-| `gauntlet/adapters/grok/grok_hooks.py` | — | 45955 |
+| `gauntlet/adapters/grok/grok_hooks.py` | — | 46425 |
 | `gauntlet/adapters/grok/project/.cursor/agents/hardener.md` | — | 4271 |
 | `gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md` | — | 4447 |
 | `gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md` | — | 4260 |
@@ -90,7 +91,7 @@
 | `gauntlet/templates/test-report.md` | — | 2912 |
 | `gauntlet/templates/tester-report.md` | 3009 | 2608 |
 | `gauntlet/tools/StandardsGate.java` | 63992 | 73969 |
-| `gauntlet/tools/report_check.py` | 164086 | 165119 |
+| `gauntlet/tools/report_check.py` | 164086 | 167964 |
 
 ## Ревизия 5.4.1 — 2026-12-24
 

@@ -173,12 +173,12 @@
    - Исполнитель прогоняет локальные гейты (`gauntletFast`, в Antigravity в `strict` ещё `mutationGate`) и открывает PR по
      `gauntlet/templates/pr-body.md`; CI зелёный.
    - Ревьюер проверяет PR по `gauntlet/roles/reviewer.md` и чек-листу, затем мерж за вами.
-    - Пошаговая настройка облачной среды Antigravity (`Remote Agents`) описана в
-      [`docs/vendors/antigravity/cloud.md`](docs/vendors/antigravity/cloud.md), локального `agy` CLI на macOS — в
-      [`docs/vendors/antigravity/cli.md`](docs/vendors/antigravity/cli.md), резервной платформы Grok Build — в
-      [`docs/vendors/grok-build/desktop.md`](docs/vendors/grok-build/desktop.md) и
-      [`docs/vendors/grok-build/cli.md`](docs/vendors/grok-build/cli.md), запуск внешнего кросс-вендорного ревьюера на
-      macOS — в [`docs/vendors/grok-build/mac-reviewer.md`](docs/vendors/grok-build/mac-reviewer.md).
+   - Пошаговая настройка облачной среды Antigravity (`Remote Agents`) описана в
+     [`docs/vendors/antigravity/cloud.md`](docs/vendors/antigravity/cloud.md), локального `agy` CLI на macOS — в
+     [`docs/vendors/antigravity/cli.md`](docs/vendors/antigravity/cli.md), резервной платформы Grok Build — в
+     [`docs/vendors/grok-build/desktop.md`](docs/vendors/grok-build/desktop.md) и
+     [`docs/vendors/grok-build/cli.md`](docs/vendors/grok-build/cli.md), запуск внешнего кросс-вендорного ревьюера на
+     macOS — в [`docs/vendors/grok-build/mac-reviewer.md`](docs/vendors/grok-build/mac-reviewer.md).
 3. **Полный процесс (`refactor`)** — `GAUNTLET_MODE=refactor`: в Claude Code среда `<repo> refactor` и сообщение
    «выполни `gauntlet/REFACTOR.md`»; в Antigravity — `GAUNTLET_MODE=refactor agy --settings <файл>` (файл разрешений
    печатает `agy_hooks.py settings --repo <копия>`) по `gauntlet/adapters/antigravity/refactor.md` и протоколы `scan`,

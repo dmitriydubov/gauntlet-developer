@@ -3,6 +3,37 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.4.3 — 2026-12-25
+
+Патч-релиз по итогам раскатки `5.4.2` (`docs/drafts/kit-5.4.0/contract.md`, редакция 12): приведение ответов
+`preToolUse`/`subagentStart` и чтения `subagentStop` в адаптере `gauntlet/adapters/grok/` к схеме десктопного
+`Grok Build.app` (`Agents Window`), fail-closed обработка ненулевых кодов `stop_gate.py`, автоматическая запись новой
+ревизии бандла в `.claude/.gauntlet-manifest.json` при обновлении через `kit_update.py` и проверка исполняемых шагов
+workflow в `StandardsGate.java` (в манифесте `151` файл).
+
+### Исправления адаптера Grok Build, `kit_update.py` и `StandardsGate`
+
+- `grok_hooks.py`, `.cursor/hooks.json` и `gauntlet/adapters/grok/README.md`: для поверхности `cursor` (`Agents Window`)
+  все permission-хуки (`beforeShellExecution`, `preToolUse`, `subagentStart`) и их fail-closed shell-обёртки возвращают
+  документированное поле `permission: "allow" | "deny"` (`user_message`, `agent_message`); в `handle_report` добавлено
+  чтение поля `summary` и запасной разбор `agent_transcript_path`; в `handle_stop` ненулевые аварийные коды `stop_gate.py`
+  блокируют первую остановку с диагностикой и отпускают на повторном входе с записью в `grok-last-stop.txt`.
+- `kit_update.py`: при побайтном совпадении `--new` с `gauntlet-kit-bundle.md` (из `GAUNTLET_BUNDLE` или `--kit-repo`)
+  метаданные новой ревизии записываются в `plan["kit"]` и `gauntlet/claude/bundle.json`, чтобы `install.sh` автоматически
+  продвигал `kit.revision` и `bundle_sha256` в `.claude/.gauntlet-manifest.json`.
+- `StandardsGate.java`: для `standards.{sast,supplyChain}=on` маркеры сканеров проверяются только в исполняемых строках
+  workflow (`uses:`, `image:`, `container:` и команды `run:`, исключая заголовки `name:` и `echo`/`printf`-заглушки).
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (5.4.2) | Стало (5.4.3) |
+|---|---|---|
+| `gauntlet/adapters/grok/README.md` | 18535 | 18986 |
+| `gauntlet/adapters/grok/grok_hooks.py` | 46425 | 47985 |
+| `gauntlet/adapters/grok/project/.cursor/hooks.json` | 3645 | 3731 |
+| `gauntlet/tools/StandardsGate.java` | 73969 | 77342 |
+| `gauntlet/tools/kit_update.py` | 40816 | 42675 |
+
 ## Ревизия 5.4.2 — 2026-12-25
 
 Нативный адаптер резервной платформы Grok Build (`Grok Build.app` + `grok` CLI), сквозная охрана `.cursor/`,

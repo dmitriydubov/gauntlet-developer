@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.4.2 от 2026-12-25)
+# Бандл эталонного набора gauntlet (ревизия 5.4.3 от 2026-12-25)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая проверку стандартов `tools/StandardsGate.java` и SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py`, карта рисков `tools/risk_map.py` и статус CI `tools/ci_status.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптеры Google Antigravity (`gauntlet/adapters/antigravity/`) и Grok Build (`gauntlet/adapters/grok/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.4.2 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.4.3 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -96,8 +96,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/GEMINI.md` (7882 байт)
 - `gauntlet/adapters/antigravity/refactor.md` (23765 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4486 байт)
-- `gauntlet/adapters/grok/README.md` (18535 байт)
-- `gauntlet/adapters/grok/grok_hooks.py` (46425 байт)
+- `gauntlet/adapters/grok/README.md` (18986 байт)
+- `gauntlet/adapters/grok/grok_hooks.py` (47985 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/hardener.md` (4271 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md` (4447 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md` (4260 байт)
@@ -107,7 +107,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/grok/project/.cursor/agents/review-repro.md` (3982 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/reviewer.md` (6967 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/specifier.md` (3665 байт)
-- `gauntlet/adapters/grok/project/.cursor/hooks.json` (3645 байт)
+- `gauntlet/adapters/grok/project/.cursor/hooks.json` (3731 байт)
 - `gauntlet/adapters/grok/project/.cursor/rules/gauntlet.mdc` (1422 байт)
 - `gauntlet/adapters/grok/project/.grok/config.toml` (712 байт)
 - `gauntlet/adapters/grok/project/.grok/hooks/gauntlet.json` (2751 байт)
@@ -185,7 +185,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84390 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/StandardsGate.java` (73969 байт)
+- `gauntlet/tools/StandardsGate.java` (77342 байт)
 - `gauntlet/tools/TestCensus.java` (77280 байт)
 - `gauntlet/tools/ci_status.py` (54445 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
@@ -204,7 +204,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (40816 байт)
+- `gauntlet/tools/kit_update.py` (42675 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (83251 байт)
@@ -8515,8 +8515,8 @@ CI-проверка `gauntlet kit unchanged` и шаблон `CODEOWNERS` пок
 
 | Событие | Поверхность | Разрешение | Отказ |
 |---|---|---|---|
-| `beforeShellExecution` | `cursor` | `{"permission": "allow"}` | `{"permission": "deny", "user_message": ..., "agent_message": ...}` |
-| `preToolUse`, `subagentStart` | `cursor` | `{"decision": "allow"}` | `{"decision": "deny", "reason": ...}` |
+| `beforeShellExecution`, `preToolUse` | `cursor` | `{"permission": "allow"}` | `{"permission": "deny", "user_message": ..., "agent_message": ...}` |
+| `subagentStart` | `cursor` | `{"permission": "allow"}` | `{"permission": "deny", "user_message": ...}` |
 | `PreToolUse` | `cli` | пустой `stdout` (код `0`) | `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": ...}}` |
 | `stop`, `subagentStop` | `cursor` | `{}` | `{"followup_message": ...}` |
 | `Stop`, `SubagentStop` | `cli` | пустой `stdout` (код `0`) | `{"decision": "block", "reason": ...}` |
@@ -8545,11 +8545,14 @@ CI-проверка `gauntlet kit unchanged` и шаблон `CODEOWNERS` пок
 4. **Координатор и ревьюер:** без правок в `BUILD_FILES` `stop_gate.py` завершается за миллисекунды без старта Gradle.
 5. **Исчерпание попыток и фоновые задачи:** до 3 красных остановок ход удерживается (`followup_message` в `cursor`,
    `decision: block` в `cli`); на 4-й сообщение пишется в `.git/gauntlet-hook/grok-last-stop.txt` (работа НЕ сделана).
-   В `cli` при активных `backgroundTasks` (`subagent` или shell с `gradlew` / `stop_gate.py --run-logged`) завершение
-   хода блокируется до их окончания. На явно переданных аварийных статусах (`status not in (None, "completed")` в
-   `cursor`, `reason not in (None, "end_turn")` в `cli`) гейт не запускается.
+   Ненулевой аварийный код выхода `stop_gate.py` блокирует завершение хода на первой попытке с выводом диагностики, а на
+   повторном входе выпускает с записью в `grok-last-stop.txt`. В `cli` при активных `backgroundTasks` (`subagent` или
+   shell с `gradlew` / `stop_gate.py --run-logged`) завершение хода блокируется до их окончания. На явно переданных
+   аварийных статусах (`status not in (None, "completed")` в `cursor`, `reason not in (None, "end_turn")` в `cli`) гейт
+   не запускается.
 6. **`hardener` и `report`:** `SubagentStop` для `hardener` в `daily` сразу отпускает ход, а в `refactor` запускает
-   `stop_gate.py --task mutationGate` с изолированным `agent_id="hardener"`. `SubagentStop` для `reviewer` проверяет
+   `stop_gate.py --task mutationGate` с изолированным `agent_id="hardener"`. `SubagentStop` читает текст отчёта из
+   `lastAssistantMessage` / `result` (`cli`) и `summary` / `agent_transcript_path` (`cursor`), для `reviewer` проверяет
    отчёт через `gauntlet/tools/report_check.py` (fail-closed со строкой `отчёт не проверен: …`), для остальных
    `READ_ONLY_AGENTS` — обязательные разделы, покрытие `N из M` и доказательства (до `2` возвратов).
 
@@ -8911,14 +8914,14 @@ def handle_session_start(event, project, surface):
 # ----------------------------------------------------------------------------- Guard
 
 def guard_allow(surface, ekind):
-    return {"permission": "allow"} if ekind == "before-shell" else ({"decision": "allow"} if surface == "cursor" else None)
+    return {"permission": "allow"} if surface == "cursor" else None
 
 
 def guard_deny(surface, ekind, reason):
-    if ekind == "before-shell":
-        return {"permission": "deny", "user_message": reason, "agent_message": reason}
     if surface == "cursor":
-        return {"decision": "deny", "reason": reason}
+        if ekind == "subagent-start":
+            return {"permission": "deny", "user_message": reason}
+        return {"permission": "deny", "user_message": reason, "agent_message": reason}
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}}
 
 
@@ -9175,6 +9178,13 @@ def handle_stop(event, project, args, surface):
     if proc.returncode == 2:
         reason = proc.stderr.strip() or "[gauntlet] the gate is RED: fix it."
         return {"followup_message": reason} if surface == "cursor" else {"decision": "block", "reason": reason}
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip() or f"exit code {proc.returncode}"
+        reason = f"[gauntlet] stop_gate.py failed ({detail}): gate NOT verified."
+        if cont:
+            keep(project, RELEASE_FILE, reason)
+            return release_note(surface, reason)
+        return {"followup_message": reason} if surface == "cursor" else {"decision": "block", "reason": reason}
     for line in (proc.stdout or "").splitlines():
         try:
             note = json.loads(line).get("systemMessage")
@@ -9239,6 +9249,43 @@ def reviewer_gaps(text, root, event):
     return gaps if (isinstance(gaps, list) and all(isinstance(g, str) for g in gaps)) else [f"{UNCHECKED}: неверный результат {REPORT_CHECK_REL}"]
 
 
+def _transcript_assistant_text(raw_path):
+    p = plain_path(raw_path) if isinstance(raw_path, str) and raw_path.strip() else ""
+    if not p or not os.path.isfile(p):
+        return ""
+    try:
+        with open(p, encoding="utf-8", errors="replace") as f:
+            body = f.read()
+    except OSError:
+        return ""
+    last_msg = ""
+    for ln in body.splitlines():
+        s = ln.strip()
+        if not s.startswith("{"):
+            continue
+        try:
+            rec = json.loads(s)
+        except ValueError:
+            continue
+        if isinstance(rec, dict) and rec.get("role") == "assistant":
+            c = rec.get("content")
+            if isinstance(c, str) and c.strip():
+                last_msg = c
+            elif isinstance(c, list):
+                parts = [it.get("text", "") for it in c if isinstance(it, dict) and isinstance(it.get("text"), str)]
+                if any(parts):
+                    last_msg = "\n".join(parts)
+    return last_msg or body
+
+
+def report_text_of(event):
+    for key in ("lastAssistantMessage", "last_assistant_message", "result", "summary"):
+        val = event.get(key)
+        if isinstance(val, str) and val.strip():
+            return val
+    return _transcript_assistant_text(first_str(event, "agent_transcript_path", "agentTranscriptPath"))
+
+
 def handle_report(event, surface):
     ev_name = event.get("hook_event_name")
     if ev_name is not None and ev_name not in ("subagentStop", "SubagentStop"):
@@ -9247,9 +9294,10 @@ def handle_report(event, surface):
         return {}
     if surface == "cli" and event.get("reason") not in (None, "end_turn"):
         return None
-    text = next((event[k] for k in ("lastAssistantMessage", "last_assistant_message", "result") if isinstance(event.get(k), str) and event[k]), "")
+    text = report_text_of(event)
     sub_type = first_str(event, "subagentType", "subagent_type", "agent_type", "agentType")
-    sub_id = first_str(event, "subagentId", "subagent_id", "agent_id", "conversation_id", "session_id", default="unknown")
+    sub_id = first_str(event, "subagentId", "subagent_id", "agent_id", "agent_transcript_path", "agentTranscriptPath",
+                       "conversation_id", "session_id", default="unknown")
     root = repository_of(event)
     folder = state_dir(root) if root else None
     counter = os.path.join(folder, "grok-report-" + safe(sub_id)) if folder else None
@@ -9364,10 +9412,8 @@ def _make_probe_repo(tmp_root):
 
 
 def _verdict(surface, ekind, ans):
-    if ekind == "before-shell":
-        return ans.get("permission") if isinstance(ans, dict) else "bad"
     if surface == "cursor":
-        return ans.get("decision") if isinstance(ans, dict) else "bad"
+        return ans.get("permission") if isinstance(ans, dict) else "bad"
     if ans is None:
         return "allow"
     out = ans.get("hookSpecificOutput") if isinstance(ans, dict) else None
@@ -9754,14 +9800,14 @@ is_background: false
     ],
     "preToolUse": [
       {
-        "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null </dev/null); [ -n \"$top\" ] || top=\"${GROK_WORKSPACE_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\"; s=\"$top/gauntlet/adapters/grok/grok_hooks.py\"; if [ -f \"$s\" ]; then out=$(python3 -I -B \"$s\" guard --surface cursor --event pre-tool); rc=$?; else out=\"\"; rc=127; fi; if [ \"$rc\" -eq 0 ] && [ -n \"$out\" ]; then printf \"%s\\n\" \"$out\"; else printf \"{\\\"decision\\\":\\\"deny\\\",\\\"reason\\\":\\\"[gauntlet grok] gauntlet hook failed: %s\\\"}\\n\" \"$rc\"; fi; exit 0'",
+        "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null </dev/null); [ -n \"$top\" ] || top=\"${GROK_WORKSPACE_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\"; s=\"$top/gauntlet/adapters/grok/grok_hooks.py\"; if [ -f \"$s\" ]; then out=$(python3 -I -B \"$s\" guard --surface cursor --event pre-tool); rc=$?; else out=\"\"; rc=127; fi; if [ \"$rc\" -eq 0 ] && [ -n \"$out\" ]; then printf \"%s\\n\" \"$out\"; else msg=\"[gauntlet grok] gauntlet hook failed: $rc\"; printf \"{\\\"permission\\\":\\\"deny\\\",\\\"user_message\\\":\\\"%s\\\",\\\"agent_message\\\":\\\"%s\\\"}\\n\" \"$msg\" \"$msg\"; fi; exit 0'",
         "timeout": 30,
         "failClosed": true
       }
     ],
     "subagentStart": [
       {
-        "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null </dev/null); [ -n \"$top\" ] || top=\"${GROK_WORKSPACE_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\"; s=\"$top/gauntlet/adapters/grok/grok_hooks.py\"; if [ -f \"$s\" ]; then out=$(python3 -I -B \"$s\" guard --surface cursor --event subagent-start); rc=$?; else out=\"\"; rc=127; fi; if [ \"$rc\" -eq 0 ] && [ -n \"$out\" ]; then printf \"%s\\n\" \"$out\"; else printf \"{\\\"decision\\\":\\\"deny\\\",\\\"reason\\\":\\\"[gauntlet grok] gauntlet hook failed: %s\\\"}\\n\" \"$rc\"; fi; exit 0'",
+        "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null </dev/null); [ -n \"$top\" ] || top=\"${GROK_WORKSPACE_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\"; s=\"$top/gauntlet/adapters/grok/grok_hooks.py\"; if [ -f \"$s\" ]; then out=$(python3 -I -B \"$s\" guard --surface cursor --event subagent-start); rc=$?; else out=\"\"; rc=127; fi; if [ \"$rc\" -eq 0 ] && [ -n \"$out\" ]; then printf \"%s\\n\" \"$out\"; else msg=\"[gauntlet grok] gauntlet hook failed: $rc\"; printf \"{\\\"permission\\\":\\\"deny\\\",\\\"user_message\\\":\\\"%s\\\"}\\n\" \"$msg\"; fi; exit 0'",
         "timeout": 30,
         "failClosed": true
       }
@@ -41179,7 +41225,7 @@ class StandardsGate {
                 findings.add(label + ": cannot read " + wf + ": " + e.getMessage());
                 continue;
             }
-            String body = stripYamlComments(raw).toLowerCase(Locale.ROOT);
+            String body = executableWorkflowBody(raw);
             if (body.trim().isEmpty()) {
                 continue;
             }
@@ -41188,6 +41234,49 @@ class StandardsGate {
             }
         }
         return false;
+    }
+
+    static String executableWorkflowBody(String text) {
+        StringBuilder sb = new StringBuilder();
+        int runBlockIndent = -1;
+        for (String raw : text.split("\r?\n")) {
+            String trimmed = raw.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                continue;
+            }
+            int indent = leadingIndent(raw);
+            if (runBlockIndent >= 0) {
+                if (indent > runBlockIndent) {
+                    appendNonEchoShell(sb, stripInlineYamlComment(trimmed));
+                    continue;
+                }
+                runBlockIndent = -1;
+            }
+            String clean = stripInlineYamlComment(trimmed);
+            if (clean.startsWith("- ")) {
+                clean = clean.substring(2).trim();
+            } else if (clean.equals("-")) {
+                continue;
+            }
+            int colon = clean.indexOf(':');
+            if (colon <= 0) {
+                continue;
+            }
+            String key = clean.substring(0, colon).trim().toLowerCase(Locale.ROOT);
+            String val = unquoteYamlScalar(clean.substring(colon + 1).trim());
+            if (key.equals("uses") || key.equals("image") || key.equals("container")) {
+                if (!val.isEmpty()) {
+                    sb.append(val.toLowerCase(Locale.ROOT)).append('\n');
+                }
+            } else if (key.equals("run")) {
+                if (val.isEmpty() || val.startsWith("|") || val.startsWith(">")) {
+                    runBlockIndent = indent;
+                } else {
+                    appendNonEchoShell(sb, val);
+                }
+            }
+        }
+        return sb.toString();
     }
 
     static List<Path> workflowFiles(
@@ -41229,6 +41318,52 @@ class StandardsGate {
             }
         }
         return sb.toString();
+    }
+
+    private static int leadingIndent(String line) {
+        int n = 0;
+        while (n < line.length() && (line.charAt(n) == ' ' || line.charAt(n) == '\t')) {
+            n += line.charAt(n) == '\t' ? 2 : 1;
+        }
+        return n;
+    }
+
+    private static String stripInlineYamlComment(String line) {
+        boolean singleQ = false;
+        boolean doubleQ = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '\'' && !doubleQ) {
+                singleQ = !singleQ;
+            } else if (c == '"' && !singleQ && (i == 0 || line.charAt(i - 1) != '\\')) {
+                doubleQ = !doubleQ;
+            } else if (c == '#' && !singleQ && !doubleQ && i > 0 && Character.isWhitespace(line.charAt(i - 1))) {
+                return line.substring(0, i).trim();
+            }
+        }
+        return line;
+    }
+
+    private static String unquoteYamlScalar(String val) {
+        if (val.length() >= 2 && ((val.startsWith("\"") && val.endsWith("\""))
+                || (val.startsWith("'") && val.endsWith("'")))) {
+            return val.substring(1, val.length() - 1).trim();
+        }
+        return val;
+    }
+
+    private static void appendNonEchoShell(StringBuilder sb, String cmdLine) {
+        for (String part : cmdLine.split("(?:&&|\\|\\||;)")) {
+            String s = unquoteYamlScalar(part.trim());
+            if (s.isEmpty() || s.startsWith("#")) {
+                continue;
+            }
+            String low = s.toLowerCase(Locale.ROOT);
+            if (low.matches("^(?:echo|printf|true|false|:)(?:\\s.*|$)")) {
+                continue;
+            }
+            sb.append(low).append('\n');
+        }
     }
 
     static void checkPackageStructure(
@@ -52069,6 +52204,36 @@ def old_from_repo(repo, project, work):
              f"{kit.get('revision', '?')} (fetch the repository, or pass --old). Nothing was changed.")
 
 
+BUNDLE_REVISION = re.compile(r"^# .*\(ревизия (\S+) от (\S+)\)$")
+
+
+def new_kit_info(new_root, kit_repo):
+    """Returns {'revision', 'date', 'bundle_sha256'} when the source bundle file matches `new_root` byte for byte."""
+    if os.path.isfile(os.path.join(new_root, "gauntlet", "claude", "bundle.json")):
+        return None
+    cand = os.environ.get("GAUNTLET_BUNDLE", "").strip()
+    if not cand and kit_repo:
+        cand = os.path.join(os.path.abspath(kit_repo), "gauntlet-kit-bundle.md")
+    if not cand or not os.path.isfile(cand):
+        return None
+    try:
+        with open(cand, "rb") as f:
+            data = f.read()
+        m = BUNDLE_REVISION.match(data.split(b"\n", 1)[0].decode("utf-8"))
+        text = data.decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not m:
+        return None
+    unpacked = {bm.group(1): bm.group(2).encode("utf-8") for bm in BUNDLE_FILE.finditer(text)}
+    new_files = set(files(new_root))
+    if not unpacked or set(unpacked) != new_files:
+        return None
+    if any(read(new_root, rel) != body for rel, body in unpacked.items()):
+        return None
+    return {"revision": m.group(1), "date": m.group(2), "bundle_sha256": hashlib.sha256(data).hexdigest()}
+
+
 def path_to_utf8(path):
     """Decodes raw filesystem path bytes as UTF-8, preserving non-UTF-8 bytes via surrogateescape."""
     return os.fsencode(path).decode("utf-8", "surrogateescape")
@@ -52151,6 +52316,9 @@ def stage(args):
     renamed_from = set(RENAMED.values())
     dropped = [rel for rel in files(old) if not os.path.exists(os.path.join(new, rel))]
     plan["gone"] = [rel for rel in dropped if rel.startswith("gauntlet/") and os.path.lexists(os.path.join(project, rel))]
+    kit_meta = new_kit_info(new, args.kit_repo)
+    if kit_meta is not None:
+        plan["kit"] = kit_meta
     os.makedirs(stage_dir, exist_ok=True)
     proposal_notes = write_rules_proposal(project, old, new, stage_dir, notes)
     with open(os.path.join(stage_dir, PLAN), "w", encoding="utf-8", errors="surrogateescape") as f:
@@ -52241,6 +52409,14 @@ def apply(args):
         moved.append((tmp, path))
     for tmp, path in moved:
         os.replace(tmp, path)
+    kit_meta = plan.get("kit")
+    claude_dir = os.path.join(project, "gauntlet", "claude")
+    if isinstance(kit_meta, dict) and os.path.isdir(claude_dir) and not through_link(project, "gauntlet/claude/bundle.json"):
+        bpath = os.path.join(claude_dir, "bundle.json")
+        with open(bpath + ".gauntlet-update", "w", encoding="utf-8") as f:
+            json.dump(kit_meta, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        os.replace(bpath + ".gauntlet-update", bpath)
     record_known(project, plan.get("known", {}))
     for entry in plan["files"]:
         print(f"  wrote  {entry['path']}")

@@ -2573,6 +2573,43 @@ class RulesProposalAndInstallWarningTests(InstallCase):
                 self.assertNotIn("WARNING: gauntlet/RULES.md lacks section(s)", r_ok.out)
                 self.assertEqual(kit.read(p_ok.path("gauntlet/RULES.md")), rules)
 
+    def test_kit_update_with_kit_repo_advances_manifest_kit_revision(self):
+        old_sha = "a55680ade1bd8f412b27161c60c8b1df1ea9ba6e"
+        old_bundle = os.path.join(self.tmp.name, "old-542-bundle.md")
+        r_show = subprocess.run(["git", "-C", kit.REPO, "show", f"{old_sha}:gauntlet-kit-bundle.md"],
+                                stdout=subprocess.PIPE, check=True)
+        with open(old_bundle, "wb") as f:
+            f.write(r_show.stdout)
+        old_unpacked = kit.unpack(old_bundle, os.path.join(self.tmp.name, "old-542-kit"))
+        proj = os.path.join(self.tmp.name, "proj-542")
+        shutil.copytree(old_unpacked, proj)
+        os.makedirs(os.path.join(proj, "gauntlet/claude"), exist_ok=True)
+        os.makedirs(os.path.join(proj, "gauntlet/ci"), exist_ok=True)
+        shutil.move(os.path.join(proj, ".claude/settings.json"), os.path.join(proj, "gauntlet/claude/settings.json"))
+        shutil.move(os.path.join(proj, ".claude/agents"), os.path.join(proj, "gauntlet/claude/agents"))
+        shutil.rmtree(os.path.join(proj, ".claude"))
+        for wf in ("gauntlet.yml", "gauntlet-kit.yml"):
+            shutil.move(os.path.join(proj, ".github/workflows", wf), os.path.join(proj, "gauntlet/ci", wf))
+        kit.write(os.path.join(proj, "build.gradle"), "plugins { id 'java' }\napply from: rootProject.file('gauntlet/gauntlet.gradle')\n")
+        env_init = dict(os.environ, GAUNTLET_BUNDLE=old_bundle, GAUNTLET_CODEOWNER="@dmitriydubov", GAUNTLET_GUARD="off", GAUNTLET_STOP_HOOK="off")
+        self.assertEqual(kit.run(["bash", "gauntlet/install.sh"], cwd=proj, env=env_init).code, 0)
+
+        stage_dir = os.path.join(self.tmp.name, "stage-543")
+        updater = os.path.join(kit.kit(), "gauntlet/tools/kit_update.py")
+        self.assertEqual(kit.run([sys.executable, "-B", updater, "--stage", stage_dir, "--kit-repo", kit.REPO,
+                                  "--new", kit.kit(), "--project", proj]).code, 0)
+        self.assertEqual(kit.run([sys.executable, "-B", updater, "--apply", stage_dir, "--project", proj]).code, 0)
+        env_upd = {k: v for k, v in os.environ.items() if k != "GAUNTLET_BUNDLE"}
+        env_upd.update(GAUNTLET_CODEOWNER="@dmitriydubov", GAUNTLET_GUARD="off", GAUNTLET_STOP_HOOK="off")
+        r_inst = kit.run(["bash", "gauntlet/install.sh"], cwd=proj, env=env_upd)
+        self.assertEqual(r_inst.code, 0, r_inst)
+        manifest = json.loads(kit.read(os.path.join(proj, ".claude/.gauntlet-manifest.json")))
+        with open(kit.BUNDLE, "rb") as f:
+            cur_raw = f.read()
+        self.assertEqual(manifest["kit"]["revision"], "5.4.3")
+        self.assertEqual(manifest["kit"]["bundle_sha256"], hashlib.sha256(cur_raw).hexdigest())
+        self.assertFalse(os.path.exists(os.path.join(proj, "gauntlet/claude/bundle.json")))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -71,7 +71,7 @@
      - диагностика сети (`Network Diagnostics`): объяснение ложного сбоя `CDN: Failed to fetch` (`https://cursor-cdn.com/` отдаёт `404` без CORS-заголовков в `3.35–3.36`, при зелёных `API`, `Agent`, `Marketplace`, `Authentication` на работу агентов не влияет).
 3. **`docs/vendors/grok-build/cli.md` (новый файл, `<= 30 000` Б)**:
    - Пошаговая настройка и запуск терминального `grok 1.0.116+` CLI на macOS для всех 4 ролей (`coordinator`, `executor`, `tester`, `reviewer`):
-     - `~/.grok/config.toml` (`default = "grok-4.7"`, `default_reasoning_effort = "xhigh"`, `[compat.claude] hooks = false`, правила `[permissions] deny` против `gh pr merge`, force-push/amend/rebase и правки `gauntlet/` / `.cursor/` / `.grok/` / `.agents/` / `.claude/`), вход `grok login` и проверка `grok models`;
+     - `~/.grok/config.toml` (`default = "grok-4.7"`, `default_reasoning_effort = "xhigh"`, `[compat.claude] hooks = false`, правила `[permission] deny` против `gh pr merge`, force-push/amend/rebase и правки `gauntlet/` / `.cursor/` / `.grok/` / `.agents/` / `.claude/`), вход `grok login` и проверка `grok models`;
      - проектные хуки `.grok/hooks/gauntlet.json` (`SessionStart`, `PreToolUse`, `SubagentStop`, `Stop`) и проверка `grok_hooks.py verify`;
      - интерактивный запуск ролей с `/context-window` (`500k` для `reviewer`/`4.14`, `256k` для `coordinator`), пакетный read-only запуск карточек/ревью через `stdin` или `pbcopy <<'EOF' ... EOF` (с предупреждением не вставлять строки с `#` напрямую в интерактивный `zsh` при `NO_INTERACTIVECOMMENTS`) и механическая приёмка `report_check.py --run` / `--reviewer --checklist --card-repo`.
 4. **`docs/vendors/antigravity/cli.md` (новый файл, `<= 30 000` Б)**:

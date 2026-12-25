@@ -27,7 +27,7 @@
 1. **Внутри `gauntlet-kit-bundle.md` (`134` → `150` файлов в манифесте, `+16` новых файлов адаптера)**:
    - **Новые файлы адаптера (`16` шт., `14` из них — под `project/`)**:
      - `gauntlet/adapters/grok/README.md` (`<= 24 000` байт)
-     - `gauntlet/adapters/grok/grok_hooks.py` (`<= 45 000` байт, права `100755` в `install.sh` не требуются, вызов через `python3 -I -B`)
+     - `gauntlet/adapters/grok/grok_hooks.py` (`<= 48 000` байт, права `100755` в `install.sh` не требуются, вызов через `python3 -I -B`, синтаксическая совместимость с Python `3.9+` на macOS CommandLineTools)
      - `gauntlet/adapters/grok/project/AGENTS.md` (`<= 8 000` байт — жёсткий инвариант бюджета контекста `200k` у `Composer 2.5`, по аналогии с `GEMINI.md <= 8 000` байт)
      - `gauntlet/adapters/grok/project/.cursor/rules/gauntlet.mdc` (`<= 1 500` байт)
      - `gauntlet/adapters/grok/project/.cursor/hooks.json` (`<= 4 500` байт)
@@ -42,10 +42,11 @@
      - `gauntlet/adapters/grok/project/.cursor/agents/review-repro.md` (`<= 5 500` байт)
      - `gauntlet/adapters/grok/project/.cursor/agents/specifier.md` (`<= 4 500` байт)
      - `gauntlet/adapters/grok/project/.cursor/agents/hardener.md` (`<= 4 500` байт)
-   - **Обновляемые существующие файлы бандла (`8` шт.)**:
+   - **Обновляемые существующие файлы бандла (`9` шт.)**:
      - `gauntlet/hooks/guard.py` (`HUMAN_OWNED`, `USER_CONFIG`, `VENDOR_CLIS`)
      - `gauntlet/hooks/stop_gate.py` (`USER_CONFIG` синхронно с `guard.py` + покрытие `gauntletQuick` штампами `gauntletFast`/`gauntlet` в `covering_tasks`/`covered_tasks`)
      - `gauntlet/hooks/selftest.py` (`VENDOR_FILES`, `USER_VENDOR_FILES`, регистронезависимые и каталожные пробы `.cursor`)
+     - `gauntlet/README.md` (синхронизация счётчика проверок `hooks/selftest.py` `3970 → 4011` по требованию `test_hooks_selftest.py`)
      - `.github/workflows/gauntlet-kit.yml` (`owned=(...)` синхронно с `guard.HUMAN_OWNED - {".git/"}`)
      - `gauntlet/templates/CODEOWNERS` (`/.cursor/`, `/.cursorignore`, `/.cursorindexingignore`)
      - `gauntlet/adapters/antigravity/settings.permissions.json` (`<REPO>/.cursor/`, `<REPO>/.cursorignore`, `<REPO>/.cursorindexingignore`, `<HOME>/.cursor/`)
@@ -129,8 +130,8 @@
 5. **Проверка формы отчёта сабагента (`report`: `subagentStop`/`SubagentStop` для `READ_ONLY_AGENTS`)**:
    - Извлекает текст ответа из `lastAssistantMessage` / `last_assistant_message` (`cli`) или `result` (`cursor`; при `status not in (None, "completed")` не блокирует).
    - Для `reviewer` проверяет отчёт через `reviewer_report_gaps(text, root)` из `gauntlet/tools/report_check.py` целевого репозитория (fail-closed со строкой `отчёт не проверен: …`, если корень вне `git` или `report_check.py` недоступен/падает).
-   - Для остальных `READ_ONLY_AGENTS` проверяет наличие обязательных разделов `## Итог`, `## Проверено` (с `покрытие: N из M` и хотя бы одним доказательством `- команда:` / `- файл:` / `- источник:` / `доказательство:`), `## Не проверено`, `## Вопросы и риски` (с допуском обрезки хвоста `[+\d+ chars]` на `32 768` символах).
-   - Считает возвраты в `.git/gauntlet-hook/grok-report-<safe(id)>` (не больше `MAX_RETURNS = 2` возвратов): до лимита возвращает `{"followup_message": ...}` (`cursor`) или `{"decision": "block", "reason": ...}` (`cli`), после `2` возвратов (или вне `git`, где счётчик не записать) отпускает с предупреждением.
+   - Для остальных `READ_ONLY_AGENTS` проверяет наличие обязательных разделов `## Итог`, `## Проверено` (с `покрытие: N из M` и хотя бы одним доказательством `- команда:` / `- файл:` / `- источник:` / `доказательство:`), `## Не проверено`, `## Вопросы и риски` (с допуском обрезки хвоста `[+\d+ chars]` при длине текста `>= 16 000` символов — пороги обрезки платформы Grok `16 КБ` / `32 768` символов).
+   - Считает возвраты в `.git/gauntlet-hook/grok-report-<safe(id)>` (не больше `MAX_RETURNS = 2` возвратов): при принятии валидного отчёта или при отпускании после `2` возвратов удаляет файл счётчика; до лимита возвращает `{"followup_message": ...}` (`cursor`) или `{"decision": "block", "reason": ...}` (`cli`), после `2` возвратов (или вне `git`, где счётчик не записать) отпускает с предупреждением.
 
 6. **`selftest` и `verify`**:
    - `grok_hooks.py selftest [<project>]` прогоняет самопроверку в изолированном временном git-репозитории в обоих режимах (`daily` и `refactor`) и на обеих поверхностях (`cursor` и `cli`), включая проверку fail-closed `sh`-обёрток из `.cursor/hooks.json` и `.grok/hooks/gauntlet.json`, и печатает строки `selftest (cursor/daily): PASSED`, `selftest (cursor/refactor): PASSED`, `selftest (cli/daily): PASSED`, `selftest (cli/refactor): PASSED`.

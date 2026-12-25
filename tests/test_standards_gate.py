@@ -526,6 +526,33 @@ class StandardsGateTest(unittest.TestCase):
         finally:
             os.chmod(docs_dir, 0o755)
 
+    def test_sast_and_supply_chain_require_executable_workflow_steps(self):
+        wf = os.path.join(self.repo, ".github", "workflows", "scan.yml")
+        kit.write(wf, (
+            "name: CodeQL and Trivy\n"
+            "jobs:\n"
+            "  codeql:\n"
+            "    runs-on: ubuntu-latest\n"
+            "    steps:\n"
+            "      - name: Run semgrep and snyk\n"
+            "        run: echo codeql && printf 'trivy snyk'\n"
+        ))
+        self.assertEqual(self.run_gate("--override", "standards.sast=on").code, 1)
+        self.assertEqual(self.run_gate("--override", "standards.supplyChain=on").code, 1)
+
+        kit.write(wf, (
+            "name: Real Scan\n"
+            "jobs:\n"
+            "  security:\n"
+            "    steps:\n"
+            "      - run: |\n"
+            "          echo starting\n"
+            "          semgrep ci\n"
+            "          trivy fs .\n"
+        ))
+        self.assertEqual(self.run_gate("--override", "standards.sast=on").code, 0)
+        self.assertEqual(self.run_gate("--override", "standards.supplyChain=on").code, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

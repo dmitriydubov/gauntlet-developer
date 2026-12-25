@@ -283,8 +283,8 @@ class GrokGuardAndWrappersTests(unittest.TestCase):
 
         # Fail-closed on malformed JSON and non-dict root on both surfaces
         for surf, ekind, key in (("cursor", "before-shell", "permission"),
-                                 ("cursor", "pre-tool", "decision"),
-                                 ("cursor", "subagent-start", "decision"),
+                                 ("cursor", "pre-tool", "permission"),
+                                 ("cursor", "subagent-start", "permission"),
                                  ("cli", "pre-tool", None)):
             for raw in ("{not-json", "[1, 2]", ""):
                 r = p.hook(["guard", "--surface", surf, "--event", ekind], raw_stdin=raw)
@@ -359,24 +359,25 @@ class GrokGuardAndWrappersTests(unittest.TestCase):
                    "precheck-refuter", "precheck-card", "review-repro"):
             r_sub = p.hook(["guard"], {"hook_event_name": "subagentStart", "subagent_type": ro,
                                        "model": "grok-4.7[context=500k,reasoning_effort=xhigh,fast=false]", "cwd": p.root})
-            self.assertEqual(json.loads(r_sub.stdout)["decision"], "allow", ro)
+            self.assertEqual(json.loads(r_sub.stdout)["permission"], "allow", ro)
             r_task = p.hook(["guard"], {"hook_event_name": "preToolUse", "tool_name": "Task",
                                         "tool_input": {"subagent_type": ro, "model": "inherit"}, "cwd": p.root})
-            self.assertEqual(json.loads(r_task.stdout)["decision"], "allow", ro)
+            self.assertEqual(json.loads(r_task.stdout)["permission"], "allow", ro)
             # Read-only subagent cannot write even in daily
             r_w = p.hook(["guard"], {"hook_event_name": "preToolUse", "subagentType": ro, "tool_name": "Write",
                                      "tool_input": {"file_path": p.path("src/main/java/com/example/App.java")}, "cwd": p.root})
-            self.assertEqual(json.loads(r_w.stdout)["decision"], "deny", ro)
+            self.assertEqual(json.loads(r_w.stdout)["permission"], "deny", ro)
 
         for wr in ("specifier", "hardener"):
             r_daily = p.hook(["guard"], {"hook_event_name": "preToolUse", "tool_name": "Task",
                                          "tool_input": {"subagent_type": wr}, "cwd": p.root})
             doc = json.loads(r_daily.stdout)
-            self.assertEqual(doc["decision"], "deny", wr)
-            self.assertIn("GAUNTLET_MODE=refactor", doc["reason"])
+            self.assertEqual(doc["permission"], "deny", wr)
+            self.assertIn("GAUNTLET_MODE=refactor", doc["user_message"])
+            self.assertIn("GAUNTLET_MODE=refactor", doc["agent_message"])
             r_ref = p.hook(["guard"], {"hook_event_name": "preToolUse", "tool_name": "Task",
                                        "tool_input": {"subagent_type": wr}, "cwd": p.root}, GAUNTLET_MODE="refactor")
-            self.assertEqual(json.loads(r_ref.stdout)["decision"], "allow", wr)
+            self.assertEqual(json.loads(r_ref.stdout)["permission"], "allow", wr)
 
         for bad_task in (
             {"hook_event_name": "preToolUse", "tool_name": "Task", "tool_input": {"subagent_type": "generalPurpose"}, "cwd": p.root},
@@ -385,7 +386,7 @@ class GrokGuardAndWrappersTests(unittest.TestCase):
             {"hook_event_name": "preToolUse", "subagentType": "reviewer", "tool_name": "Task", "tool_input": {"subagent_type": "precheck-card"}, "cwd": p.root},
         ):
             r = p.hook(["guard"], bad_task, GAUNTLET_MODE="refactor")
-            self.assertEqual(json.loads(r.stdout)["decision"], "deny", bad_task)
+            self.assertEqual(json.loads(r.stdout)["permission"], "deny", bad_task)
 
     def test_fail_closed_sh_wrappers_on_missing_or_crashing_grok_hooks(self):
         p = self.proj
@@ -406,8 +407,8 @@ class GrokGuardAndWrappersTests(unittest.TestCase):
         os.remove(p.script)
         wrappers = [
             (cursor_doc["hooks"]["beforeShellExecution"][0]["command"], "permission"),
-            (cursor_doc["hooks"]["preToolUse"][0]["command"], "decision"),
-            (cursor_doc["hooks"]["subagentStart"][0]["command"], "decision"),
+            (cursor_doc["hooks"]["preToolUse"][0]["command"], "permission"),
+            (cursor_doc["hooks"]["subagentStart"][0]["command"], "permission"),
             (cli_doc["hooks"]["PreToolUse"][0]["hooks"][0]["command"], "cli"),
         ]
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -660,7 +661,7 @@ class GrokStopAndReportTests(unittest.TestCase):
                       {"hook_event_name": "preToolUse", "tool_name": "MultiEdit",
                        "tool_input": {"file_path": "src/main/java/com/example/App.java", "edits": []},
                        "toolInputTruncated": True, "cwd": p.root})
-        self.assertEqual(json.loads(r_me.stdout)["decision"], "deny")
+        self.assertEqual(json.loads(r_me.stdout)["permission"], "deny")
 
     def test_report_multi_root_workspace_selects_repo_matching_cwd(self):
         # First workspace root is an unrelated git repo without gauntlet; second is the target repo matching cwd
@@ -758,6 +759,42 @@ class GrokStopAndReportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             mod.build_card(src_inside, out_root, None, "demo")
         self.assertTrue(marker.is_file(), "overlapping build_card must not delete source before failing")
+
+    def test_agents_window_summary_transcript_and_nonzero_stop_gate_exit(self):
+        p = GrokProject(os.path.join(self.tmp.name, "aw-repo"))
+        p.git("checkout", "-q", "-b", "feat/aw")
+        kit.write(p.path("src/main/java/com/example/App.java"), "package com.example;\nclass App { int z = 9; }\n")
+
+        good_card = (
+            "## Итог\nГотово.\n\n## Проверено (покрытие: 1 из 1)\n"
+            "1. Пункт — доказательство:\n   - команда: `git status` → чисто\n\n"
+            "## Не проверено\n- нет\n\n## Вопросы и риски для координатора\n- нет\n"
+        )
+        r_sum = p.hook(["report", "--surface", "cursor"],
+                       {"hook_event_name": "subagentStop", "subagent_type": "precheck-mapper",
+                        "status": "completed", "summary": good_card, "cwd": p.root})
+        self.assertEqual(json.loads(r_sum.stdout), {})
+
+        tr_path = os.path.join(self.tmp.name, "subagent.jsonl")
+        kit.write(tr_path, json.dumps({"role": "user", "content": "check"}) + "\n"
+                  + json.dumps({"role": "assistant", "content": good_card}, ensure_ascii=False) + "\n")
+        r_tr = p.hook(["report", "--surface", "cursor"],
+                      {"hook_event_name": "subagentStop", "subagent_type": "precheck-mapper",
+                       "status": "completed", "summary": "", "agent_transcript_path": tr_path, "cwd": p.root})
+        self.assertEqual(json.loads(r_tr.stdout), {})
+
+        # Non-zero stop_gate.py exit (code 1): blocks on first attempt, releases with grok-last-stop.txt on continuation
+        kit.write(p.path("gauntlet/hooks/stop_gate.py"), "import sys\nsys.stderr.write('boom-gate\\n')\nsys.exit(1)\n")
+        r_c1 = p.hook(["stop", "--surface", "cursor", "--task", "gauntletFast"],
+                      {"hook_event_name": "stop", "status": "completed", "loop_count": 0, "cwd": p.root})
+        self.assertIn("boom-gate", json.loads(r_c1.stdout)["followup_message"])
+        r_cli1 = p.hook(["stop", "--surface", "cli", "--task", "gauntletFast"],
+                        {"hook_event_name": "Stop", "reason": "end_turn", "stop_hook_active": False, "cwd": p.root})
+        self.assertEqual(json.loads(r_cli1.stdout)["decision"], "block")
+        r_cli2 = p.hook(["stop", "--surface", "cli", "--task", "gauntletFast"],
+                        {"hook_event_name": "Stop", "reason": "end_turn", "stop_hook_active": True, "cwd": p.root})
+        self.assertIn("gate NOT verified", json.loads(r_cli2.stdout)["systemMessage"])
+        self.assertIn("boom-gate", kit.read(p.path(".git/gauntlet-hook/grok-last-stop.txt")))
 
 
 if __name__ == "__main__":

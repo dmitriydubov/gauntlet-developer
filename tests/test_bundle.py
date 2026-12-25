@@ -939,8 +939,37 @@ class RevisionMarks(unittest.TestCase):
 
     def test_changelog_5_4_2_size_table_covers_every_changed_and_added_file_since_5_4_1(self):
         released_5_4_1 = "5b5c89b947f4ae8db5f1ac8e17f5abed49f4fe35"
-        r_bundle = subprocess.run(
+        released_5_4_2 = "a55680ade1bd8f412b27161c60c8b1df1ea9ba6e"
+        r_old = subprocess.run(
             ["git", "-C", kit.REPO, "show", f"{released_5_4_1}:gauntlet-kit-bundle.md"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        r_new = subprocess.run(
+            ["git", "-C", kit.REPO, "show", f"{released_5_4_2}:gauntlet-kit-bundle.md"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        self.assertEqual(0, r_old.returncode, r_old.stderr.decode("utf-8", "replace"))
+        self.assertEqual(0, r_new.returncode, r_new.stderr.decode("utf-8", "replace"))
+        old_bundle = r_old.stdout.decode("utf-8")
+        new_bundle = r_new.stdout.decode("utf-8")
+        old_sizes = manifest(old_bundle)
+        new_sizes = manifest(new_bundle)
+        body_re = re.compile(r"^===== BEGIN FILE (.+?) =====\n(.*?)\n===== END FILE \1 =====$", re.S | re.M)
+        old_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(old_bundle)}
+        new_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(new_bundle)}
+        expected = {
+            path: (str(old_sizes[path]) if path in old_sizes else "—", str(new_sizes[path]))
+            for path in sorted(set(old_sizes) | set(new_sizes))
+            if old_hashes.get(path) != new_hashes.get(path)
+        }
+        section = self.changelog.split("## Ревизия 5.4.2 ", 1)[1].split("\n## Ревизия ", 1)[0]
+        rows = re.findall(r"^\| `(.+?)` \| (\d+|—) \| (\d+) \|$", section, re.M)
+        self.assertEqual({p: (old, new) for p, old, new in rows}, expected)
+
+    def test_changelog_5_4_3_size_table_covers_every_changed_and_added_file_since_5_4_2(self):
+        released_5_4_2 = "a55680ade1bd8f412b27161c60c8b1df1ea9ba6e"
+        r_bundle = subprocess.run(
+            ["git", "-C", kit.REPO, "show", f"{released_5_4_2}:gauntlet-kit-bundle.md"],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
         self.assertEqual(0, r_bundle.returncode, r_bundle.stderr.decode("utf-8", "replace"))
@@ -955,17 +984,16 @@ class RevisionMarks(unittest.TestCase):
             for path in sorted(set(old_sizes) | set(new_sizes))
             if old_hashes.get(path) != new_hashes.get(path)
         }
-        section = self.changelog.split("## Ревизия 5.4.2 ", 1)[1].split("\n## Ревизия ", 1)[0]
+        section = self.changelog.split("## Ревизия 5.4.3 ", 1)[1].split("\n## Ревизия ", 1)[0]
         rows = re.findall(r"^\| `(.+?)` \| (\d+|—) \| (\d+) \|$", section, re.M)
         self.assertEqual({p: (old, new) for p, old, new in rows}, expected)
 
-        # 5.4.1..EOF must remain byte-for-byte identical to the released 5.4.1 CHANGELOG.md
         r_cl = subprocess.run(
-            ["git", "-C", kit.REPO, "show", f"{released_5_4_1}:CHANGELOG.md"],
+            ["git", "-C", kit.REPO, "show", f"{released_5_4_2}:CHANGELOG.md"],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
         self.assertEqual(0, r_cl.returncode, r_cl.stderr.decode("utf-8", "replace"))
-        marker = "## Ревизия 5.4.1 — 2026-12-24".encode("utf-8")
+        marker = "## Ревизия 5.4.2 — 2026-12-25".encode("utf-8")
         with open(os.path.join(kit.REPO, "CHANGELOG.md"), "rb") as f:
             cur_bytes = f.read()
         self.assertEqual(cur_bytes.split(marker, 1)[1], r_cl.stdout.split(marker, 1)[1])

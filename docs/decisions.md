@@ -1,4 +1,4 @@
-# Решения по правкам ревизий 4.2–5.4.2
+# Решения по правкам ревизий 4.2–5.4.3
 
 Почему каждая правка сделана именно так. Сами файлы набора и инструкции намеренно кратки и нейтральны к
 проекту (это дистрибутив эталона); мотивация и разбор альтернатив живут здесь, чтобы будущий сопровождающий
@@ -6803,3 +6803,25 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   руководства (`docs/vendors/grok-build/desktop.md`, `docs/vendors/grok-build/cli.md`, `docs/vendors/antigravity/cli.md`)
   с жёстким лимитом `≤ 30 000` Б, проверкой ссылок и запретом персональных путей `/Users/...`. Отвергнуто: оставлять
   CLI-настройки в разрозненных черновиках или смешивать локальный и облачный контур в одном файле.
+
+## Ревизия 5.4.3: схема хуков `Agents Window`, автообновление `kit` в манифесте и исполняемые шаги SAST/SCA
+
+- **5.4.3.1. Схема `permission` и поле `summary` / `agent_transcript_path` в `Agents Window` (`Grok Build.app`) и ненулевые коды `stop_gate.py`.**
+  По официальной спецификации `https://docs.grok.com/build/agents-window/hooks` все permission-хуки десктопной
+  поверхности `cursor` (`beforeShellExecution`, `preToolUse`, `subagentStart`) требуют поле `permission: "allow" | "deny"`
+  (`user_message`, `agent_message`) и блокируют действие при несоответствии схеме, а событие `subagentStop` передаёт
+  итоговый отчёт сабагента в поле `summary` (и путь транскрипта в `agent_transcript_path`). В `grok_hooks.py` и
+  fail-closed обёртках `.cursor/hooks.json` формат `permission` распространён на `preToolUse` и `subagentStart`, в
+  `handle_report` добавлено чтение `summary` с запасным разбором `agent_transcript_path`, а в `handle_stop` любой
+  ненулевой код `stop_gate.py` блокирует первую остановку с диагностикой (и отпускает на повторном входе с записью в
+  `grok-last-stop.txt`, не запирая `grok` CLI в бесконечный цикл). Отвергнуто: оставлять CLI-поля `decision`/`result` на
+  десктопной поверхности или бесконечно блокировать CLI при аварийном коде `stop_gate.py`.
+- **5.4.3.2. Автоматическая передача ревизии и SHA-256 нового бандла из `kit_update.py` в `install.sh` и исполняемые шаги workflow в `StandardsGate`.**
+  При раскатке обновления через `kit_update.py --stage ... --kit-repo ...` → `--apply` запуск `bash gauntlet/install.sh`
+  без ручной переменной `GAUNTLET_BUNDLE` оставлял в `.claude/.gauntlet-manifest.json` прежний блок `kit.revision` /
+  `bundle_sha256`. Теперь `kit_update.py` при побайтном совпадении `--new` с `gauntlet-kit-bundle.md` (из `GAUNTLET_BUNDLE`
+  или `--kit-repo`) сохраняет метаданные в `plan["kit"]` и при `--apply` записывает `gauntlet/claude/bundle.json`, который
+  штатно подхватывается и удаляется `install.sh`. В `StandardsGate.java` проверка workflow для `standards.{sast,supplyChain}=on`
+  сужена с всего текста YAML до исполняемых строк `uses:`, `image:`, `container:` и команд `run:` (включая многострочные
+  блоки `run: |` / `>` и исключая `name:` и `echo`/`printf`-заглушки). Отвергнуто: полагаться на ручной экспорт
+  `GAUNTLET_BUNDLE` оператором или засчитывать `name: codeql` / `run: echo codeql` как настроенный сканер.

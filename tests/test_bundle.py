@@ -1,5 +1,7 @@
 """The bundle as a container: manifest, byte-exact round trip, well-formed files, consistent revision marks."""
+import ast
 import hashlib
+import io
 import json
 import os
 import py_compile
@@ -8,12 +10,44 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tokenize
 import importlib.util
 import unittest
 import xml.dom.minidom
 
 import kit
 from test_gradle_e2e import needs_gradle_cache, no_jar_in_the_gradle_cache
+
+
+def check_py39_syntax(src, filename="<string>"):
+    """macOS CommandLineTools ships Python 3.9.6: reject Python 3.10+ grammar and PEP-701 f-string expressions."""
+    tree = ast.parse(src, filename=filename, feature_version=(3, 9))
+    if sys.version_info < (3, 12):
+        return  # CPython <3.12 ast.parse already rejects PEP-701 f-strings natively; its FormattedValue col_offset is outer
+    offs = [0]
+    for ln in src.splitlines(keepends=True):
+        offs.append(offs[-1] + len(ln.encode("utf-8")))
+    raw = src.encode("utf-8")
+
+    def span(node):
+        return raw[offs[node.lineno - 1] + node.col_offset:offs[node.end_lineno - 1] + node.end_col_offset].decode("utf-8")
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.JoinedStr):
+            lit = span(node)
+            idx = 0
+            while idx < len(lit) and lit[idx] in "fFrRbBuU":
+                idx += 1
+            quote = lit[idx:idx + 3] if lit[idx:idx + 3] in ("'''", '"""') else lit[idx:idx + 1]
+            for val in node.values:
+                if isinstance(val, ast.FormattedValue):
+                    expr = span(val.value)
+                    if "\\" in expr:
+                        raise SyntaxError(f"{filename}:{val.lineno}: backslash in f-string expression: {expr!r}")
+                    if "#" in expr and any(t.type == tokenize.COMMENT for t in tokenize.generate_tokens(io.StringIO(expr).readline)):
+                        raise SyntaxError(f"{filename}:{val.lineno}: '#' comment in f-string expression")
+                    if len(quote) == 1 and quote in expr:
+                        raise SyntaxError(f"{filename}:{val.lineno}: outer quote {quote!r} reused in f-string expression")
 
 
 def manifest(bundle_text):
@@ -61,7 +95,19 @@ class JournalIsTheProof(unittest.TestCase):
             "gauntlet/adapters/antigravity/refactor.md", "gauntlet/adapters/antigravity/project/GEMINI.md",
             "gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md",
             "gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md",
-            "gauntlet/adapters/antigravity/agy_hooks.py")
+            "gauntlet/adapters/antigravity/agy_hooks.py",
+            "gauntlet/adapters/grok/README.md", "gauntlet/adapters/grok/grok_hooks.py",
+            "gauntlet/adapters/grok/project/AGENTS.md",
+            "gauntlet/adapters/grok/project/.cursor/rules/gauntlet.mdc",
+            "gauntlet/adapters/grok/project/.cursor/agents/reviewer.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-mapper.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-framework.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-refuter.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/review-repro.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/specifier.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/hardener.md")
 
     def test_no_document_takes_task_lines_for_a_run(self):
         for rel in self.DOCS:
@@ -93,7 +139,10 @@ class BundleContainer(unittest.TestCase):
         # gauntlet/prompts/; six new handover templates (contract section 13); the rules of texts and the page of git
         # 5.4.1-pkg2b: +1 file (gauntlet/adapters/antigravity/project/.agents/agents/precheck-card/agent.md) -> 131
         # 5.4.1-pkg3: +3 files (standards.gradle, StandardsGate.java, prose.properties) -> 134
-        self.assertEqual(len(self.manifest), 134)
+        # 5.4.2-pkg1: +16 files (gauntlet/adapters/grok/) -> 150
+        # 5.4.2-pkg2: +1 file (gauntlet/templates/test-report.md) -> 151
+        self.assertEqual(len(self.manifest), 151)
+        self.assertIn("gauntlet/templates/test-report.md", self.manifest)
         for path in ("gauntlet/gradle/standards.gradle", "gauntlet/tools/StandardsGate.java",
                      "gauntlet/config/prose.properties"):
             self.assertIn(path, self.manifest)
@@ -147,6 +196,22 @@ class BundleContainer(unittest.TestCase):
             "gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md",
             "gauntlet/adapters/antigravity/project/.agents/agents/precheck-card/agent.md",
             "gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md",
+            "gauntlet/adapters/grok/README.md",
+            "gauntlet/adapters/grok/grok_hooks.py",
+            "gauntlet/adapters/grok/project/AGENTS.md",
+            "gauntlet/adapters/grok/project/.cursor/rules/gauntlet.mdc",
+            "gauntlet/adapters/grok/project/.cursor/hooks.json",
+            "gauntlet/adapters/grok/project/.grok/hooks/gauntlet.json",
+            "gauntlet/adapters/grok/project/.grok/config.toml",
+            "gauntlet/adapters/grok/project/.cursor/agents/reviewer.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-mapper.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-framework.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-refuter.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/review-repro.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/specifier.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/hardener.md",
         ):
             self.assertIn(adapter_file, self.manifest)
 
@@ -183,6 +248,7 @@ class BundleContainer(unittest.TestCase):
                 if rel.endswith(".py"):
                     with tempfile.TemporaryDirectory() as tmp:
                         py_compile.compile(path, cfile=os.path.join(tmp, "x.pyc"), doraise=True)
+                    check_py39_syntax(kit.read(path), rel)
                 elif rel.endswith(".sh"):
                     self.assertEqual(kit.run(["bash", "-n", path]).code, 0)
                 elif rel.endswith(".json"):
@@ -833,17 +899,24 @@ class RevisionMarks(unittest.TestCase):
 
     def test_changelog_5_4_1_size_table_covers_every_changed_and_added_file_since_5_4_0(self):
         released_5_4_0 = "d9b6f583181681d12a9bfc5dcc14c269adafddf1"
-        r_bundle = subprocess.run(
+        released_5_4_1 = "5b5c89b947f4ae8db5f1ac8e17f5abed49f4fe35"
+        r_old = subprocess.run(
             ["git", "-C", kit.REPO, "show", f"{released_5_4_0}:gauntlet-kit-bundle.md"],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
-        self.assertEqual(0, r_bundle.returncode, r_bundle.stderr.decode("utf-8", "replace"))
-        old_bundle = r_bundle.stdout.decode("utf-8")
+        r_new = subprocess.run(
+            ["git", "-C", kit.REPO, "show", f"{released_5_4_1}:gauntlet-kit-bundle.md"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        self.assertEqual(0, r_old.returncode, r_old.stderr.decode("utf-8", "replace"))
+        self.assertEqual(0, r_new.returncode, r_new.stderr.decode("utf-8", "replace"))
+        old_bundle = r_old.stdout.decode("utf-8")
+        new_bundle = r_new.stdout.decode("utf-8")
         old_sizes = manifest(old_bundle)
-        new_sizes = manifest(self.bundle)
+        new_sizes = manifest(new_bundle)
         body_re = re.compile(r"^===== BEGIN FILE (.+?) =====\n(.*?)\n===== END FILE \1 =====$", re.S | re.M)
         old_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(old_bundle)}
-        new_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(self.bundle)}
+        new_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(new_bundle)}
         expected = {
             path: (str(old_sizes[path]) if path in old_sizes else "—", str(new_sizes[path]))
             for path in sorted(set(old_sizes) | set(new_sizes))
@@ -860,8 +933,47 @@ class RevisionMarks(unittest.TestCase):
         )
         self.assertEqual(0, r_cl.returncode, r_cl.stderr.decode("utf-8", "replace"))
         marker = "## Ревизия 5.4.0 — 2026-12-21".encode("utf-8")
-        cur_bytes = open(os.path.join(kit.REPO, "CHANGELOG.md"), "rb").read()
+        with open(os.path.join(kit.REPO, "CHANGELOG.md"), "rb") as f:
+            cur_bytes = f.read()
         self.assertEqual(cur_bytes.split(marker, 1)[1], r_cl.stdout.split(marker, 1)[1])
+
+    def test_changelog_5_4_2_size_table_covers_every_changed_and_added_file_since_5_4_1(self):
+        released_5_4_1 = "5b5c89b947f4ae8db5f1ac8e17f5abed49f4fe35"
+        r_bundle = subprocess.run(
+            ["git", "-C", kit.REPO, "show", f"{released_5_4_1}:gauntlet-kit-bundle.md"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        self.assertEqual(0, r_bundle.returncode, r_bundle.stderr.decode("utf-8", "replace"))
+        old_bundle = r_bundle.stdout.decode("utf-8")
+        old_sizes = manifest(old_bundle)
+        new_sizes = manifest(self.bundle)
+        body_re = re.compile(r"^===== BEGIN FILE (.+?) =====\n(.*?)\n===== END FILE \1 =====$", re.S | re.M)
+        old_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(old_bundle)}
+        new_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(self.bundle)}
+        expected = {
+            path: (str(old_sizes[path]) if path in old_sizes else "—", str(new_sizes[path]))
+            for path in sorted(set(old_sizes) | set(new_sizes))
+            if old_hashes.get(path) != new_hashes.get(path)
+        }
+        section = self.changelog.split("## Ревизия 5.4.2 ", 1)[1].split("\n## Ревизия ", 1)[0]
+        rows = re.findall(r"^\| `(.+?)` \| (\d+|—) \| (\d+) \|$", section, re.M)
+        self.assertEqual({p: (old, new) for p, old, new in rows}, expected)
+
+        # 5.4.1..EOF must remain byte-for-byte identical to the released 5.4.1 CHANGELOG.md
+        r_cl = subprocess.run(
+            ["git", "-C", kit.REPO, "show", f"{released_5_4_1}:CHANGELOG.md"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        self.assertEqual(0, r_cl.returncode, r_cl.stderr.decode("utf-8", "replace"))
+        marker = "## Ревизия 5.4.1 — 2026-12-24".encode("utf-8")
+        with open(os.path.join(kit.REPO, "CHANGELOG.md"), "rb") as f:
+            cur_bytes = f.read()
+        self.assertEqual(cur_bytes.split(marker, 1)[1], r_cl.stdout.split(marker, 1)[1])
+
+    def test_5_4_2_standards_gate_task_description_lists_api_lint_sast_and_supply_chain(self):
+        gradle = kit.read(os.path.join(kit.kit(), "gauntlet", "gradle", "standards.gradle"))
+        block = gradle.split("tasks.register('standardsGate'", 1)[1].split("\n    dependsOn ", 1)[0]
+        self.assertIn("apiLint, sast, supplyChain", block)
 
     def test_5_4_1_kit_docs_cover_standards_gate_blackbox_prose_and_ci_status_fallback(self):
         for rel in ("gauntlet/README.md", "gauntlet/REFERENCE.md"):
@@ -1258,7 +1370,7 @@ class TemplatesOfTheKit(unittest.TestCase):
     characters, the card within 4 500; the card has its new sections and the nine questions of data design."""
 
     HANDOVER = ("series-plan", "task-card", "registry", "navigation", "pr-body", "task-report", "project-review",
-                "tester-report")
+                "test-report", "tester-report")
 
     @classmethod
     def setUpClass(cls):
@@ -1340,8 +1452,17 @@ class TemplatesOfTheKit(unittest.TestCase):
         tester = re.sub(r"\s+", " ", self.template("tester-report"))
         for needle in ("`<registry.dir>/release-<голова>.md`", "## Не проверено", "Раздел не бывает пустым",
                        "воспроизведение", "Testcontainers", "продовый дамп", "дельта-пробы",
-                       "Единая шкала тяжести", "`<registry.dir>/tasks/<задача>-tester.md`", "`0` падений"):
+                       "Единая шкала тяжести", "`<registry.dir>/tasks/<задача>-tester.md`", "`0` падений",
+                       "`gauntlet/templates/test-report.md`"):
             self.assertIn(needle, tester)
+        test_rep = self.template("test-report")
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", test_rep), [
+            "Ревизии и стиль", "Итог прогонов", "Покрытие критериев и проектирования данных",
+            "Правки собственных тестов", "Находки", "Не проверено"])
+        test_rep_flat = re.sub(r"\s+", " ", test_rep)
+        for needle in ("`<registry.dir>/tasks/<задача>-tester.md`", "./gradlew blackboxStyleGate",
+                       "N/N PASS", "`0` падений", "src/main", "Раздел не бывает пустым"):
+            self.assertIn(needle, test_rep_flat)
         review = self.template("project-review")
         for needle in ("## Архитектура", "## Классы риска", "## Поведение без тестов", "## Файлы за пределами размера",
                        "## Выкатка и миграции", "## Задачи"):
@@ -1420,6 +1541,8 @@ class RolesOfTheKit(unittest.TestCase):
             "`python3 gauntlet/tools/ci_status.py --pr <номер>`", "`passed`", "`failed`", "`pending` — жди и не заканчивай ход",
             "`not-started`", "`stop_gate.py --run-logged gauntletFast --timeout 0`",
             "/tmp/gauntlet-step-state.md", "# Resuming from a compaction",
+            "checkstyleGate", "pmdGate", "standardsGate", "dryGate", "integrityCheck",
+            "--card-repo", "вручную править `/tmp`-отчёт сабагента запрещено",
             "вдвое больше времени или расхода", "«найдено вне задачи»"), light)
         strict = self.flat("gauntlet/roles/executor.md", "Профиль `strict`", "### ")
         self.assert_all_in(("шаги профиля `light` здесь не применяются", "ревью сабагентом в сессии нет"), strict)
@@ -1463,6 +1586,7 @@ class RolesOfTheKit(unittest.TestCase):
             "изменённый продуктовый файл и класс входов целиком", "`report_check.py`",
             "`<registry.dir>/verified-docs.md`", "# Resuming from a compaction",
             "~1 500–2 000 новых строк", "больше трёх разнородных подсистем", "дели на серию карточек",
+            "detached `worktree`", "--card-repo", "-Ppitest.targetClasses=",
             "Строго после слияния PR задачи, PR документации координатора и PR `blackbox`-тестов"), work)
         self.assertEqual(len(re.findall(r"(?m)^(\d+)\. ", self.text("gauntlet/roles/coordinator.md")
                                         .split("### Цикл задачи\n", 1)[1].split("\n### ", 1)[0])), 12)
@@ -1483,6 +1607,7 @@ class RolesOfTheKit(unittest.TestCase):
         self.assert_all_in(("VERDICT: APPROVED | CHANGES REQUESTED", "Осмотрено: файлы диффа N из M", "Residual risks:",
                             "«Чек-лист», «Находки», «Правила», «Отброшенные гипотезы», «Не проверено», "
                             "«Риски решений карточки», «Покрытие»", "след поиска: команда и число совпадений",
+                            "`rg -e A -e B`", "`/tmp/...`",
                             "| Класс | Триггер или отказ | Вердикт | Доказательство |"), form)
         checklist = self.text("gauntlet/roles/reviewer-checklist.md")
         rows = re.findall(r"(?m)^\| (\d+) \| ([^|]+) \| ([^|]+) \|$", checklist)
@@ -1497,11 +1622,13 @@ class RolesOfTheKit(unittest.TestCase):
             "«Проектирование данных»", "в пакете `blackbox`", '`@Tag("blackbox")` и `@Tag("no-mutate")`',
             "`./gradlew blackboxStyleGate`", "фикстуры подготовки данных выполняются до первой проверки новой ручки",
             "git worktree add --detach /tmp/<задача>-test <голова_PR>", "`0` падений",
+            "без чтения `src/main`", "повтори красный прогон на базовой ревизии",
             "`<registry.dir>/tasks/<задача>-tester.md`", "`./gradlew gauntlet -Pgauntlet.scope=all`",
             "`./gradlew gauntlet -Pgauntlet.scope=changed -Pgauntlet.baseRef=<база>`", "Миграция с базы",
             "Testcontainers", "продовый дамп", "дельта-пробы",
             "Возвращаемые значения проба не меняет", "# Resuming from a compaction"), work)
-        self.assert_all_in(("`gauntlet/templates/tester-report.md`", "`<registry.dir>/release-<голова>.md`"),
+        self.assert_all_in(("`gauntlet/templates/test-report.md`", "`gauntlet/templates/tester-report.md`",
+                            "`<registry.dir>/release-<голова>.md`"),
                            self.flat("gauntlet/roles/tester.md", "Форма результата"))
         self.assert_all_in(("продуктовые `blocker` и `major`", "выжившие unit-мутации `:pitest`", "выпуск не блокирует"),
                            self.flat("gauntlet/roles/tester.md", "Передача"))

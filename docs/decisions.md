@@ -1,4 +1,4 @@
-# Решения по правкам ревизий 4.2–5.4.1
+# Решения по правкам ревизий 4.2–5.4.2
 
 Почему каждая правка сделана именно так. Сами файлы набора и инструкции намеренно кратки и нейтральны к
 проекту (это дистрибутив эталона); мотивация и разбор альтернатив живут здесь, чтобы будущий сопровождающий
@@ -6746,3 +6746,60 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   коммита) в `project/GEMINI.md` и `cloud.md`, (3) пред-PR барьер в облаке и Swarm — 3-пунктная самопроверка диффа и
   свежий read-only воркер `reviewer-<pkg>` с `report_check.py --reviewer --checklist` до `gh pr create`. Отвергнуто:
   объединять крупные изменения в один пакет или полагаться только на пост-PR ревью после открытия PR.
+
+## Ревизия 5.4.2: адаптер Grok Build, ужесточение `standardsGate`, паритет `agy` `daily` и руководства вендоров
+
+Источники — план развития `docs/drafts/antigravity/plan.md` (§4.2), карточки пакетов `5.4.2-pkg1` .. `5.4.2-pkg3`,
+находки ревью раскатки `5.4.1` (`rvl-history-run#4`, `rvl-online#388`, `medius#93`, `medsi-integration#32`), итоги
+живого прогона `5.4.1` (`results-5.4.1.md`), бенчмарки моделей `5.4.1` и ревью PR #49–#50.
+
+- **5.4.2.1. Двуповерхностный адаптер резервной платформы Grok Build (`gauntlet/adapters/grok/`) и отказ от `terminalAllowlist`/Seatbelt.**
+  Резервная связка (`Grok 4.7 xhigh` + `Composer 2.5`) должна одинаково работать в `Grok Build.app 3.36+` (`Agents Window`,
+  `.cursor/hooks.json`, `.cursor/rules/gauntlet.mdc`, `.cursor/agents/*.md`) и в `grok 1.0.116+` CLI (`.grok/hooks/gauntlet.json`,
+  `.grok/config.toml`) на одной рабочей копии без форка базовых хуков. Единая прослойка `grok_hooks.py` транслирует обе
+  поверхности в `guard.py`, `stop_gate.py`, `session_start.sh` и `report_check.py` за fail-closed `sh`-обёртками, а
+  `.cursor/agents/reviewer.md` закрепляет `grok-4.7[context=500k,reasoning_effort=xhigh,fast=false]`, чтобы исполнитель на
+  `Composer 2.5` получал внутрисессионное состязательное ревью на `Grok 4.7`. В `Grok Build.app` выбран режим
+  `Run Everything` с пустым `Command Allowlist` и без `terminalAllowlist` в `~/.cursor/permissions.json`: любой непустой
+  список включает песочницу Seatbelt в macOS и блокирует `localhost`, Colima и Gradle Daemon. Отвергнуто: держать два
+  раздельных адаптера для GUI и CLI или включать `terminalAllowlist` ценой поломки Testcontainers и Gradle Daemon.
+- **5.4.2.2. Сквозная охрана `.cursor/`, `~/.cursor`, `cursor-agent` и автоматический Python `3.9` syntax guard (`check_py39_syntax`).**
+  С выходом нативного адаптера Grok Build конфигурация `.cursor/`, `.cursorignore`, `.cursorindexingignore`, `~/.cursor`
+  (кроме сессионных `projects`, `ai-tracking`, `computer-use-sidecar`) и CLI `cursor-agent` вошла в `HUMAN_OWNED`,
+  `USER_CONFIG`, `VENDOR_CLIS`, `gauntlet-kit.yml`, `CODEOWNERS`, `settings.permissions.json` и `selftest.py` (`4011`
+  проверок). Хуки на macOS исполняются системным `/usr/bin/python3` (`3.9.6` из CommandLineTools), тогда как облачная
+  ВМ и CI работают на Python `3.12+` (PEP-701 допускает обратный слэш и вложенные кавычки в f-строках); поэтому в
+  `tests/test_bundle.py` добавлена проверка `check_py39_syntax` (AST `feature_version=(3, 9)` + проверка f-выражений),
+  гарантирующая синтаксическую совместимость всех `.py`-файлов бандла с `3.9.6`. Отвергнуто: полагаться на ручную
+  проверку или переводить хуки на сторонний Python.
+- **5.4.2.3. Четыре ужесточения `standardsGate` и симметричное разведение Snyk SAST/SCA (`SNYK_CODE_TOKEN`).**
+  По находкам раскатки `5.4.1` закрыты четыре ложных прохода: (1) неизвестные односегментные ключи `standards.<typo>`
+  отклоняются fail-closed, сохраняя многосегментные подключи конфигурации (`standards.format.task`, `standards.sast.workflow`
+  и др.); (2) `git.commitPattern` проверяется на `mergeBase..HEAD` и при `detached HEAD` в CI (пропускается только
+  `git.branchPattern`); (3) `standards.nullSafety=on` требует активный compile-time анализатор (`NullAway` или
+  `CheckerFramework`) в `compileJava` и покрытие `@NullMarked` всех непустых пакетов под `basePackage` (или
+  `module-info.java`); (4) `standards.{apiLint,sast,supplyChain}=on` проверяют реальные задачи/артефакты/CI-workflow
+  (с сохранением декларативного `standards.releaseTags=on`, выбором первой включённой задачи и fail-closed записью
+  `IOException` в `findings`). В `checkSast` и `checkSupplyChain` используется общий паттерн `SNYK_CODE_TOKEN`
+  (`snyk[ \t/._-]+code[\w./-]*`): любые написания Snyk Code (включая `example/snyk-code-action@v1`) симметрично
+  засчитываются как SAST и исключаются из зачёта `snyk` для `supplyChain` (SCA). Отвергнуто: считать Snyk Code
+  покрытием цепочки зависимостей или молча игнорировать опечатки в именах ключей `standards.*`.
+- **5.4.2.4. Паритет 4 ролей `daily` в `agy_hooks.py`, двурежимные read-only сабагенты (`agy` CLI vs `Remote Agents` `self`) и ускорение цикла `light`.**
+  В локальном `agy` CLI `agy_hooks.py` в `daily`/`light` открывает все 7 read-only сабагентов (`reviewer`, `precheck-*`,
+  `review-repro`) с возвратом через `send_message` и маршрутизирует `Stop` на `blackboxStyleGate` (`test/*` с правками
+  в `src/test/`), `gauntletQuick` (`light`, с покрытием штампами `gauntletFast`/`gauntlet` в `stop_gate.py`) и
+  `gauntletFast` (`strict`/`refactor`). В облачных `Remote Agents` кастомным агентам не монтируются `run_command` и
+  веб-поиск, поэтому `GEMINI.md` и `subagents.md` закрепляют немедленный вызов `TypeName: "self"` с записью отчёта в
+  `/tmp/*.report.md` и проверкой чистоты дерева и неотслеживаемых файлов через временный `GIT_INDEX_FILE`. Для снятия
+  ручных правок и потерь времени в `report_check.py` добавлены `--card-repo` и POSIX-литерал `;$"` в `split_words()`,
+  в `profile=light` убран принудительный 25-минутный откат `not-started → gauntletFast`, а роль `tester` получила
+  отдельный шаблон входа `test` (`gauntlet/templates/test-report.md`). Отвергнуто: запускать кастомных агентов в облаке
+  вслепую или разрешать исполнителю править `/tmp`-отчёт ревьюера вручную.
+- **5.4.2.5. Калибровка `Gemini 4 Helium Extra` в `light`, модели резервной связки (`Grok 4.7` / `Composer 2.5`) и полный комплект руководств `docs/vendors/`.**
+  По итогам замеров `5.4.1` `Gemini 4 Helium` (`Extra`/`XHigh`) закреплён в `docs/vendors/README.md` и корневом
+  `README.md` как равноправный основной исполнитель профиля проверок `light` наряду с `Gemini 4 Neon` (`Extra`/`XHigh`),
+  а в резервной связке Grok Build зафиксировано разделение `Grok 4.7 xhigh` (`256k` координатор, `500k Max Mode`
+  ревьюер и `4.14`) + `Composer 2.5` (`200k`, `fast=false`, в `6×` экономичнее `Fast`). Выпущены три пошаговых локальных
+  руководства (`docs/vendors/grok-build/desktop.md`, `docs/vendors/grok-build/cli.md`, `docs/vendors/antigravity/cli.md`)
+  с жёстким лимитом `≤ 30 000` Б, проверкой ссылок и запретом персональных путей `/Users/...`. Отвергнуто: оставлять
+  CLI-настройки в разрозненных черновиках или смешивать локальный и облачный контур в одном файле.

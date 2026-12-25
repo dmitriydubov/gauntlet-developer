@@ -1318,6 +1318,10 @@ class AgyHooksTests(unittest.TestCase):
             "git fetch origin <ветка>:refs/remotes/origin/<ветка>",
             "`single-branch`",
             "`write_to_file`/`replace_file_content`",
+            'TypeName: "self"',
+            "GIT_INDEX_FILE",
+            "blackboxStyleGate",
+            "--card-repo",
         ):
             self.assertIn(needle, full)
         self.assertNotIn("manage_task", full)
@@ -2103,6 +2107,63 @@ class ReviewerOfALightSession(unittest.TestCase):
                 self.assertEqual(r.code, 0, r)
                 calls = kit.read(p.path("gradle-calls"))
                 self.assertIn(f"-Pgauntlet.profile={profile}", calls)
+
+    def test_daily_light_allows_all_seven_read_only_agents_and_denies_writers_self_and_strict(self):
+        ro_agents = ("reviewer", "precheck-mapper", "precheck-framework", "precheck-critic",
+                     "precheck-refuter", "precheck-card", "review-repro")
+        p_light = self.project("light-ro", common="light")
+        for ag in ro_agents:
+            with self.subTest(light=ag):
+                self.decision(p_light.pre_tool("shared", "invoke_subagent", {"TypeName": ag, "Prompt": "check"},
+                                               extra_event=self.ROOT), "allow")
+        self.decision(p_light.pre_tool("shared", "send_message", {"Recipient": "root-1", "Message": "done"},
+                                       extra_event=self.CHILD), "allow")
+        for blocked in ("specifier", "hardener", "self"):
+            with self.subTest(blocked=blocked):
+                self.decision(p_light.pre_tool("shared", "invoke_subagent", {"TypeName": blocked, "Prompt": "x"},
+                                               extra_event=self.ROOT), "deny", "режиме daily")
+        p_strict = self.project("strict-ro", common="strict")
+        for ag in ro_agents:
+            with self.subTest(strict=ag):
+                self.decision(p_strict.pre_tool("shared", "invoke_subagent", {"TypeName": ag, "Prompt": "check"},
+                                                extra_event=self.ROOT), "deny", "профиле проверок light")
+
+    def test_daily_stop_routes_blackbox_light_quick_and_strict_fast(self):
+        # 1. Branch test/demo with edits only in src/test/ -> blackboxStyleGate
+        p_bb = self.project("tester-bb", common="strict")
+        p_bb.gradlew(green_gradlew())
+        p_bb.git("add", "-A")
+        p_bb.git("commit", "-q", "-m", "setup")
+        p_bb.git("checkout", "-q", "-b", "test/demo")
+        p_bb.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": "t1", "cwd": p_bb.root,
+                                      "workspacePaths": [p_bb.root]})
+        kit.write(p_bb.path("src/test/java/x/DemoBlackboxTest.java"), "package x; class DemoBlackboxTest {}\n")
+        r_bb = p_bb.hook(self.STOP, {"hookEventName": "Stop", "conversationId": "t1", "cwd": p_bb.root,
+                                     "workspacePaths": [p_bb.root], "continuationActive": False})
+        self.assertEqual(r_bb.code, 0, r_bb)
+        self.assertIn("blackboxStyleGate", kit.read(p_bb.path("gradle-calls")))
+
+        # 2. Branch feat/demo in profile=light -> gauntletQuick
+        p_lt = self.project("feat-light", common="light")
+        p_lt.gradlew(green_gradlew())
+        p_lt.git("checkout", "-q", "-b", "feat/demo")
+        kit.write(p_lt.path("src/main/java/x/Price.java"), "package x; class Price {}\n")
+        r_lt = p_lt.hook(self.STOP, {"hookEventName": "Stop", "conversationId": "t2", "cwd": p_lt.root,
+                                     "workspacePaths": [p_lt.root], "continuationActive": False})
+        self.assertEqual(r_lt.code, 0, r_lt)
+        calls_lt = kit.read(p_lt.path("gradle-calls"))
+        self.assertIn("gauntletQuick", calls_lt)
+        self.assertNotIn("gauntletFast", calls_lt)
+
+        # 3. Branch feat/demo in profile=strict -> gauntletFast
+        p_st = self.project("feat-strict", common="strict")
+        p_st.gradlew(green_gradlew())
+        p_st.git("checkout", "-q", "-b", "feat/demo")
+        kit.write(p_st.path("src/main/java/x/Price.java"), "package x; class Price {}\n")
+        r_st = p_st.hook(self.STOP, {"hookEventName": "Stop", "conversationId": "t3", "cwd": p_st.root,
+                                     "workspacePaths": [p_st.root], "continuationActive": False})
+        self.assertEqual(r_st.code, 0, r_st)
+        self.assertIn("gauntletFast", kit.read(p_st.path("gradle-calls")))
 
 
 class AgyLiveJudgesTests(unittest.TestCase):

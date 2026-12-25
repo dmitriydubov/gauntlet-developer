@@ -2885,6 +2885,92 @@ class ReviewerSec17ChecksTest(unittest.TestCase):
         self.assertIn("вне репозитория, содержимое не выводится", r_out.stdout)
         self.assertNotIn("java.lang.String hi();", r_out.stdout)
 
+    def test_literal_dollar_before_closing_quote_in_split_words_and_run(self):
+        words, reason = module().split_words('rg -c "class .*;$" src/')
+        self.assertIsNone(reason)
+        self.assertEqual(words, ["rg", "-c", "class .*;$", "src/"])
+        for bad in ('rg -c "$HOME" src/', 'rg -c "$(id)" src/', 'rg -c "$ " src/', 'rg -c "`id`" src/'):
+            with self.subTest(bad=bad):
+                w, rsn = module().split_words(bad)
+                self.assertIsNone(w)
+                self.assertIn("в кавычках", rsn)
+        sha = kit.run(["git", "rev-parse", "HEAD"], cwd=self.repo).out.strip()
+        cmd = 'rg -c "package .*;$" src/' if shutil.which("rg") else 'git grep -c "package .*;$" src/'
+        rep = kit.write(
+            os.path.join(self.tmp.name, "dollar-end.md"),
+            report(sha, (
+                "1. Пакет в Foo.java [гарантия]",
+                f"   - команда: `{cmd}` (код 0) → «Foo.java:1»",
+            ), coverage="1 из 1"),
+        )
+        r = subprocess.run([sys.executable, "-B", tool(), "--repo", self.repo, "--run", rep],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_card_repo_resolves_card_refs_and_rejects_invalid_cli_uses(self):
+        card_repo = os.path.join(self.tmp.name, "card-repo")
+        kit.write(os.path.join(card_repo, "docs", "registry", "tasks", "demo.md"),
+                  "# Карточка demo\nAC-1: вернуть 200 OK\n")
+        rep_ok = self.make_report(findings="Проверено по `docs/registry/tasks/demo.md:2`: «AC-1: вернуть 200 OK». blocker и major отсутствуют.")
+        self.assertEqual(self.run_rev(rep_ok).code, 1)
+        self.assertEqual(self.run_rev(rep_ok, "--card-repo", card_repo).code, 0)
+
+        rep_oob = self.make_report(findings="См. `docs/registry/tasks/demo.md:99`. blocker и major отсутствуют.")
+        r_oob = self.run_rev(rep_oob, "--card-repo", card_repo)
+        self.assertEqual(r_oob.code, 1, r_oob)
+        self.assertIn("выходит за пределы", r_oob.out)
+
+        rep_bad_q = self.make_report(findings="См. `docs/registry/tasks/demo.md:2`: «неверная цитата». blocker и major отсутствуют.")
+        r_bad_q = self.run_rev(rep_bad_q, "--card-repo", card_repo)
+        self.assertEqual(r_bad_q.code, 1, r_bad_q)
+        self.assertIn("цитата", r_bad_q.out)
+
+        # CLI validation: without --reviewer -> exit 2; nonexistent dir -> exit 2; with --hook -> rejected via hook release
+        rep_path = kit.write(os.path.join(self.tmp.name, "rep-card.md"), rep_ok)
+        r_no_rev = kit.run([sys.executable, "-B", tool(), "--card-repo", card_repo, rep_path])
+        self.assertEqual(r_no_rev.code, 2, r_no_rev)
+        r_missing = kit.run([sys.executable, "-B", tool(), "--reviewer", "--repo", self.repo,
+                             "--card-repo", os.path.join(self.tmp.name, "missing-dir"), rep_path])
+        self.assertEqual(r_missing.code, 2, r_missing)
+        self.assertIn("нет такого каталога", r_missing.out)
+        r_hook = subprocess.run([sys.executable, "-B", tool(), "--hook", "--card-repo", card_repo],
+                                cwd=self.repo, input="{}", stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.assertEqual(r_hook.returncode, 0, r_hook.stdout + r_hook.stderr)
+        self.assertIn("хук вызван неверно", json.loads(r_hook.stdout)["systemMessage"])
+
+    def test_card_refs_resolve_via_env_worktree_and_coordinator_ref(self):
+        m = module()
+        ext_card = os.path.join(self.tmp.name, "ext-card")
+        kit.write(os.path.join(ext_card, "docs", "drafts", "demo.md"), "# Draft\nAC-1: ok\n")
+        rep_ext = self.make_report(findings="Сверено с `docs/drafts/demo.md:2`: «AC-1: ok». blocker и major отсутствуют.")
+        old_env = os.environ.get("GAUNTLET_CARD_REPO")
+        try:
+            os.environ["GAUNTLET_CARD_REPO"] = ext_card
+            self.assertEqual(m.reviewer_report_gaps(rep_ext, self.repo), [])
+            self.assertEqual(self.run_rev(rep_ext).code, 0)
+        finally:
+            if old_env is None:
+                os.environ.pop("GAUNTLET_CARD_REPO", None)
+            else:
+                os.environ["GAUNTLET_CARD_REPO"] = old_env
+
+        wt_dir = os.path.join(self.tmp.name, "coord-wt")
+        self.git("worktree", "add", "-q", "-b", "coordinator/wt-demo", wt_dir, "main")
+        kit.write(os.path.join(wt_dir, "docs", "registry", "tasks", "wt-demo.md"), "\n# Card\nAC-2: строгий срез\n")
+        kit.write(os.path.join(wt_dir, "src", "OnlyInWt.java"), "class OnlyInWt {}\n")
+        rep_wt = self.make_report(findings="По `docs/registry/tasks/wt-demo.md:3`: «AC-2: строгий срез». blocker и major отсутствуют.")
+        self.assertEqual(m.reviewer_report_gaps(rep_wt, self.repo), [])
+        rep_leak = self.make_report(findings="По `src/OnlyInWt.java:1`. blocker и major отсутствуют.")
+        self.assertTrue(any("OnlyInWt.java:1" in g for g in m.reviewer_report_gaps(rep_leak, self.repo)))
+
+        self.assertEqual(kit.run(["git", "add", "docs/registry/tasks/wt-demo.md"], cwd=wt_dir).code, 0)
+        self.assertEqual(kit.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "card commit"], cwd=wt_dir).code, 0)
+        self.git("worktree", "remove", "--force", wt_dir)
+        self.assertEqual(m.reviewer_report_gaps(rep_wt, self.repo), [])
+        rep_bad = self.make_report(findings="По `docs/registry/tasks/wt-demo.md:3`: «чужая цитата». blocker и major отсутствуют.")
+        self.assertTrue(any("цитата" in g for g in m.reviewer_report_gaps(rep_bad, self.repo)))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -91,6 +91,7 @@ Swarm-сессий (пакеты `5.4.1-pkg1` .. `5.4.1-pkg4`, PR #43–#46 и �
 | Файл | Было (5.4.0), байт | Стало (5.4.1), байт |
 |---|---:|---:|
 | `.claude/agents/checker.md` | 8835 | 8846 |
+| `.github/workflows/gauntlet-kit.yml` | 11925 | 11970 |
 | `gauntlet/README.md` | 238198 | 239586 |
 | `gauntlet/REFERENCE.md` | 102264 | 103974 |
 | `gauntlet/RULES.md` | 9341 | 9219 |
@@ -108,6 +109,23 @@ Swarm-сессий (пакеты `5.4.1-pkg1` .. `5.4.1-pkg4`, PR #43–#46 и �
 | `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 4427 | 4401 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 7989 | 7924 |
 | `gauntlet/adapters/antigravity/refactor.md` | 23957 | 23765 |
+| `gauntlet/adapters/antigravity/settings.permissions.json` | 4320 | 4486 |
+| `gauntlet/adapters/grok/README.md` | — | 18535 |
+| `gauntlet/adapters/grok/grok_hooks.py` | — | 45955 |
+| `gauntlet/adapters/grok/project/.cursor/agents/hardener.md` | — | 4271 |
+| `gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md` | — | 4447 |
+| `gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md` | — | 4260 |
+| `gauntlet/adapters/grok/project/.cursor/agents/precheck-framework.md` | — | 4944 |
+| `gauntlet/adapters/grok/project/.cursor/agents/precheck-mapper.md` | — | 4735 |
+| `gauntlet/adapters/grok/project/.cursor/agents/precheck-refuter.md` | — | 4438 |
+| `gauntlet/adapters/grok/project/.cursor/agents/review-repro.md` | — | 3982 |
+| `gauntlet/adapters/grok/project/.cursor/agents/reviewer.md` | — | 6967 |
+| `gauntlet/adapters/grok/project/.cursor/agents/specifier.md` | — | 3665 |
+| `gauntlet/adapters/grok/project/.cursor/hooks.json` | — | 3645 |
+| `gauntlet/adapters/grok/project/.cursor/rules/gauntlet.mdc` | — | 1422 |
+| `gauntlet/adapters/grok/project/.grok/config.toml` | — | 712 |
+| `gauntlet/adapters/grok/project/.grok/hooks/gauntlet.json` | — | 2751 |
+| `gauntlet/adapters/grok/project/AGENTS.md` | — | 7666 |
 | `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` | 7999 | 20397 |
 | `gauntlet/config/architecture.properties` | 1436 | 2266 |
 | `gauntlet/config/gauntlet.properties` | 17170 | 17465 |
@@ -116,15 +134,18 @@ Swarm-сессий (пакеты `5.4.1-pkg1` .. `5.4.1-pkg4`, PR #43–#46 и �
 | `gauntlet/gradle/checks.gradle` | 17219 | 19895 |
 | `gauntlet/gradle/scope.gradle` | 21772 | 23900 |
 | `gauntlet/gradle/standards.gradle` | — | 14769 |
-| `gauntlet/hooks/stop_gate.py` | 119654 | 119996 |
-| `gauntlet/install.sh` | 41944 | 42884 |
+| `gauntlet/hooks/guard.py` | 310442 | 310660 |
+| `gauntlet/hooks/selftest.py` | 310522 | 310801 |
+| `gauntlet/hooks/stop_gate.py` | 119654 | 120533 |
+| `gauntlet/install.sh` | 41944 | 43519 |
 | `gauntlet/prose-documents.md` | 13462 | 13503 |
 | `gauntlet/prose-rules.md` | 29854 | 29835 |
 | `gauntlet/roles/coordinator.md` | 14068 | 16307 |
 | `gauntlet/roles/executor.md` | 10927 | 11091 |
 | `gauntlet/roles/reviewer.md` | 11942 | 11586 |
 | `gauntlet/roles/tester.md` | 5436 | 7965 |
-| `gauntlet/subagents.md` | 100658 | 100870 |
+| `gauntlet/subagents.md` | 100658 | 100939 |
+| `gauntlet/templates/CODEOWNERS` | 1088 | 1163 |
 | `gauntlet/templates/pr-body.md` | 3547 | 3733 |
 | `gauntlet/templates/registry.md` | 2045 | 2050 |
 | `gauntlet/templates/task-card.md` | 6625 | 7177 |

@@ -1,5 +1,7 @@
 """The bundle as a container: manifest, byte-exact round trip, well-formed files, consistent revision marks."""
+import ast
 import hashlib
+import io
 import json
 import os
 import py_compile
@@ -8,12 +10,44 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tokenize
 import importlib.util
 import unittest
 import xml.dom.minidom
 
 import kit
 from test_gradle_e2e import needs_gradle_cache, no_jar_in_the_gradle_cache
+
+
+def check_py39_syntax(src, filename="<string>"):
+    """macOS CommandLineTools ships Python 3.9.6: reject Python 3.10+ grammar and PEP-701 f-string expressions."""
+    tree = ast.parse(src, filename=filename, feature_version=(3, 9))
+    if sys.version_info < (3, 12):
+        return  # CPython <3.12 ast.parse already rejects PEP-701 f-strings natively; its FormattedValue col_offset is outer
+    offs = [0]
+    for ln in src.splitlines(keepends=True):
+        offs.append(offs[-1] + len(ln.encode("utf-8")))
+    raw = src.encode("utf-8")
+
+    def span(node):
+        return raw[offs[node.lineno - 1] + node.col_offset:offs[node.end_lineno - 1] + node.end_col_offset].decode("utf-8")
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.JoinedStr):
+            lit = span(node)
+            idx = 0
+            while idx < len(lit) and lit[idx] in "fFrRbBuU":
+                idx += 1
+            quote = lit[idx:idx + 3] if lit[idx:idx + 3] in ("'''", '"""') else lit[idx:idx + 1]
+            for val in node.values:
+                if isinstance(val, ast.FormattedValue):
+                    expr = span(val.value)
+                    if "\\" in expr:
+                        raise SyntaxError(f"{filename}:{val.lineno}: backslash in f-string expression: {expr!r}")
+                    if "#" in expr and any(t.type == tokenize.COMMENT for t in tokenize.generate_tokens(io.StringIO(expr).readline)):
+                        raise SyntaxError(f"{filename}:{val.lineno}: '#' comment in f-string expression")
+                    if len(quote) == 1 and quote in expr:
+                        raise SyntaxError(f"{filename}:{val.lineno}: outer quote {quote!r} reused in f-string expression")
 
 
 def manifest(bundle_text):
@@ -61,7 +95,19 @@ class JournalIsTheProof(unittest.TestCase):
             "gauntlet/adapters/antigravity/refactor.md", "gauntlet/adapters/antigravity/project/GEMINI.md",
             "gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md",
             "gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md",
-            "gauntlet/adapters/antigravity/agy_hooks.py")
+            "gauntlet/adapters/antigravity/agy_hooks.py",
+            "gauntlet/adapters/grok/README.md", "gauntlet/adapters/grok/grok_hooks.py",
+            "gauntlet/adapters/grok/project/AGENTS.md",
+            "gauntlet/adapters/grok/project/.cursor/rules/gauntlet.mdc",
+            "gauntlet/adapters/grok/project/.cursor/agents/reviewer.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-mapper.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-framework.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-refuter.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/review-repro.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/specifier.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/hardener.md")
 
     def test_no_document_takes_task_lines_for_a_run(self):
         for rel in self.DOCS:
@@ -93,7 +139,8 @@ class BundleContainer(unittest.TestCase):
         # gauntlet/prompts/; six new handover templates (contract section 13); the rules of texts and the page of git
         # 5.4.1-pkg2b: +1 file (gauntlet/adapters/antigravity/project/.agents/agents/precheck-card/agent.md) -> 131
         # 5.4.1-pkg3: +3 files (standards.gradle, StandardsGate.java, prose.properties) -> 134
-        self.assertEqual(len(self.manifest), 134)
+        # 5.4.2-pkg1: +16 files (gauntlet/adapters/grok/) -> 150
+        self.assertEqual(len(self.manifest), 150)
         for path in ("gauntlet/gradle/standards.gradle", "gauntlet/tools/StandardsGate.java",
                      "gauntlet/config/prose.properties"):
             self.assertIn(path, self.manifest)
@@ -147,6 +194,22 @@ class BundleContainer(unittest.TestCase):
             "gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md",
             "gauntlet/adapters/antigravity/project/.agents/agents/precheck-card/agent.md",
             "gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md",
+            "gauntlet/adapters/grok/README.md",
+            "gauntlet/adapters/grok/grok_hooks.py",
+            "gauntlet/adapters/grok/project/AGENTS.md",
+            "gauntlet/adapters/grok/project/.cursor/rules/gauntlet.mdc",
+            "gauntlet/adapters/grok/project/.cursor/hooks.json",
+            "gauntlet/adapters/grok/project/.grok/hooks/gauntlet.json",
+            "gauntlet/adapters/grok/project/.grok/config.toml",
+            "gauntlet/adapters/grok/project/.cursor/agents/reviewer.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-mapper.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-framework.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-refuter.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/review-repro.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/specifier.md",
+            "gauntlet/adapters/grok/project/.cursor/agents/hardener.md",
         ):
             self.assertIn(adapter_file, self.manifest)
 
@@ -183,6 +246,7 @@ class BundleContainer(unittest.TestCase):
                 if rel.endswith(".py"):
                     with tempfile.TemporaryDirectory() as tmp:
                         py_compile.compile(path, cfile=os.path.join(tmp, "x.pyc"), doraise=True)
+                    check_py39_syntax(kit.read(path), rel)
                 elif rel.endswith(".sh"):
                     self.assertEqual(kit.run(["bash", "-n", path]).code, 0)
                 elif rel.endswith(".json"):

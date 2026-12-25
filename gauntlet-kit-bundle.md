@@ -97,7 +97,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/refactor.md` (23765 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4486 байт)
 - `gauntlet/adapters/grok/README.md` (18481 байт)
-- `gauntlet/adapters/grok/grok_hooks.py` (44719 байт)
+- `gauntlet/adapters/grok/grok_hooks.py` (44939 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/hardener.md` (4271 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md` (4447 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md` (4260 байт)
@@ -8632,28 +8632,31 @@ def has_gauntlet_kit(path):
         ("gauntlet", "config", "gauntlet.properties"), ("gauntlet", "adapters", "grok", "grok_hooks.py"), ("gauntlet", "hooks", "guard.py")))
 
 
+def longest_containing(probe, items):
+    best, best_len = None, -1
+    for val, root_path in items:
+        rt = os.path.realpath(root_path)
+        try:
+            if os.path.commonpath([probe, rt]) == rt and len(rt) > best_len:
+                best, best_len = val, len(rt)
+        except ValueError:
+            pass
+    return best
+
+
 def project_of(event):
     roots = [plain_path(p) for p in (event.get("workspace_roots") or []) if isinstance(p, str) and p.strip()] if isinstance(event, dict) else []
     ws = first_str(event, "workspaceRoot")
     if ws:
         roots.append(plain_path(ws))
     ecwd = plain_path(first_str(event, "cwd")) if first_str(event, "cwd") else ""
-    probe, best_ws, best_len = os.path.realpath(ecwd or os.getcwd()), None, -1
-    for p in roots:
-        rp = os.path.realpath(p)
-        if has_gauntlet_kit(rp):
-            try:
-                if os.path.commonpath([probe, rp]) == rp and len(rp) > best_len:
-                    best_ws, best_len = rp, len(rp)
-            except ValueError:
-                pass
+    best_ws = longest_containing(os.path.realpath(ecwd or os.getcwd()),
+                                 [(rp, rp) for p in roots if has_gauntlet_kit(rp := os.path.realpath(p))])
     if best_ws:
         return best_ws
     for cand in (ecwd, *roots, os.environ.get("CLAUDE_PROJECT_DIR") or "", os.environ.get("GROK_WORKSPACE_ROOT") or "", os.getcwd(), REPO_ROOT):
-        if isinstance(cand, str) and cand.strip():
-            real = os.path.realpath(plain_path(cand))
-            if has_gauntlet_kit(real):
-                return real
+        if isinstance(cand, str) and cand.strip() and has_gauntlet_kit(real := os.path.realpath(plain_path(cand))):
+            return real
     return (roots[0] if roots else None) or ecwd or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
 
 
@@ -9017,7 +9020,7 @@ def handle_stop(event, project, args, surface):
     agent, args = pop_option(args, "--agent")
     ev_name = event.get("hook_event_name")
     if not agent and ev_name in ("subagentStop", "SubagentStop"):
-        agent = first_str(event, "subagent_type", "subagentType", "agent_type")
+        agent = first_str(event, "subagent_type", "subagentType", "agent_type", "agentType")
     if surface == "cursor":
         if event.get("status") not in (None, "completed"):
             return {}
@@ -9075,11 +9078,14 @@ def git_top_level(directory):
 
 
 def repository_of(event):
-    for p in (event.get("workspace_roots") or []) if isinstance(event.get("workspace_roots"), list) else ():
-        top = git_top_level(p)
-        if top:
-            return top
-    return git_top_level(event.get("workspaceRoot")) or git_top_level(event.get("cwd"))
+    ws = event.get("workspace_roots") if isinstance(event.get("workspace_roots"), list) else []
+    ecwd = plain_path(first_str(event, "cwd")) if first_str(event, "cwd") else ""
+    if ws and ecwd:
+        best = longest_containing(os.path.realpath(ecwd), [(t, t) for p in ws if (t := git_top_level(p))])
+        if best:
+            return best
+    direct = git_top_level(event.get("workspaceRoot")) or git_top_level(event.get("cwd"))
+    return direct or next((t for p in ws if (t := git_top_level(p))), None)
 
 
 def card_gaps(text):
@@ -9116,7 +9122,7 @@ def handle_report(event, surface):
     if surface == "cursor" and event.get("status") not in (None, "completed"):
         return {}
     text = next((event[k] for k in ("lastAssistantMessage", "last_assistant_message", "result") if isinstance(event.get(k), str) and event[k]), "")
-    sub_type = first_str(event, "subagentType", "subagent_type", "agent_type")
+    sub_type = first_str(event, "subagentType", "subagent_type", "agent_type", "agentType")
     sub_id = first_str(event, "subagentId", "subagent_id", "agent_id", "conversation_id", "session_id", default="unknown")
     root = repository_of(event)
     gaps = reviewer_gaps(text, root, event) if sub_type == "reviewer" else card_gaps(text)
@@ -9214,13 +9220,9 @@ def _make_probe_repo(tmp_root):
     os.makedirs(os.path.join(repo, "gauntlet", "adapters"))
     shutil.copytree(KIT_HOOKS, os.path.join(repo, "gauntlet", "hooks"), ignore=ignore)
     shutil.copytree(HERE, os.path.join(repo, "gauntlet", "adapters", "grok"), ignore=ignore)
-    kit_cfg = os.path.join(os.path.dirname(KIT_HOOKS), "config")
-    if os.path.isdir(kit_cfg):
-        shutil.copytree(kit_cfg, os.path.join(repo, "gauntlet", "config"), ignore=ignore)
-    else:
-        os.makedirs(os.path.join(repo, "gauntlet", "config"), exist_ok=True)
-        with open(os.path.join(repo, "gauntlet", "config", "gauntlet.properties"), "w", encoding="utf-8") as f:
-            f.write("profile=light\n")
+    os.makedirs(os.path.join(repo, "gauntlet", "config"), exist_ok=True)
+    with open(os.path.join(repo, "gauntlet", "config", "gauntlet.properties"), "w", encoding="utf-8") as f:
+        f.write("profile=light\n")
     shutil.copytree(PROJECT_TEMPLATES, repo, ignore=ignore, dirs_exist_ok=True)
     probe_env = dict(git_env(), GIT_CEILING_DIRECTORIES=tmp_root)
     for ga in (["init", "-q", repo], ["-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"],
@@ -9354,7 +9356,8 @@ def selftest(project):
     try:
         with tempfile.TemporaryDirectory() as tmp:
             probe_repo, probe_env = _make_probe_repo(os.path.realpath(tmp))
-            return 0 if all(_selftest_combo(probe_repo, probe_env, s, m) == 0 for s in ("cursor", "cli") for m in ("daily", "refactor")) else 1
+            rcs = [_selftest_combo(probe_repo, probe_env, s, m) for s in ("cursor", "cli") for m in ("daily", "refactor")]
+            return 0 if all(rc == 0 for rc in rcs) else 1
     finally:
         os.environ.pop("GAUNTLET_MODE", None)
         os.environ.update(saved)

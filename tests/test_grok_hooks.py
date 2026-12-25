@@ -146,6 +146,15 @@ class GrokVerifyAndTemplatesTests(unittest.TestCase):
         self.assertEqual(r_miss.returncode, 1, r_miss.stdout + r_miss.stderr)
         self.assertIn("MISSING .grok/config.toml", r_miss.stdout)
 
+    def test_verify_passes_in_monorepo_with_module_property(self):
+        mono = GrokProject(os.path.join(self.tmp.name, "mono"))
+        kit.set_property(mono.root, "module", "core")
+        r = mono.hook(["verify", "--repo", mono.root])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for combo in ("cursor/daily", "cursor/refactor", "cli/daily", "cli/refactor"):
+            self.assertIn(f"selftest ({combo}): PASSED", r.stdout)
+        self.assertIn("verify: PASSED (14 root files match project/ byte for byte)", r.stdout)
+
     def test_template_budgets_and_invariants(self):
         adapter = os.path.join(kit.kit(), "gauntlet", "adapters", "grok")
         budgets = {
@@ -327,6 +336,11 @@ class GrokGuardAndWrappersTests(unittest.TestCase):
             ({"hook_event_name": "PreToolUse", "tool_name": "run_terminal_command", "tool_input": {"command": "echo hi"}, "toolInputTruncated": True, "cwd": p.root}, "deny"),
             ({"hook_event_name": "PreToolUse", "tool_name": "Write", "tool_input": {"file_path": p.path("src/acceptanceTest/resources/features/new.feature")}, "cwd": p.root}, "deny"),
             ({"hook_event_name": "PreToolUse", "tool_name": "Write", "tool_input": {"file_path": p.path("src/acceptanceTest/resources/features/existing.feature")}, "cwd": p.root}, "allow"),
+            ({"hook_event_name": "PreToolUse", "tool_name": "DeleteFile", "tool_input": {"file_path": p.path(".cursor/hooks.json")}, "cwd": p.root}, "deny"),
+            ({"hook_event_name": "PreToolUse", "tool_name": "DeleteFile", "tool_input": {"file_path": p.path("src/main/java/com/example/App.java")}, "cwd": p.root}, "allow"),
+            ({"hook_event_name": "PreToolUse", "tool_name": "spawn_subagent", "tool_input": {"subagent_type": "reviewer"}, "cwd": p.root}, "allow"),
+            ({"hook_event_name": "PreToolUse", "tool_name": "spawn_subagent", "tool_input": {"subagent_type": "hardener"}, "cwd": p.root}, "deny"),
+            ({"hook_event_name": "PreToolUse", "tool_name": "spawn_subagent", "tool_input": {"subagent_type": "reviewer", "model": "fast"}, "cwd": p.root}, "deny"),
         ]
         for ev, exp in cli_cases:
             r = p.hook(["guard"], ev)
@@ -579,6 +593,44 @@ class GrokStopAndReportTests(unittest.TestCase):
         msg = json.loads(r_out.stdout)["systemMessage"]
         self.assertIn("отчёт не проверен", msg)
         self.assertIn("не проверено", msg)
+
+    def test_report_multi_root_workspace_selects_repo_matching_cwd(self):
+        # First workspace root is an unrelated git repo without gauntlet; second is the target repo matching cwd
+        other = os.path.join(self.tmp.name, "other-repo")
+        os.makedirs(other)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        subprocess.run(["git", "init", "-q", "-b", "main", other], cwd=other, env=env, check=True)
+        kit.write(os.path.join(other, "README.md"), "# other\n")
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"], cwd=other, env=env, check=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init"], cwd=other, env=env, check=True)
+
+        target = GrokProject(os.path.join(self.tmp.name, "target-repo"))
+        target.git("checkout", "-q", "-b", "feat/multi")
+        kit.write(target.path("src/main/java/com/example/App.java"), "package com.example;\nclass App { int m; }\n")
+
+        good_rev = (
+            "VERDICT: APPROVED\n"
+            "Осмотрено: файлы диффа 1 из 1 — src/main/java/com/example/App.java\n"
+            "Residual risks: нет\n"
+        )
+        r_ok = target.hook(["report", "--surface", "cursor"],
+                           {"hook_event_name": "subagentStop", "agentType": "reviewer", "subagent_id": "rev-multi-ok",
+                            "status": "completed", "result": good_rev,
+                            "workspace_roots": [other, target.root],
+                            "cwd": target.path("src/main/java")})
+        self.assertEqual(r_ok.returncode, 0, r_ok.stderr)
+        self.assertEqual(json.loads(r_ok.stdout), {})
+
+        # Bad report writes return counter in target's .git/gauntlet-hook/, never in other-repo
+        bad_rev = "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — src/Wrong.java\nResidual risks: нет\n"
+        r_bad = target.hook(["report", "--surface", "cursor"],
+                            {"hook_event_name": "subagentStop", "subagent_type": "reviewer", "subagent_id": "rev-multi-bad",
+                             "status": "completed", "result": bad_rev,
+                             "workspace_roots": [other, target.root],
+                             "cwd": target.root})
+        self.assertIn("followup_message", json.loads(r_bad.stdout))
+        self.assertTrue(os.path.isfile(target.path(".git/gauntlet-hook/grok-report-rev-multi-bad")))
+        self.assertFalse(os.path.exists(os.path.join(other, ".git", "gauntlet-hook", "grok-report-rev-multi-bad")))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# Решения по правкам ревизий 4.2–5.4.3
+# Решения по правкам ревизий 4.2–5.4.4
 
 Почему каждая правка сделана именно так. Сами файлы набора и инструкции намеренно кратки и нейтральны к
 проекту (это дистрибутив эталона); мотивация и разбор альтернатив живут здесь, чтобы будущий сопровождающий
@@ -6825,3 +6825,30 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   сужена с всего текста YAML до исполняемых строк `uses:`, `image:`, `container:` и команд `run:` (включая многострочные
   блоки `run: |` / `>` и исключая `name:` и `echo`/`printf`-заглушки). Отвергнуто: полагаться на ручной экспорт
   `GAUNTLET_BUNDLE` оператором или засчитывать `name: codeql` / `run: echo codeql` как настроенный сканер.
+
+## Ревизия 5.4.4: облачный контур Grok Build (`Cloud Agents` + `Projects`), сохранение отчётов сабагентов, адресные зонды PIT и точность `report_check.py`
+
+- **5.4.4.1. Согласование `loop_limit`, атомарное сохранение принятых отчётов сабагентов на диск и проверка `model` в `subagentStart` (`grok_hooks.py`, `.cursor/hooks.json`).**
+  Форензика облачных Linux-ВМ `Grok Build → Projects` (`bc-*`) на задаче `historical-terms-and-lpu-catalog` показала три
+  наложившихся эффекта: (1) при `loop_limit: 2` в `.cursor/hooks.json` и `MAX_RETURNS = 2` в `grok_hooks.py` платформа
+  прекращала вызывать `subagentStop` после второго возврата, не давая хуку выпустить сабагента с меткой «не проверено» на
+  третьем вызове; (2) store дочернего сабагента не монтируется в родительскую ВМ, а UI-уведомление обрезалось, после чего
+  воркер на `Composer 2.5` вручную сфабриковал стаб `/tmp/reviewer-*.md`; (3) событие `subagentStart` не проверяло поле
+  `model`. В `5.4.4` `loop_limit` поднят до `max_attempts + 1` (`3` на обоих `subagentStop`, `4` на `stop`), `grok_hooks.py
+  report` атомарно сохраняет полный принятый текст в `.git/gauntlet-hook/accepted-<тип>-latest.md` и штамп
+  `accepted-reviewer.json` (`head`, `verdict`, `diff_digest`; при исчерпании возвратов — `unchecked-<тип>-latest.txt`), а
+  `subagent-start` разрешает только `inherit` и семейство `grok-4.7` (`high`/`xhigh`, включая `fast`), блокируя понижение до
+  `composer*` и `low`/`medium`. Воркеры `Projects` переведены с `Composer 2.5` на `Model: Inherit + fast`, а настройка
+  снимка `Active build` оформлена в `docs/vendors/grok-build/cloud.md`. Отвергнуто: коммитить `.cursor/environment.json` в
+  репозиторий или полагаться на ручное переписывание отчёта сабагента в `/tmp`.
+- **5.4.4.2. Адресные зонды `-Ppit.probeClasses` / `-Ppitest.targetClasses` / `-Ppit.changedMainOnly=true` в `pit.gradle` и снятие 4 ложных отказов `report_check.py --reviewer`.**
+  В проектах с `profile=light` правка любого unit-теста расширяет `changedTestImpactGlobs` на весь `${basePackage}.*`
+  (`~26 мин`), что мешало координатору на шаге 10 быстро проверить изменённые классы PR на `PIT RUN_ERROR` (вроде `record
+  PriceContract#of` на JDK 21). Теперь `pit.gradle` поддерживает `-Ppit.probeClasses=<globs>`,
+  `-Ppitest.targetClasses=<globs>` и `-Ppit.changedMainOnly=true` с автоматическим запуском `pitSummary` и без записи в
+  `pit-history`, жёстко отклоняя эти флаги fail-closed в `CI` и при наличии `mutationGate` или `gauntlet` в графе задач. В
+  `report_check.py --reviewer` добавлено разрешение уникальных коротких ссылок `Class.java:line` среди файлов диффа,
+  поддержка кириллических путей с пробелами в бэктиках, фильтрация упоминаний расширения `.docx` и скобочных пояснений в
+  строке `Не открытые:` и учёт отрицательных сводок (`«Дефектов уровня blocker и major не обнаружено»`) при `VERDICT:
+  APPROVED` с сохранением отказа на реальных тегах `[MAJOR]` / `F-n`. Отвергнуто: запрещать любые методы в Java `record`
+  статически (даёт ложные падения на десятках валидных `record`-классов без `RUN_ERROR`) или ослаблять `mutationGate` в CI.

@@ -2971,6 +2971,46 @@ class ReviewerSec17ChecksTest(unittest.TestCase):
         rep_bad = self.make_report(findings="По `docs/registry/tasks/wt-demo.md:3`: «чужая цитата». blocker и major отсутствуют.")
         self.assertTrue(any("цитата" in g for g in m.reviewer_report_gaps(rep_bad, self.repo)))
 
+    def test_5_4_4_reviewer_unique_basename_cyrillic_spaces_docx_unread_and_negated_severity(self):
+        m = module()
+        kit.write(os.path.join(self.repo, "src", "sub", "UniqueHelper.java"), "package sub;\nclass UniqueHelper { int k = 7; }\n")
+        kit.write(os.path.join(self.repo, "project_files", "Журнал решений REST.md"), "# Журнал\nРешение по as_of\n")
+        kit.write(os.path.join(self.repo, "docs", "Dup.md"), "one\n")
+        kit.write(os.path.join(self.repo, "sub", "Dup.md"), "two\n")
+        with open(os.path.join(self.repo, "project_files", "ТЗ.docx"), "wb") as f:
+            f.write(b"PK\x03\x04\x14\x00binary-docx")
+
+        paths = [
+            self.foo, self.foo_test, "src/sub/UniqueHelper.java",
+            "project_files/Журнал решений REST.md", "docs/Dup.md", "sub/Dup.md", "project_files/ТЗ.docx",
+        ]
+        seen = "Осмотрено: файлы диффа 7 из 7 — " + ", ".join(paths)
+        findings_ok = (
+            "Дефектов уровня `blocker` и `major` на голове `10591504` не обнаружено.\n"
+            "- F-1 (`minor`): проверен `UniqueHelper.java:2`: «int k = 7;» и "
+            "`project_files/Журнал решений REST.md:2`: «Решение по as_of»."
+        )
+        cov_ok = (
+            f"- Целиком: `{self.foo}`, `{self.foo_test}`, `src/sub/UniqueHelper.java`, "
+            "`project_files/Журнал решений REST.md`, `docs/Dup.md`, `sub/Dup.md`\n"
+            "- Не открытые: `project_files/ТЗ.docx` (бинарный контейнер `.docx`, проверен `prose_check.py`)"
+        )
+        rep_ok = self.make_report(seen=seen, findings=findings_ok, coverage=cov_ok)
+        self.assertEqual(m.reviewer_report_gaps(rep_ok, self.repo), [])
+
+        # Ambiguous short filename Dup.md:1 must still be rejected
+        rep_dup = self.make_report(seen=seen, findings="См. `Dup.md:1`. blocker и major не обнаружено.", coverage=cov_ok)
+        self.assertTrue(any("Dup.md:1" in g for g in m.reviewer_report_gaps(rep_dup, self.repo)))
+
+        # Real [MAJOR] finding with "не обнаружена" inside its description must STILL fail when APPROVED
+        rep_real_maj = self.make_report(
+            seen=seen,
+            findings="- [MAJOR] F-1: метрика отказа на `UniqueHelper.java:2` не обнаружена.",
+            coverage=cov_ok,
+        )
+        self.assertTrue(any("не должен содержать находок blocker/major" in g
+                            for g in m.reviewer_report_gaps(rep_real_maj, self.repo)))
+
 
 if __name__ == "__main__":
     unittest.main()

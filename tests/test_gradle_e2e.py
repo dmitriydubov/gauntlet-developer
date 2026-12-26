@@ -6055,5 +6055,58 @@ class ArchitecturePointBansAndPackageRulesOnGradle(GradleCase):
         self.assert_build(self.gradle("archTest"), True)
 
 
+class PitProbeMode(GradleCase):
+    """5.4.4: -Ppit.probeClasses / -Ppitest.targetClasses / -Ppit.changedMainOnly for direct :pitest probes outside CI and mutationGate."""
+
+    def test_pit_probe_classes_and_changed_main_only_narrow_direct_pitest_and_refuse_gates_or_ci(self):
+        self.project(example=False)
+        kit.set_property(self.lab, "pit.coverageThreshold", "0")
+        self.file(DOMAIN + "UntouchedCalc.java",
+                  "package com.example.service.domain;\npublic class UntouchedCalc { public int inc(int x) { return x + 1; } }\n")
+        self.file(DOMAIN_TEST + "UntouchedCalcTest.java",
+                  "package com.example.service.domain;\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n"
+                  "import org.junit.jupiter.api.Test;\nclass UntouchedCalcTest { @Test void t() { assertEquals(2, new UntouchedCalc().inc(1)); } }\n")
+        self.commit("base untouched calc")
+        self.git("push", "-q", "origin", "HEAD:main")
+        self.git("fetch", "-q", "origin")
+
+        # Touch both a new main class and a new unit test (normally widens changedTestImpactGlobs to basePackage.*)
+        self.file(DOMAIN + "ProbedCalc.java",
+                  "package com.example.service.domain;\npublic class ProbedCalc { public int dbl(int x) { return x * 2; } }\n")
+        self.file(DOMAIN_TEST + "ProbedCalcTest.java",
+                  "package com.example.service.domain;\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n"
+                  "import org.junit.jupiter.api.Test;\nclass ProbedCalcTest { @Test void t() { assertEquals(6, new ProbedCalc().dbl(3)); } }\n")
+
+        # 1. Direct :pitest with -Ppit.changedMainOnly=true mutates only ProbedCalc and runs pitSummary
+        r_main_only = self.gradle("pitest", "-Ppit.changedMainOnly=true")
+        self.assert_build(r_main_only, True)
+        self.assertIn("PIT summary:", r_main_only.out)
+        xml_1 = kit.read(os.path.join(self.lab, "build/reports/pitest/mutations.xml"))
+        self.assertIn("ProbedCalc", xml_1)
+        self.assertNotIn("UntouchedCalc", xml_1)
+
+        # 2. Direct :pitest with -Ppitest.targetClasses=... mutates only named class even under scope=all
+        r_named = self.gradle("pitest", "-Pgauntlet.scope=all", "-Ppitest.targetClasses=com.example.service.domain.ProbedCalc")
+        self.assert_build(r_named, True)
+        xml_2 = kit.read(os.path.join(self.lab, "build/reports/pitest/mutations.xml"))
+        self.assertIn("ProbedCalc", xml_2)
+        self.assertNotIn("UntouchedCalc", xml_2)
+
+        # 3. Fail-closed on mutationGate, empty probeClasses, and CI=true
+        for bad_args, bad_env, expected_msg in (
+            (["mutationGate", "-Ppit.probeClasses=com.example.service.domain.ProbedCalc"], None,
+             "only allowed for direct :pitest probes outside mutationGate and gauntlet"),
+            (["mutationGate", "-Ppit.changedMainOnly=true"], None,
+             "only allowed for direct :pitest probes outside mutationGate and gauntlet"),
+            (["pitest", "-Ppit.probeClasses= , "], None,
+             "must name at least one class glob"),
+            (["pitest", "-Ppit.probeClasses=com.example.service.domain.ProbedCalc"], {"CI": "true"},
+             "is forbidden in CI"),
+        ):
+            r_bad = self.gradle(*bad_args, env=bad_env)
+            self.assert_build(r_bad, False)
+            self.assertIn(expected_msg, r_bad.out)
+
+
 if __name__ == "__main__":
     unittest.main()

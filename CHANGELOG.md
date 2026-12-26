@@ -3,6 +3,50 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.4.4 — 2026-12-26
+
+Облачный контур резервной платформы Grok Build (`Cloud Agents` + режим `Projects`) и закрытие находок парного живого
+замера `5.4.3` (`docs/drafts/kit-5.4.0/contract.md`, редакция 12): согласование `loop_limit` и атомарное сохранение
+принятых отчётов сабагентов в `.git/gauntlet-hook/` в `grok_hooks.py`, проверка поля `model` в `subagentStart`,
+fail-closed адресные зонды `-Ppit.probeClasses` / `-Ppitest.targetClasses` / `-Ppit.changedMainOnly=true` в `pit.gradle`,
+снятие четырёх ложных отказов `report_check.py --reviewer`, уточнение ролей и руководство облачной среды
+`docs/vendors/grok-build/cloud.md` (в манифесте `151` файл).
+
+### Адаптер Grok Build, зонды PIT, `report_check.py` и роли
+
+- `grok_hooks.py`, `.cursor/hooks.json`, `AGENTS.md` и `gauntlet/adapters/grok/README.md`: лимит `loop_limit` поднят до
+  `max_attempts + 1` (`3` на обоих `subagentStop`, `4` на `stop`), чтобы после последнего возврата гарантированно
+  отрабатывал выпуск с записью на диск; `handle_report` атомарно сохраняет полный принятый текст сабагента в
+  `.git/gauntlet-hook/accepted-<тип>-latest.md` и штамп `accepted-reviewer.json` (`head`, `verdict`, `diff_digest`; при
+  исчерпании возвратов — `unchecked-<тип>-latest.txt`); `subagent-start` разрешает только `inherit` и семейство
+  `grok-4.7` (`high`/`xhigh`, включая `fast`), блокируя понижение до `composer*` и `low`/`medium`; воркеры режима
+  `Projects` переведены на `Model: Inherit + fast`.
+- `pit-impact.gradle`, `pit.gradle` и `coordinator.md`: поддержаны свойства `-Ppit.probeClasses`,
+  `-Ppitest.targetClasses` и `-Ppit.changedMainOnly=true` для быстрого прямого зонда `:pitest` (с `pitSummary` и без
+  записи в `pit-history`), отклоняемые fail-closed в `CI` и при наличии `mutationGate` или `gauntlet` в графе задач.
+- `report_check.py`: в `--reviewer` поддержаны однозначные короткие ссылки `Class.java:line` среди файлов диффа,
+  кириллические пути с пробелами в бэктиках, фильтрация упоминаний расширения `.docx` и скобочных пояснений в строке
+  `Не открытые:` и отрицательные сводки без находок `blocker`/`major` при `VERDICT: APPROVED`.
+- `coordinator.md`, `executor.md`, `tester.md` и `GEMINI.md`: фиксация сквозных перехватчиков и валидаторов модуля в
+  карточке, чтение `accepted-reviewer-latest.md` при обрезке ответа сабагента, негативные пробы до пула БД +
+  `git.commitPattern` у тестировщика и `waitForPreviousTools: true` при серии `Append: true` в Antigravity.
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (5.4.3) | Стало (5.4.4) |
+|---|---|---|
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 7882 | 7937 |
+| `gauntlet/adapters/grok/README.md` | 18986 | 19924 |
+| `gauntlet/adapters/grok/grok_hooks.py` | 47985 | 50920 |
+| `gauntlet/adapters/grok/project/.cursor/hooks.json` | 3731 | 3731 |
+| `gauntlet/adapters/grok/project/AGENTS.md` | 7886 | 7920 |
+| `gauntlet/gradle/pit-impact.gradle` | 21259 | 22769 |
+| `gauntlet/gradle/pit.gradle` | 29212 | 29625 |
+| `gauntlet/roles/coordinator.md` | 16286 | 16244 |
+| `gauntlet/roles/executor.md` | 9561 | 9733 |
+| `gauntlet/roles/tester.md` | 7444 | 7750 |
+| `gauntlet/tools/report_check.py` | 167964 | 171547 |
+
 ## Ревизия 5.4.3 — 2026-12-25
 
 Патч-релиз по итогам раскатки `5.4.2` (`docs/drafts/kit-5.4.0/contract.md`, редакция 12): приведение ответов

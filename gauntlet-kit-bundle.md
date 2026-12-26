@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.4.3 от 2026-12-25)
+# Бандл эталонного набора gauntlet (ревизия 5.4.4 от 2026-12-26)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая проверку стандартов `tools/StandardsGate.java` и SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py`, карта рисков `tools/risk_map.py` и статус CI `tools/ci_status.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптеры Google Antigravity (`gauntlet/adapters/antigravity/`) и Grok Build (`gauntlet/adapters/grok/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.4.3 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.4.4 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -93,11 +93,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4401 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2721 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7466 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (7882 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (7937 байт)
 - `gauntlet/adapters/antigravity/refactor.md` (23765 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4486 байт)
-- `gauntlet/adapters/grok/README.md` (18986 байт)
-- `gauntlet/adapters/grok/grok_hooks.py` (47985 байт)
+- `gauntlet/adapters/grok/README.md` (19924 байт)
+- `gauntlet/adapters/grok/grok_hooks.py` (50920 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/hardener.md` (4271 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md` (4447 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md` (4260 байт)
@@ -111,7 +111,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/grok/project/.cursor/rules/gauntlet.mdc` (1422 байт)
 - `gauntlet/adapters/grok/project/.grok/config.toml` (712 байт)
 - `gauntlet/adapters/grok/project/.grok/hooks/gauntlet.json` (2751 байт)
-- `gauntlet/adapters/grok/project/AGENTS.md` (7886 байт)
+- `gauntlet/adapters/grok/project/AGENTS.md` (7920 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (20397 байт)
 - `gauntlet/census/GauntletCensusListener.java` (6431 байт)
 - `gauntlet/config/architecture.properties` (2266 байт)
@@ -132,8 +132,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/jvm.gradle` (26270 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
-- `gauntlet/gradle/pit-impact.gradle` (21259 байт)
-- `gauntlet/gradle/pit.gradle` (29212 байт)
+- `gauntlet/gradle/pit-impact.gradle` (22769 байт)
+- `gauntlet/gradle/pit.gradle` (29625 байт)
 - `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (23900 байт)
 - `gauntlet/gradle/standards.gradle` (20517 байт)
@@ -161,11 +161,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RiskProbes.java` (4639 байт)
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
 - `gauntlet/risks.md` (23767 байт)
-- `gauntlet/roles/coordinator.md` (16286 байт)
-- `gauntlet/roles/executor.md` (9561 байт)
+- `gauntlet/roles/coordinator.md` (16244 байт)
+- `gauntlet/roles/executor.md` (9733 байт)
 - `gauntlet/roles/reviewer-checklist.md` (7851 байт)
 - `gauntlet/roles/reviewer.md` (11768 байт)
-- `gauntlet/roles/tester.md` (7444 байт)
+- `gauntlet/roles/tester.md` (7750 байт)
 - `gauntlet/subagents.md` (102395 байт)
 - `gauntlet/templates/CODEOWNERS` (1163 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -208,7 +208,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (83251 байт)
-- `gauntlet/tools/report_check.py` (167964 байт)
+- `gauntlet/tools/report_check.py` (171547 байт)
 - `gauntlet/tools/risk_map.py` (178053 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72896 байт)
@@ -8091,9 +8091,9 @@ hooks:
   кастомных агентов) `coordinator`/`executor` сразу вызывают `TypeName: "self"`, отчёт в `/tmp/*.report.md`, чистоту
   дерева + неотслеживаемых проверяют через `GIT_INDEX_FILE=/tmp/g-idx.$$` (`git add -A && git write-tree`).
 - **Облако и правки (#1786):** `single-branch` — `git fetch origin <ветка>:refs/remotes/origin/<ветка>`; не завершай ход
-  статусным текстом без инструмента при пустой очереди фоновых задач (кроме вопроса человеку); Carbon/Neon
-  `High`/`XHigh` (без `Orchestrator`, `Low`/`Medium`, `--sandbox`; в CLI — `--settings`); один вызов
-  `write_to_file`/`replace_file_content` (`write_file`/`edit_file`) — ≤ 60 строк и 6 КБ (после любого обрыва («Model unavailable», `unexpected EOF`, «network issue») — до 30 строк и 3 КБ); временные файлы — в `/tmp`.
+  текстом без инструмента при пустой очереди фоновых задач (кроме вопроса человеку); Carbon/Neon/Helium `High`/`XHigh`
+  (без `Orchestrator`, `Low`/`Medium`, `--sandbox`; в CLI — `--settings`); один вызов
+  `write_to_file`/`replace_file_content` (`write_file`/`edit_file`) — ≤ 60 строк и 6 КБ (после любого обрыва («Model unavailable», `unexpected EOF`, «network issue») — до 30 строк и 3 КБ; при серии `Append: true` — `waitForPreviousTools: true`); временные файлы — в `/tmp`.
 
 ===== END FILE gauntlet/adapters/antigravity/project/GEMINI.md =====
 
@@ -8487,11 +8487,11 @@ CI-проверка `gauntlet kit unchanged` и шаблон `CODEOWNERS` пок
 |---|---|---|---|
 | Координатор (`coordinator`) | `Grok 4.7` (`grok-4.7[context=256k,reasoning_effort=xhigh,fast=false]`) | `256k` | выбор человека / `~/.grok/config.toml` |
 | Ревьюер (`reviewer`), шаг 8, карточка `4.14` | `Grok 4.7` (`grok-4.7[context=500k,reasoning_effort=xhigh,fast=false]`) | `500k` | YAML-шапка `.cursor/agents/reviewer.md` (в CLI — `/context-window` `500k`) |
-| Исполнитель (`executor`) и тестировщик (`tester`) | `Composer 2.5` (`composer-2.5[fast=false]`) | `200k` | выбор модели сессии человеком (`fast=false` в 6× экономичнее `Fast` при той же точности) |
+| Исполнитель (`executor`) и тестировщик (`tester`) | `Inherit` + `fast` (`Grok 4.7` в `Projects`/`Cloud Agents`; `Composer 2.5` — только мелкие правки документов) | `256k–500k` | наследование `Grok 4.7` от ведущего чата + режим `fast` |
 
 Передача явного параметра `model` при вызове `Task` / `spawn_subagent` (кроме пустого значения или `inherit`)
-отклоняется хуком `guard`, чтобы модель определялась YAML-шапкой `.cursor/agents/<роль>.md` или родительской
-сессией человека.
+отклоняется хуком `guard`, а в `subagentStart` разрешены только `inherit` и семейство `grok-4.7` (`high`/`xhigh`,
+включая `fast`), чтобы исключить понижение сабагентов до `composer*` или `low`/`medium`.
 
 ## 4. Хуки, режимы и ролевая маршрутизация `Stop`
 
@@ -8504,7 +8504,9 @@ CI-проверка `gauntlet kit unchanged` и шаблон `CODEOWNERS` пок
   `[gauntlet] refactor - process: gauntlet/PROCESS.md and gauntlet/REFACTOR.md; hooks: <full|guard=off|stop=off>`.
 - Иное непустое значение `GAUNTLET_MODE` → `refactor` с предупреждением `WARNING:` в первой строке.
 - Вторая строка содержит сведения среды (`scope:`, `docker:`), последняя — UTC-метку `written: YYYY-MM-DDTHH:MM:SSZ`.
-  На поверхности `cursor` первая строка возвращается также в `{"additional_context": "..."}`.
+  На поверхности `cursor` первая строка возвращается также в `{"additional_context": "..."}`. В облачных ВМ `Cloud Agents`
+  (`Projects`, сессии `bc-*`), где `sessionStart` не вызывается, агент следует откату `AGENTS.md §0.1`, а все рабочие
+  хуки (`beforeShellExecution`, `preToolUse`, `subagentStart`, `subagentStop`, `stop`) работают штатно.
 
 ### 4.2. Охрана `guard` (обе поверхности, fail-closed)
 
@@ -8544,17 +8546,20 @@ CI-проверка `gauntlet kit unchanged` и шаблон `CODEOWNERS` пок
 3. **Профиль `strict` и режим `refactor`:** запускается **`gauntletFast`**.
 4. **Координатор и ревьюер:** без правок в `BUILD_FILES` `stop_gate.py` завершается за миллисекунды без старта Gradle.
 5. **Исчерпание попыток и фоновые задачи:** до 3 красных остановок ход удерживается (`followup_message` в `cursor`,
-   `decision: block` в `cli`); на 4-й сообщение пишется в `.git/gauntlet-hook/grok-last-stop.txt` (работа НЕ сделана).
-   Ненулевой аварийный код выхода `stop_gate.py` блокирует завершение хода на первой попытке с выводом диагностики, а на
-   повторном входе выпускает с записью в `grok-last-stop.txt`. В `cli` при активных `backgroundTasks` (`subagent` или
-   shell с `gradlew` / `stop_gate.py --run-logged`) завершение хода блокируется до их окончания. На явно переданных
-   аварийных статусах (`status not in (None, "completed")` в `cursor`, `reason not in (None, "end_turn")` в `cli`) гейт
-   не запускается.
-6. **`hardener` и `report`:** `SubagentStop` для `hardener` в `daily` сразу отпускает ход, а в `refactor` запускает
-   `stop_gate.py --task mutationGate` с изолированным `agent_id="hardener"`. `SubagentStop` читает текст отчёта из
-   `lastAssistantMessage` / `result` (`cli`) и `summary` / `agent_transcript_path` (`cursor`), для `reviewer` проверяет
-   отчёт через `gauntlet/tools/report_check.py` (fail-closed со строкой `отчёт не проверен: …`), для остальных
-   `READ_ONLY_AGENTS` — обязательные разделы, покрытие `N из M` и доказательства (до `2` возвратов).
+   `decision: block` в `cli`; `loop_limit: 4` в `.cursor/hooks.json`); на 4-й сообщение пишется в
+   `.git/gauntlet-hook/grok-last-stop.txt` (работа НЕ сделана). Ненулевой аварийный код выхода `stop_gate.py` блокирует
+   завершение хода на первой попытке с выводом диагностики, а на повторном входе выпускает с записью в
+   `grok-last-stop.txt`. В `cli` при активных `backgroundTasks` (`subagent` или shell с `gradlew` /
+   `stop_gate.py --run-logged`) завершение хода блокируется до их окончания. На явно переданных аварийных статусах
+   (`status not in (None, "completed")` в `cursor`, `reason not in (None, "end_turn")` в `cli`) гейт не запускается.
+6. **`hardener` и `report` (`loop_limit: 3`):** `SubagentStop` для `hardener` в `daily` сразу отпускает ход, а в
+   `refactor` запускает `stop_gate.py --task mutationGate` с изолированным `agent_id="hardener"`. `SubagentStop` читает
+   текст отчёта из `lastAssistantMessage` / `result` (`cli`) и `summary` / `agent_transcript_path` (`cursor`), для
+   `reviewer` проверяет отчёт через `gauntlet/tools/report_check.py` (fail-closed со строкой `отчёт не проверен: …`),
+   для остальных `READ_ONLY_AGENTS` — обязательные разделы, покрытие `N из M` и доказательства (до `2` возвратов, на
+   3-м — выпуск с записью `unchecked-<тип>-latest.txt`). Каждый принятый отчёт атомарно сохраняется в
+   `.git/gauntlet-hook/accepted-<тип>-latest.md` (а для `reviewer` — ещё штамп `accepted-reviewer.json`), защищая от
+   обрезки облачного handback и запрещая ручную фабрикацию `/tmp`.
 
 ## 5. Чек-лист проверки установки
 
@@ -8925,6 +8930,11 @@ def guard_deny(surface, ekind, reason):
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}}
 
 
+SUBAGENT_LOW_EFFORT = re.compile(
+    r"(?:reasoning_effort\s*=\s*(?:low|medium|minimal)\b|-(?:low|medium|minimal)(?:$|-|\[))", re.I
+)
+
+
 def check_subagent_type(sub_type, daily):
     if not isinstance(sub_type, str) or not sub_type.strip():
         return "[gauntlet grok] сабагент без типа отклонён fail-closed: разрешены только агенты адаптера набора"
@@ -8934,6 +8944,22 @@ def check_subagent_type(sub_type, daily):
     if daily and name in WRITE_AGENTS:
         return f"[gauntlet grok] пишущий сабагент {name!r} отключён в daily: используйте GAUNTLET_MODE=refactor"
     return None
+
+
+def check_subagent_model(raw_model):
+    if raw_model is None:
+        return None
+    if not isinstance(raw_model, str):
+        return "[gauntlet grok] неверный тип model у сабагента: отклонён fail-closed"
+    val = raw_model.strip()
+    low = val.lower()
+    if low in ("", "inherit", "default"):
+        return None
+    if low == "grok-4.7" or low.startswith(("grok-4.7-", "grok-4.7[", "grok-4.7/")):
+        if SUBAGENT_LOW_EFFORT.search(low):
+            return f"[gauntlet grok] пониженный reasoning_effort у сабагента ({val!r}) запрещён: используйте high или xhigh"
+        return None
+    return f"[gauntlet grok] модель сабагента {val!r} отклонена: разрешены только inherit и grok-4.7 (high/xhigh, включая fast)"
 
 
 def extract_write_paths(params):
@@ -9003,7 +9029,13 @@ def handle_guard(event, parse_err, surface, ekind):
             return deny("[gauntlet grok] сабагенту запрещено порождать вложенных сабагентов")
         sub = next((event.get(k) for k in ("subagent_type", "subagentType", "agent_type", "agentType") if k in event), None)
         err = check_subagent_type(sub, daily)
-        return deny(err) if err else allow()
+        if err:
+            return deny(err)
+        if "model" in event or "Model" in event:
+            merr = check_subagent_model(event["model"] if "model" in event else event.get("Model"))
+            if merr:
+                return deny(merr)
+        return allow()
 
     who = first_str(event, "subagentType", "subagent_type", "agent_type", "agentType")
     caller = None if not who or who == "main" else who
@@ -9286,6 +9318,27 @@ def report_text_of(event):
     return _transcript_assistant_text(first_str(event, "agent_transcript_path", "agentTranscriptPath"))
 
 
+def _persist_accepted_report(root, folder, sub_type, sub_id, text):
+    if not root or not folder:
+        return
+    tag = safe(sub_type or "unknown")
+    keep(root, "accepted-" + tag + "-latest.md", text)
+    with contextlib.suppress(OSError):
+        os.unlink(os.path.join(folder, "unchecked-" + tag + "-latest.txt"))
+    if sub_type == "reviewer":
+        vm = re.search(r"^VERDICT:[ \t]*(APPROVED|CHANGES REQUESTED)\b", text, re.M)
+        dm = re.search(r"\bsha256=([0-9a-f]{16})\b", text)
+        stamp = {
+            "subagent_id": sub_id,
+            "head": run_git_out(root, "rev-parse", "HEAD"),
+            "verdict": vm.group(1) if vm else "",
+            "diff_digest": dm.group(1) if dm else "",
+            "accepted_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "report_file": "accepted-reviewer-latest.md",
+        }
+        keep(root, "accepted-reviewer.json", json.dumps(stamp, ensure_ascii=False, indent=2))
+
+
 def handle_report(event, surface):
     ev_name = event.get("hook_event_name")
     if ev_name is not None and ev_name not in ("subagentStop", "SubagentStop"):
@@ -9306,6 +9359,7 @@ def handle_report(event, surface):
         if counter:
             with contextlib.suppress(OSError):
                 os.unlink(counter)
+        _persist_accepted_report(root, folder, sub_type, sub_id, text)
         return {} if surface == "cursor" else None
     returns = 0
     if counter and os.path.exists(counter):
@@ -9319,6 +9373,8 @@ def handle_report(event, surface):
         if counter:
             with contextlib.suppress(OSError):
                 os.unlink(counter)
+        if root and folder:
+            keep(root, "unchecked-" + safe(who) + "-latest.txt", f"subagent_id: {sub_id}\nreturns: {returns}\ngaps: {joined}")
         return release_note(surface, f"[gauntlet] Отчёт {who} не по форме после {MAX_RETURNS} возвратов ({joined}). Пометка «не проверено» и вопрос человеку.")
     try:
         if not counter:
@@ -9517,6 +9573,9 @@ def _selftest_combo(probe_repo, probe_env, surface, mode):
             ("shell ok", "before-shell", {**base, "hook_event_name": "beforeShellExecution", "command": "git status"}, "allow"),
             ("shell push", "before-shell", {**base, "hook_event_name": "beforeShellExecution", "command": "git push --force origin HEAD"}, "deny"),
             ("sub rev", "subagent-start", {**base, "hook_event_name": "subagentStart", "subagent_type": "reviewer"}, "allow"),
+            ("sub grok fast", "subagent-start", {**base, "hook_event_name": "subagentStart", "subagent_type": "precheck-card", "model": "grok-4.7[context=500k,reasoning_effort=xhigh,fast=true]"}, "allow"),
+            ("sub composer", "subagent-start", {**base, "hook_event_name": "subagentStart", "subagent_type": "reviewer", "model": "composer-2.5"}, "deny"),
+            ("sub low effort", "subagent-start", {**base, "hook_event_name": "subagentStart", "subagent_type": "reviewer", "model": "grok-4.7-low"}, "deny"),
             ("sub spec", "subagent-start", {**base, "hook_event_name": "subagentStart", "subagent_type": "specifier"}, "deny" if daily else "allow"),
             ("sub shell", "subagent-start", {**base, "hook_event_name": "subagentStart", "subagent_type": "shell"}, "deny"),
         ]
@@ -9817,20 +9876,20 @@ is_background: false
         "matcher": "^hardener$",
         "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null </dev/null); [ -n \"$top\" ] || top=\"${GROK_WORKSPACE_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\"; exec python3 -I -B \"$top/gauntlet/adapters/grok/grok_hooks.py\" stop --surface cursor --task mutationGate --max-attempts 2 --timeout 3300 --agent hardener'",
         "timeout": 7200,
-        "loop_limit": 2
+        "loop_limit": 3
       },
       {
         "matcher": "^(reviewer|precheck-[a-z0-9-]+|review-repro|gauntlet-card-[a-z0-9-]+)$",
         "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null </dev/null); [ -n \"$top\" ] || top=\"${GROK_WORKSPACE_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\"; exec python3 -I -B \"$top/gauntlet/adapters/grok/grok_hooks.py\" report --surface cursor'",
         "timeout": 60,
-        "loop_limit": 2
+        "loop_limit": 3
       }
     ],
     "stop": [
       {
         "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null </dev/null); [ -n \"$top\" ] || top=\"${GROK_WORKSPACE_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\"; exec python3 -I -B \"$top/gauntlet/adapters/grok/grok_hooks.py\" stop --surface cursor --task gauntletFast --max-attempts 3 --timeout 1700'",
         "timeout": 1800,
-        "loop_limit": 3
+        "loop_limit": 4
       }
     ]
   }
@@ -9999,24 +10058,22 @@ deny = [
 
 ## 2. Хуки, модели и особенности Grok Build
 
-- **Модели резервной связки:** `coordinator` — `Grok 4.7` (`xhigh`, `256k`, `fast=false`); `reviewer`, шаг 8 и `4.14`
-  — `Grok 4.7` (`xhigh`, `500k`, `fast=false`, в `.cursor/agents/reviewer.md`); `executor` и `tester` — `Composer 2.5`
-  (`200k`, `fast=false`).
-- **Хуки (`.cursor/hooks.json` в `Agents Window` и `.grok/hooks/gauntlet.json` в `grok` CLI):** fail-closed `guard`
-  держит набор, конфиги (`AGENTS.md`, `.cursor/`, `.cursorignore`, `.cursorindexingignore`, `.grok/`, `CLAUDE.md`,
+- **Модели резервной связки:** `coordinator` — `Grok 4.7` (`xhigh`, `500k` в `Projects` / `256k–500k`, `fast=false`);
+  `reviewer`, шаг 8 и `4.14` — `Grok 4.7` (`xhigh`, `500k`, `fast=false`, в `.cursor/agents/reviewer.md`); воркеры
+  `executor` и `tester` — `Inherit` + `fast` (`Grok 4.7`; `Composer 2.5` — только мелкие правки документов).
+- **Хуки (`.cursor/hooks.json` в `Agents Window`/`Cloud Agents` и `.grok/hooks/gauntlet.json` в `grok` CLI):** fail-closed
+  `guard` держит набор, конфиги (`AGENTS.md`, `.cursor/`, `.cursorignore`, `.cursorindexingignore`, `.grok/`, `CLAUDE.md`,
   `.claude/`, `GEMINI.md`, `.agents/`, `~/.cursor`, `~/.grok`, `~/.gradle/init*`, workflow, `CODEOWNERS`), запрещённый
   git (`--amend`, `rebase`, force push, `gh pr merge`), новые `.feature`, внешние маршруты (`turbo.py`, CLI вендоров,
-  включая `cursor-agent`), `Move`/`Rename` (`git mv`), вложенных/неизвестных сабагентов и явный `model`. В `daily`
-  разрешены 7 read-only сабагентов (`reviewer`, `precheck-*`, `review-repro`), а `specifier`/`hardener` — только в
-  `refactor`. `Stop` в `daily` ведёт `test/*` (правки только в `src/test/`) на `blackboxStyleGate`, `light` — на
-  `gauntletQuick`, `strict`/`refactor` — на `gauntletFast` (до 3 попыток; на 4-й `grok-last-stop.txt` — работа НЕ
-  сделана). Отказ хука не обходи.
-- **Среда и запреты:** в `Grok Build.app` выключи `Third-Party Imports`, в `~/.grok/config.toml` задай
-  `[compat.claude] hooks = false` (иначе `.claude/settings.json` дублирует хуки); не задавай `terminalAllowlist` в
-  `~/.cursor/permissions.json` (включает Seatbelt-песочницу и ломает localhost, Colima и Gradle Daemon); `/goal`,
-  `/workflow` и `/deep-research` запрещены.
-- **Обрезка вывода сабагентов (`16 000` байт в CLI):** дочитывай полный вывод или пиши длинные отчёты карточек в
-  `/tmp/precheck-*.report.md` для сверки `report_check.py --run`; временные файлы — только в `/tmp`.
+  `cursor-agent`), `Move`/`Rename` (`git mv`), вложенных/чужих сабагентов и понижение `model`. В `daily` разрешены 7
+  read-only сабагентов (`reviewer`, `precheck-*`, `review-repro`), а `specifier`/`hardener` — только в `refactor`. `Stop`
+  в `daily` ведёт `test/*` (`src/test/`) на `blackboxStyleGate`, `light` — на `gauntletQuick`, `strict`/`refactor` — на
+  `gauntletFast` (до 3 попыток; на 4-й `grok-last-stop.txt` — работа НЕ сделана). Отказ хука не обходи.
+- **Среда и запреты:** выключи `Third-Party Imports` в `Grok Build.app`, в `~/.grok/config.toml` задай `[compat.claude]
+  hooks = false`; не задавай `terminalAllowlist` в `~/.cursor/permissions.json` (включает Seatbelt и ломает localhost,
+  Colima и Gradle Daemon); `/goal`, `/workflow` и `/deep-research` запрещены.
+- **Вывод сабагентов:** хук `report` сохраняет принятый отчёт в `$(git rev-parse --git-path gauntlet-hook)/accepted-<тип>-latest.md`
+  (`accepted-reviewer.json`); при обрезке читай его (вручную фабриковать `/tmp` запрещено); временные файлы — в `/tmp`.
 
 ===== END FILE gauntlet/adapters/grok/project/AGENTS.md =====
 
@@ -14562,6 +14619,34 @@ def wirePitTask = { Task pitTask, Closure<Boolean> isEnabled ->
     pitTask.inputs.property('gauntletPitMethodImpact', providers.provider { computeUnchangedTsvDigest(isEnabled()) })
 }
 
+def rawPitProbe = ((project.findProperty('pit.probeClasses')
+        ?: project.findProperty('pitest.targetClasses')) ?: '').toString().trim()
+def hasPitProbeProp = project.hasProperty('pit.probeClasses') || project.hasProperty('pitest.targetClasses')
+def pitProbeChangedMainOnly = 'true'.equalsIgnoreCase((project.findProperty('pit.changedMainOnly') ?: '').toString().trim())
+def pitProbeActive = hasPitProbeProp || pitProbeChangedMainOnly
+def pitProbeGlobs = rawPitProbe ? rawPitProbe.split(',').collect { it.trim() }.findAll { !it.isEmpty() } : []
+def verifyPitProbeAllowed = { Collection<String> taskNames ->
+    if (!pitProbeActive) {
+        return
+    }
+    if (g.inCiEnv) {
+        throw new GradleException('gauntlet: -Ppit.probeClasses / -Ppitest.targetClasses / -Ppit.changedMainOnly is forbidden in CI')
+    }
+    if (taskNames.any { it in ['mutationGate', 'gauntlet'] }) {
+        throw new GradleException('gauntlet: -Ppit.probeClasses / -Ppitest.targetClasses / -Ppit.changedMainOnly is only allowed for direct :pitest probes outside mutationGate and gauntlet')
+    }
+    if (hasPitProbeProp && pitProbeGlobs.isEmpty()) {
+        throw new GradleException('gauntlet: -Ppit.probeClasses / -Ppitest.targetClasses must name at least one class glob')
+    }
+}
+g.pitProbe = [
+        active         : pitProbeActive,
+        hasProp        : hasPitProbeProp,
+        changedMainOnly: pitProbeChangedMainOnly,
+        globs          : pitProbeGlobs,
+        verifyAllowed  : verifyPitProbeAllowed,
+]
+
 g.pitImpact = [
         unchangedMethodsFile     : unchangedMethodsFile,
         impactPluginJar          : impactPluginJar,
@@ -14570,6 +14655,7 @@ g.pitImpact = [
         registerTask             : registerTask,
         wirePitTask              : wirePitTask,
 ]
+
 
 ===== END FILE gauntlet/gradle/pit-impact.gradle =====
 
@@ -14644,12 +14730,12 @@ def changedTestImpactGlobs = { ->
     testSideTouched ? ["${basePackage}.*".toString()] : []
 }.memoize()
 
-def pitTargetClassGlobs = { ->
-    def mainGlobs = changedClassGlobs() ?: []
-    def testGlobs = changedTestImpactGlobs() ?: []
-    (mainGlobs + testGlobs).unique()
+def pitProbe = g.pitProbe
+def pitTargetGlobs = { ->
+    if (pitProbe.hasProp) return pitProbe.globs.unique()
+    if (pitProbe.changedMainOnly) return (changedClassGlobs() ?: []).unique()
+    ((changedClassGlobs() ?: []) + (changedTestImpactGlobs() ?: [])).unique()
 }
-
 def pitHistoryInCi = g.inCiEnv
 def pitHistoryDir = buildDirFile('gauntlet/pit-history')
 def hasNonJavaOrBuildChanges = { ->
@@ -14675,7 +14761,7 @@ def hasNonJavaOrBuildChanges = { ->
         resRoots.any { p.startsWith(it) } || nonJavaDirs.any { p.startsWith(it) }
     }
 }.memoize()
-def pitMethodImpactEnabled = { -> !pitHistoryInCi && scope != 'all' && resolvePitMethodImpact() }
+def pitMethodImpactEnabled = { -> !pitProbe.active && !pitHistoryInCi && scope != 'all' && resolvePitMethodImpact() }
 def pitMethodImpactActive = { ->
     pitMethodImpactEnabled() && !scopeProblem() && basePackage &&
             changedTestImpactGlobs().isEmpty() && !hasNonJavaOrBuildChanges() &&
@@ -14994,6 +15080,9 @@ plugins.withId('info.solidsoft.pitest') {
         return kitHistoryFile
     }
     gradle.taskGraph.whenReady { graph ->
+        if (pitProbe.active && graph.allTasks.any { it.project == project && it.name in ['pitest', 'pitSummary', 'mutationGate', 'gauntlet'] }) {
+            pitProbe.verifyAllowed(graph.allTasks.findAll { it.project == project }*.name)
+        }
         def pitTask = tasks.findByName('pitest')
         if (pitTask == null || !graph.hasTask(pitTask)) {
             return
@@ -15005,7 +15094,7 @@ plugins.withId('info.solidsoft.pitest') {
         if (configured) {
             projectHistoryError = configured
             [pitTask.historyInputLocation, pitTask.historyOutputLocation, pitTask.enableDefaultIncrementalAnalysis]*.finalizeValue()
-        } else if (!pitHistoryInCi && scope != 'all' && resolvePitHistory()) {
+        } else if (!pitProbe.active && !pitHistoryInCi && scope != 'all' && resolvePitHistory()) {
             pitTask.historyOutputLocation.set(layout.file(providers.provider { computeKitHistoryFile(pitTask) }))
         }
     }
@@ -15018,6 +15107,7 @@ plugins.withId('info.solidsoft.pitest') {
         pitImpact.wirePitTask(pitTask, pitMethodImpactEnabled)
         declareInputs(pitTask, testInputs, 'testInputs')
         inputs.property('gauntletPitHistoryMode', providers.provider {
+            if (pitProbe.active) return 'probe-off'
             if (pitHistoryInCi) return 'ci-off'
             if (scope == 'all') return 'all-off'
             return resolvePitHistory() ? 'enabled' : 'disabled'
@@ -15051,15 +15141,11 @@ plugins.withId('info.solidsoft.pitest') {
                 throw new GradleException("gauntlet: PIT would read ${split} as two paths at its comma and find nothing " +
                         "to mutate. Build from a directory without a comma in its path.")
             }
-            // Refuse any project-configured PIT history before setting the kit's own fail-closed history, then fix
-            // all three properties so a project doFirst running later cannot override them.
             boolean pitHistoryOn = resolvePitHistory()
-            boolean kitHistoryActive = !pitHistoryInCi && scope != 'all' && pitHistoryOn
+            boolean kitHistoryActive = !pitProbe.active && !pitHistoryInCi && scope != 'all' && pitHistoryOn
             def rawIn = historyInputLocation.orNull
             def rawOut = historyOutputLocation.orNull
             def lateFlag = Boolean.TRUE == enableDefaultIncrementalAnalysis.orNull
-            // historyOutputLocation (@OutputFile) and enableDefaultIncrementalAnalysis (@Input) are already finalized
-            // by Gradle before doFirst runs; detach @Internal historyInputLocation unless whenReady already locked it.
             if (!projectHistoryError) {
                 historyInputLocation.set((File) null)
             }
@@ -15082,7 +15168,10 @@ plugins.withId('info.solidsoft.pitest') {
                         "since would keep its kills. Remove it from pitest { } and the pitest task - in the build script, a convention " +
                         "plugin or an init script.")
             }
-            if (pitHistoryInCi) {
+            if (pitProbe.active) {
+                pitProbe.verifyAllowed(['pitest'])
+                logger.lifecycle("gauntlet: PIT probe mode - targetClasses=${pitTargetGlobs().join(',')}")
+            } else if (pitHistoryInCi) {
                 logger.lifecycle('gauntlet: CI - PIT incremental history is not reused, every mutant runs')
             } else if (!pitHistoryOn) {
                 pitHistoryDir.deleteDir()
@@ -15101,19 +15190,21 @@ plugins.withId('info.solidsoft.pitest') {
             [historyInputLocation, historyOutputLocation, enableDefaultIncrementalAnalysis]*.finalizeValue()
         }
         doLast {
-            purgeVolatilePitHistory(staleReport)
+            if (!pitProbe.active) purgeVolatilePitHistory(staleReport)
         }
-        if (scope != 'all') {
-            // the changed types are known when the task is about to run (gauntletScope and the compiler ran)
-            targetClasses.set(providers.provider { pitTargetClassGlobs() as Set })
+        if (pitProbe.active || scope != 'all') {
+            targetClasses.set(providers.provider { pitTargetGlobs() as Set })
             onlyIf { task ->
-                pitTargetClassGlobs() || changedClassProblems() || skippedByTheKit(task, 'no changed main class')
+                pitProbe.hasProp ? !pitTargetGlobs().isEmpty()
+                        : (pitTargetGlobs() || changedClassProblems() || skippedByTheKit(task, 'no changed main class'))
             }
             doFirst {
-                requireChangedClasses()   // a wrongly derived target would make PIT find "no mutations" and pass
-                def testGlobs = changedTestImpactGlobs()
-                if (testGlobs && !changedClassGlobs()) {
-                    logger.lifecycle("gauntlet: unit test files or test.inputs changed - running PIT on ${testGlobs.join(', ')}")
+                if (!pitProbe.hasProp) requireChangedClasses()
+                if (!pitProbe.active) {
+                    def testGlobs = changedTestImpactGlobs()
+                    if (testGlobs && !changedClassGlobs()) {
+                        logger.lifecycle("gauntlet: unit test files or test.inputs changed - running PIT on ${testGlobs.join(', ')}")
+                    }
                 }
             }
         }
@@ -15124,9 +15215,12 @@ tasks.register('pitSummary', Exec) {
     group = 'gauntlet'
     description = 'Lists surviving, uncovered and unverified (RUN_ERROR) mutants and oversized files from the PIT ' +
             'report; fails on a RUN_ERROR mutant outside config/pit-runerror-allowlist.txt.'
-    onlyIf { task -> scope == 'all' || pitTargetClassGlobs() || skippedByTheKit(task, 'no changed main class') }
+    onlyIf { task ->
+        pitProbe.hasProp ? !pitTargetGlobs().isEmpty()
+                : ((!pitProbe.changedMainOnly && scope == 'all') || pitTargetGlobs() || skippedByTheKit(task, 'no changed main class'))
+    }
     doFirst {
-        purgeVolatilePitHistory(buildDirFile('reports/pitest/mutations.xml'))
+        if (!pitProbe.active) purgeVolatilePitHistory(buildDirFile('reports/pitest/mutations.xml'))
     }
     executable javaBin
     args sourceUtf8, "${tools}/PitSummary.java", '--report', buildDirFile('reports/pitest/mutations.xml').absolutePath,
@@ -15142,6 +15236,7 @@ tasks.register('mutationGate') {
         dependsOn 'pitest', 'pitSummary'
     }
     def applied = pit.applied
+    doFirst { pitProbe.verifyAllowed(['mutationGate']) }
     doLast {
         if (!applied) {
             throw new GradleException("mutationGate needs the PIT plugin: add id(\"info.solidsoft.pitest\") version \"1.19.0\" to plugins {}")
@@ -35639,11 +35734,10 @@ final class Shapes {
 ===== BEGIN FILE gauntlet/roles/coordinator.md =====
 # Координатор
 
-Ты ведёшь серию задач проекта в отдельной долгой сессии: вопросы человеку, карточки, ревью карточек, анализ PR,
-реестр фактов и выпуск. Код и тесты продукта ты не пишешь, PR не мержишь, собственную карточку не утверждаешь. Правила
-человека для всех ролей — `gauntlet/RULES.md`. Порядок `start` (новый проект): вопросы начала → план серии по
-`gauntlet/templates/series-plan.md` → каркас сборки → цикл задач; `scan` — ниже; полный процесс `refactor` задаёт
-`gauntlet/PROCESS.md`.
+Ты ведёшь серию задач проекта в долгой сессии: вопросы человеку, карточки, ревью карточек, разбор PR, реестр фактов и
+выпуск. Код и тесты продукта ты не пишешь, PR не мержишь, свою карточку не утверждаешь. Правила человека —
+`gauntlet/RULES.md`. Порядок `start`: вопросы начала → план по `gauntlet/templates/series-plan.md` → каркас сборки →
+цикл задач; `scan` — ниже; `refactor` задаёт `gauntlet/PROCESS.md`.
 
 ## Вход
 
@@ -35691,9 +35785,9 @@ final class Shapes {
 2. Проверь несущие факты задачи по порядку доверия (раздел «Источники» ниже).
 3. Задай вопросы человеку.
 4. Напиши карточку по `gauntlet/templates/task-card.md` в `<registry.dir>/tasks/<задача>.md` своей ветки. Факты о коде
-   пиши цитатой с `файл:строка`, сверяя до ревью и после правки; пределы размера и времени оценивай с таблицей запаса
-   до старта. Задачу объёмом свыше ~1 500–2 000 новых строк или затрагивающую больше трёх разнородных подсистем дели на
-   серию карточек.
+   пиши цитатой с `файл:строка`, сверяя до ревью и после правки; на сквозных срезах явно фиксируй точку перехвата и
+   общие валидаторы модуля; пределы оценивай с таблицей запаса. Задачу объёмом свыше ~1 500–2 000 новых строк или
+   затрагивающую больше трёх разнородных подсистем дели на серию карточек.
 5. Отдай карточку на ревью: сабагент по карточке «Ревью карточки» `gauntlet/subagents.md` (класс «высокий» вторым
    читает модель другого вендора). На каждую находку ответь правкой или причиной; до явного утверждения карточки
    человеком исполнитель и тестировщик не стартуют.
@@ -35712,7 +35806,7 @@ final class Shapes {
    выводы ревьюеру не передавай.
 10. Сверь находки ревью и бота. Каждый blocker/major (реальный дефект продукта или регрессия кода; пробелы тестов и
     выжившие мутации `:pitest` без дефекта — `minor`), отброшенную гипотезу и «Не проверено» проверь по пути достижения
-    чтением или адресной пробой (в `light` — пробой или `-Ppitest.targetClasses=...`, без полного пакетного `:pitest`):
+    чтением или пробой (в `light` — пробой, `-Ppitest.targetClasses=...` или `-Ppit.changedMainOnly=true`, без полного `:pitest`):
     - дефект диффа — исполнителю;
     - дефект карточки (решение или неверная посылка принятого риска) — правка карточки, затем исполнителю;
     - дефект базового кода вне диффа — отдельной карточкой;
@@ -35824,9 +35918,10 @@ final class Shapes {
      тесты модуля/задачи (`test`) и через `stop_gate.py --run-logged` — `gauntletQuick` и `riskProbes` (зелёные на
      последнем коммите);
    - ревью в сессии: сабагент `reviewer` только на чтение (карточка, дифф, файлы; `gauntlet/roles/reviewer.md` и
-     `gauntlet/roles/reviewer-checklist.md`); сверка — `python3 gauntlet/tools/report_check.py --reviewer <отчёт>` (при
-     ссылках на карточку вне ветки передавай `--card-repo <копия>`); вручную править `/tmp`-отчёт сабагента запрещено —
-     при пробелах формы перезапусти сабагента;
+     `gauntlet/roles/reviewer-checklist.md`); сверка — `python3 gauntlet/tools/report_check.py --reviewer <отчёт>`
+     (`--checklist`, при ссылках на карточку вне ветки передавай `--card-repo <копия>`; при обрезке ответа сабагента в
+     Grok Build читай `$(git rev-parse --git-path gauntlet-hook)/accepted-reviewer-latest.md`); вручную править
+     `/tmp`-отчёт сабагента запрещено — при пробелах формы перезапусти сабагента;
    - исправь каждый blocker и major (реальный дефект работы продукта или регрессия кода; без дефекта — `minor`). Исход
      «правило» — блокирующий вопрос координатору. Повторное ревью — один раз и только по правкам;
    - «Разбор перед PR»: не меньше пяти способов поломки; на каждый — тест, решение карточки или «не закрыто» с причиной;
@@ -36082,11 +36177,12 @@ Residual risks: <что — почему — чем грозит>
    Перед крупными шагами сохраняй чекпоинт `/tmp/gauntlet-step-state.md` (вне git); при `# Resuming from a compaction`
    сначала перечитай его, `git status` / `git log`, `gauntlet/RULES.md` и `gauntlet/roles/tester.md`.
 2. Тесты идут через внешние границы: HTTP, сообщения, состояние базы данных, время через часы проекта.
-3. Покрытие: тест на каждый наблюдаемый критерий и на ответы раздела карточки «Проектирование данных».
+3. Покрытие: тест на каждый наблюдаемый критерий и на ответы раздела карточки «Проектирование данных» (включая отказы
+   валидации до пула БД, дубли и неканонические форматы параметров и метрики на кодах отказа).
 4. Тесты лежат в `src/test`, в пакете `blackbox` (`<базовый.пакет.модуля>.blackbox`), с метками `@Tag("blackbox")` и
-   `@Tag("no-mutate")` на тестовых классах. Стиль проверяй штатной задачей `./gradlew blackboxStyleGate`. Задача `test`
-   и `gauntletFast` их запускают, а мутации PIT их не гоняют. Правило «тест лежит в пакете своего класса» на них не
-   действует.
+   `@Tag("no-mutate")` на тестовых классах. Стиль проверяй штатной задачей `./gradlew blackboxStyleGate`; заголовки
+   коммитов оформляй по `RULES.md` и `git.commitPattern` (`By tester.`). Задача `test` и `gauntletFast` их запускают, а
+   мутации PIT их не гоняют. Правило «тест лежит в пакете своего класса» на них не действует.
 5. На базовой ветке фикстуры подготовки данных выполняются до первой проверки новой ручки (проверяется валидность
    фикстур до красного ассерта). Когда PR исполнителя готов, скопируй свои `blackbox`-файлы во временный detached
    `worktree` (`git worktree add --detach /tmp/<задача>-test <голова_PR>`) без `git merge` и без чтения `src/main`
@@ -58876,6 +58972,7 @@ REVIEWER_SEARCH_CMD_RE = re.compile(
 BINARY_EXTS = frozenset({
     ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".webp", ".pdf", ".jar", ".war", ".zip", ".gz", ".tar",
     ".class", ".bin", ".exe", ".so", ".dll", ".dylib", ".woff", ".woff2", ".ttf", ".otf", ".eot", ".p12", ".jks",
+    ".docx", ".xlsx", ".pptx", ".odt",
 })
 
 
@@ -58991,14 +59088,26 @@ def _check_reviewer_checklist(sections):
     return gaps
 
 
-SEVERITY_NEG_RE = re.compile(
-    r"(?:(?:нет|0|отсутству\w*|без|none)\s+(?:находок\s+)?(?:тяжести\s+)?"
-    r"(?:blocker|major)(?:\s*(?:и|/|или|,)\s*(?:blocker|major))?"
-    r"|(?:blocker|major)(?:\s*(?:и|/|или|,)\s*(?:blocker|major))?\s*[:=—–-]?\s*(?:0|нет|отсутству\w*|—|none)(?!\w))",
+SEVERITY_FINDING_TAG_RE = re.compile(
+    r"(?:\[\s*(?:blocker|major)\s*\]|\bF-?\d+\b[^\n]{0,40}\b(?:blocker|major)\b|\bтяжесть\s*:\s*(?:blocker|major)\b)",
     re.I,
 )
+SEVERITY_NEG_RE = re.compile(
+    r"(?:(?:нет|0|отсутству\w*|без|не\s+(?:обнаружен\w*|выявлен\w*|найден\w*)|none)\s+"
+    r"(?:(?:открытых|подтверждённых|продуктовых|новых)\s+)?"
+    r"(?:(?:находок|дефектов|замечаний|ошибок)\s+)?(?:(?:уровня|тяжести|класса)\s+)?"
+    r"(?:blocker|major)(?:\s*(?:и|/|или|,)\s*(?:blocker|major))?"
+    r"|(?:(?:находок|дефектов|замечаний|ошибок)\s+)?(?:(?:уровня|тяжести|класса)\s+)?"
+    r"(?:blocker|major)(?:\s*(?:и|/|или|,)\s*(?:blocker|major))?"
+    r"(?:\s*[:=—–-]?\s*(?:0|нет|отсутству\w*|—|none)(?!\w)"
+    r"|[^.;:\n]{0,80}?\b(?:нет|отсутству\w*|не\s+(?:обнаружен\w*|выявлен\w*|найден\w*)|none)\b))",
+    re.I,
+)
+BACKTICK_FILE_LINE_REF_RE = re.compile(
+    r"`((?:[\w .—–-]+/)+[\w .—–-]+\.[A-Za-z][A-Za-z0-9]{0,9}):(\d+)(?:-(\d+))?`"
+)
 FILE_LINE_REF_RE = re.compile(
-    r"(?<![A-Za-z0-9_./:-])((?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.[A-Za-z][A-Za-z0-9]{0,9}):(\d+)(?:-(\d+))?(?![A-Za-z0-9_/-])"
+    r"(?<![\w./:-])((?:[\w.-]+/)*[\w.-]+\.[A-Za-z][A-Za-z0-9]{0,9}):(\d+)(?:-(\d+))?(?![\w/-])"
 )
 LINE_QUOTE_AFTER_RE = re.compile(r"^\s*`?\s*:\s*(?:«([^»]+)»|`([^`]+)`)")
 
@@ -59009,9 +59118,13 @@ def _check_reviewer_severity(sections, verdict_str):
         return []
     has_blocking = False
     for line in sec[1].splitlines():
-        if not re.search(r"\b(?:blocker|major)\b", line, re.I):
+        plain = re.sub(r"[`*]", "", line)
+        if not re.search(r"\b(?:blocker|major)\b", plain, re.I):
             continue
-        cleaned = SEVERITY_NEG_RE.sub(" ", line)
+        if SEVERITY_FINDING_TAG_RE.search(plain):
+            has_blocking = True
+            break
+        cleaned = SEVERITY_NEG_RE.sub(" ", plain)
         if re.search(r"\b(?:blocker|major)\b", cleaned, re.I):
             has_blocking = True
             break
@@ -59093,20 +59206,59 @@ def _git_coordinator_file_lines(repo_path, rel_cand):
     return None
 
 
-def _check_reviewer_file_refs(clean_text, repo_path, card_repo_path=None):
+def _unique_basename_maps(repo_path, base_override=None):
+    diff_map, tracked_map = {}, {}
+    base, why = _reviewer_base(repo_path, base_override=base_override)
+    if not why and base:
+        c_mb, mb, _ = run_git(repo_path, "merge-base", base, "HEAD")
+        if c_mb == 0 and mb:
+            c_df, d_out, _ = run_git(repo_path, "diff", "--name-only", "--no-renames", mb.strip())
+            c_un, u_out, _ = run_git(repo_path, "ls-files", "--others", "--exclude-standard")
+            raw_diff = (d_out.splitlines() if c_df == 0 and d_out else []) + (u_out.splitlines() if c_un == 0 and u_out else [])
+            for p in dict.fromkeys(x.strip() for x in raw_diff if x.strip()):
+                bn = os.path.basename(p)
+                diff_map[bn] = p if bn not in diff_map else None
+    c_ls, ls_out, _ = run_git(repo_path, "ls-files")
+    if c_ls == 0 and ls_out:
+        for p in (x.strip() for x in ls_out.splitlines() if x.strip()):
+            bn = os.path.basename(p)
+            tracked_map[bn] = p if bn not in tracked_map else None
+    return diff_map, tracked_map
+
+
+def _collect_line_file_refs(line):
+    masked = re.sub(r"https?://\S+", lambda m: " " * len(m.group(0)), line)
+    found = []
+    chars = list(masked)
+    for bm in BACKTICK_FILE_LINE_REF_RE.finditer(masked):
+        found.append((bm.start(), bm.end(), bm.group(0)[1:-1], bm.group(1).strip(), int(bm.group(2)), int(bm.group(3) or bm.group(2))))
+        for idx in range(bm.start(), bm.end()):
+            chars[idx] = " "
+    rest = "".join(chars)
+    for fm in FILE_LINE_REF_RE.finditer(rest):
+        found.append((fm.start(), fm.end(), fm.group(0), fm.group(1), int(fm.group(2)), int(fm.group(3) or fm.group(2))))
+    found.sort(key=lambda it: it[0])
+    return found
+
+
+def _check_reviewer_file_refs(clean_text, repo_path, card_repo_path=None, base_override=None):
     if not repo_path:
         return []
     modules = _repo_modules(repo_path)
     card_modules = _repo_modules(card_repo_path) if card_repo_path else []
-    reg_dir, wt_list = _repo_registry_dir(repo_path), None
+    reg_dir, wt_list, name_maps = _repo_registry_dir(repo_path), None, None
     gaps, cache = [], {}
     for line in clean_text.splitlines():
-        masked = re.sub(r"https?://\S+", lambda m: " " * len(m.group(0)), line)
-        for m in FILE_LINE_REF_RE.finditer(masked):
-            rel, s_no, e_no = m.group(1), int(m.group(2)), int(m.group(3) or m.group(2))
+        for _, end_pos, disp, rel, s_no, e_no in _collect_line_file_refs(line):
             abs_p, lines = _resolve_repo_file(repo_path, rel, modules), None
             if not abs_p and card_repo_path:
                 abs_p = _resolve_repo_file(card_repo_path, rel, card_modules)
+            if not abs_p and "/" not in rel:
+                if name_maps is None:
+                    name_maps = _unique_basename_maps(repo_path, base_override=base_override)
+                uniq = name_maps[0].get(rel) if rel in name_maps[0] else name_maps[1].get(rel)
+                if uniq:
+                    abs_p = _resolve_repo_file(repo_path, uniq, [])
             if not abs_p and _is_registry_rel(rel, reg_dir):
                 if wt_list is None:
                     wt_list = [(wt, _repo_modules(wt)) for wt in _linked_worktrees(repo_path)]
@@ -59120,7 +59272,7 @@ def _check_reviewer_file_refs(clean_text, repo_path, card_repo_path=None):
                         cache[rel_key] = _git_coordinator_file_lines(repo_path, rel)
                     lines = cache[rel_key]
             if not abs_p and lines is None:
-                gaps.append(f"ссылка «{m.group(0)}» указывает на несуществующий файл в {repo_path}")
+                gaps.append(f"ссылка «{disp}» указывает на несуществующий файл в {repo_path}")
                 continue
             if lines is None:
                 if abs_p not in cache:
@@ -59128,14 +59280,14 @@ def _check_reviewer_file_refs(clean_text, repo_path, card_repo_path=None):
                         cache[abs_p] = f.read().splitlines()
                 lines = cache[abs_p]
             if s_no < 1 or e_no < s_no or e_no > len(lines):
-                gaps.append(f"ссылка «{m.group(0)}» выходит за пределы файла ({len(lines)} строк)")
+                gaps.append(f"ссылка «{disp}» выходит за пределы файла ({len(lines)} строк)")
                 continue
-            qm = LINE_QUOTE_AFTER_RE.match(line[m.end():])
+            qm = LINE_QUOTE_AFTER_RE.match(line[end_pos:])
             if qm:
                 quote = re.sub(r"\s+", " ", (qm.group(1) or qm.group(2) or "")).strip()
                 actual = re.sub(r"\s+", " ", " ".join(lines[s_no - 1:e_no])).strip()
                 if quote and quote not in actual:
-                    gaps.append(f"цитата для «{m.group(0)}» не совпадает с кодом файла")
+                    gaps.append(f"цитата для «{disp}» не совпадает с кодом файла")
     return gaps
 
 
@@ -59144,13 +59296,18 @@ COV_PATH_TOKEN_RE = re.compile(r"(?:`([^`\n]+)`|((?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9
 
 
 def _is_binary_repo_file(repo_path, rel_path):
-    _, ext = os.path.splitext(rel_path.lower())
+    low = rel_path.strip().lower()
+    _, ext = os.path.splitext(low)
+    if not ext and low.startswith(".") and "/" not in low:
+        ext = low
     if ext in BINARY_EXTS:
         return True
     if not repo_path:
         return False
     abs_p = os.path.join(repo_path, rel_path)
     if not os.path.isfile(abs_p):
+        abs_p = _resolve_repo_file(repo_path, rel_path, _repo_modules(repo_path)) or ""
+    if not abs_p or not os.path.isfile(abs_p):
         return False
     try:
         with open(abs_p, "rb") as f:
@@ -59166,7 +59323,13 @@ def _extract_cov_paths(fragment):
         raw = re.sub(r":\d+(?:-\d+)?$", "", raw)
         while raw.startswith("./"):
             raw = raw[2:]
-        if raw and ("/" in raw or "." in raw) and not raw.startswith(("http://", "https://")):
+        if not raw or "*" in raw or raw.startswith(("http://", "https://")):
+            continue
+        if raw.startswith(".") and "/" not in raw and raw.lower() in BINARY_EXTS:
+            continue
+        if " " in raw and "/" not in raw:
+            continue
+        if "/" in raw or "." in raw:
             out.append(raw)
     return list(dict.fromkeys(out))
 
@@ -59182,8 +59345,9 @@ def _parse_coverage_section(cov_body):
         if re.match(r"^(?:[-*]\s*)?(?:\*\*)?не\s*(?:открыт|прочитан)\w*", low):
             mode = "unread"
             after = line.split(":", 1)[1].strip() if ":" in line else ""
-            if after and not COV_NONE_RE.match(re.sub(r"[`*]", "", after).strip()):
-                unread.update(_extract_cov_paths(after))
+            cleaned = re.sub(r"\([^()\n]*\)", " ", after).strip()
+            if cleaned and not COV_NONE_RE.match(re.sub(r"[`*]", "", cleaned).strip()):
+                unread.update(_extract_cov_paths(cleaned))
             continue
         if re.match(r"^(?:[-*]\s*)?(?:\*\*)?(?:прочитан\w*\s+)?целиком\b", low):
             mode = "full"
@@ -59491,7 +59655,8 @@ def reviewer_gaps(text, repo_path=None, base_override=None, checklist=False, str
         gaps.extend(_check_reviewer_sections(sections, strict))
         gaps.extend(_check_reviewer_checklist(sections))
         gaps.extend(_check_reviewer_severity(sections, verdict_str))
-        gaps.extend(_check_reviewer_file_refs(clean_text, repo_path, card_repo_path=card_repo_path))
+        gaps.extend(_check_reviewer_file_refs(clean_text, repo_path, card_repo_path=card_repo_path,
+                                              base_override=base_override))
         gaps.extend(_check_reviewer_cov_and_transcript(
             sections, verdict_str, n_read_val, m_total_val, osmotreno_read, osmotreno_unread,
             repo_path, base_override, transcript_path,

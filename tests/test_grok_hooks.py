@@ -161,7 +161,7 @@ class GrokVerifyAndTemplatesTests(unittest.TestCase):
         adapter = os.path.join(kit.kit(), "gauntlet", "adapters", "grok")
         budgets = {
             "README.md": 24_000,
-            "grok_hooks.py": 48_000,
+            "grok_hooks.py": 52_000,
             "project/AGENTS.md": 8_000,
             "project/.cursor/rules/gauntlet.mdc": 1_500,
             "project/.cursor/hooks.json": 4_500,
@@ -795,6 +795,60 @@ class GrokStopAndReportTests(unittest.TestCase):
                         {"hook_event_name": "Stop", "reason": "end_turn", "stop_hook_active": True, "cwd": p.root})
         self.assertIn("gate NOT verified", json.loads(r_cli2.stdout)["systemMessage"])
         self.assertIn("boom-gate", kit.read(p.path(".git/gauntlet-hook/grok-last-stop.txt")))
+
+    def test_5_4_4_subagent_model_guard_loop_limits_and_accepted_report_persistence(self):
+        p = GrokProject(os.path.join(self.tmp.name, "g544"))
+        hooks_doc = json.loads(kit.read(p.path(".cursor/hooks.json")))["hooks"]
+        self.assertEqual([h["loop_limit"] for h in hooks_doc["subagentStop"]], [3, 3])
+        self.assertEqual(hooks_doc["stop"][0]["loop_limit"], 4)
+
+        for ok_model in (None, "", "inherit", "grok-4.7", "grok-4.7-xhigh",
+                         "grok-4.7[context=500k,reasoning_effort=xhigh,fast=true]"):
+            ev = {"hook_event_name": "subagentStart", "subagent_type": "reviewer", "cwd": p.root}
+            if ok_model is not None:
+                ev["model"] = ok_model
+            r = p.hook(["guard"], ev)
+            self.assertEqual(json.loads(r.stdout)["permission"], "allow", ok_model)
+
+        for bad_model in ("composer-2.5", "grok-fast", "grok-4.7-low",
+                          "grok-4.7[context=256k,reasoning_effort=medium,fast=false]", 42):
+            r = p.hook(["guard"], {"hook_event_name": "subagentStart", "subagent_type": "reviewer",
+                                   "model": bad_model, "cwd": p.root})
+            self.assertEqual(json.loads(r.stdout)["permission"], "deny", bad_model)
+
+        p.git("checkout", "-q", "-b", "feat/p544")
+        kit.write(p.path("src/main/java/com/example/App.java"), "package com.example;\nclass App { int v = 5; }\n")
+        bad_card = "## Итог\nКоротко.\n"
+        for _ in range(3):
+            p.hook(["report", "--surface", "cursor"],
+                   {"hook_event_name": "subagentStop", "subagent_type": "precheck-card", "subagent_id": "u1",
+                    "status": "completed", "result": bad_card, "cwd": p.root})
+        self.assertTrue(os.path.isfile(p.path(".git/gauntlet-hook/unchecked-precheck-card-latest.txt")))
+
+        good_card = (
+            "## Итог\nОк.\n\n## Проверено (покрытие: 1 из 1)\n"
+            "1. Факт — доказательство:\n   - команда: `git status` → ок\n\n"
+            "## Не проверено\n- нет\n\n## Вопросы и риски\n- нет\n"
+        )
+        p.hook(["report", "--surface", "cursor"],
+               {"hook_event_name": "subagentStop", "subagent_type": "precheck-card", "subagent_id": "u2",
+                "status": "completed", "result": good_card, "cwd": p.root})
+        self.assertFalse(os.path.exists(p.path(".git/gauntlet-hook/unchecked-precheck-card-latest.txt")))
+        self.assertIn("## Проверено", kit.read(p.path(".git/gauntlet-hook/accepted-precheck-card-latest.md")))
+
+        good_rev = (
+            "VERDICT: APPROVED\n"
+            "Осмотрено: файлы диффа 1 из 1 — src/main/java/com/example/App.java\n"
+            "Residual risks: нет\n"
+        )
+        p.hook(["report", "--surface", "cursor"],
+               {"hook_event_name": "subagentStop", "subagent_type": "reviewer", "subagent_id": "rv544",
+                "status": "completed", "result": good_rev, "cwd": p.root})
+        self.assertIn("VERDICT: APPROVED", kit.read(p.path(".git/gauntlet-hook/accepted-reviewer-latest.md")))
+        stamp = json.loads(kit.read(p.path(".git/gauntlet-hook/accepted-reviewer.json")))
+        self.assertEqual(stamp["verdict"], "APPROVED")
+        self.assertEqual(stamp["subagent_id"], "rv544")
+        self.assertTrue(len(stamp["head"]) >= 7)
 
 
 if __name__ == "__main__":

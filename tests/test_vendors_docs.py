@@ -128,6 +128,8 @@ class VendorsDocsCatalogue(unittest.TestCase):
             "accepted-reviewer.json",
         ):
             self.assertIn(needle, text, f"{rel} misses {needle!r}")
+        self.assertIn('"storage-driver": "fuse-overlayfs"', text)
+        self.assertNotIn("dockerd --storage-driver", text)
 
     def test_grok_desktop_doc_covers_env_autorun_no_allowlist_models_and_cdn(self):
         rel = "docs/vendors/grok-build/desktop.md"
@@ -169,6 +171,8 @@ class VendorsDocsCatalogue(unittest.TestCase):
             "--card-repo",
         ):
             self.assertIn(needle, text, f"{rel} misses {needle!r}")
+        self.assertRegex(text, r"Исполнитель \(`executor`\)\s*\|\s*`grok --trust -m grok-4\.7 --effort xhigh`")
+        self.assertRegex(text, r"Тестировщик \(`tester`\)\s*\|\s*`grok --trust -m grok-4\.7 --effort xhigh`")
 
     def test_antigravity_cli_doc_covers_settings_daily_hooks_telemetry_and_card_runner(self):
         rel = "docs/vendors/antigravity/cli.md"

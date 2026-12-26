@@ -211,16 +211,18 @@
 ## Ревизии
 
 - **5.4.4 (2026-12-26)** — облачный контур Grok Build (`Cloud Agents` + режим `Projects`) и закрытие находок парного
-  живого замера `5.4.3` (`docs/drafts/kit-5.4.0/contract.md`, редакция 12): в `grok_hooks.py` и `.cursor/hooks.json` согласованы лимиты `loop_limit` (`3` для `subagentStop`,
-  `4` для `stop`), добавлена атомарная запись полного принятого отчёта сабагента в `.git/gauntlet-hook/accepted-<тип>-latest.md`
-  и штампа `accepted-reviewer.json` (защита от обрезки облачного handback и ручной фабрикации `/tmp`) и проверка `model` в
-  `subagentStart` (`inherit` и `grok-4.7` `high`/`xhigh`, включая `fast`); в `pit.gradle` добавлены fail-closed зонды
-  `-Ppit.probeClasses` / `-Ppitest.targetClasses` / `-Ppit.changedMainOnly=true` для прямого `:pitest` вне `mutationGate`
-  и `CI`; в `report_check.py --reviewer` сняты 4 ложных отказа (уникальные короткие `Class.java:line` диффа, кириллические
-  пути с пробелами, `.docx` в пояснении к `Не открытые:` и отрицательные сводки без `blocker`/`major` при `APPROVED`);
-  уточнены роли `coordinator.md`, `executor.md`, `tester.md`, `GEMINI.md`, `AGENTS.md`, расстановка моделей (`Helium Extra`
-  `executor` + `Neon Extra` `tester` в `light`, воркеры `Inherit + fast` в `Grok Build Projects`) и выпущено руководство
-  [`docs/vendors/grok-build/cloud.md`](docs/vendors/grok-build/cloud.md).
+  живого замера `5.4.3` (`docs/drafts/kit-5.4.0/contract.md`, редакция 12): в `stop_gate.py`, `grok_hooks.py` и `.cursor/hooks.json` согласованы лимиты
+  `loop_limit` (`3` для `subagentStop`, `4` для `stop`), добавлена атомарная запись полного принятого отчёта сабагента в
+  `.git/gauntlet-hook/accepted-<тип>-latest.md`, штамп `accepted-reviewer.json` с проверкой свежести на `Stop` (`head`, `tree`,
+  `diff_digest`, `verdict == APPROVED`) и проверка `subagent_model`/`model` в `subagentStart` по белому списку `grok-4.7`
+  (`high`/`xhigh`, включая `fast`); в `pit-impact.gradle` и `pit.gradle` добавлены взаимно исключающие fail-closed зонды
+  `-Ppit.probeClasses` / `-Ppitest.targetClasses` / `-Ppit.changedMainOnly=true` для прямого `:pitest` вне `mutationGate`,
+  `CI` и `scope=all` (с отказом при `0` совпавших `.class` и обязательным прогоном в `executor.md` на Java `record` с
+  методами); в `report_check.py --reviewer` сняты 4 ложных отказа (`git -z` для уникальных коротких `Class.java:line`,
+  кириллические и корневые пути с пробелами, проверка двоичного `.docx` в `Не открытые:` без удаления скобок с путями и
+  строгие фразы отсутствия `blocker`/`major` при `APPROVED`); уточнены `coordinator.md`, `executor.md`, `tester.md`,
+  `GEMINI.md`, `AGENTS.md`, расстановка моделей (`Helium Extra` `executor` + `Neon Extra` `tester` в `light`, `Grok 4.7` /
+  `Inherit + fast` в Grok Build) и выпущено руководство [`docs/vendors/grok-build/cloud.md`](docs/vendors/grok-build/cloud.md).
 - **5.4.3 (2026-12-25)** — патч-релиз по итогам раскатки `5.4.2` (`docs/drafts/kit-5.4.0/contract.md`, редакция 12): схема
   ответов permission-хуков (`{"permission": "allow"|"deny"}`) для `preToolUse` и `subagentStart` и чтение `summary` /
   `agent_transcript_path` в `subagentStop` десктопного `Grok Build.app` (`Agents Window`), fail-closed блокировка на

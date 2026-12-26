@@ -37,7 +37,7 @@ python3 -m pip install --break-system-packages -q markdown || true
 
 ### 2.2. `Install script` (зеркало Maven Central, прогрев образов без `systemd` и остановка до снимка)
 
-В пакете `docker.io 29.1+` на `Ubuntu 24.04` в контейнерном окружении отсутствует `/etc/init.d/docker` (`service docker start` завершается ошибкой `docker: unrecognized service`). Демоны `containerd` и `dockerd` поднимаются напрямую в фоне на время `docker pull`, после чего штатно гасятся перед снятием снимка:
+В пакете `docker.io 29.1+` на `Ubuntu 24.04` в контейнерном окружении отсутствует `/etc/init.d/docker` (`service docker start` завершается ошибкой `docker: unrecognized service`). Демоны `containerd` и `dockerd` поднимаются напрямую в фоне на время `docker pull` (без повторного флага `--storage-driver` в командной строке: в Moby `29.1+` одновременное задание `storage-driver` в `/etc/docker/daemon.json` и во флаге CLI останавливает старт демона ошибкой конфликта директив), после чего штатно гасятся перед снятием снимка:
 
 ```bash
 set -euxo pipefail
@@ -59,7 +59,7 @@ EOF
 sudo rm -f /var/run/docker.pid /var/run/docker.sock
 sudo nohup containerd >/tmp/containerd-build.log 2>&1 </dev/null &
 sleep 2
-sudo nohup dockerd --storage-driver=fuse-overlayfs >/tmp/dockerd-build.log 2>&1 </dev/null &
+sudo nohup dockerd >/tmp/dockerd-build.log 2>&1 </dev/null &
 
 for i in $(seq 1 30); do
   sudo docker info >/dev/null 2>&1 && break
@@ -90,7 +90,7 @@ if ! docker info >/dev/null 2>&1; then
     sudo nohup containerd >/tmp/containerd.log 2>&1 </dev/null &
     sleep 1
   fi
-  sudo nohup dockerd --storage-driver=fuse-overlayfs >/tmp/dockerd.log 2>&1 </dev/null &
+  sudo nohup dockerd >/tmp/dockerd.log 2>&1 </dev/null &
   for i in $(seq 1 30); do
     sudo docker info >/dev/null 2>&1 && break
     sleep 1
@@ -123,4 +123,4 @@ fi
 2. **Фактическая работа `.cursor/hooks.json` в облачных ВМ `bc-*`:**
    - `sessionStart` в облачном рантайме не вызывается (`grok-session-status.txt` отсутствует) — агент штатно отрабатывает по откату `AGENTS.md §0.1` (`printenv GAUNTLET_GUARD` + чтение `gauntlet/RULES.md` и роли);
    - **все рабочие хуки (`beforeShellExecution`, `preToolUse`, `subagentStart`, `subagentStop`, `stop`) физически исполняются внутри каждой ВМ `bc-*`**: `guard` блокирует запись в `HUMAN_OWNED`, неизвестные MCP-инструменты и понижение модели сабагентов (`composer*`, `low`/`medium`); `stop` запускает `blackboxStyleGate` / `gauntletQuick` / `gauntletFast` (`loop_limit: 4`);
-   - поскольку store дочернего сабагента не монтируется в родительскую ВМ, а UI-уведомление может обрезаться, хук `subagentStop` (`grok_hooks.py report`, `loop_limit: 3`) при приёмке атомарно сохраняет полный текст отчёта в **`.git/gauntlet-hook/accepted-<тип>-latest.md`** и штамп **`.git/gauntlet-hook/accepted-reviewer.json`** (`head`, `verdict`, `diff_digest`). Родительская сессия читает полный отчёт оттуда, никогда не конструируя `/tmp/reviewer-*.md` вручную.
+   - поскольку store дочернего сабагента не монтируется в родительскую ВМ, а UI-уведомление может обрезаться, хук `subagentStop` (`grok_hooks.py report`, `loop_limit: 3`) при приёмке атомарно сохраняет через `stop_gate.py` полный текст отчёта в **`.git/gauntlet-hook/accepted-<тип>-latest.md`** и штамп **`.git/gauntlet-hook/accepted-reviewer.json`** (`head`, `tree`, `verdict`, `diff_digest`), свежесть которого (`verdict: APPROVED` на текущем дереве и коммите) `stop_gate.py` проверяет на `stop`. Родительская сессия читает полный отчёт оттуда, никогда не конструируя `/tmp/reviewer-*.md` вручную.

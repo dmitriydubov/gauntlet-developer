@@ -6084,6 +6084,8 @@ class PitProbeMode(GradleCase):
         xml_1 = kit.read(os.path.join(self.lab, "build/reports/pitest/mutations.xml"))
         self.assertIn("ProbedCalc", xml_1)
         self.assertNotIn("UntouchedCalc", xml_1)
+        self.assertFalse(os.path.exists(os.path.join(self.lab, "build/pitHistory.txt")))
+        self.assertFalse(os.path.exists(os.path.join(self.lab, "build/gauntlet/pit-history")))
 
         # 2. Direct :pitest with -Ppitest.targetClasses=... mutates only named class even under scope=all
         r_named = self.gradle("pitest", "-Pgauntlet.scope=all", "-Ppitest.targetClasses=com.example.service.domain.ProbedCalc")
@@ -6092,20 +6094,48 @@ class PitProbeMode(GradleCase):
         self.assertIn("ProbedCalc", xml_2)
         self.assertNotIn("UntouchedCalc", xml_2)
 
-        # 3. Fail-closed on mutationGate, empty probeClasses, and CI=true
+        # Register an indirect wrapper task verifyMutants -> pitest to test direct-CLI enforcement
+        kit.write(os.path.join(self.lab, "build.gradle"), kit.read(os.path.join(self.lab, "build.gradle"))
+                  + "\ntasks.register('verifyMutants') { dependsOn 'pitest' }\n")
+
+        # 3. Fail-closed on gates, indirect tasks, conflicting flags, scope=all+changedMainOnly, 0 matches, and CI=true
         for bad_args, bad_env, expected_msg in (
             (["mutationGate", "-Ppit.probeClasses=com.example.service.domain.ProbedCalc"], None,
              "only allowed for direct :pitest probes outside mutationGate and gauntlet"),
             (["mutationGate", "-Ppit.changedMainOnly=true"], None,
              "only allowed for direct :pitest probes outside mutationGate and gauntlet"),
+            (["verifyMutants", "-Ppit.probeClasses=com.example.service.domain.ProbedCalc"], None,
+             "only allowed for direct :pitest probes outside mutationGate and gauntlet"),
+            (["pitSummary", "-Ppit.probeClasses=com.example.service.domain.ProbedCalc"], None,
+             "only allowed for direct :pitest probes outside mutationGate and gauntlet"),
+            (["pitest", "-Ppit.probeClasses=com.example.service.domain.ProbedCalc",
+              "-Ppitest.targetClasses=com.example.service.domain.UntouchedCalc"], None,
+             "pass either -Ppit.probeClasses or -Ppitest.targetClasses, not both"),
+            (["pitest", "-Ppit.probeClasses=com.example.service.domain.ProbedCalc", "-Ppit.changedMainOnly=true"], None,
+             "or -Ppit.changedMainOnly=true, not both"),
+            (["pitest", "-Pgauntlet.scope=all", "-Ppit.changedMainOnly=true"], None,
+             "-Ppit.changedMainOnly=true cannot be combined with -Pgauntlet.scope=all"),
+            (["pitest", "-Ppit.changedMainOnly=maybe"], None,
+             "invalid -Ppit.changedMainOnly=maybe"),
             (["pitest", "-Ppit.probeClasses= , "], None,
              "must name at least one class glob"),
+            (["pitest", "-Ppit.probeClasses=com.example.service.domain.DoesNotExist"], None,
+             "matched 0 compiled main classes"),
             (["pitest", "-Ppit.probeClasses=com.example.service.domain.ProbedCalc"], {"CI": "true"},
              "is forbidden in CI"),
         ):
             r_bad = self.gradle(*bad_args, env=bad_env)
             self.assert_build(r_bad, False)
             self.assertIn(expected_msg, r_bad.out)
+
+        # 4. -Ppit.changedMainOnly=true with 0 changed main classes fails closed instead of silent SKIPPED
+        os.remove(os.path.join(self.lab, DOMAIN + "ProbedCalc.java"))
+        os.remove(os.path.join(self.lab, DOMAIN_TEST + "ProbedCalcTest.java"))
+        self.file(DOMAIN_TEST + "OnlyTestChangeTest.java",
+                  "package com.example.service.domain;\nimport org.junit.jupiter.api.Test;\nclass OnlyTestChangeTest { @Test void ok() {} }\n")
+        r_no_main = self.gradle("pitest", "-Ppit.changedMainOnly=true")
+        self.assert_build(r_no_main, False)
+        self.assertIn("no changed main classes", r_no_main.out)
 
 
 if __name__ == "__main__":

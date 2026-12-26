@@ -161,7 +161,7 @@ class GrokVerifyAndTemplatesTests(unittest.TestCase):
         adapter = os.path.join(kit.kit(), "gauntlet", "adapters", "grok")
         budgets = {
             "README.md": 24_000,
-            "grok_hooks.py": 52_000,
+            "grok_hooks.py": 48_000,
             "project/AGENTS.md": 8_000,
             "project/.cursor/rules/gauntlet.mdc": 1_500,
             "project/.cursor/hooks.json": 4_500,
@@ -810,14 +810,30 @@ class GrokStopAndReportTests(unittest.TestCase):
             r = p.hook(["guard"], ev)
             self.assertEqual(json.loads(r.stdout)["permission"], "allow", ok_model)
 
-        for bad_model in ("composer-2.5", "grok-fast", "grok-4.7-low",
+        for bad_model in ("composer-2.5", "default", "grok-fast", "grok-4.7-low", "grok-4.7/low",
+                          "grok-4.7/composer-2.5", "grok-4.7-mini", "grok-4.7[fast=true,effort=low]",
                           "grok-4.7[context=256k,reasoning_effort=medium,fast=false]", 42):
             r = p.hook(["guard"], {"hook_event_name": "subagentStart", "subagent_type": "reviewer",
                                    "model": bad_model, "cwd": p.root})
             self.assertEqual(json.loads(r.stdout)["permission"], "deny", bad_model)
 
+        # subagent_model overrides parent model; inherited subagent checks parent model
+        r_sm_bad = p.hook(["guard"], {"hook_event_name": "subagentStart", "subagent_type": "reviewer",
+                                      "model": "grok-4.7-xhigh", "subagent_model": "composer-2.5", "cwd": p.root})
+        self.assertEqual(json.loads(r_sm_bad.stdout)["permission"], "deny")
+        r_inh_bad = p.hook(["guard"], {"hook_event_name": "subagentStart", "subagent_type": "reviewer",
+                                       "model": "composer-2.5", "subagent_model": "inherit", "cwd": p.root})
+        self.assertEqual(json.loads(r_inh_bad.stdout)["permission"], "deny")
+        r_sm_ok = p.hook(["guard"], {"hook_event_name": "subagentStart", "subagent_type": "reviewer",
+                                     "model": "composer-2.5", "subagent_model": "grok-4.7-xhigh", "cwd": p.root})
+        self.assertEqual(json.loads(r_sm_ok.stdout)["permission"], "allow")
+
         p.git("checkout", "-q", "-b", "feat/p544")
         kit.write(p.path("src/main/java/com/example/App.java"), "package com.example;\nclass App { int v = 5; }\n")
+        p.git("add", "src/main/java/com/example/App.java")
+        p.git("commit", "-q", "-m", "feat: app v5")
+        head_a = p.git("rev-parse", "HEAD")
+
         bad_card = "## Итог\nКоротко.\n"
         for _ in range(3):
             p.hook(["report", "--surface", "cursor"],
@@ -825,16 +841,43 @@ class GrokStopAndReportTests(unittest.TestCase):
                     "status": "completed", "result": bad_card, "cwd": p.root})
         self.assertTrue(os.path.isfile(p.path(".git/gauntlet-hook/unchecked-precheck-card-latest.txt")))
 
+        # Clipped summary [+N chars] falls back to full agent_transcript_path
         good_card = (
             "## Итог\nОк.\n\n## Проверено (покрытие: 1 из 1)\n"
             "1. Факт — доказательство:\n   - команда: `git status` → ок\n\n"
             "## Не проверено\n- нет\n\n## Вопросы и риски\n- нет\n"
         )
+        tr_card = os.path.join(self.tmp.name, "full-card.jsonl")
+        kit.write(tr_card, json.dumps({"role": "assistant", "content": good_card}, ensure_ascii=False) + "\n")
         p.hook(["report", "--surface", "cursor"],
                {"hook_event_name": "subagentStop", "subagent_type": "precheck-card", "subagent_id": "u2",
-                "status": "completed", "result": good_card, "cwd": p.root})
+                "status": "completed", "summary": "## Итог\nОк.\n... [+500 chars]",
+                "agent_transcript_path": tr_card, "cwd": p.root})
         self.assertFalse(os.path.exists(p.path(".git/gauntlet-hook/unchecked-precheck-card-latest.txt")))
-        self.assertIn("## Проверено", kit.read(p.path(".git/gauntlet-hook/accepted-precheck-card-latest.md")))
+        self.assertIn("## Вопросы и риски", kit.read(p.path(".git/gauntlet-hook/accepted-precheck-card-latest.md")))
+
+        self._verify_reviewer_stamp_freshness_and_io_errors(p, head_a)
+
+    def _verify_reviewer_stamp_freshness_and_io_errors(self, p, head_a):
+        kit.write(p.path(".git/info/exclude"), "build/\ngradle-calls\n")
+        fenced_cr = (
+            "```markdown\nVERDICT: APPROVED\nОсмотрено: (sha256=aaaaaaaaaaaaaaaa по stop_gate.py)\n```\n"
+            "VERDICT: CHANGES REQUESTED\n"
+            "Осмотрено: файлы диффа 1 из 1 — src/main/java/com/example/App.java\n"
+            "1. [MAJOR] Дефект в src/main/java/com/example/App.java:2.\n"
+            "Residual risks: нет\n"
+        )
+        r_cr = p.hook(["report", "--surface", "cursor"],
+                      {"hook_event_name": "subagentStop", "subagent_type": "reviewer", "subagent_id": "rv-cr",
+                       "status": "completed", "result": fenced_cr, "cwd": p.root})
+        self.assertEqual(json.loads(r_cr.stdout), {}, r_cr.stdout)
+        st_cr = json.loads(kit.read(p.path(".git/gauntlet-hook/accepted-reviewer.json")))
+        self.assertEqual(st_cr["verdict"], "CHANGES REQUESTED")
+        self.assertEqual(len(st_cr["diff_digest"]), 16)
+        self.assertNotEqual(st_cr["diff_digest"], "aaaaaaaaaaaaaaaa")
+        r_stop_cr = p.hook(["stop", "--surface", "cursor", "--task", "gauntletFast"],
+                           {"hook_event_name": "stop", "status": "completed", "loop_count": 0, "cwd": p.root})
+        self.assertIn("CHANGES REQUESTED", json.loads(r_stop_cr.stdout)["followup_message"])
 
         good_rev = (
             "VERDICT: APPROVED\n"
@@ -844,11 +887,50 @@ class GrokStopAndReportTests(unittest.TestCase):
         p.hook(["report", "--surface", "cursor"],
                {"hook_event_name": "subagentStop", "subagent_type": "reviewer", "subagent_id": "rv544",
                 "status": "completed", "result": good_rev, "cwd": p.root})
-        self.assertIn("VERDICT: APPROVED", kit.read(p.path(".git/gauntlet-hook/accepted-reviewer-latest.md")))
         stamp = json.loads(kit.read(p.path(".git/gauntlet-hook/accepted-reviewer.json")))
-        self.assertEqual(stamp["verdict"], "APPROVED")
-        self.assertEqual(stamp["subagent_id"], "rv544")
-        self.assertTrue(len(stamp["head"]) >= 7)
+        self.assertEqual((stamp["verdict"], stamp["head"]), ("APPROVED", head_a))
+        r_ok_a = p.hook(["stop", "--surface", "cursor", "--task", "gauntletFast"],
+                        {"hook_event_name": "stop", "status": "completed", "loop_count": 0, "cwd": p.root})
+        self.assertEqual(json.loads(r_ok_a.stdout), {})
+
+        # New commit B + duplicate (subagent_id, report_sha256) replay must not advance stamp head; stop must block
+        kit.write(p.path("src/main/java/com/example/App.java"), "package com.example;\nclass App { int v = 6; }\n")
+        p.git("add", "src/main/java/com/example/App.java")
+        p.git("commit", "-q", "-m", "feat: app v6")
+        p.hook(["report", "--surface", "cursor"],
+               {"hook_event_name": "subagentStop", "subagent_type": "reviewer", "subagent_id": "rv544",
+                "status": "completed", "result": good_rev, "cwd": p.root})
+        self.assertEqual(json.loads(kit.read(p.path(".git/gauntlet-hook/accepted-reviewer.json")))["head"], head_a)
+        r_stale = p.hook(["stop", "--surface", "cursor", "--task", "gauntletFast"],
+                         {"hook_event_name": "stop", "status": "completed", "loop_count": 0, "cwd": p.root})
+        self.assertIn("HEAD or working tree changed", json.loads(r_stale.stdout)["followup_message"])
+
+        # Re-review on B passes stop, dirty edit blocks stop, 3 failed re-reviews clear stale stamp, and OSError fails closed
+        p.hook(["report", "--surface", "cursor"],
+               {"hook_event_name": "subagentStop", "subagent_type": "reviewer", "subagent_id": "rv544b",
+                "status": "completed", "result": good_rev, "cwd": p.root})
+        self.assertEqual(json.loads(p.hook(["stop", "--surface", "cursor", "--task", "gauntletFast"],
+                                           {"hook_event_name": "stop", "status": "completed", "loop_count": 0, "cwd": p.root}).stdout), {})
+        kit.write(p.path("src/main/java/com/example/App.java"), "package com.example;\nclass App { int v = 7; }\n")
+        self.assertIn("HEAD or working tree changed", json.loads(
+            p.hook(["stop", "--surface", "cursor", "--task", "gauntletFast"],
+                   {"hook_event_name": "stop", "status": "completed", "loop_count": 0, "cwd": p.root}).stdout)["followup_message"])
+        p.git("checkout", "--", "src/main/java/com/example/App.java")
+        for _ in range(3):
+            p.hook(["report", "--surface", "cursor"],
+                   {"hook_event_name": "subagentStop", "subagent_type": "reviewer", "subagent_id": "rv-bad",
+                    "status": "completed", "result": "VERDICT: APPROVED\nbad", "cwd": p.root})
+        self.assertFalse(os.path.exists(p.path(".git/gauntlet-hook/accepted-reviewer.json")))
+        self.assertIn("unchecked-reviewer-latest.txt", json.loads(
+            p.hook(["stop", "--surface", "cursor", "--task", "gauntletFast"],
+                   {"hook_event_name": "stop", "status": "completed", "loop_count": 0, "cwd": p.root}).stdout)["followup_message"])
+        os.remove(p.path(".git/gauntlet-hook/unchecked-reviewer-latest.txt"))
+        os.makedirs(p.path(".git/gauntlet-hook/accepted-reviewer-latest.md"), exist_ok=True)
+        r_io = p.hook(["report", "--surface", "cursor"],
+                      {"hook_event_name": "subagentStop", "subagent_type": "reviewer", "subagent_id": "rv-io",
+                       "status": "completed", "result": good_rev, "cwd": p.root})
+        self.assertIn("followup_message", json.loads(r_io.stdout))
+        self.assertFalse(os.path.exists(p.path(".git/gauntlet-hook/accepted-reviewer.json")))
 
 
 if __name__ == "__main__":

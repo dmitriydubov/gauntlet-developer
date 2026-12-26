@@ -3002,14 +3002,48 @@ class ReviewerSec17ChecksTest(unittest.TestCase):
         rep_dup = self.make_report(seen=seen, findings="См. `Dup.md:1`. blocker и major не обнаружено.", coverage=cov_ok)
         self.assertTrue(any("Dup.md:1" in g for g in m.reviewer_report_gaps(rep_dup, self.repo)))
 
-        # Real [MAJOR] finding with "не обнаружена" inside its description must STILL fail when APPROVED
-        rep_real_maj = self.make_report(
-            seen=seen,
-            findings="- [MAJOR] F-1: метрика отказа на `UniqueHelper.java:2` не обнаружена.",
-            coverage=cov_ok,
+        # Real [MAJOR] / prose major / table major findings must STILL fail when APPROVED
+        for bad_finding in (
+            "- [MAJOR] F-1: метрика отказа на `UniqueHelper.java:2` не обнаружена.",
+            "- **MAJOR** в обработчике `UniqueHelper.java:2` нет проверки дублей.",
+            "major — дубль не найден в журнале `UniqueHelper.java:2`.",
+            "| № | Уровень |\n|---|---|\n| 1 | major |",
+        ):
+            gaps = m.reviewer_report_gaps(self.make_report(seen=seen, findings=bad_finding, coverage=cov_ok), self.repo)
+            self.assertTrue(any("не должен содержать находок blocker/major" in g for g in gaps), bad_finding)
+
+        # Unread modified text files inside parentheses, alongside .docx, with fake .docx suffix, or text-only .docx must fail
+        kit.write(os.path.join(self.repo, "TODO list.md"), "todo\n")
+        kit.write(os.path.join(self.repo, "docs", "spec.docx"), "plain text masquerading as docx\n")
+        paths_ext = paths + ["TODO list.md", "docs/spec.docx"]
+        seen_ext = f"Осмотрено: файлы диффа {len(paths_ext)} из {len(paths_ext)} — " + ", ".join(paths_ext)
+        for bad_unread in (
+            "(`Foo.java`)",
+            "нет (`.docx` `src/Foo.java`)",
+            "`src/Foo.java.docx`",
+            "`TODO list.md`",
+            "`docs/spec.docx`",
+        ):
+            cov_bad = "- Целиком: `src/FooTest.java`\n- Не открытые: " + bad_unread
+            gaps = m.reviewer_report_gaps(self.make_report(seen=seen_ext, findings=findings_ok, coverage=cov_bad), self.repo)
+            self.assertTrue(any("неоткрытые небинарные" in g for g in gaps), f"{bad_unread}: {gaps}")
+
+        # core.quotePath=true with Cyrillic unique and duplicate basenames (git -z)
+        self.git("config", "core.quotePath", "true")
+        kit.write(os.path.join(self.repo, "папка", "Код.java"), "class Код { int x = 1; }\n")
+        kit.write(os.path.join(self.repo, "папка", "DupCyr.md"), "one\n")
+        kit.write(os.path.join(self.repo, "docs", "DupCyr.md"), "two\n")
+        paths_cyr = paths_ext + ["папка/Код.java", "папка/DupCyr.md", "docs/DupCyr.md"]
+        seen_cyr = f"Осмотрено: файлы диффа {len(paths_cyr)} из {len(paths_cyr)} — " + ", ".join(paths_cyr)
+        cov_cyr = "- Целиком: `папка/Код.java`\n- Не открытые: `project_files/ТЗ.docx`"
+        rep_cyr_ok = self.make_report(
+            seen=seen_cyr,
+            findings="Проверен `Код.java:1`: «int x = 1;». Дефектов blocker и major нет.",
+            coverage=cov_cyr,
         )
-        self.assertTrue(any("не должен содержать находок blocker/major" in g
-                            for g in m.reviewer_report_gaps(rep_real_maj, self.repo)))
+        self.assertEqual(m.reviewer_report_gaps(rep_cyr_ok, self.repo), [])
+        rep_cyr_dup = self.make_report(seen=seen_cyr, findings="См. `DupCyr.md:1`. Дефектов blocker и major нет.", coverage=cov_cyr)
+        self.assertTrue(any("DupCyr.md:1" in g for g in m.reviewer_report_gaps(rep_cyr_dup, self.repo)))
 
 
 if __name__ == "__main__":

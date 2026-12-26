@@ -21,8 +21,8 @@
 
 1. **Полная резервная платформа Grok Build (`Grok Build.app 3.36+` `Projects` / `Cloud Agents` и `grok 1.0.116+` CLI):**
    - координатор (`coordinator`) — `Grok 4.7` (`xhigh`, окно `500k` в `Projects` на задачах `hard` или `256k`, `fast=false`);
-   - ревьюер (`reviewer`), шаг 8 и карточка `4.14` — `Grok 4.7` (`xhigh`, окно `500k`, `Max Mode`, `fast=false`);
-   - воркеры исполнителя (`executor`) и тестировщика (`tester`) — **`Inherit` (`Наследовать` `Grok 4.7`) + режим `fast`** (`Composer 2.5` без `Fast` используется только для мелких документационных задач низкого риска).
+   - ревьюер (`reviewer`) в сессии, шаг 8 и 1-е чтение карточки `4.14` — `Grok 4.7` (`xhigh`, окно `500k`, `Max Mode`, `fast=false`), тогда как 2-е чтение карточки `4.14` (высокий риск) и внешнее ревью после PR для резервной связки Grok Build выполняются кросс-вендорно в **Google Antigravity** (`Gemini 4 Carbon` `High`);
+   - воркеры исполнителя (`executor`) и тестировщика (`tester`) — **`Inherit` (`Наследовать` `Grok 4.7`) + режим `fast`** в `Projects` и `-m grok-4.7 --effort xhigh` в `grok` CLI (`Composer 2.5` без `Fast` используется только для мелких документационных задач низкого риска).
 2. **Вторая связка и экономия недельной квоты внутри Antigravity:**
    - координатор (вместе со всеми `inherit`-сабагентами разведки в облаке) — `Gemini 4 Neon` (`Extra` / `XHigh`), исполнитель и тестировщик в профиле `light` — `Gemini 4 Helium` (`Extra` / `XHigh`), внешний кросс-вендорный ревьюер и второй чтец карточки `4.14` — `Grok Build 4.7` (`xhigh`, окно `500k`).
    - Краткая формула: `Neon Extra / Helium Extra + Grok 4.7 xhigh`.

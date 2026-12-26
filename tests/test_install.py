@@ -2606,7 +2606,9 @@ class RulesProposalAndInstallWarningTests(InstallCase):
         manifest = json.loads(kit.read(os.path.join(proj, ".claude/.gauntlet-manifest.json")))
         with open(kit.BUNDLE, "rb") as f:
             cur_raw = f.read()
-        self.assertEqual(manifest["kit"]["revision"], "5.4.3")
+        expected_rev = re.search(r"ревизия (\d+\.\d+\.\d+) от", cur_raw.split(b"\n", 1)[0].decode("utf-8")).group(1)
+        self.assertNotEqual(expected_rev, "5.4.2")
+        self.assertEqual(manifest["kit"]["revision"], expected_rev)
         self.assertEqual(manifest["kit"]["bundle_sha256"], hashlib.sha256(cur_raw).hexdigest())
         self.assertFalse(os.path.exists(os.path.join(proj, "gauntlet/claude/bundle.json")))
 

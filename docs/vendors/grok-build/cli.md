@@ -81,12 +81,12 @@ env -u GAUNTLET_GUARD python3 -I -B gauntlet/adapters/grok/grok_hooks.py verify
 
 | Роль | Команда запуска в рабочей копии | Окно контекста |
 |---|---|---|
-| Координатор (`coordinator`) | `grok --trust -m grok-4.7 --effort xhigh` | `256k` (по умолчанию) |
-| Исполнитель (`executor`) | `grok --trust -m composer-2.5` | `200k` (`fast=false`) |
-| Тестировщик (`tester`) | `grok --trust -m composer-2.5` | `200k` (`fast=false`) |
+| Координатор (`coordinator`) | `grok --trust -m grok-4.7 --effort xhigh` | `256k` (`500k` через `/context-window` на задачах `hard`) |
+| Исполнитель (`executor`) | `grok --trust -m grok-4.7 --effort xhigh` | `256k` (или `500k` на крупных модулях) |
+| Тестировщик (`tester`) | `grok --trust -m grok-4.7 --effort xhigh` | `256k` (или `500k` на крупных модулях) |
 | Ревьюер (`reviewer`), шаг 8, `4.14` | `grok --trust -m grok-4.7 --effort xhigh` | `500k` (команда `/context-window`) |
 
-Для полного процесса `refactor` запускайте ту же команду с префиксом `GAUNTLET_MODE=refactor`.
+Модель `composer-2.5` (`grok --trust -m composer-2.5`, окно `200k`) допускается только для мелких правок документов низкого риска. Для полного процесса `refactor` запускайте команды таблицы с префиксом `GAUNTLET_MODE=refactor`.
 
 Сразу после старта сессии `reviewer`, шага 8 или чтения карточки `4.14` переключите окно контекста с `256k` на `500k`:
 

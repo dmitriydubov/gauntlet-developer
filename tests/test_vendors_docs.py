@@ -14,6 +14,7 @@ VENDOR_FILES = (
     "docs/vendors/antigravity/cloud.md",
     "docs/vendors/antigravity/setup-cloud-vm.sh",
     "docs/vendors/antigravity/cli.md",
+    "docs/vendors/grok-build/cloud.md",
     "docs/vendors/grok-build/desktop.md",
     "docs/vendors/grok-build/cli.md",
     "docs/vendors/grok-build/mac-reviewer.md",
@@ -96,15 +97,39 @@ class VendorsDocsCatalogue(unittest.TestCase):
             "antigravity/cloud.md",
             "antigravity/setup-cloud-vm.sh",
             "antigravity/cli.md",
+            "grok-build/cloud.md",
             "grok-build/desktop.md",
             "grok-build/cli.md",
             "grok-build/mac-reviewer.md",
             "claude-code/README.md",
-            "5.4.2",
+            "5.4.4",
         ):
             self.assertIn(needle, text, f"docs/vendors/README.md misses {needle!r}")
-        for target in ("antigravity/cli.md", "grok-build/desktop.md", "grok-build/cli.md"):
+        for target in ("antigravity/cli.md", "grok-build/cloud.md", "grok-build/desktop.md", "grok-build/cli.md"):
             self.assertRegex(text, rf"\]\({re.escape(target)}\)", f"missing clickable link to {target}")
+
+    def test_grok_cloud_doc_covers_snapshot_scripts_dashboard_and_projects_hooks(self):
+        rel = "docs/vendors/grok-build/cloud.md"
+        text = self.texts[rel]
+        self.assertLessEqual(len(text.encode("utf-8")), 30_000)
+        for needle in (
+            "Cloud Agents",
+            "Projects",
+            ".cursor/environment.json",
+            "Dpkg::Options::=\"--force-confdef\"",
+            "fuse-overlayfs",
+            "iptables-legacy",
+            "central-mirror.init.gradle",
+            "mirror.gcr.io/library/postgres:16.10-alpine",
+            "Shallow clone: OFF",
+            "Staleness threshold: 0",
+            "Inherit",
+            "queue",
+            "accepted-reviewer.json",
+        ):
+            self.assertIn(needle, text, f"{rel} misses {needle!r}")
+        self.assertIn('"storage-driver": "fuse-overlayfs"', text)
+        self.assertNotIn("dockerd --storage-driver", text)
 
     def test_grok_desktop_doc_covers_env_autorun_no_allowlist_models_and_cdn(self):
         rel = "docs/vendors/grok-build/desktop.md"
@@ -146,6 +171,8 @@ class VendorsDocsCatalogue(unittest.TestCase):
             "--card-repo",
         ):
             self.assertIn(needle, text, f"{rel} misses {needle!r}")
+        self.assertRegex(text, r"Исполнитель \(`executor`\)\s*\|\s*`grok --trust -m grok-4\.7 --effort xhigh`")
+        self.assertRegex(text, r"Тестировщик \(`tester`\)\s*\|\s*`grok --trust -m grok-4\.7 --effort xhigh`")
 
     def test_antigravity_cli_doc_covers_settings_daily_hooks_telemetry_and_card_runner(self):
         rel = "docs/vendors/antigravity/cli.md"

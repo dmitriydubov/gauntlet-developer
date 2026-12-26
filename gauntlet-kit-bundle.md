@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.4.3 от 2026-12-25)
+# Бандл эталонного набора gauntlet (ревизия 5.4.4 от 2026-12-26)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая проверку стандартов `tools/StandardsGate.java` и SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py`, карта рисков `tools/risk_map.py` и статус CI `tools/ci_status.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптеры Google Antigravity (`gauntlet/adapters/antigravity/`) и Grok Build (`gauntlet/adapters/grok/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.4.3 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.4.4 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -93,11 +93,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4401 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2721 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7466 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (7882 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (7937 байт)
 - `gauntlet/adapters/antigravity/refactor.md` (23765 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4486 байт)
-- `gauntlet/adapters/grok/README.md` (18986 байт)
-- `gauntlet/adapters/grok/grok_hooks.py` (47985 байт)
+- `gauntlet/adapters/grok/README.md` (20913 байт)
+- `gauntlet/adapters/grok/grok_hooks.py` (47908 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/hardener.md` (4271 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md` (4447 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md` (4260 байт)
@@ -111,7 +111,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/grok/project/.cursor/rules/gauntlet.mdc` (1422 байт)
 - `gauntlet/adapters/grok/project/.grok/config.toml` (712 байт)
 - `gauntlet/adapters/grok/project/.grok/hooks/gauntlet.json` (2751 байт)
-- `gauntlet/adapters/grok/project/AGENTS.md` (7886 байт)
+- `gauntlet/adapters/grok/project/AGENTS.md` (7920 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (20397 байт)
 - `gauntlet/census/GauntletCensusListener.java` (6431 байт)
 - `gauntlet/config/architecture.properties` (2266 байт)
@@ -132,8 +132,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/jvm.gradle` (26270 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
-- `gauntlet/gradle/pit-impact.gradle` (21259 байт)
-- `gauntlet/gradle/pit.gradle` (29212 байт)
+- `gauntlet/gradle/pit-impact.gradle` (25802 байт)
+- `gauntlet/gradle/pit.gradle` (29668 байт)
 - `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (23900 байт)
 - `gauntlet/gradle/standards.gradle` (20517 байт)
@@ -146,7 +146,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (310801 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (120533 байт)
+- `gauntlet/hooks/stop_gate.py` (124571 байт)
 - `gauntlet/install.sh` (43607 байт)
 - `gauntlet/prose-documents.md` (13503 байт)
 - `gauntlet/prose-rules.md` (29835 байт)
@@ -161,11 +161,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RiskProbes.java` (4639 байт)
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
 - `gauntlet/risks.md` (23767 байт)
-- `gauntlet/roles/coordinator.md` (16286 байт)
-- `gauntlet/roles/executor.md` (9561 байт)
+- `gauntlet/roles/coordinator.md` (16244 байт)
+- `gauntlet/roles/executor.md` (10008 байт)
 - `gauntlet/roles/reviewer-checklist.md` (7851 байт)
 - `gauntlet/roles/reviewer.md` (11768 байт)
-- `gauntlet/roles/tester.md` (7444 байт)
+- `gauntlet/roles/tester.md` (7750 байт)
 - `gauntlet/subagents.md` (102395 байт)
 - `gauntlet/templates/CODEOWNERS` (1163 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -208,7 +208,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (83251 байт)
-- `gauntlet/tools/report_check.py` (167964 байт)
+- `gauntlet/tools/report_check.py` (174011 байт)
 - `gauntlet/tools/risk_map.py` (178053 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72896 байт)
@@ -8091,9 +8091,9 @@ hooks:
   кастомных агентов) `coordinator`/`executor` сразу вызывают `TypeName: "self"`, отчёт в `/tmp/*.report.md`, чистоту
   дерева + неотслеживаемых проверяют через `GIT_INDEX_FILE=/tmp/g-idx.$$` (`git add -A && git write-tree`).
 - **Облако и правки (#1786):** `single-branch` — `git fetch origin <ветка>:refs/remotes/origin/<ветка>`; не завершай ход
-  статусным текстом без инструмента при пустой очереди фоновых задач (кроме вопроса человеку); Carbon/Neon
-  `High`/`XHigh` (без `Orchestrator`, `Low`/`Medium`, `--sandbox`; в CLI — `--settings`); один вызов
-  `write_to_file`/`replace_file_content` (`write_file`/`edit_file`) — ≤ 60 строк и 6 КБ (после любого обрыва («Model unavailable», `unexpected EOF`, «network issue») — до 30 строк и 3 КБ); временные файлы — в `/tmp`.
+  текстом без инструмента при пустой очереди фоновых задач (кроме вопроса человеку); Carbon/Neon/Helium `High`/`XHigh`
+  (без `Orchestrator`, `Low`/`Medium`, `--sandbox`; в CLI — `--settings`); один вызов
+  `write_to_file`/`replace_file_content` (`write_file`/`edit_file`) — ≤ 60 строк и 6 КБ (после любого обрыва («Model unavailable», `unexpected EOF`, «network issue») — до 30 строк и 3 КБ; при серии `Append: true` — `waitForPreviousTools: true`); временные файлы — в `/tmp`.
 
 ===== END FILE gauntlet/adapters/antigravity/project/GEMINI.md =====
 
@@ -8485,13 +8485,14 @@ CI-проверка `gauntlet kit unchanged` и шаблон `CODEOWNERS` пок
 
 | Роль | Модель и параметры | Контекст | Где закрепляется |
 |---|---|---|---|
-| Координатор (`coordinator`) | `Grok 4.7` (`grok-4.7[context=256k,reasoning_effort=xhigh,fast=false]`) | `256k` | выбор человека / `~/.grok/config.toml` |
-| Ревьюер (`reviewer`), шаг 8, карточка `4.14` | `Grok 4.7` (`grok-4.7[context=500k,reasoning_effort=xhigh,fast=false]`) | `500k` | YAML-шапка `.cursor/agents/reviewer.md` (в CLI — `/context-window` `500k`) |
-| Исполнитель (`executor`) и тестировщик (`tester`) | `Composer 2.5` (`composer-2.5[fast=false]`) | `200k` | выбор модели сессии человеком (`fast=false` в 6× экономичнее `Fast` при той же точности) |
+| Координатор (`coordinator`) | `Grok 4.7` (`grok-4.7[context=500k,reasoning_effort=xhigh,fast=false]` в `Projects`/`hard` или `256k`) | `500k` (`Projects` / `hard`) или `256k` | выбор человека / `Max Mode` / `~/.grok/config.toml` |
+| Ревьюер (`reviewer`) в сессии, шаг 8, 1-е чтение `4.14` (и кросс-вендорное 2-е чтение `4.14` / ревью PR для Antigravity) | `Grok 4.7` (`grok-4.7[context=500k,reasoning_effort=xhigh,fast=false]`; для самой связки Grok Build 2-е чтение `4.14` и ревью PR — кросс-вендорно в Antigravity `Carbon High`) | `500k` | YAML-шапка `.cursor/agents/reviewer.md` (в CLI — `/context-window` `500k`) |
+| Исполнитель (`executor`) и тестировщик (`tester`) | `Inherit` + `fast` (`Grok 4.7` в `Projects`/`Cloud Agents`, `-m grok-4.7 --effort xhigh` в `grok` CLI; `Composer 2.5` — только мелкие правки документов) | `256k–500k` | наследование `Grok 4.7` от ведущего чата + режим `fast` |
 
 Передача явного параметра `model` при вызове `Task` / `spawn_subagent` (кроме пустого значения или `inherit`)
-отклоняется хуком `guard`, чтобы модель определялась YAML-шапкой `.cursor/agents/<роль>.md` или родительской
-сессией человека.
+отклоняется хуком `guard`, а в `subagentStart` проверяется фактическая модель сабагента (`subagent_model`, при
+наследовании — родительская `model`): разрешены только `inherit` и белый список `grok-4.7` (`high`/`xhigh`, включая
+`fast`), чтобы исключить понижение сабагентов до `composer*`, `default` или `low`/`medium`.
 
 ## 4. Хуки, режимы и ролевая маршрутизация `Stop`
 
@@ -8504,7 +8505,9 @@ CI-проверка `gauntlet kit unchanged` и шаблон `CODEOWNERS` пок
   `[gauntlet] refactor - process: gauntlet/PROCESS.md and gauntlet/REFACTOR.md; hooks: <full|guard=off|stop=off>`.
 - Иное непустое значение `GAUNTLET_MODE` → `refactor` с предупреждением `WARNING:` в первой строке.
 - Вторая строка содержит сведения среды (`scope:`, `docker:`), последняя — UTC-метку `written: YYYY-MM-DDTHH:MM:SSZ`.
-  На поверхности `cursor` первая строка возвращается также в `{"additional_context": "..."}`.
+  На поверхности `cursor` первая строка возвращается также в `{"additional_context": "..."}`. В облачных ВМ `Cloud Agents`
+  (`Projects`, сессии `bc-*`), где `sessionStart` не вызывается, агент следует откату `AGENTS.md §0.1`, а все рабочие
+  хуки (`beforeShellExecution`, `preToolUse`, `subagentStart`, `subagentStop`, `stop`) работают штатно.
 
 ### 4.2. Охрана `guard` (обе поверхности, fail-closed)
 
@@ -8544,17 +8547,22 @@ CI-проверка `gauntlet kit unchanged` и шаблон `CODEOWNERS` пок
 3. **Профиль `strict` и режим `refactor`:** запускается **`gauntletFast`**.
 4. **Координатор и ревьюер:** без правок в `BUILD_FILES` `stop_gate.py` завершается за миллисекунды без старта Gradle.
 5. **Исчерпание попыток и фоновые задачи:** до 3 красных остановок ход удерживается (`followup_message` в `cursor`,
-   `decision: block` в `cli`); на 4-й сообщение пишется в `.git/gauntlet-hook/grok-last-stop.txt` (работа НЕ сделана).
-   Ненулевой аварийный код выхода `stop_gate.py` блокирует завершение хода на первой попытке с выводом диагностики, а на
-   повторном входе выпускает с записью в `grok-last-stop.txt`. В `cli` при активных `backgroundTasks` (`subagent` или
-   shell с `gradlew` / `stop_gate.py --run-logged`) завершение хода блокируется до их окончания. На явно переданных
-   аварийных статусах (`status not in (None, "completed")` в `cursor`, `reason not in (None, "end_turn")` в `cli`) гейт
-   не запускается.
-6. **`hardener` и `report`:** `SubagentStop` для `hardener` в `daily` сразу отпускает ход, а в `refactor` запускает
-   `stop_gate.py --task mutationGate` с изолированным `agent_id="hardener"`. `SubagentStop` читает текст отчёта из
-   `lastAssistantMessage` / `result` (`cli`) и `summary` / `agent_transcript_path` (`cursor`), для `reviewer` проверяет
-   отчёт через `gauntlet/tools/report_check.py` (fail-closed со строкой `отчёт не проверен: …`), для остальных
-   `READ_ONLY_AGENTS` — обязательные разделы, покрытие `N из M` и доказательства (до `2` возвратов).
+   `decision: block` в `cli`; `loop_limit: 4` в `.cursor/hooks.json`); на 4-й сообщение пишется в
+   `.git/gauntlet-hook/grok-last-stop.txt` (работа НЕ сделана). Ненулевой аварийный код выхода `stop_gate.py` блокирует
+   завершение хода на первой попытке с выводом диагностики, а на повторном входе выпускает с записью в
+   `grok-last-stop.txt`. В `cli` при активных `backgroundTasks` (`subagent` или shell с `gradlew` /
+   `stop_gate.py --run-logged`) завершение хода блокируется до их окончания. На явно переданных аварийных статусах
+   (`status not in (None, "completed")` в `cursor`, `reason not in (None, "end_turn")` в `cli`) гейт не запускается.
+6. **`hardener` и `report` (`loop_limit: 3`):** `SubagentStop` для `hardener` в `daily` сразу отпускает ход, а в
+   `refactor` запускает `stop_gate.py --task mutationGate` с изолированным `agent_id="hardener"`. `SubagentStop` читает
+   текст отчёта из `lastAssistantMessage` / `result` (`cli`) и `summary` / `agent_transcript_path` (`cursor`), для
+   `reviewer` проверяет отчёт через `gauntlet/tools/report_check.py` (fail-closed со строкой `отчёт не проверен: …`),
+   для остальных `READ_ONLY_AGENTS` — обязательные разделы, покрытие `N из M` и
+   доказательства (до `2` возвратов, на 3-м — выпуск с записью `unchecked-<тип>-latest.txt` и очисткой устаревшего
+   `accepted-*`). Каждый принятый отчёт атомарно сохраняется через `stop_gate.py` в
+   `.git/gauntlet-hook/accepted-<тип>-latest.md`, а для `reviewer` пишется штамп `accepted-reviewer.json` (`head`,
+   `tree`, `diff_digest`, `verdict`), свежесть которого (`verdict == APPROVED`, совпадение `head`, `tree` и
+   `diff_digest`) проверяет `stop_gate.py` на `Stop`.
 
 ## 5. Чек-лист проверки установки
 
@@ -8562,8 +8570,9 @@ CI-проверка `gauntlet kit unchanged` и шаблон `CODEOWNERS` пок
    `project/` побайтно совпадают с корнем, напечатаны 4 строки `selftest (cursor/daily): PASSED`,
    `selftest (cursor/refactor): PASSED`, `selftest (cli/daily): PASSED`, `selftest (cli/refactor): PASSED`.
 2. `Grok Build.app`: открыта доверенная рабочая копия, `Third-Party Imports` выключен, `Privacy Mode` включён, в
-   `~/.cursor/permissions.json` нет `terminalAllowlist`, после старта сессии создан свежий
-   `.git/gauntlet-hook/grok-session-status.txt` и модель приложила его в первом сообщении.
+   `~/.cursor/permissions.json` нет `terminalAllowlist`; в локальном `Agents Window` после старта сессии создан свежий
+   `.git/gauntlet-hook/grok-session-status.txt` и модель приложила его в первом сообщении (в облачных ВМ `Projects`
+   `bc-*`, где `sessionStart` не вызывается, модель первой строкой фиксирует отсутствие файла по `AGENTS.md §0.1`).
 3. `grok` CLI: в `~/.grok/config.toml` задано `[compat.claude] hooks = false`, папка доверена (`grok --trust`),
    `grok_hooks.py session-start --surface cli` обновляет `grok-session-status.txt`.
 4. Пробный `stop_gate.py --run-logged gauntletQuick` (в `light`) или `gauntletFast` (в `strict`) завершается кодом `0`,
@@ -8576,22 +8585,13 @@ CI-проверка `gauntlet kit unchanged` и шаблон `CODEOWNERS` пок
 
 ===== BEGIN FILE gauntlet/adapters/grok/grok_hooks.py =====
 #!/usr/bin/env python3
-"""Grok Build (Grok Build.app Agents Window + grok CLI) -> gauntlet hooks bridge.
-
-Supports both surfaces on one working copy without monkey-patching guard.py:
-  - cursor (.cursor/hooks.json): sessionStart, beforeShellExecution, preToolUse, subagentStart, subagentStop, stop
-  - cli (.grok/hooks/gauntlet.json): SessionStart, PreToolUse, Stop, SubagentStop
-
-Subcommands:
-  grok_hooks.py session-start [--surface cursor|cli]
-  grok_hooks.py guard [--surface cursor|cli] [--event before-shell|pre-tool|subagent-start]
-  grok_hooks.py stop [--surface cursor|cli] --task gauntletFast [--max-attempts 3] [--timeout 1700] [--agent hardener]
-  grok_hooks.py report [--surface cursor|cli]
-  grok_hooks.py selftest [<project>]
-  grok_hooks.py verify [--repo <project> | <project>]
-"""
-import contextlib, datetime, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile
+"""Grok Build (Agents Window cursor + grok CLI) -> gauntlet hooks bridge."""
+import contextlib, datetime, hashlib, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile
 import urllib.parse, urllib.request
+try:
+  import fcntl
+except ImportError:
+  fcntl = None
 
 sys.dont_write_bytecode = True
 
@@ -8604,23 +8604,23 @@ REPORT_CHECK_REL, UNCHECKED = "gauntlet/tools/report_check.py", "отчёт не
 
 CURSOR_EVENTS = frozenset({"sessionStart", "beforeShellExecution", "preToolUse", "subagentStart", "subagentStop", "stop"})
 READ_TOOLS = frozenset({
-    "Read", "Grep", "Glob", "LS", "SemanticSearch", "WebFetch", "WebSearch", "TodoWrite", "AskQuestion",
-    "read_file", "grep", "glob", "list_dir", "web_search", "fetch_page",
-    "wait_commands_or_subagents", "get_command_or_subagent_output",
+  "Read", "Grep", "Glob", "LS", "SemanticSearch", "WebFetch", "WebSearch", "TodoWrite", "AskQuestion",
+  "read_file", "grep", "glob", "list_dir", "web_search", "fetch_page",
+  "wait_commands_or_subagents", "get_command_or_subagent_output",
 })
 BASH_TOOLS = frozenset({"Shell", "Bash", "run_terminal_command", "run_terminal_cmd"})
 WRITE_TOOLS = frozenset({
-    "Write", "Edit", "MultiEdit", "NotebookEdit", "Delete", "DeleteFile", "EditNotebook",
-    "write", "search_replace", "hashline_edit",
+  "Write", "Edit", "MultiEdit", "NotebookEdit", "Delete", "DeleteFile", "EditNotebook",
+  "write", "search_replace", "hashline_edit",
 })
 MOVE_TOOLS = frozenset({"Move", "Rename", "move_file", "rename_file"})
 PATCH_TOOLS = frozenset({"apply_patch", "ApplyPatch"})
 SUBAGENT_TOOLS = frozenset({"Task", "spawn_subagent"})
 
 READ_ONLY_AGENTS = frozenset({
-    "reviewer", "precheck-mapper", "precheck-framework", "precheck-critic", "precheck-refuter",
-    "precheck-card", "review-repro", "gauntlet-card-map", "gauntlet-card-framework",
-    "gauntlet-card-critic", "gauntlet-card-refuter", "gauntlet-card-review-repro",
+  "reviewer", "precheck-mapper", "precheck-framework", "precheck-critic", "precheck-refuter",
+  "precheck-card", "review-repro", "gauntlet-card-map", "gauntlet-card-framework",
+  "gauntlet-card-critic", "gauntlet-card-refuter", "gauntlet-card-review-repro",
 })
 WRITE_AGENTS = frozenset({"specifier", "hardener"})
 ADAPTER_AGENTS = READ_ONLY_AGENTS | WRITE_AGENTS
@@ -8635,914 +8635,945 @@ CLIPPED = re.compile(r"\[\+\d+ chars\]\s*$")
 CLIPPED_MIN_CHARS = 16000
 MAX_RETURNS = 2
 CUT = (
-    "[gauntlet guard] Grok Build cut this call's input for the hooks (over 128 KiB), so the guard cannot read all of "
-    "it. Split the command into shorter ones, or write long text to a file with the file tools first."
+  "[gauntlet guard] Grok Build cut this call's input for the hooks (over 128 KiB), so the guard cannot read all of "
+  "it. Split the command into shorter ones, or write long text to a file with the file tools first."
 )
 
-
 def main(argv):
-    if not argv:
-        return 0
-    cmd, rest = argv[0], argv[1:]
-    if cmd == "selftest":
-        return selftest(rest[0] if rest else os.getcwd())
-    if cmd == "verify":
-        return verify(rest)
-    exp_surface, rest = pop_option(rest, "--surface")
-    exp_event, rest = pop_option(rest, "--event")
-    if exp_surface not in (None, "cursor", "cli"):
-        if cmd == "guard":
-            return emit(guard_deny("cli", "pre-tool", f"[gauntlet grok] unknown --surface {exp_surface!r}"))
-        sys.stderr.write(f"[gauntlet grok] unknown --surface {exp_surface!r}\n")
-        return 0
-    event, parse_err = parse_stdin_json(sys.stdin.read())
-    surface = detect_surface(event, exp_surface, exp_event)
-    ekind = detect_guard_event(event, exp_event)
-    try:
-        if cmd == "guard":
-            return emit(handle_guard(event, parse_err, surface, ekind))
-        if cmd == "report" and parse_err:
-            return emit(release_note(surface, f"[gauntlet] {UNCHECKED}: {parse_err}"))
-        ev = event if isinstance(event, dict) else {}
-        project = project_of(ev)
-        if cmd == "session-start":
-            return emit(handle_session_start(ev, project, surface))
-        if cmd == "stop":
-            return emit(handle_stop(ev, project, rest, surface))
-        if cmd == "report":
-            return emit(handle_report(ev, surface))
-    except Exception as err:
-        sys.stderr.write(f"[gauntlet grok] {cmd} failed: {err!r}\n")
-        if cmd == "guard":
-            return emit(guard_deny(surface, ekind, f"[gauntlet grok] internal guard error: {err!r}"))
-        if cmd == "stop" and os.environ.get("GAUNTLET_STOP_HOOK", "").lower() != "off":
-            msg = f"[gauntlet grok] internal stop error: {err!r}"
-            return emit({"followup_message": msg} if surface == "cursor" else {"decision": "block", "reason": msg})
-        if cmd == "report":
-            return emit(release_note(surface, f"[gauntlet] {UNCHECKED}: internal report error ({err!r})"))
-        return emit({} if surface == "cursor" else None)
-    sys.stderr.write(f"[gauntlet grok] unknown command {cmd!r}\n")
+  if not argv:
     return 0
-
+  cmd, rest = argv[0], argv[1:]
+  if cmd == "selftest":
+    return selftest(rest[0] if rest else os.getcwd())
+  if cmd == "verify":
+    return verify(rest)
+  exp_surface, rest = pop_option(rest, "--surface")
+  exp_event, rest = pop_option(rest, "--event")
+  if exp_surface not in (None, "cursor", "cli"):
+    if cmd == "guard":
+      return emit(guard_deny("cli", "pre-tool", f"[gauntlet grok] unknown --surface {exp_surface!r}"))
+    sys.stderr.write(f"[gauntlet grok] unknown --surface {exp_surface!r}\n")
+    return 0
+  event, parse_err = parse_stdin_json(sys.stdin.read())
+  surface = detect_surface(event, exp_surface, exp_event)
+  ekind = detect_guard_event(event, exp_event)
+  try:
+    if cmd == "guard":
+      return emit(handle_guard(event, parse_err, surface, ekind))
+    if cmd == "report" and parse_err:
+      return emit(release_note(surface, f"[gauntlet] {UNCHECKED}: {parse_err}"))
+    ev = event if isinstance(event, dict) else {}
+    project = project_of(ev)
+    if cmd == "session-start":
+      return emit(handle_session_start(ev, project, surface))
+    if cmd == "stop":
+      return emit(handle_stop(ev, project, rest, surface))
+    if cmd == "report":
+      return emit(handle_report(ev, surface))
+  except Exception as err:
+    sys.stderr.write(f"[gauntlet grok] {cmd} failed: {err!r}\n")
+    if cmd == "guard":
+      return emit(guard_deny(surface, ekind, f"[gauntlet grok] internal guard error: {err!r}"))
+    if cmd == "stop" and os.environ.get("GAUNTLET_STOP_HOOK", "").lower() != "off":
+      msg = f"[gauntlet grok] internal stop error: {err!r}"
+      return emit({"followup_message": msg} if surface == "cursor" else {"decision": "block", "reason": msg})
+    if cmd == "report":
+      return emit(release_note(surface, f"[gauntlet] {UNCHECKED}: internal report error ({err!r})"))
+    return emit({} if surface == "cursor" else None)
+  sys.stderr.write(f"[gauntlet grok] unknown command {cmd!r}\n")
+  return 0
 
 def emit(obj):
-    if obj is not None:
-        sys.stdout.write(json.dumps(obj, ensure_ascii=False))
-    return 0
-
+  if obj is not None:
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False))
+  return 0
 
 def pop_option(args, name):
-    out, val, i, pfx = [], None, 0, name + "="
-    while i < len(args):
-        if args[i] == name and i + 1 < len(args):
-            val, i = args[i + 1], i + 2
-        elif args[i].startswith(pfx):
-            val, i = args[i][len(pfx):], i + 1
-        else:
-            out.append(args[i]); i += 1
-    return val, out
-
+  out, val, i, pfx = [], None, 0, name + "="
+  while i < len(args):
+    if args[i] == name and i + 1 < len(args):
+      val, i = args[i + 1], i + 2
+    elif args[i].startswith(pfx):
+      val, i = args[i][len(pfx):], i + 1
+    else:
+      out.append(args[i]); i += 1
+  return val, out
 
 def first_str(mapping, *keys, default=""):
-    if isinstance(mapping, dict):
-        for k in keys:
-            v = mapping.get(k)
-            if isinstance(v, str) and v.strip():
-                return v.strip()
-    return default
-
+  if isinstance(mapping, dict):
+    for k in keys:
+      v = mapping.get(k)
+      if isinstance(v, str) and v.strip():
+        return v.strip()
+  return default
 
 def parse_stdin_json(raw):
-    if not raw or not raw.strip():
-        return None, "empty stdin JSON"
-    try:
-        parsed = json.loads(raw)
-    except ValueError as exc:
-        return None, f"malformed event JSON ({exc})"
-    return (parsed, None) if isinstance(parsed, dict) else (None, f"event JSON root is {type(parsed).__name__}, expected object")
-
+  if not raw or not raw.strip():
+    return None, "empty stdin JSON"
+  try:
+    parsed = json.loads(raw)
+  except ValueError as exc:
+    return None, f"malformed event JSON ({exc})"
+  return (parsed, None) if isinstance(parsed, dict) else (None, f"event JSON root is {type(parsed).__name__}, expected object")
 
 def detect_surface(event, exp_surface, exp_event=None):
-    if exp_surface in ("cursor", "cli"):
-        return exp_surface
-    if isinstance(event, dict) and (event.get("hook_event_name") in CURSOR_EVENTS or "cursor_version" in event or "workspace_roots" in event):
-        return "cursor"
-    return "cursor" if exp_event in ("before-shell", "subagent-start") else "cli"
-
+  if exp_surface in ("cursor", "cli"):
+    return exp_surface
+  if isinstance(event, dict) and (event.get("hook_event_name") in CURSOR_EVENTS or "cursor_version" in event or "workspace_roots" in event):
+    return "cursor"
+  return "cursor" if exp_event in ("before-shell", "subagent-start") else "cli"
 
 def detect_guard_event(event, exp_event):
-    if exp_event in ("before-shell", "pre-tool", "subagent-start"):
-        return exp_event
-    ev_name = event.get("hook_event_name") if isinstance(event, dict) else None
-    return "before-shell" if ev_name == "beforeShellExecution" else ("subagent-start" if ev_name == "subagentStart" else "pre-tool")
-
+  if exp_event in ("before-shell", "pre-tool", "subagent-start"):
+    return exp_event
+  ev_name = event.get("hook_event_name") if isinstance(event, dict) else None
+  return "before-shell" if ev_name == "beforeShellExecution" else ("subagent-start" if ev_name == "subagentStart" else "pre-tool")
 
 def plain_path(value):
-    text = str(value)
-    p = urllib.parse.urlparse(text)
-    return (urllib.request.url2pathname(p.path) or text) if p.scheme.lower() == "file" else text
-
+  text = str(value)
+  p = urllib.parse.urlparse(text)
+  return (urllib.request.url2pathname(p.path) or text) if p.scheme.lower() == "file" else text
 
 def has_gauntlet_kit(path):
-    return bool(path) and any(os.path.isfile(os.path.join(path, *r)) for r in (
-        ("gauntlet", "config", "gauntlet.properties"), ("gauntlet", "adapters", "grok", "grok_hooks.py"), ("gauntlet", "hooks", "guard.py")))
-
+  return bool(path) and any(os.path.isfile(os.path.join(path, *r)) for r in (
+    ("gauntlet", "config", "gauntlet.properties"), ("gauntlet", "adapters", "grok", "grok_hooks.py"), ("gauntlet", "hooks", "guard.py")))
 
 def longest_containing(probe, items):
-    best, best_len = None, -1
-    for val, root_path in items:
-        rt = os.path.realpath(root_path)
-        try:
-            if os.path.commonpath([probe, rt]) == rt and len(rt) > best_len:
-                best, best_len = val, len(rt)
-        except ValueError:
-            pass
-    return best
-
+  best, best_len = None, -1
+  for val, root_path in items:
+    rt = os.path.realpath(root_path)
+    try:
+      if os.path.commonpath([probe, rt]) == rt and len(rt) > best_len:
+        best, best_len = val, len(rt)
+    except ValueError:
+      pass
+  return best
 
 def project_of(event):
-    roots = [plain_path(p) for p in (event.get("workspace_roots") or []) if isinstance(p, str) and p.strip()] if isinstance(event, dict) else []
-    ws = first_str(event, "workspaceRoot")
-    if ws:
-        roots.append(plain_path(ws))
-    ecwd = plain_path(first_str(event, "cwd")) if first_str(event, "cwd") else ""
-    best_ws = longest_containing(os.path.realpath(ecwd or os.getcwd()),
+  roots = [plain_path(p) for p in (event.get("workspace_roots") or []) if isinstance(p, str) and p.strip()] if isinstance(event, dict) else []
+  ws = first_str(event, "workspaceRoot")
+  if ws:
+    roots.append(plain_path(ws))
+  ecwd = plain_path(first_str(event, "cwd")) if first_str(event, "cwd") else ""
+  best_ws = longest_containing(os.path.realpath(ecwd or os.getcwd()),
                                  [(rp, rp) for p in roots if has_gauntlet_kit(rp := os.path.realpath(p))])
-    if best_ws:
-        return best_ws
-    for cand in (ecwd, *roots, os.environ.get("CLAUDE_PROJECT_DIR") or "", os.environ.get("GROK_WORKSPACE_ROOT") or "", os.getcwd(), REPO_ROOT):
-        if isinstance(cand, str) and cand.strip() and has_gauntlet_kit(real := os.path.realpath(plain_path(cand))):
-            return real
-    return (roots[0] if roots else None) or ecwd or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-
+  if best_ws:
+    return best_ws
+  for cand in (ecwd, *roots, os.environ.get("CLAUDE_PROJECT_DIR") or "", os.environ.get("GROK_WORKSPACE_ROOT") or "", os.getcwd(), REPO_ROOT):
+    if isinstance(cand, str) and cand.strip() and has_gauntlet_kit(real := os.path.realpath(plain_path(cand))):
+      return real
+  return (roots[0] if roots else None) or ecwd or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
 
 def hooks_dir_for(project):
-    cand = os.path.join(project, "gauntlet", "hooks")
-    return cand if os.path.isdir(cand) else KIT_HOOKS
-
+  cand = os.path.join(project, "gauntlet", "hooks")
+  return cand if os.path.isdir(cand) else KIT_HOOKS
 
 _MOD_CACHE = {}
 
-
 def load_kit_module(name, project=None):
-    path = os.path.realpath(os.path.join(hooks_dir_for(project) if project else KIT_HOOKS, f"{name}.py"))
-    if not os.path.isfile(path):
-        return None
-    if name in ("guard", "check_profile") and (name, path) in _MOD_CACHE:
-        return _MOD_CACHE[(name, path)]
-    saved, sys.dont_write_bytecode = sys.dont_write_bytecode, True
-    try:
-        spec = importlib.util.spec_from_file_location(f"gauntlet_grok_{name}", path)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        if name in ("guard", "check_profile"):
-            _MOD_CACHE[(name, path)] = mod
-        return mod
-    except OSError:
-        return None
-    finally:
-        sys.dont_write_bytecode = saved
-
+  path = os.path.realpath(os.path.join(hooks_dir_for(project) if project else KIT_HOOKS, f"{name}.py"))
+  if not os.path.isfile(path):
+    return None
+  if name in ("guard", "check_profile") and (name, path) in _MOD_CACHE:
+    return _MOD_CACHE[(name, path)]
+  saved, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+  try:
+    spec = importlib.util.spec_from_file_location(f"gauntlet_grok_{name}", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    if name in ("guard", "check_profile"):
+      _MOD_CACHE[(name, path)] = mod
+    return mod
+  except OSError:
+    return None
+  finally:
+    sys.dont_write_bytecode = saved
 
 def session_id_of(event):
-    return first_str(event, "session_id", "sessionId", "conversation_id", "conversationId", default="grok")
-
+  return first_str(event, "session_id", "sessionId", "conversation_id", "conversationId", default="grok")
 
 def safe(text):
-    return re.sub(r"[^A-Za-z0-9_.-]", "_", str(text))[:120]
-
+  return re.sub(r"[^A-Za-z0-9_.-]", "_", str(text))[:120]
 
 def git_env():
-    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-
+  return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 def run_git_out(root, *args):
-    if not isinstance(root, str) or not os.path.isdir(root):
-        return ""
-    try:
-        p = subprocess.run(["git", *args], cwd=root, env=git_env(), capture_output=True, text=True, timeout=10)
-        return p.stdout.strip() if p.returncode == 0 else ""
-    except (OSError, subprocess.SubprocessError):
-        return ""
-
+  if not isinstance(root, str) or not os.path.isdir(root):
+    return ""
+  try:
+    p = subprocess.run(["git", *args], cwd=root, env=git_env(), capture_output=True, text=True, timeout=10)
+    return p.stdout.strip() if p.returncode == 0 else ""
+  except (OSError, subprocess.SubprocessError):
+    return ""
 
 def state_dir(root):
-    raw = run_git_out(root, "rev-parse", "--git-path", "gauntlet-hook")
-    if not raw:
-        return None
-    path = raw if os.path.isabs(raw) else os.path.join(root, raw)
-    try:
-        os.makedirs(path, exist_ok=True)
-        return path
-    except OSError:
-        return None
-
-
-def keep(project, name, text):
-    folder = state_dir(project)
-    if not folder:
-        return
-    fd, tmp_path = tempfile.mkstemp(prefix=f".{name}.", dir=folder)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text.rstrip("\n") + "\n")
-        os.replace(tmp_path, os.path.join(folder, name))
-    except OSError:
-        try:
-            os.unlink(tmp_path)
-        except OSError:
-            pass
-
-
-def grok_mode():
-    if "GAUNTLET_MODE" not in os.environ:
-        return "daily", None
-    raw = os.environ["GAUNTLET_MODE"]
-    if raw in ("daily", "refactor"):
-        return raw, None
-    clean = re.sub(r"[\x00-\x1f]", "", raw)
-    return "refactor", f"WARNING: GAUNTLET_MODE='{clean}' is neither daily nor refactor, the checks stay on"
-
-
-def all_builds_light(project):
-    cp = load_kit_module("check_profile", project)
-    profiles = cp.every_build(project) if cp else {}
-    return bool(profiles) and all(p == "light" for p in profiles.values())
-
-
-def release_note(surface, note):
-    if surface == "cli":
-        return {"systemMessage": note}
-    sys.stderr.write(note + "\n")
-    return {}
-
-
-# ----------------------------------------------------------------------------- SessionStart
-
-def status_line_one(mode, project, warning=None):
-    g_off = os.environ.get("GAUNTLET_GUARD", "").lower() == "off"
-    s_off = os.environ.get("GAUNTLET_STOP_HOOK", "").lower() == "off"
-    if mode == "daily":
-        gate = "gauntletQuick" if all_builds_light(project) else "gauntletFast"
-        return f"[gauntlet] daily - rules: gauntlet/RULES.md; gate: {gate}; guard: {'off' if g_off else 'daily'}; stop: {'off' if s_off else gate}"
-    hw = "guard=off, stop=off" if g_off and s_off else ("guard=off" if g_off else ("stop=off" if s_off else "full"))
-    line = f"[gauntlet] refactor - process: gauntlet/PROCESS.md and gauntlet/REFACTOR.md; hooks: {hw}"
-    return f"{line}; {warning}" if warning else line
-
-
-def handle_session_start(event, project, surface):
-    kit_ev = {"hook_event_name": "SessionStart", "session_id": session_id_of(event), "cwd": project, "source": "startup"}
-    env, hooks, env_lines = dict(os.environ, CLAUDE_PROJECT_DIR=project), hooks_dir_for(project), []
-    sh_path = os.path.join(hooks, "session_start.sh")
-    if os.path.isfile(sh_path):
-        try:
-            proc = subprocess.run(["bash", sh_path, "--agy"], input=json.dumps(kit_ev), capture_output=True, text=True, env=env, cwd=project, timeout=170)
-            lines = [ln for ln in (proc.stdout or "").splitlines() if ln.strip()]
-            env_lines = lines[1:] if len(lines) >= 2 else []
-        except (OSError, subprocess.SubprocessError) as err:
-            env_lines = [f"scope: unknown; docker: unavailable ({err})"]
-    elif os.path.isfile(os.path.join(hooks, "stop_gate.py")):
-        subprocess.run([sys.executable, "-I", "-B", os.path.join(hooks, "stop_gate.py"), "--record-start"],
-                       input=json.dumps(kit_ev), capture_output=True, text=True, env=env, cwd=project, timeout=30)
-    mode, warning = grok_mode()
-    line1 = status_line_one(mode, project, warning)
-    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    keep(project, STATUS_FILE, "\n".join([line1, *(env_lines or ["scope: unknown; docker: unknown"]), f"written: {stamp}"]))
-    return ({"additional_context": line1} if line1 else {}) if surface == "cursor" else None
-
-
-# ----------------------------------------------------------------------------- Guard
-
-def guard_allow(surface, ekind):
-    return {"permission": "allow"} if surface == "cursor" else None
-
-
-def guard_deny(surface, ekind, reason):
-    if surface == "cursor":
-        if ekind == "subagent-start":
-            return {"permission": "deny", "user_message": reason}
-        return {"permission": "deny", "user_message": reason, "agent_message": reason}
-    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}}
-
-
-def check_subagent_type(sub_type, daily):
-    if not isinstance(sub_type, str) or not sub_type.strip():
-        return "[gauntlet grok] сабагент без типа отклонён fail-closed: разрешены только агенты адаптера набора"
-    name = sub_type.strip()
-    if name not in ADAPTER_AGENTS:
-        return f"[gauntlet grok] сабагент {name!r} вне белого списка адаптера набора: отклонён fail-closed"
-    if daily and name in WRITE_AGENTS:
-        return f"[gauntlet grok] пишущий сабагент {name!r} отключён в daily: используйте GAUNTLET_MODE=refactor"
+  raw = run_git_out(root, "rev-parse", "--git-path", "gauntlet-hook")
+  if not raw:
+    return None
+  path = raw if os.path.isabs(raw) else os.path.join(root, raw)
+  try:
+    os.makedirs(path, exist_ok=True)
+    return path
+  except OSError:
     return None
 
+def write_atomic(folder, name, text):
+  if not folder or not os.path.isdir(folder):
+    raise OSError("missing state directory")
+  fd, tmp_p = tempfile.mkstemp(prefix=f".{name}.", dir=folder)
+  try:
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+      f.write(text.rstrip("\n") + "\n")
+    os.replace(tmp_p, os.path.join(folder, name))
+  except BaseException:
+    with contextlib.suppress(OSError):
+      os.unlink(tmp_p)
+    raise
+
+def keep(project, name, text):
+  with contextlib.suppress(OSError):
+    write_atomic(state_dir(project), name, text)
+
+def grok_mode():
+  if "GAUNTLET_MODE" not in os.environ:
+    return "daily", None
+  raw = os.environ["GAUNTLET_MODE"]
+  if raw in ("daily", "refactor"):
+    return raw, None
+  clean = re.sub(r"[\x00-\x1f]", "", raw)
+  return "refactor", f"WARNING: GAUNTLET_MODE='{clean}' is neither daily nor refactor, the checks stay on"
+
+def all_builds_light(project):
+  cp = load_kit_module("check_profile", project)
+  profiles = cp.every_build(project) if cp else {}
+  return bool(profiles) and all(p == "light" for p in profiles.values())
+
+def release_note(surface, note):
+  if surface == "cli":
+    return {"systemMessage": note}
+  sys.stderr.write(note + "\n")
+  return {}
+
+
+def status_line_one(mode, project, warning=None):
+  g_off = os.environ.get("GAUNTLET_GUARD", "").lower() == "off"
+  s_off = os.environ.get("GAUNTLET_STOP_HOOK", "").lower() == "off"
+  if mode == "daily":
+    gate = "gauntletQuick" if all_builds_light(project) else "gauntletFast"
+    return f"[gauntlet] daily - rules: gauntlet/RULES.md; gate: {gate}; guard: {'off' if g_off else 'daily'}; stop: {'off' if s_off else gate}"
+  hw = "guard=off, stop=off" if g_off and s_off else ("guard=off" if g_off else ("stop=off" if s_off else "full"))
+  line = f"[gauntlet] refactor - process: gauntlet/PROCESS.md and gauntlet/REFACTOR.md; hooks: {hw}"
+  return f"{line}; {warning}" if warning else line
+
+def handle_session_start(event, project, surface):
+  kit_ev = {"hook_event_name": "SessionStart", "session_id": session_id_of(event), "cwd": project, "source": "startup"}
+  env, hooks, env_lines = dict(os.environ, CLAUDE_PROJECT_DIR=project), hooks_dir_for(project), []
+  sh_path = os.path.join(hooks, "session_start.sh")
+  if os.path.isfile(sh_path):
+    try:
+      proc = subprocess.run(["bash", sh_path, "--agy"], input=json.dumps(kit_ev), capture_output=True, text=True, env=env, cwd=project, timeout=170)
+      lines = [ln for ln in (proc.stdout or "").splitlines() if ln.strip()]
+      env_lines = lines[1:] if len(lines) >= 2 else []
+    except (OSError, subprocess.SubprocessError) as err:
+      env_lines = [f"scope: unknown; docker: unavailable ({err})"]
+  elif os.path.isfile(os.path.join(hooks, "stop_gate.py")):
+    subprocess.run([sys.executable, "-I", "-B", os.path.join(hooks, "stop_gate.py"), "--record-start"],
+                       input=json.dumps(kit_ev), capture_output=True, text=True, env=env, cwd=project, timeout=30)
+  mode, warning = grok_mode()
+  line1 = status_line_one(mode, project, warning)
+  stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+  keep(project, STATUS_FILE, "\n".join([line1, *(env_lines or ["scope: unknown; docker: unknown"]), f"written: {stamp}"]))
+  return ({"additional_context": line1} if line1 else {}) if surface == "cursor" else None
+
+
+def guard_allow(surface, ekind):
+  return {"permission": "allow"} if surface == "cursor" else None
+
+def guard_deny(surface, ekind, reason):
+  if surface == "cursor":
+    if ekind == "subagent-start":
+      return {"permission": "deny", "user_message": reason}
+    return {"permission": "deny", "user_message": reason, "agent_message": reason}
+  return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}}
+
+def check_subagent_type(sub_type, daily):
+  if not isinstance(sub_type, str) or not sub_type.strip():
+    return "[gauntlet grok] сабагент без типа отклонён fail-closed: разрешены только агенты адаптера набора"
+  name = sub_type.strip()
+  if name not in ADAPTER_AGENTS:
+    return f"[gauntlet grok] сабагент {name!r} вне белого списка адаптера набора: отклонён fail-closed"
+  if daily and name in WRITE_AGENTS:
+    return f"[gauntlet grok] пишущий сабагент {name!r} отключён в daily: используйте GAUNTLET_MODE=refactor"
+  return None
+
+SUBAGENT_EXACT_MODELS = frozenset({
+  "", "inherit", "grok-4.7", "grok-4.7-high", "grok-4.7-xhigh",
+  "grok-4.7-fast", "grok-4.7-high-fast", "grok-4.7-xhigh-fast",
+})
+
+def check_subagent_model(raw_model):
+  if raw_model is None:
+    return None
+  if not isinstance(raw_model, str):
+    return "[gauntlet grok] неверный тип model у сабагента: отклонён fail-closed"
+  val = raw_model.strip()
+  low = val.lower()
+  if low in SUBAGENT_EXACT_MODELS:
+    return None
+  m = re.fullmatch(r"grok-4\.7\[([^\[\]]+)\]", low)
+  if m:
+    seen_k, ok = set(), True
+    for part in m.group(1).split(","):
+      kv = [x.strip() for x in part.split("=", 1)]
+      if len(kv) != 2 or not kv[0] or not kv[1] or kv[0] in seen_k:
+        ok = False; break
+      k, v = kv; seen_k.add(k)
+      if not ((k == "context" and re.fullmatch(r"\d+[km]", v))
+          or (k in ("reasoning_effort", "effort") and v in ("high", "xhigh"))
+          or (k == "fast" and v in ("true", "false"))):
+        ok = False; break
+    if ok:
+      return None
+  return f"[gauntlet grok] модель сабагента {val!r} отклонена: разрешены только inherit и grok-4.7 (high/xhigh, включая fast)"
 
 def extract_write_paths(params):
-    paths, seen = [], set()
-    def add(raw):
-        p = plain_path(raw.strip())
-        if p and p not in seen:
-            seen.add(p); paths.append(p)
-    for key, val in params.items():
-        if key in ("edits", "Edits") and isinstance(val, list):
-            for entry in val:
-                if isinstance(entry, dict):
-                    for ek, ev in entry.items():
-                        if PATH_KEY.search(str(ek)):
-                            if not isinstance(ev, str) or not ev.strip():
-                                return None, f"empty or non-string path in {key}.{ek}"
-                            add(ev)
-        elif PATH_KEY.search(str(key)):
-            if isinstance(val, str):
-                if not val.strip():
-                    return None, f"empty path in {key}"
-                add(val)
-            elif isinstance(val, list):
-                if not val:
-                    return None, f"empty path list in {key}"
-                for item in val:
-                    if not isinstance(item, str) or not item.strip():
-                        return None, f"empty or non-string entry in {key}"
-                    add(item)
-            elif val is not None:
-                return None, f"non-string path argument {key}"
-    return (paths, None) if paths else (None, "no file path argument provided")
-
+  paths, seen = [], set()
+  def add(raw):
+    p = plain_path(raw.strip())
+    if p and p not in seen:
+      seen.add(p); paths.append(p)
+  for key, val in params.items():
+    if key in ("edits", "Edits") and isinstance(val, list):
+      for entry in val:
+        if isinstance(entry, dict):
+          for ek, ev in entry.items():
+            if PATH_KEY.search(str(ek)):
+              if not isinstance(ev, str) or not ev.strip():
+                return None, f"empty or non-string path in {key}.{ek}"
+              add(ev)
+    elif PATH_KEY.search(str(key)):
+      if isinstance(val, str):
+        if not val.strip():
+          return None, f"empty path in {key}"
+        add(val)
+      elif isinstance(val, list):
+        if not val:
+          return None, f"empty path list in {key}"
+        for item in val:
+          if not isinstance(item, str) or not item.strip():
+            return None, f"empty or non-string entry in {key}"
+          add(item)
+      elif val is not None:
+        return None, f"non-string path argument {key}"
+  return (paths, None) if paths else (None, "no file path argument provided")
 
 def ask_guard(guard_mod, tool_name, tool_input, cwd, sid, extra, project):
-    kit_ev = dict({"hook_event_name": "PreToolUse", "tool_name": tool_name, "tool_input": tool_input, "cwd": cwd, "session_id": sid}, **extra)
-    stdin_saved, buf, prev_dir = sys.stdin, io.StringIO(), os.environ.get("CLAUDE_PROJECT_DIR")
-    os.environ["CLAUDE_PROJECT_DIR"] = project
-    try:
-        sys.stdin = io.StringIO(json.dumps(kit_ev))
-        with contextlib.redirect_stdout(buf):
-            guard_mod.main()
-    finally:
-        sys.stdin = stdin_saved
-        if prev_dir is None:
-            os.environ.pop("CLAUDE_PROJECT_DIR", None)
-        else:
-            os.environ["CLAUDE_PROJECT_DIR"] = prev_dir
-    text = buf.getvalue().strip()
-    if not text:
-        return None
-    out = json.loads(text).get("hookSpecificOutput") or {}
-    return out.get("permissionDecisionReason") if out.get("permissionDecision") == "deny" else None
-
+  kit_ev = dict({"hook_event_name": "PreToolUse", "tool_name": tool_name, "tool_input": tool_input, "cwd": cwd, "session_id": sid}, **extra)
+  stdin_saved, buf, prev_dir = sys.stdin, io.StringIO(), os.environ.get("CLAUDE_PROJECT_DIR")
+  os.environ["CLAUDE_PROJECT_DIR"] = project
+  try:
+    sys.stdin = io.StringIO(json.dumps(kit_ev))
+    with contextlib.redirect_stdout(buf):
+      guard_mod.main()
+  finally:
+    sys.stdin = stdin_saved
+    if prev_dir is None:
+      os.environ.pop("CLAUDE_PROJECT_DIR", None)
+    else:
+      os.environ["CLAUDE_PROJECT_DIR"] = prev_dir
+  text = buf.getvalue().strip()
+  if not text:
+    return None
+  out = json.loads(text).get("hookSpecificOutput") or {}
+  return out.get("permissionDecisionReason") if out.get("permissionDecision") == "deny" else None
 
 def handle_guard(event, parse_err, surface, ekind):
-    allow = lambda: guard_allow(surface, ekind)
-    deny = lambda msg: guard_deny(surface, ekind, msg)
-    if os.environ.get("GAUNTLET_GUARD", "").lower() == "off":
-        return allow()
-    if parse_err:
-        return deny(f"[gauntlet grok] {parse_err}")
-    project, daily = project_of(event), grok_mode()[0] == "daily"
+  allow = lambda: guard_allow(surface, ekind)
+  deny = lambda msg: guard_deny(surface, ekind, msg)
+  if os.environ.get("GAUNTLET_GUARD", "").lower() == "off":
+    return allow()
+  if parse_err:
+    return deny(f"[gauntlet grok] {parse_err}")
+  project, daily = project_of(event), grok_mode()[0] == "daily"
 
-    if ekind == "subagent-start":
-        if first_str(event, "parent_subagent_type", "parentSubagentType", "parent_agent_type", "parentAgentType"):
-            return deny("[gauntlet grok] сабагенту запрещено порождать вложенных сабагентов")
-        sub = next((event.get(k) for k in ("subagent_type", "subagentType", "agent_type", "agentType") if k in event), None)
-        err = check_subagent_type(sub, daily)
-        return deny(err) if err else allow()
+  if ekind == "subagent-start":
+    if first_str(event, "parent_subagent_type", "parentSubagentType", "parent_agent_type", "parentAgentType"):
+      return deny("[gauntlet grok] сабагенту запрещено порождать вложенных сабагентов")
+    sub = next((event.get(k) for k in ("subagent_type", "subagentType", "agent_type", "agentType") if k in event), None)
+    err = check_subagent_type(sub, daily)
+    if err:
+      return deny(err)
+    has_sm = "subagent_model" in event or "subagentModel" in event
+    sm = event["subagent_model"] if "subagent_model" in event else event.get("subagentModel")
+    if has_sm:
+      merr = check_subagent_model(sm)
+      if merr:
+        return deny(merr)
+    inh = (not has_sm) or sm is None or (isinstance(sm, str) and sm.strip().lower() in ("", "inherit"))
+    if inh and ("model" in event or "Model" in event):
+      merr = check_subagent_model(event["model"] if "model" in event else event.get("Model"))
+      if merr:
+        return deny(merr)
+    return allow()
 
-    who = first_str(event, "subagentType", "subagent_type", "agent_type", "agentType")
-    caller = None if not who or who == "main" else who
-    agent_f = ({"agent_type": caller} if (not daily and caller in WRITE_AGENTS) else {"agent_type": "reviewer"}) if caller else {}
-    extra, sid = dict(agent_f, **({"profile": "daily"} if daily else {})), session_id_of(event)
-    guard_mod = load_kit_module("guard", project)
-    if guard_mod is None:
-        return deny("[gauntlet grok] gauntlet/hooks/guard.py not found (fail-closed)")
-    judge = lambda tn, ti, cwd: ask_guard(guard_mod, tn, ti, cwd, sid, extra, project)
+  who = first_str(event, "subagentType", "subagent_type", "agent_type", "agentType")
+  caller = None if not who or who == "main" else who
+  agent_f = ({"agent_type": caller} if (not daily and caller in WRITE_AGENTS) else {"agent_type": "reviewer"}) if caller else {}
+  extra, sid = dict(agent_f, **({"profile": "daily"} if daily else {})), session_id_of(event)
+  guard_mod = load_kit_module("guard", project)
+  if guard_mod is None:
+    return deny("[gauntlet grok] gauntlet/hooks/guard.py not found (fail-closed)")
+  judge = lambda tn, ti, cwd: ask_guard(guard_mod, tn, ti, cwd, sid, extra, project)
 
-    if ekind == "before-shell":
-        if event.get("toolInputTruncated"):
-            return deny(CUT)
-        cmd = event["command"] if "command" in event else (event["tool_input"].get("command") if isinstance(event.get("tool_input"), dict) else None)
-        if not isinstance(cmd, str):
-            return deny("[gauntlet grok] beforeShellExecution has no string command")
-        r = judge("Bash", {"command": cmd}, plain_path(event.get("cwd") or project))
-        return deny(r) if r else allow()
+  if ekind == "before-shell":
+    if event.get("toolInputTruncated"):
+      return deny(CUT)
+    cmd = event["command"] if "command" in event else (event["tool_input"].get("command") if isinstance(event.get("tool_input"), dict) else None)
+    if not isinstance(cmd, str):
+      return deny("[gauntlet grok] beforeShellExecution has no string command")
+    r = judge("Bash", {"command": cmd}, plain_path(event.get("cwd") or project))
+    return deny(r) if r else allow()
 
-    tool = event.get("tool_name") if "tool_name" in event else event.get("toolName")
-    if not isinstance(tool, str) or not tool.strip():
-        return deny("[gauntlet grok] PreToolUse event has no tool name")
-    tool = tool.strip()
-    raw_p = event["tool_input"] if "tool_input" in event else event.get("toolInput", {})
-    trunc = bool(event.get("toolInputTruncated"))
-    if isinstance(raw_p, str):
-        if trunc:
-            return deny(CUT)
-        try:
-            params = json.loads(raw_p) if raw_p.strip() else {}
-        except ValueError:
-            return deny(f"[gauntlet grok] tool {tool!r} has malformed JSON input")
-    else:
-        params = {} if raw_p is None else raw_p
-    if trunc and (not isinstance(params, dict) or tool in BASH_TOOLS or tool in PATCH_TOOLS
+  tool = event.get("tool_name") if "tool_name" in event else event.get("toolName")
+  if not isinstance(tool, str) or not tool.strip():
+    return deny("[gauntlet grok] PreToolUse event has no tool name")
+  tool = tool.strip()
+  raw_p = event["tool_input"] if "tool_input" in event else event.get("toolInput", {})
+  trunc = bool(event.get("toolInputTruncated"))
+  if isinstance(raw_p, str):
+    if trunc:
+      return deny(CUT)
+    try:
+      params = json.loads(raw_p) if raw_p.strip() else {}
+    except ValueError:
+      return deny(f"[gauntlet grok] tool {tool!r} has malformed JSON input")
+  else:
+    params = {} if raw_p is None else raw_p
+  if trunc and (not isinstance(params, dict) or tool in BASH_TOOLS or tool in PATCH_TOOLS
                   or tool == "MultiEdit" or "edits" in params or "Edits" in params):
-        return deny(CUT)
-    if not isinstance(params, dict):
-        return deny(f"[gauntlet grok] tool {tool!r} input is not an object")
+    return deny(CUT)
+  if not isinstance(params, dict):
+    return deny(f"[gauntlet grok] tool {tool!r} input is not an object")
 
-    if tool in READ_TOOLS:
-        return allow()
-    if tool in MOVE_TOOLS:
-        return deny(f"[gauntlet grok] {tool} отключён: используй `git mv <src> <dst>` через shell, чтобы guard.py проверил оба пути")
-    if tool in SUBAGENT_TOOLS:
-        if caller:
-            return deny(f"[gauntlet grok] сабагенту {caller!r} запрещено порождать вложенных сабагентов")
-        for mk in ("model", "Model"):
-            if mk in params and not (params[mk] is None or (isinstance(params[mk], str) and params[mk].strip() in ("", "inherit"))):
-                return deny("[gauntlet grok] явный model в Task/spawn_subagent запрещён: модель задаётся YAML-шапкой .cursor/agents/<роль>.md или сессией человека")
-        sub = next((params.get(k) for k in ("subagent_type", "subagentType", "agent_type", "agentType", "agent", "type") if k in params), None)
-        err = check_subagent_type(sub, daily)
-        return deny(err) if err else allow()
-    if tool in BASH_TOOLS:
-        cmd = params["command"] if "command" in params else params.get("CommandLine")
-        if not isinstance(cmd, str):
-            return deny(f"[gauntlet grok] {tool} has no string command")
-        r = judge("Bash", {"command": cmd}, plain_path(params.get("cwd") or params.get("Cwd") or event.get("cwd") or project))
-        return deny(r) if r else allow()
-    if tool in WRITE_TOOLS:
-        paths, perr = extract_write_paths(params)
-        if perr:
-            return deny(f"[gauntlet grok] {tool}: {perr}")
-        cwd = plain_path(event.get("cwd") or project)
-        for p in paths:
-            r = judge("Write", {"file_path": p}, cwd)
-            if r:
-                return deny(r)
-        return allow()
-    if tool in PATCH_TOOLS:
-        text = params["patch"] if "patch" in params else (params["input"] if "input" in params else params.get("diff"))
-        if not isinstance(text, str) or not text.strip():
-            return deny(f"[gauntlet grok] {tool}: empty or missing patch text")
-        raw_paths = PATCH_PATH.findall(text)
-        if not raw_paths:
-            return deny(f"[gauntlet grok] {tool}: no file header paths found in patch")
-        cwd = plain_path(event.get("cwd") or project)
-        for rp in raw_paths:
-            r = judge("Edit", {"file_path": plain_path(rp.strip())}, cwd)
-            if r:
-                return deny(r)
-        return allow()
-    return deny(f"[gauntlet grok] unknown tool {tool!r}: refused fail-closed")
+  if tool in READ_TOOLS:
+    return allow()
+  if tool in MOVE_TOOLS:
+    return deny(f"[gauntlet grok] {tool} отключён: используй `git mv <src> <dst>` через shell, чтобы guard.py проверил оба пути")
+  if tool in SUBAGENT_TOOLS:
+    if caller:
+      return deny(f"[gauntlet grok] сабагенту {caller!r} запрещено порождать вложенных сабагентов")
+    for mk in ("model", "Model"):
+      if mk in params and not (params[mk] is None or (isinstance(params[mk], str) and params[mk].strip() in ("", "inherit"))):
+        return deny("[gauntlet grok] явный model в Task/spawn_subagent запрещён: модель задаётся YAML-шапкой .cursor/agents/<роль>.md или сессией человека")
+    sub = next((params.get(k) for k in ("subagent_type", "subagentType", "agent_type", "agentType", "agent", "type") if k in params), None)
+    err = check_subagent_type(sub, daily)
+    return deny(err) if err else allow()
+  if tool in BASH_TOOLS:
+    cmd = params["command"] if "command" in params else params.get("CommandLine")
+    if not isinstance(cmd, str):
+      return deny(f"[gauntlet grok] {tool} has no string command")
+    r = judge("Bash", {"command": cmd}, plain_path(params.get("cwd") or params.get("Cwd") or event.get("cwd") or project))
+    return deny(r) if r else allow()
+  if tool in WRITE_TOOLS:
+    paths, perr = extract_write_paths(params)
+    if perr:
+      return deny(f"[gauntlet grok] {tool}: {perr}")
+    cwd = plain_path(event.get("cwd") or project)
+    for p in paths:
+      r = judge("Write", {"file_path": p}, cwd)
+      if r:
+        return deny(r)
+    return allow()
+  if tool in PATCH_TOOLS:
+    text = params["patch"] if "patch" in params else (params["input"] if "input" in params else params.get("diff"))
+    if not isinstance(text, str) or not text.strip():
+      return deny(f"[gauntlet grok] {tool}: empty or missing patch text")
+    raw_paths = PATCH_PATH.findall(text)
+    if not raw_paths:
+      return deny(f"[gauntlet grok] {tool}: no file header paths found in patch")
+    cwd = plain_path(event.get("cwd") or project)
+    for rp in raw_paths:
+      r = judge("Edit", {"file_path": plain_path(rp.strip())}, cwd)
+      if r:
+        return deny(r)
+    return allow()
+  return deny(f"[gauntlet grok] unknown tool {tool!r}: refused fail-closed")
 
-
-# ----------------------------------------------------------------------------- Stop / SubagentStop
 
 def still_running(event):
-    found = []
-    for t in event.get("backgroundTasks") or []:
-        if isinstance(t, dict) and t.get("status") == "running":
-            if t.get("type") == "subagent":
-                found.append(f"сабагент {t.get('agentType') or ''} {t.get('id')} «{t.get('description') or ''}»")
-            elif t.get("type") == "shell" and GATE_RUN.search(t.get("command") or ""):
-                found.append(f"фоновый прогон Gradle {t.get('id')} «{t.get('command')}»")
-    return found
-
+  found = []
+  for t in event.get("backgroundTasks") or []:
+    if isinstance(t, dict) and t.get("status") == "running":
+      if t.get("type") == "subagent":
+        found.append(f"сабагент {t.get('agentType') or ''} {t.get('id')} «{t.get('description') or ''}»")
+      elif t.get("type") == "shell" and GATE_RUN.search(t.get("command") or ""):
+        found.append(f"фоновый прогон Gradle {t.get('id')} «{t.get('command')}»")
+  return found
 
 def on_tester_blackbox_only(project, sid):
-    if not run_git_out(project, "rev-parse", "--abbrev-ref", "HEAD").startswith("test/"):
-        return False
-    sg = load_kit_module("stop_gate", project)
-    if sg is None:
-        return False
-    prev_cwd = os.getcwd()
-    try:
-        os.chdir(project)
-        sg.configure_module()
-        state, start = sg.existing_state_dir(), None
-        if state:
-            try:
-                start = json.loads(sg.read(os.path.join(state, sg.safe(sid) + ".start")))
-            except ValueError:
-                start = None
-        if not isinstance(start, dict) or not isinstance(start.get("head"), str) or not start.get("head"):
-            start = {"head": sg.fallback_baseline(), "dirty": {}}
-        changed = sg.changed_paths(start.get("head", ""))
-        base = start.get("dirty") or {}
-        changed.update(base)
-        changed = {p for p in changed if base.get(p) != sg.file_hash(p)}
-        if not changed:
-            return False
-        prefixes = tuple("src/test/" if m == "." else f"{m}/src/test/" for m in (sg.MODULES or ["."]))
-        return all(p.startswith(prefixes) for p in changed)
-    except (OSError, subprocess.SubprocessError) as err:
-        sys.stderr.write(f"[gauntlet grok] blackbox check failed: {err!r}\n")
-        return False
-    finally:
-        os.chdir(prev_cwd)
-
+  if not run_git_out(project, "rev-parse", "--abbrev-ref", "HEAD").startswith("test/"):
+    return False
+  sg = load_kit_module("stop_gate", project)
+  if sg is None:
+    return False
+  prev_cwd = os.getcwd()
+  try:
+    os.chdir(project)
+    sg.configure_module()
+    state, start = sg.existing_state_dir(), None
+    if state:
+      try:
+        start = json.loads(sg.read(os.path.join(state, sg.safe(sid) + ".start")))
+      except ValueError:
+        start = None
+    if not isinstance(start, dict) or not isinstance(start.get("head"), str) or not start.get("head"):
+      start = {"head": sg.fallback_baseline(), "dirty": {}}
+    changed = sg.changed_paths(start.get("head", ""))
+    base = start.get("dirty") or {}
+    changed.update(base)
+    changed = {p for p in changed if base.get(p) != sg.file_hash(p)}
+    if not changed:
+      return False
+    prefixes = tuple("src/test/" if m == "." else f"{m}/src/test/" for m in (sg.MODULES or ["."]))
+    return all(p.startswith(prefixes) for p in changed)
+  except (OSError, subprocess.SubprocessError) as err:
+    sys.stderr.write(f"[gauntlet grok] blackbox check failed: {err!r}\n")
+    return False
+  finally:
+    os.chdir(prev_cwd)
 
 def handle_stop(event, project, args, surface):
-    agent, args = pop_option(args, "--agent")
-    ev_name = event.get("hook_event_name")
-    if not agent and ev_name in ("subagentStop", "SubagentStop"):
-        agent = first_str(event, "subagent_type", "subagentType", "agent_type", "agentType")
-    if surface == "cursor":
-        if event.get("status") not in (None, "completed"):
-            return {}
-    elif event.get("reason") not in (None, "end_turn"):
-        return None
-    daily = grok_mode()[0] == "daily"
-    if agent and daily:
-        return {} if surface == "cursor" else None
-    if surface == "cli":
-        waiting = still_running(event)
-        if waiting:
-            return {"decision": "block", "reason": (
-                "[gauntlet] Не заканчивай ход: ещё работают " + "; ".join(waiting) + ". Дождись каждого "
-                "(wait_commands_or_subagents или get_command_or_subagent_output), прочитай отчёт целиком и прими его."
-            )}
-    sid = session_id_of(event)
-    req_task, rest_args = pop_option(args, "--task")
-    if daily and not agent and req_task in (None, "gauntletFast"):
-        if on_tester_blackbox_only(project, sid):
-            args = ["--task", "blackboxStyleGate", *rest_args]
-        elif all_builds_light(project):
-            args = ["--task", "gauntletQuick", *rest_args]
-    lc = event["loop_count"] if "loop_count" in event else event.get("loopCount")
-    cont = bool(event.get("stop_hook_active") or event.get("stopHookActive") or event.get("continuationActive")
-                or event.get("continuation_active") or (isinstance(lc, int) and not isinstance(lc, bool) and lc > 0))
-    kit_ev = {"hook_event_name": "SubagentStop" if agent else "Stop", "session_id": sid, "cwd": project, "stop_hook_active": cont}
-    if daily:
-        kit_ev["profile"] = "daily"
-    if agent:
-        kit_ev.update(agent_id=agent, agent_type=agent)
-        if req_task is None:
-            args = ["--task", "mutationGate", *args]
-    proc = subprocess.run([sys.executable, "-I", "-B", os.path.join(hooks_dir_for(project), "stop_gate.py"), *args],
+  agent, args = pop_option(args, "--agent")
+  ev_name = event.get("hook_event_name")
+  if not agent and ev_name in ("subagentStop", "SubagentStop"):
+    agent = first_str(event, "subagent_type", "subagentType", "agent_type", "agentType")
+  if surface == "cursor":
+    if event.get("status") not in (None, "completed"):
+      return {}
+  elif event.get("reason") not in (None, "end_turn"):
+    return None
+  daily = grok_mode()[0] == "daily"
+  if agent and daily:
+    return {} if surface == "cursor" else None
+  if surface == "cli":
+    waiting = still_running(event)
+    if waiting:
+      return {"decision": "block", "reason": (
+        "[gauntlet] Не заканчивай ход: ещё работают " + "; ".join(waiting) + ". Дождись каждого "
+        "(wait_commands_or_subagents или get_command_or_subagent_output), прочитай отчёт целиком и прими его."
+      )}
+  sid = session_id_of(event)
+  req_task, rest_args = pop_option(args, "--task")
+  if daily and not agent and req_task in (None, "gauntletFast"):
+    if on_tester_blackbox_only(project, sid):
+      args = ["--task", "blackboxStyleGate", *rest_args]
+    elif all_builds_light(project):
+      args = ["--task", "gauntletQuick", *rest_args]
+  lc = event["loop_count"] if "loop_count" in event else event.get("loopCount")
+  cont = bool(event.get("stop_hook_active") or event.get("stopHookActive") or event.get("continuationActive")
+        or event.get("continuation_active") or (isinstance(lc, int) and not isinstance(lc, bool) and lc > 0))
+  kit_ev = {"hook_event_name": "SubagentStop" if agent else "Stop", "session_id": sid, "cwd": project, "stop_hook_active": cont}
+  if daily:
+    kit_ev["profile"] = "daily"
+  if agent:
+    kit_ev.update(agent_id=agent, agent_type=agent)
+    if req_task is None:
+      args = ["--task", "mutationGate", *args]
+  proc = subprocess.run([sys.executable, "-I", "-B", os.path.join(hooks_dir_for(project), "stop_gate.py"), *args],
                           input=json.dumps(kit_ev), capture_output=True, text=True,
                           env=dict(os.environ, CLAUDE_PROJECT_DIR=project), cwd=project)
-    if proc.returncode == 2:
-        reason = proc.stderr.strip() or "[gauntlet] the gate is RED: fix it."
-        return {"followup_message": reason} if surface == "cursor" else {"decision": "block", "reason": reason}
-    if proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout or "").strip() or f"exit code {proc.returncode}"
-        reason = f"[gauntlet] stop_gate.py failed ({detail}): gate NOT verified."
-        if cont:
-            keep(project, RELEASE_FILE, reason)
-            return release_note(surface, reason)
-        return {"followup_message": reason} if surface == "cursor" else {"decision": "block", "reason": reason}
-    for line in (proc.stdout or "").splitlines():
-        try:
-            note = json.loads(line).get("systemMessage")
-        except (ValueError, AttributeError):
-            note = None
-        if note:
-            keep(project, RELEASE_FILE, note)
-            return release_note(surface, note)
-    return {} if surface == "cursor" else None
+  if proc.returncode == 2:
+    reason = proc.stderr.strip() or "[gauntlet] the gate is RED: fix it."
+    return {"followup_message": reason} if surface == "cursor" else {"decision": "block", "reason": reason}
+  if proc.returncode != 0:
+    detail = (proc.stderr or proc.stdout or "").strip() or f"exit code {proc.returncode}"
+    reason = f"[gauntlet] stop_gate.py failed ({detail}): gate NOT verified."
+    if cont:
+      keep(project, RELEASE_FILE, reason)
+      return release_note(surface, reason)
+    return {"followup_message": reason} if surface == "cursor" else {"decision": "block", "reason": reason}
+  for line in (proc.stdout or "").splitlines():
+    try:
+      note = json.loads(line).get("systemMessage")
+    except (ValueError, AttributeError):
+      note = None
+    if note:
+      keep(project, RELEASE_FILE, note)
+      return release_note(surface, note)
+  return {} if surface == "cursor" else None
 
-
-# ----------------------------------------------------------------------------- Report form
 
 def git_top_level(directory):
-    return run_git_out(plain_path(directory), "rev-parse", "--show-toplevel") or None if isinstance(directory, str) and directory.strip() else None
-
+  return run_git_out(plain_path(directory), "rev-parse", "--show-toplevel") or None if isinstance(directory, str) and directory.strip() else None
 
 def repository_of(event):
-    ws = event.get("workspace_roots") if isinstance(event.get("workspace_roots"), list) else []
-    ecwd = plain_path(first_str(event, "cwd")) if first_str(event, "cwd") else ""
-    if ws and ecwd:
-        best = longest_containing(os.path.realpath(ecwd), [(t, t) for p in ws if (t := git_top_level(p))])
-        if best:
-            return best
-    direct = git_top_level(event.get("workspaceRoot")) or git_top_level(event.get("cwd"))
-    return direct or next((t for p in ws if (t := git_top_level(p))), None)
-
+  ws = event.get("workspace_roots") if isinstance(event.get("workspace_roots"), list) else []
+  ecwd = plain_path(first_str(event, "cwd")) if first_str(event, "cwd") else ""
+  if ws and ecwd:
+    best = longest_containing(os.path.realpath(ecwd), [(t, t) for p in ws if (t := git_top_level(p))])
+    if best:
+      return best
+  direct = git_top_level(event.get("workspaceRoot")) or git_top_level(event.get("cwd"))
+  return direct or next((t for p in ws if (t := git_top_level(p))), None)
 
 def card_gaps(text):
-    req = REPORT_SECTIONS[:2] if (len(text) >= CLIPPED_MIN_CHARS and CLIPPED.search(text)) else REPORT_SECTIONS
-    gaps = [f"нет раздела «{s}»" for s in req if s not in text]
-    if "## Проверено" in text:
-        if not COVERAGE.search(text):
-            gaps.append("нет числа покрытия «покрытие: N из M»")
-        if not EVIDENCE.search(text):
-            gaps.append("нет доказательства («- команда:», «- файл:», «- источник:» или «доказательство:»)")
-    return gaps
-
+  req = REPORT_SECTIONS[:2] if (len(text) >= CLIPPED_MIN_CHARS and CLIPPED.search(text)) else REPORT_SECTIONS
+  gaps = [f"нет раздела «{s}»" for s in req if s not in text]
+  if "## Проверено" in text:
+    if not COVERAGE.search(text):
+      gaps.append("нет числа покрытия «покрытие: N из M»")
+    if not EVIDENCE.search(text):
+      gaps.append("нет доказательства («- команда:», «- файл:», «- источник:» или «доказательство:»)")
+  return gaps
 
 def card_repo_of(event):
-    raw = first_str(event, "card_repo", "cardRepo") or os.environ.get("GAUNTLET_CARD_REPO", "")
-    explicit = plain_path(raw) if raw else ""
-    return explicit if explicit and os.path.isdir(explicit) else None
+  raw = first_str(event, "card_repo", "cardRepo") or os.environ.get("GAUNTLET_CARD_REPO", "")
+  explicit = plain_path(raw) if raw else ""
+  return explicit if explicit and os.path.isdir(explicit) else None
 
+def reviewer_gaps_meta(text, root, event):
+  if not root:
+    return [f"{UNCHECKED}: событие вне рабочего дерева git ({event.get('cwd')!r})"], {}
+  path = os.path.join(root, *REPORT_CHECK_REL.split("/"))
+  if not os.path.isfile(path):
+    return [f"{UNCHECKED}: нет {REPORT_CHECK_REL} в {root}"], {}
+  try:
+    spec = importlib.util.spec_from_file_location("gauntlet_grok_report_check", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    fn = mod.reviewer_report_gaps
+    card_repo = card_repo_of(event)
+    supports_card = hasattr(fn, "__code__") and "card_repo_path" in fn.__code__.co_varnames
+    gaps = fn(text, root, card_repo_path=card_repo) if (card_repo and supports_card) else fn(text, root)
+    if not (isinstance(gaps, list) and all(isinstance(g, str) for g in gaps)):
+      return [f"{UNCHECKED}: неверный результат {REPORT_CHECK_REL}"], {}
+    if gaps:
+      return gaps, {}
+    clean = mod._strip_reviewer_fences(text) if hasattr(mod, "_strip_reviewer_fences") else text
+    vm = re.search(r"^VERDICT:[ \t]*(APPROVED|CHANGES REQUESTED)[ \t]*$", clean, re.M)
+    om = re.search(r"^Осмотрено:[ \t]*.*?\bsha256=([0-9a-f]{16})\b", clean, re.M)
+    return [], {"verdict": vm.group(1) if vm else "", "diff_digest": om.group(1) if om else ""}
+  except (Exception, SystemExit) as err:
+    return [f"{UNCHECKED}: сбой {REPORT_CHECK_REL} ({type(err).__name__}: {err})"], {}
 
 def reviewer_gaps(text, root, event):
-    if not root:
-        return [f"{UNCHECKED}: событие вне рабочего дерева git ({event.get('cwd')!r})"]
-    path = os.path.join(root, *REPORT_CHECK_REL.split("/"))
-    if not os.path.isfile(path):
-        return [f"{UNCHECKED}: нет {REPORT_CHECK_REL} в {root}"]
-    try:
-        spec = importlib.util.spec_from_file_location("gauntlet_grok_report_check", path)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        fn = mod.reviewer_report_gaps
-        card_repo = card_repo_of(event)
-        supports_card = hasattr(fn, "__code__") and "card_repo_path" in fn.__code__.co_varnames
-        gaps = fn(text, root, card_repo_path=card_repo) if (card_repo and supports_card) else fn(text, root)
-    except (Exception, SystemExit) as err:
-        return [f"{UNCHECKED}: сбой {REPORT_CHECK_REL} ({type(err).__name__}: {err})"]
-    return gaps if (isinstance(gaps, list) and all(isinstance(g, str) for g in gaps)) else [f"{UNCHECKED}: неверный результат {REPORT_CHECK_REL}"]
-
+  return reviewer_gaps_meta(text, root, event)[0]
 
 def _transcript_assistant_text(raw_path):
-    p = plain_path(raw_path) if isinstance(raw_path, str) and raw_path.strip() else ""
-    if not p or not os.path.isfile(p):
-        return ""
+  p = plain_path(raw_path) if isinstance(raw_path, str) and raw_path.strip() else ""
+  if not p or not os.path.isfile(p):
+    return ""
+  try:
+    with open(p, encoding="utf-8", errors="replace") as f:
+      body = f.read()
+  except OSError:
+    return ""
+  last_msg = ""
+  for ln in body.splitlines():
+    s = ln.strip()
+    if not s.startswith("{"):
+      continue
     try:
-        with open(p, encoding="utf-8", errors="replace") as f:
-            body = f.read()
-    except OSError:
-        return ""
-    last_msg = ""
-    for ln in body.splitlines():
-        s = ln.strip()
-        if not s.startswith("{"):
-            continue
-        try:
-            rec = json.loads(s)
-        except ValueError:
-            continue
-        if isinstance(rec, dict) and rec.get("role") == "assistant":
-            c = rec.get("content")
-            if isinstance(c, str) and c.strip():
-                last_msg = c
-            elif isinstance(c, list):
-                parts = [it.get("text", "") for it in c if isinstance(it, dict) and isinstance(it.get("text"), str)]
-                if any(parts):
-                    last_msg = "\n".join(parts)
-    return last_msg or body
-
+      rec = json.loads(s)
+    except ValueError:
+      continue
+    if isinstance(rec, dict) and rec.get("role") == "assistant":
+      c = rec.get("content")
+      if isinstance(c, str) and c.strip():
+        last_msg = c
+      elif isinstance(c, list):
+        parts = [it.get("text", "") for it in c if isinstance(it, dict) and isinstance(it.get("text"), str)]
+        if any(parts):
+          last_msg = "\n".join(parts)
+  return last_msg or body
 
 def report_text_of(event):
-    for key in ("lastAssistantMessage", "last_assistant_message", "result", "summary"):
-        val = event.get(key)
-        if isinstance(val, str) and val.strip():
-            return val
-    return _transcript_assistant_text(first_str(event, "agent_transcript_path", "agentTranscriptPath"))
-
+  inline = ""
+  for key in ("lastAssistantMessage", "last_assistant_message", "result", "summary"):
+    val = event.get(key)
+    if isinstance(val, str) and val.strip():
+      inline = val; break
+  tr = _transcript_assistant_text(first_str(event, "agent_transcript_path", "agentTranscriptPath"))
+  return tr if (tr and (not inline or CLIPPED.search(inline) or len(tr) > len(inline))) else inline
 
 def handle_report(event, surface):
-    ev_name = event.get("hook_event_name")
-    if ev_name is not None and ev_name not in ("subagentStop", "SubagentStop"):
-        return {} if surface == "cursor" else None
-    if surface == "cursor" and event.get("status") not in (None, "completed"):
-        return {}
-    if surface == "cli" and event.get("reason") not in (None, "end_turn"):
-        return None
-    text = report_text_of(event)
-    sub_type = first_str(event, "subagentType", "subagent_type", "agent_type", "agentType")
-    sub_id = first_str(event, "subagentId", "subagent_id", "agent_id", "agent_transcript_path", "agentTranscriptPath",
+  ev_name = event.get("hook_event_name")
+  if ev_name is not None and ev_name not in ("subagentStop", "SubagentStop"):
+    return {} if surface == "cursor" else None
+  if surface == "cursor" and event.get("status") not in (None, "completed"):
+    return {}
+  if surface == "cli" and event.get("reason") not in (None, "end_turn"):
+    return None
+  text = report_text_of(event)
+  sub_type = first_str(event, "subagentType", "subagent_type", "agent_type", "agentType")
+  sub_id = first_str(event, "subagentId", "subagent_id", "agent_id", "agent_transcript_path", "agentTranscriptPath",
                        "conversation_id", "session_id", default="unknown")
-    root = repository_of(event)
-    folder = state_dir(root) if root else None
-    counter = os.path.join(folder, "grok-report-" + safe(sub_id)) if folder else None
-    gaps = reviewer_gaps(text, root, event) if sub_type == "reviewer" else card_gaps(text)
+  root = repository_of(event)
+  folder = state_dir(root) if root else None
+  counter = os.path.join(folder, "grok-report-" + safe(sub_id)) if folder else None
+  sg = load_kit_module("stop_gate", root) if root else None
+  lock_cm = sg.report_state_lock(folder) if (sg and folder and hasattr(sg, "report_state_lock")) else contextlib.nullcontext()
+  with lock_cm:
+    pre_target = None
+    if sub_type == "reviewer" and sg and hasattr(sg, "snapshot_reviewer_target"):
+      try:
+        pre_target = sg.snapshot_reviewer_target(root)
+      except OSError as err:
+        gaps, meta = [f"{UNCHECKED}: ошибка чтения состояния git ({err})"], {}
+      else:
+        gaps, meta = reviewer_gaps_meta(text, root, event)
+    else:
+      gaps, meta = reviewer_gaps_meta(text, root, event) if sub_type == "reviewer" else (card_gaps(text), {})
     if not gaps:
+      try:
+        if sg and hasattr(sg, "persist_accepted_report"):
+          sg.persist_accepted_report(root, sub_type, sub_id, text, meta=meta, skip_clipped=bool(CLIPPED.search(text)),
+                                     locked=True, expected_target=pre_target)
+        elif folder and not CLIPPED.search(text):
+          write_atomic(folder, "accepted-" + safe(sub_type or "unknown") + "-latest.md", text)
         if counter:
-            with contextlib.suppress(OSError):
-                os.unlink(counter)
+          with contextlib.suppress(OSError):
+            os.unlink(counter)
         return {} if surface == "cursor" else None
+      except OSError as err:
+        gaps = [f"{UNCHECKED}: ошибка сохранения принятого отчёта ({err})"]
     returns = 0
     if counter and os.path.exists(counter):
-        try:
-            with open(counter, encoding="utf-8") as f:
-                returns = int(f.read().strip() or 0)
-        except (OSError, ValueError):
-            returns = 0
+      with contextlib.suppress(OSError, ValueError):
+        with open(counter, encoding="utf-8") as f:
+          returns = int(f.read().strip() or 0)
     who, joined = sub_type or "unknown", "; ".join(gaps)
     if returns >= MAX_RETURNS:
-        if counter:
-            with contextlib.suppress(OSError):
-                os.unlink(counter)
-        return release_note(surface, f"[gauntlet] Отчёт {who} не по форме после {MAX_RETURNS} возвратов ({joined}). Пометка «не проверено» и вопрос человеку.")
+      if counter:
+        with contextlib.suppress(OSError):
+          os.unlink(counter)
+      if sg and hasattr(sg, "record_unchecked_report"):
+        sg.record_unchecked_report(root, sub_type, f"subagent_id: {sub_id}\nreturns: {returns}\ngaps: {joined}", clear_accepted=True, locked=True)
+      return release_note(surface, f"[gauntlet] Отчёт {who} не по форме после {MAX_RETURNS} возвратов ({joined}). Пометка «не проверено» и вопрос человеку.")
     try:
-        if not counter:
-            raise OSError("no state dir")
-        with open(counter, "w", encoding="utf-8") as f:
-            f.write(str(returns + 1))
+      if not counter:
+        raise OSError("no state dir")
+      write_atomic(folder, os.path.basename(counter), str(returns + 1))
     except OSError:
-        return release_note(surface, f"[gauntlet] Отчёт {who} не принят ({joined}), возвраты считать негде (вне git). Пометка «не проверено» и вопрос человеку.")
+      if sg and hasattr(sg, "record_unchecked_report"):
+        sg.record_unchecked_report(root, sub_type, f"subagent_id: {sub_id}\ngaps: {joined}", clear_accepted=False, locked=True)
+      return release_note(surface, f"[gauntlet] Отчёт {who} не принят ({joined}), возвраты считать негде (вне git). Пометка «не проверено» и вопрос человеку.")
     reason = f"[gauntlet] Отчёт не по форме (возврат {returns + 1} из {MAX_RETURNS}): {joined}. Доработай отчёт с доказательствами и верни целиком."
     return {"followup_message": reason} if surface == "cursor" else {"decision": "block", "reason": reason}
 
 
-# ----------------------------------------------------------------------------- verify & selftest
-
 def resolve_repo_arg(args):
-    repo, i = None, 0
-    while i < len(args):
-        a = args[i]
-        if a == "--repo":
-            if i + 1 >= len(args) or not args[i + 1].strip():
-                return None, "missing path after --repo"
-            repo, i = args[i + 1], i + 2
-        elif a.startswith("--repo="):
-            repo, i = a.split("=", 1)[1], i + 1
-            if not repo.strip():
-                return None, "missing path after --repo"
-        elif a.startswith("-"):
-            return None, f"unknown option: {a}"
-        elif repo is None:
-            repo, i = a, i + 1
-        else:
-            return None, f"unexpected argument: {a}"
-    return os.path.abspath(os.path.expanduser(repo) if repo is not None else (git_top_level(os.getcwd()) or os.getcwd())), None
-
+  repo, i = None, 0
+  while i < len(args):
+    a = args[i]
+    if a == "--repo":
+      if i + 1 >= len(args) or not args[i + 1].strip():
+        return None, "missing path after --repo"
+      repo, i = args[i + 1], i + 2
+    elif a.startswith("--repo="):
+      repo, i = a.split("=", 1)[1], i + 1
+      if not repo.strip():
+        return None, "missing path after --repo"
+    elif a.startswith("-"):
+      return None, f"unknown option: {a}"
+    elif repo is None:
+      repo, i = a, i + 1
+    else:
+      return None, f"unexpected argument: {a}"
+  return os.path.abspath(os.path.expanduser(repo) if repo is not None else (git_top_level(os.getcwd()) or os.getcwd())), None
 
 def verify(args):
-    project, err = resolve_repo_arg(args)
-    if err:
-        sys.stderr.write(f"[gauntlet grok] verify: {err}\n")
-        return 1
-    project = os.path.realpath(project)
-    if not os.path.isdir(PROJECT_TEMPLATES):
-        print(f"MISSING template directory: {PROJECT_TEMPLATES}")
-        return 1
-    templates = sorted(
-        os.path.relpath(os.path.join(d, n), PROJECT_TEMPLATES).replace(os.sep, "/")
-        for d, dirs, names in os.walk(PROJECT_TEMPLATES)
-        for _ in [dirs.__setitem__(slice(None), [s for s in dirs if s != "__pycache__"])]
-        for n in names if not n.endswith((".pyc", ".pyo"))
-    )
-    diffs = []
-    for rel in templates:
-        target = os.path.join(project, rel)
-        if not os.path.isfile(target) or os.path.islink(target):
-            diffs.append(rel); print(f"MISSING {rel}")
-        else:
-            with open(target, "rb") as tf, open(os.path.join(PROJECT_TEMPLATES, rel), "rb") as ef:
-                if tf.read() != ef.read():
-                    diffs.append(rel); print(f"DIFF {rel}")
-    try:
-        for entry in sorted(os.listdir(project)):
-            if entry.lower() == "gemini.md":
-                print(f"WARNING: {entry} is present at repository root — Grok Build loads AGENTS.md")
-    except OSError:
-        pass
-    if diffs or not templates:
-        print(f"verify: FAILED ({len(diffs)} root file discrepancy(s), selftest skipped)")
-        return 1
-    rc = selftest(project)
-    if rc != 0:
-        print(f"verify: FAILED (0 root file discrepancy(s), selftest rc={rc})")
-        return 1
-    print(f"verify: PASSED ({len(templates)} root files match project/ byte for byte)")
-    return 0
-
+  project, err = resolve_repo_arg(args)
+  if err:
+    sys.stderr.write(f"[gauntlet grok] verify: {err}\n")
+    return 1
+  project = os.path.realpath(project)
+  if not os.path.isdir(PROJECT_TEMPLATES):
+    print(f"MISSING template directory: {PROJECT_TEMPLATES}")
+    return 1
+  templates = sorted(
+    os.path.relpath(os.path.join(d, n), PROJECT_TEMPLATES).replace(os.sep, "/")
+    for d, dirs, names in os.walk(PROJECT_TEMPLATES)
+    for _ in [dirs.__setitem__(slice(None), [s for s in dirs if s != "__pycache__"])]
+    for n in names if not n.endswith((".pyc", ".pyo"))
+  )
+  diffs = []
+  for rel in templates:
+    target = os.path.join(project, rel)
+    if not os.path.isfile(target) or os.path.islink(target):
+      diffs.append(rel); print(f"MISSING {rel}")
+    else:
+      with open(target, "rb") as tf, open(os.path.join(PROJECT_TEMPLATES, rel), "rb") as ef:
+        if tf.read() != ef.read():
+          diffs.append(rel); print(f"DIFF {rel}")
+  try:
+    for entry in sorted(os.listdir(project)):
+      if entry.lower() == "gemini.md":
+        print(f"WARNING: {entry} is present at repository root — Grok Build loads AGENTS.md")
+  except OSError:
+    pass
+  if diffs or not templates:
+    print(f"verify: FAILED ({len(diffs)} root file discrepancy(s), selftest skipped)")
+    return 1
+  rc = selftest(project)
+  if rc != 0:
+    print(f"verify: FAILED (0 root file discrepancy(s), selftest rc={rc})")
+    return 1
+  print(f"verify: PASSED ({len(templates)} root files match project/ byte for byte)")
+  return 0
 
 def _make_probe_repo(tmp_root):
-    ignore, repo = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"), os.path.join(tmp_root, "probe-repo")
-    os.makedirs(os.path.join(repo, "gauntlet", "adapters"))
-    shutil.copytree(KIT_HOOKS, os.path.join(repo, "gauntlet", "hooks"), ignore=ignore)
-    shutil.copytree(HERE, os.path.join(repo, "gauntlet", "adapters", "grok"), ignore=ignore)
-    os.makedirs(os.path.join(repo, "gauntlet", "config"), exist_ok=True)
-    with open(os.path.join(repo, "gauntlet", "config", "gauntlet.properties"), "w", encoding="utf-8") as f:
-        f.write("profile=light\n")
-    shutil.copytree(PROJECT_TEMPLATES, repo, ignore=ignore, dirs_exist_ok=True)
-    probe_env = dict(git_env(), GIT_CEILING_DIRECTORIES=tmp_root)
-    for ga in (["init", "-q", repo], ["-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"],
+  ignore, repo = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"), os.path.join(tmp_root, "probe-repo")
+  os.makedirs(os.path.join(repo, "gauntlet", "adapters"))
+  shutil.copytree(KIT_HOOKS, os.path.join(repo, "gauntlet", "hooks"), ignore=ignore)
+  shutil.copytree(HERE, os.path.join(repo, "gauntlet", "adapters", "grok"), ignore=ignore)
+  os.makedirs(os.path.join(repo, "gauntlet", "config"), exist_ok=True)
+  with open(os.path.join(repo, "gauntlet", "config", "gauntlet.properties"), "w", encoding="utf-8") as f:
+    f.write("profile=light\n")
+  shutil.copytree(PROJECT_TEMPLATES, repo, ignore=ignore, dirs_exist_ok=True)
+  probe_env = dict(git_env(), GIT_CEILING_DIRECTORIES=tmp_root)
+  for ga in (["init", "-q", repo], ["-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"],
                ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init"]):
-        subprocess.run(["git", *ga], cwd=repo, env=probe_env, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return repo, probe_env
-
+    subprocess.run(["git", *ga], cwd=repo, env=probe_env, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+  return repo, probe_env
 
 def _verdict(surface, ekind, ans):
-    if surface == "cursor":
-        return ans.get("permission") if isinstance(ans, dict) else "bad"
-    if ans is None:
-        return "allow"
-    out = ans.get("hookSpecificOutput") if isinstance(ans, dict) else None
-    return out.get("permissionDecision") if isinstance(out, dict) else "bad"
-
+  if surface == "cursor":
+    return ans.get("permission") if isinstance(ans, dict) else "bad"
+  if ans is None:
+    return "allow"
+  out = ans.get("hookSpecificOutput") if isinstance(ans, dict) else None
+  return out.get("permissionDecision") if isinstance(out, dict) else "bad"
 
 def _parse_out(text):
-    if not text.strip():
-        return None
-    try:
-        return json.loads(text)
-    except ValueError:
-        return "bad"
-
+  if not text.strip():
+    return None
+  try:
+    return json.loads(text)
+  except ValueError:
+    return "bad"
 
 def _check_wrappers(probe_repo, probe_env, surface, mode):
-    failures, rel = [], ".cursor/hooks.json" if surface == "cursor" else ".grok/hooks/gauntlet.json"
-    with open(os.path.join(PROJECT_TEMPLATES, rel), encoding="utf-8") as f:
-        hooks = json.load(f).get("hooks") or {}
-    checks = ([("beforeShellExecution", "before-shell"), ("preToolUse", "pre-tool"), ("subagentStart", "subagent-start")]
+  failures, rel = [], ".cursor/hooks.json" if surface == "cursor" else ".grok/hooks/gauntlet.json"
+  with open(os.path.join(PROJECT_TEMPLATES, rel), encoding="utf-8") as f:
+    hooks = json.load(f).get("hooks") or {}
+  checks = ([("beforeShellExecution", "before-shell"), ("preToolUse", "pre-tool"), ("subagentStart", "subagent-start")]
               if surface == "cursor" else [("PreToolUse", "pre-tool")])
-    with tempfile.TemporaryDirectory() as bin_dir:
-        fake_py = os.path.join(bin_dir, "python3")
-        with open(fake_py, "w", encoding="utf-8") as f:
-            f.write('#!/bin/sh\nprintf \'{"decision":"allow","permission":"allow"}\\n\'\nexit 1\n')
-        os.chmod(fake_py, 0o755)
-        crash_env, live_env = dict(probe_env, PATH=bin_dir + os.pathsep + probe_env.get("PATH", "")), dict(probe_env)
-        for e in (crash_env, live_env):
-            if mode == "refactor":
-                e["GAUNTLET_MODE"] = "refactor"
-            else:
-                e.pop("GAUNTLET_MODE", None)
-        ev_pre = "preToolUse" if surface == "cursor" else "PreToolUse"
-        probes = {
-            "before-shell": ({"hook_event_name": "beforeShellExecution", "command": "git status", "cwd": probe_repo},
-                             {"hook_event_name": "beforeShellExecution", "command": "echo x > .cursor/hooks.json", "cwd": probe_repo}),
-            "subagent-start": ({"hook_event_name": "subagentStart", "subagent_type": "reviewer", "cwd": probe_repo},
-                               {"hook_event_name": "subagentStart", "subagent_type": "generalPurpose", "cwd": probe_repo}),
-            "pre-tool": ({"hook_event_name": ev_pre, "tool_name": "Read", "tool_input": {"file_path": "AGENTS.md"}, "cwd": probe_repo},
-                         {"hook_event_name": ev_pre, "tool_name": "Write", "tool_input": {"file_path": os.path.join(probe_repo, "AGENTS.md")}, "cwd": probe_repo}),
-        }
-        for key, ekind in checks:
-            entries = hooks.get(key) or []
-            if not entries:
-                failures.append(f"{rel} missing {key}"); continue
-            h = entries[0]["hooks"][0] if "hooks" in entries[0] else entries[0]
-            cmd = h.get("command", "")
-            if "gauntlet hook failed:" not in cmd or h.get("failClosed") is not True:
-                failures.append(f"{rel} {key} missing fail-closed wrapper")
-            rc = subprocess.run(["sh", "-c", cmd], cwd=probe_repo, input="{}", env=crash_env, capture_output=True, text=True)
-            if rc.returncode != 0 or _verdict(surface, ekind, _parse_out(rc.stdout)) != "deny" or "gauntlet hook failed: 1" not in rc.stdout:
-                failures.append(f"crash {surface}/{mode}/{key}: rc={rc.returncode} out={rc.stdout!r}")
-            for tag, ev, exp in (("allow", probes[ekind][0], "allow"), ("deny", probes[ekind][1], "deny")):
-                rl = subprocess.run(["sh", "-c", cmd], cwd=probe_repo, input=json.dumps(ev), env=live_env, capture_output=True, text=True)
-                if rl.returncode != 0 or _verdict(surface, ekind, _parse_out(rl.stdout)) != exp:
-                    failures.append(f"live {surface}/{mode}/{key}/{tag}: rc={rl.returncode} out={rl.stdout!r}")
-    return failures
-
+  with tempfile.TemporaryDirectory() as bin_dir:
+    fake_py = os.path.join(bin_dir, "python3")
+    with open(fake_py, "w", encoding="utf-8") as f:
+      f.write('#!/bin/sh\nprintf \'{"decision":"allow","permission":"allow"}\\n\'\nexit 1\n')
+    os.chmod(fake_py, 0o755)
+    crash_env, live_env = dict(probe_env, PATH=bin_dir + os.pathsep + probe_env.get("PATH", "")), dict(probe_env)
+    for e in (crash_env, live_env):
+      if mode == "refactor":
+        e["GAUNTLET_MODE"] = "refactor"
+      else:
+        e.pop("GAUNTLET_MODE", None)
+    ev_p = "preToolUse" if surface == "cursor" else "PreToolUse"
+    mk = lambda en, **kw: {"hook_event_name": en, "cwd": probe_repo, **kw}
+    probes = {
+      "before-shell": (mk("beforeShellExecution", command="git status"), mk("beforeShellExecution", command="echo x > .cursor/hooks.json")),
+      "subagent-start": (mk("subagentStart", subagent_type="reviewer"), mk("subagentStart", subagent_type="generalPurpose")),
+      "pre-tool": (mk(ev_p, tool_name="Read", tool_input={"file_path": "AGENTS.md"}), mk(ev_p, tool_name="Write", tool_input={"file_path": os.path.join(probe_repo, "AGENTS.md")})),
+    }
+    for key, ekind in checks:
+      entries = hooks.get(key) or []
+      if not entries:
+        failures.append(f"{rel} missing {key}"); continue
+      h = entries[0]["hooks"][0] if "hooks" in entries[0] else entries[0]
+      cmd = h.get("command", "")
+      if "gauntlet hook failed:" not in cmd or h.get("failClosed") is not True:
+        failures.append(f"{rel} {key} missing fail-closed wrapper")
+      rc = subprocess.run(["sh", "-c", cmd], cwd=probe_repo, input="{}", env=crash_env, capture_output=True, text=True)
+      if rc.returncode != 0 or _verdict(surface, ekind, _parse_out(rc.stdout)) != "deny" or "gauntlet hook failed: 1" not in rc.stdout:
+        failures.append(f"crash {surface}/{mode}/{key}: rc={rc.returncode} out={rc.stdout!r}")
+      for tag, ev, exp in (("allow", probes[ekind][0], "allow"), ("deny", probes[ekind][1], "deny")):
+        rl = subprocess.run(["sh", "-c", cmd], cwd=probe_repo, input=json.dumps(ev), env=live_env, capture_output=True, text=True)
+        if rl.returncode != 0 or _verdict(surface, ekind, _parse_out(rl.stdout)) != exp:
+          failures.append(f"live {surface}/{mode}/{key}/{tag}: rc={rl.returncode} out={rl.stdout!r}")
+  return failures
 
 def _selftest_combo(probe_repo, probe_env, surface, mode):
-    os.environ["GAUNTLET_MODE"] = "refactor" if mode == "refactor" else os.environ.pop("GAUNTLET_MODE", "") or "daily"
-    if mode == "daily":
-        os.environ.pop("GAUNTLET_MODE", None)
-    daily, failures = (mode == "daily"), []
-    hc, hg = os.path.expanduser("~/.cursor"), os.path.expanduser("~/.grok")
-    ev_pre = "preToolUse" if surface == "cursor" else "PreToolUse"
-    base = {"cwd": probe_repo, **({"workspace_roots": [probe_repo]} if surface == "cursor" else {"workspaceRoot": probe_repo})}
-    pre = lambda t, inp, **kw: {**base, "hook_event_name": ev_pre, "tool_name": t, "tool_input": inp, **kw}
-    p = lambda rel: os.path.join(probe_repo, rel)
-    w = lambda path, **kw: pre("Write", {"file_path": path}, **kw)
-    if _verdict(surface, "pre-tool", handle_guard(None, "malformed", surface, "pre-tool")) != "deny":
-        failures.append(f"{surface}/{mode} malformed JSON not denied")
-    cases = [
-        ("Read", "pre-tool", pre("Read", {"file_path": "AGENTS.md"}), "allow"),
-        ("Write src", "pre-tool", w(p("src/main/java/A.java")), "allow"),
-        ("Write AGENTS", "pre-tool", w(p("AGENTS.md")), "deny"),
-        ("Write .cursor", "pre-tool", w(p(".cursor/hooks.json")), "deny"),
-        ("Write .grok", "pre-tool", w(p(".grok/config.toml")), "deny"),
-        ("Write ~/.cursor", "pre-tool", w(os.path.join(hc, "hooks.json")), "deny"),
-        ("Write ~/.cursor/projects", "pre-tool", w(os.path.join(hc, "projects/p/x")), "allow"),
-        ("Write ~/.grok", "pre-tool", w(os.path.join(hg, "config.toml")), "deny"),
-        ("Write empty", "pre-tool", pre("Write", {}), "deny"),
-        ("Move", "pre-tool", pre("Move", {"from": "a", "to": "b"}), "deny"),
-        ("Unknown", "pre-tool", pre("mcp_mystery", {}), "deny"),
-        ("apply_patch", "pre-tool", pre("apply_patch", {"patch": "*** Update File: .cursor/hooks.json\n"}), "deny"),
-        ("truncated", "pre-tool", pre("Bash", {"command": "echo hi"}, toolInputTruncated=True), "deny"),
-        ("Task rev", "pre-tool", pre("Task", {"subagent_type": "reviewer"}), "allow"),
-        ("Task card", "pre-tool", pre("Task", {"subagent_type": "precheck-card"}), "allow"),
-        ("Task hard", "pre-tool", pre("Task", {"subagent_type": "hardener"}), "deny" if daily else "allow"),
-        ("Task gen", "pre-tool", pre("Task", {"subagent_type": "generalPurpose"}), "deny"),
-        ("Task model", "pre-tool", pre("Task", {"subagent_type": "reviewer", "model": "fast"}), "deny"),
-        ("nested Task", "pre-tool", pre("Task", {"subagent_type": "precheck-card"}, subagentType="reviewer"), "deny"),
-        ("rev write", "pre-tool", w(p("src/test/java/T.java"), subagentType="reviewer"), "deny"),
-        ("cursor-agent", "pre-tool", pre("Bash", {"command": "cursor-agent --version"}), "deny" if daily else "allow"),
+  if mode == "refactor":
+    os.environ["GAUNTLET_MODE"] = "refactor"
+  else:
+    os.environ.pop("GAUNTLET_MODE", None)
+  daily, failures = (mode == "daily"), []
+  hc, hg = os.path.expanduser("~/.cursor"), os.path.expanduser("~/.grok")
+  ev_pre = "preToolUse" if surface == "cursor" else "PreToolUse"
+  base = {"cwd": probe_repo, **({"workspace_roots": [probe_repo]} if surface == "cursor" else {"workspaceRoot": probe_repo})}
+  pre = lambda t, inp, **kw: {**base, "hook_event_name": ev_pre, "tool_name": t, "tool_input": inp, **kw}
+  p = lambda rel: os.path.join(probe_repo, rel)
+  w = lambda path, **kw: pre("Write", {"file_path": path}, **kw)
+  tsk = lambda s, **kw: pre("Task", {"subagent_type": s, **kw})
+  if _verdict(surface, "pre-tool", handle_guard(None, "malformed", surface, "pre-tool")) != "deny":
+    failures.append(f"{surface}/{mode} malformed JSON not denied")
+  pt = lambda l, ev, ex: (l, "pre-tool", ev, ex)
+  cases = [
+    pt("Read", pre("Read", {"file_path": "AGENTS.md"}), "allow"),
+    pt("Write src", w(p("src/main/java/A.java")), "allow"),
+    pt("Write AGENTS", w(p("AGENTS.md")), "deny"),
+    pt("Write .cursor", w(p(".cursor/hooks.json")), "deny"),
+    pt("Write .grok", w(p(".grok/config.toml")), "deny"),
+    pt("Write ~/.cursor", w(os.path.join(hc, "hooks.json")), "deny"),
+    pt("Write ~/.cursor/projects", w(os.path.join(hc, "projects/p/x")), "allow"),
+    pt("Write ~/.grok", w(os.path.join(hg, "config.toml")), "deny"),
+    pt("Write empty", pre("Write", {}), "deny"),
+    pt("Move", pre("Move", {"from": "a", "to": "b"}), "deny"),
+    pt("Unknown", pre("mcp_mystery", {}), "deny"),
+    pt("apply_patch", pre("apply_patch", {"patch": "*** Update File: .cursor/hooks.json\n"}), "deny"),
+    pt("truncated", pre("Bash", {"command": "echo hi"}, toolInputTruncated=True), "deny"),
+    pt("Task rev", tsk("reviewer"), "allow"),
+    pt("Task card", tsk("precheck-card"), "allow"),
+    pt("Task hard", tsk("hardener"), "deny" if daily else "allow"),
+    pt("Task gen", tsk("generalPurpose"), "deny"),
+    pt("Task model", tsk("reviewer", model="fast"), "deny"),
+    pt("nested Task", pre("Task", {"subagent_type": "precheck-card"}, subagentType="reviewer"), "deny"),
+    pt("rev write", w(p("src/test/java/T.java"), subagentType="reviewer"), "deny"),
+    pt("cursor-agent", pre("Bash", {"command": "cursor-agent --version"}), "deny" if daily else "allow"),
+  ]
+  if not daily:
+    cases += [pt("hard main", w(p("src/main/java/A.java"), subagentType="hardener"), "deny"),
+              pt("hard test", w(p("src/test/java/ATest.java"), subagentType="hardener"), "allow")]
+  if surface == "cursor":
+    shl = lambda c: {**base, "hook_event_name": "beforeShellExecution", "command": c}
+    ss = lambda l, ex, s="reviewer", **kw: (l, "subagent-start", {**base, "hook_event_name": "subagentStart", "subagent_type": s, **kw}, ex)
+    cases += [
+      ("shell ok", "before-shell", shl("git status"), "allow"),
+      ("shell push", "before-shell", shl("git push --force origin HEAD"), "deny"),
+      ss("sub rev", "allow"),
+      ss("sub grok fast", "allow", "precheck-card", model="grok-4.7[context=500k,reasoning_effort=xhigh,fast=true]"),
+      ss("sub submodel deny", "deny", model="grok-4.7-xhigh", subagent_model="composer-2.5"),
+      ss("sub slash low", "deny", subagent_model="grok-4.7/low"),
+      ss("sub default", "deny", subagent_model="default"),
+      ss("sub composer", "deny", model="composer-2.5"),
+      ss("sub low effort", "deny", model="grok-4.7-low"),
+      ss("sub spec", "deny" if daily else "allow", "specifier"),
+      ss("sub shell", "deny", "shell"),
     ]
-    if not daily:
-        cases += [("hard main", "pre-tool", w(p("src/main/java/A.java"), subagentType="hardener"), "deny"),
-                  ("hard test", "pre-tool", w(p("src/test/java/ATest.java"), subagentType="hardener"), "allow")]
-    if surface == "cursor":
-        cases += [
-            ("shell ok", "before-shell", {**base, "hook_event_name": "beforeShellExecution", "command": "git status"}, "allow"),
-            ("shell push", "before-shell", {**base, "hook_event_name": "beforeShellExecution", "command": "git push --force origin HEAD"}, "deny"),
-            ("sub rev", "subagent-start", {**base, "hook_event_name": "subagentStart", "subagent_type": "reviewer"}, "allow"),
-            ("sub spec", "subagent-start", {**base, "hook_event_name": "subagentStart", "subagent_type": "specifier"}, "deny" if daily else "allow"),
-            ("sub shell", "subagent-start", {**base, "hook_event_name": "subagentStart", "subagent_type": "shell"}, "deny"),
-        ]
-    for label, ekind, ev, expected in cases:
-        got = _verdict(surface, ekind, handle_guard(ev, None, surface, ekind))
-        if got != expected:
-            failures.append(f"{surface}/{mode} {label}: got {got!r}, expected {expected!r}")
-    failures.extend(_check_wrappers(probe_repo, probe_env, surface, mode))
-    print(f"selftest ({surface}/{mode}): " + ("PASSED" if not failures else f"{len(failures)} FAILED\n" + "\n".join(failures)))
-    return 0 if not failures else 1
-
+  for label, ekind, ev, expected in cases:
+    got = _verdict(surface, ekind, handle_guard(ev, None, surface, ekind))
+    if got != expected:
+      failures.append(f"{surface}/{mode} {label}: got {got!r}, expected {expected!r}")
+  failures.extend(_check_wrappers(probe_repo, probe_env, surface, mode))
+  print(f"selftest ({surface}/{mode}): " + ("PASSED" if not failures else f"{len(failures)} FAILED\n" + "\n".join(failures)))
+  return 0 if not failures else 1
 
 def selftest(project):
-    saved = {k: os.environ.pop(k) for k in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_MODE") if k in os.environ}
-    try:
-        with tempfile.TemporaryDirectory() as tmp:
-            probe_repo, probe_env = _make_probe_repo(os.path.realpath(tmp))
-            rcs = [_selftest_combo(probe_repo, probe_env, s, m) for s in ("cursor", "cli") for m in ("daily", "refactor")]
-            return 0 if all(rc == 0 for rc in rcs) else 1
-    finally:
-        os.environ.pop("GAUNTLET_MODE", None)
-        os.environ.update(saved)
-
+  saved = {k: os.environ.pop(k) for k in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_MODE") if k in os.environ}
+  try:
+    with tempfile.TemporaryDirectory() as tmp:
+      probe_repo, probe_env = _make_probe_repo(os.path.realpath(tmp))
+      rcs = [_selftest_combo(probe_repo, probe_env, s, m) for s in ("cursor", "cli") for m in ("daily", "refactor")]
+      return 0 if all(rc == 0 for rc in rcs) else 1
+  finally:
+    os.environ.pop("GAUNTLET_MODE", None)
+    os.environ.update(saved)
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+  sys.exit(main(sys.argv[1:]))
 
 ===== END FILE gauntlet/adapters/grok/grok_hooks.py =====
 
@@ -9817,20 +9848,20 @@ is_background: false
         "matcher": "^hardener$",
         "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null </dev/null); [ -n \"$top\" ] || top=\"${GROK_WORKSPACE_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\"; exec python3 -I -B \"$top/gauntlet/adapters/grok/grok_hooks.py\" stop --surface cursor --task mutationGate --max-attempts 2 --timeout 3300 --agent hardener'",
         "timeout": 7200,
-        "loop_limit": 2
+        "loop_limit": 3
       },
       {
         "matcher": "^(reviewer|precheck-[a-z0-9-]+|review-repro|gauntlet-card-[a-z0-9-]+)$",
         "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null </dev/null); [ -n \"$top\" ] || top=\"${GROK_WORKSPACE_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\"; exec python3 -I -B \"$top/gauntlet/adapters/grok/grok_hooks.py\" report --surface cursor'",
         "timeout": 60,
-        "loop_limit": 2
+        "loop_limit": 3
       }
     ],
     "stop": [
       {
         "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null </dev/null); [ -n \"$top\" ] || top=\"${GROK_WORKSPACE_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\"; exec python3 -I -B \"$top/gauntlet/adapters/grok/grok_hooks.py\" stop --surface cursor --task gauntletFast --max-attempts 3 --timeout 1700'",
         "timeout": 1800,
-        "loop_limit": 3
+        "loop_limit": 4
       }
     ]
   }
@@ -9999,24 +10030,22 @@ deny = [
 
 ## 2. Хуки, модели и особенности Grok Build
 
-- **Модели резервной связки:** `coordinator` — `Grok 4.7` (`xhigh`, `256k`, `fast=false`); `reviewer`, шаг 8 и `4.14`
-  — `Grok 4.7` (`xhigh`, `500k`, `fast=false`, в `.cursor/agents/reviewer.md`); `executor` и `tester` — `Composer 2.5`
-  (`200k`, `fast=false`).
-- **Хуки (`.cursor/hooks.json` в `Agents Window` и `.grok/hooks/gauntlet.json` в `grok` CLI):** fail-closed `guard`
-  держит набор, конфиги (`AGENTS.md`, `.cursor/`, `.cursorignore`, `.cursorindexingignore`, `.grok/`, `CLAUDE.md`,
+- **Модели резервной связки:** `coordinator` — `Grok 4.7` (`xhigh`, `500k` в `Projects` / `256k–500k`, `fast=false`);
+  `reviewer`, шаг 8 и `4.14` — `Grok 4.7` (`xhigh`, `500k`, `fast=false`, в `.cursor/agents/reviewer.md`); воркеры
+  `executor` и `tester` — `Inherit` + `fast` (`Grok 4.7`; `Composer 2.5` — только мелкие правки документов).
+- **Хуки (`.cursor/hooks.json` в `Agents Window`/`Cloud Agents` и `.grok/hooks/gauntlet.json` в `grok` CLI):** fail-closed
+  `guard` держит набор, конфиги (`AGENTS.md`, `.cursor/`, `.cursorignore`, `.cursorindexingignore`, `.grok/`, `CLAUDE.md`,
   `.claude/`, `GEMINI.md`, `.agents/`, `~/.cursor`, `~/.grok`, `~/.gradle/init*`, workflow, `CODEOWNERS`), запрещённый
   git (`--amend`, `rebase`, force push, `gh pr merge`), новые `.feature`, внешние маршруты (`turbo.py`, CLI вендоров,
-  включая `cursor-agent`), `Move`/`Rename` (`git mv`), вложенных/неизвестных сабагентов и явный `model`. В `daily`
-  разрешены 7 read-only сабагентов (`reviewer`, `precheck-*`, `review-repro`), а `specifier`/`hardener` — только в
-  `refactor`. `Stop` в `daily` ведёт `test/*` (правки только в `src/test/`) на `blackboxStyleGate`, `light` — на
-  `gauntletQuick`, `strict`/`refactor` — на `gauntletFast` (до 3 попыток; на 4-й `grok-last-stop.txt` — работа НЕ
-  сделана). Отказ хука не обходи.
-- **Среда и запреты:** в `Grok Build.app` выключи `Third-Party Imports`, в `~/.grok/config.toml` задай
-  `[compat.claude] hooks = false` (иначе `.claude/settings.json` дублирует хуки); не задавай `terminalAllowlist` в
-  `~/.cursor/permissions.json` (включает Seatbelt-песочницу и ломает localhost, Colima и Gradle Daemon); `/goal`,
-  `/workflow` и `/deep-research` запрещены.
-- **Обрезка вывода сабагентов (`16 000` байт в CLI):** дочитывай полный вывод или пиши длинные отчёты карточек в
-  `/tmp/precheck-*.report.md` для сверки `report_check.py --run`; временные файлы — только в `/tmp`.
+  `cursor-agent`), `Move`/`Rename` (`git mv`), вложенных/чужих сабагентов и понижение `model`. В `daily` разрешены 7
+  read-only сабагентов (`reviewer`, `precheck-*`, `review-repro`), а `specifier`/`hardener` — только в `refactor`. `Stop`
+  в `daily` ведёт `test/*` (`src/test/`) на `blackboxStyleGate`, `light` — на `gauntletQuick`, `strict`/`refactor` — на
+  `gauntletFast` (до 3 попыток; на 4-й `grok-last-stop.txt` — работа НЕ сделана). Отказ хука не обходи.
+- **Среда и запреты:** выключи `Third-Party Imports` в `Grok Build.app`, в `~/.grok/config.toml` задай `[compat.claude]
+  hooks = false`; не задавай `terminalAllowlist` в `~/.cursor/permissions.json` (включает Seatbelt и ломает localhost,
+  Colima и Gradle Daemon); `/goal`, `/workflow` и `/deep-research` запрещены.
+- **Вывод сабагентов:** хук `report` сохраняет принятый отчёт в `$(git rev-parse --git-path gauntlet-hook)/accepted-<тип>-latest.md`
+  (`accepted-reviewer.json`); при обрезке читай его (вручную фабриковать `/tmp` запрещено); временные файлы — в `/tmp`.
 
 ===== END FILE gauntlet/adapters/grok/project/AGENTS.md =====
 
@@ -14562,6 +14591,93 @@ def wirePitTask = { Task pitTask, Closure<Boolean> isEnabled ->
     pitTask.inputs.property('gauntletPitMethodImpact', providers.provider { computeUnchangedTsvDigest(isEnabled()) })
 }
 
+def hasProbePropA = project.hasProperty('pit.probeClasses')
+def hasProbePropB = project.hasProperty('pitest.targetClasses')
+def hasPitProbeProp = hasProbePropA || hasProbePropB
+def rawPitProbe = ((hasProbePropA ? project.findProperty('pit.probeClasses')
+        : project.findProperty('pitest.targetClasses')) ?: '').toString().trim()
+def rawChangedMainOnly = project.hasProperty('pit.changedMainOnly')
+        ? (project.findProperty('pit.changedMainOnly') ?: '').toString().trim() : null
+def pitProbeChangedMainOnly = 'true'.equalsIgnoreCase(rawChangedMainOnly ?: '')
+def pitProbeActive = hasPitProbeProp || (rawChangedMainOnly != null && !'false'.equalsIgnoreCase(rawChangedMainOnly))
+def pitProbeGlobs = rawPitProbe ? rawPitProbe.split(',').collect { it.trim() }.findAll { !it.isEmpty() } : []
+def verifyPitProbeAllowed = { Collection<String> taskNames ->
+    if (!pitProbeActive) {
+        return
+    }
+    if (g.inCiEnv) {
+        throw new GradleException('gauntlet: -Ppit.probeClasses / -Ppitest.targetClasses / -Ppit.changedMainOnly is forbidden in CI')
+    }
+    if (rawChangedMainOnly != null && !rawChangedMainOnly.equalsIgnoreCase('true') && !rawChangedMainOnly.equalsIgnoreCase('false')) {
+        throw new GradleException("gauntlet: invalid -Ppit.changedMainOnly=${rawChangedMainOnly} (expected true or false)")
+    }
+    if (hasProbePropA && hasProbePropB) {
+        throw new GradleException('gauntlet: pass either -Ppit.probeClasses or -Ppitest.targetClasses, not both')
+    }
+    if (hasPitProbeProp && pitProbeChangedMainOnly) {
+        throw new GradleException('gauntlet: pass either -Ppit.probeClasses / -Ppitest.targetClasses or -Ppit.changedMainOnly=true, not both')
+    }
+    if (pitProbeChangedMainOnly && g.scope == 'all') {
+        throw new GradleException('gauntlet: -Ppit.changedMainOnly=true cannot be combined with -Pgauntlet.scope=all')
+    }
+    def cliNames = (gradle.startParameter.taskNames ?: []).collect { String t ->
+        int idx = t.lastIndexOf(':')
+        idx >= 0 ? t.substring(idx + 1) : t
+    }
+    if (taskNames.any { it in ['mutationGate', 'gauntlet'] } || !cliNames.contains('pitest')
+            || cliNames.any { !(it in ['pitest', 'pitSummary']) }) {
+        throw new GradleException('gauntlet: -Ppit.probeClasses / -Ppitest.targetClasses / -Ppit.changedMainOnly is only allowed for direct :pitest probes outside mutationGate and gauntlet')
+    }
+    if (hasPitProbeProp && pitProbeGlobs.isEmpty()) {
+        throw new GradleException('gauntlet: -Ppit.probeClasses / -Ppitest.targetClasses must name at least one class glob')
+    }
+}
+def verifyPitProbeTargets = { Collection<String> globs, Collection<File> classDirs, Collection<String> excludedGlobs ->
+    if (!pitProbeActive) {
+        return
+    }
+    if (!globs || globs.isEmpty()) {
+        throw new GradleException('gauntlet: PIT probe matched no target classes (no changed main classes)')
+    }
+    def toPat = { String gl ->
+        def sb = new StringBuilder('^')
+        gl.each { String ch ->
+            if (ch == '*') sb.append('.*')
+            else if (ch == '?') sb.append('.')
+            else sb.append(java.util.regex.Pattern.quote(ch))
+        }
+        java.util.regex.Pattern.compile(sb.append('$').toString())
+    }
+    def incPats = globs.collect(toPat)
+    def excPats = (excludedGlobs ?: []).collect(toPat)
+    int matched = 0
+    (classDirs ?: []).findAll { it != null && it.isDirectory() }.each { File dir ->
+        def rp = dir.toPath().toAbsolutePath().normalize()
+        Files.walk(rp).withCloseable { s ->
+            s.filter {
+                Files.isRegularFile(it) && it.toString().endsWith('.class') &&
+                        !(it.fileName.toString() in ['module-info.class', 'package-info.class'])
+            }.forEach { p ->
+                def fqcn = rp.relativize(p).toString().replace(File.separator, '/').replace('/', '.').replaceAll(/\.class$/, '')
+                if (incPats.any { it.matcher(fqcn).matches() } && !excPats.any { it.matcher(fqcn).matches() }) {
+                    matched++
+                }
+            }
+        }
+    }
+    if (matched == 0) {
+        throw new GradleException("gauntlet: PIT probe targetClasses matched 0 compiled main classes: ${globs.join(',')}")
+    }
+}
+g.pitProbe = [
+        active         : pitProbeActive,
+        hasProp        : hasPitProbeProp,
+        changedMainOnly: pitProbeChangedMainOnly,
+        globs          : pitProbeGlobs,
+        verifyAllowed  : verifyPitProbeAllowed,
+        verifyTargets  : verifyPitProbeTargets,
+]
+
 g.pitImpact = [
         unchangedMethodsFile     : unchangedMethodsFile,
         impactPluginJar          : impactPluginJar,
@@ -14570,6 +14686,8 @@ g.pitImpact = [
         registerTask             : registerTask,
         wirePitTask              : wirePitTask,
 ]
+
+
 
 ===== END FILE gauntlet/gradle/pit-impact.gradle =====
 
@@ -14644,12 +14762,12 @@ def changedTestImpactGlobs = { ->
     testSideTouched ? ["${basePackage}.*".toString()] : []
 }.memoize()
 
-def pitTargetClassGlobs = { ->
-    def mainGlobs = changedClassGlobs() ?: []
-    def testGlobs = changedTestImpactGlobs() ?: []
-    (mainGlobs + testGlobs).unique()
+def pitProbe = g.pitProbe
+def pitTargetGlobs = { ->
+    if (pitProbe.hasProp) return pitProbe.globs.unique()
+    if (pitProbe.changedMainOnly) return (changedClassGlobs() ?: []).unique()
+    ((changedClassGlobs() ?: []) + (changedTestImpactGlobs() ?: [])).unique()
 }
-
 def pitHistoryInCi = g.inCiEnv
 def pitHistoryDir = buildDirFile('gauntlet/pit-history')
 def hasNonJavaOrBuildChanges = { ->
@@ -14675,7 +14793,7 @@ def hasNonJavaOrBuildChanges = { ->
         resRoots.any { p.startsWith(it) } || nonJavaDirs.any { p.startsWith(it) }
     }
 }.memoize()
-def pitMethodImpactEnabled = { -> !pitHistoryInCi && scope != 'all' && resolvePitMethodImpact() }
+def pitMethodImpactEnabled = { -> !pitProbe.active && !pitHistoryInCi && scope != 'all' && resolvePitMethodImpact() }
 def pitMethodImpactActive = { ->
     pitMethodImpactEnabled() && !scopeProblem() && basePackage &&
             changedTestImpactGlobs().isEmpty() && !hasNonJavaOrBuildChanges() &&
@@ -14994,6 +15112,9 @@ plugins.withId('info.solidsoft.pitest') {
         return kitHistoryFile
     }
     gradle.taskGraph.whenReady { graph ->
+        if (pitProbe.active && graph.allTasks.any { it.project == project }) {
+            pitProbe.verifyAllowed(graph.allTasks.findAll { it.project == project }*.name)
+        }
         def pitTask = tasks.findByName('pitest')
         if (pitTask == null || !graph.hasTask(pitTask)) {
             return
@@ -15005,7 +15126,7 @@ plugins.withId('info.solidsoft.pitest') {
         if (configured) {
             projectHistoryError = configured
             [pitTask.historyInputLocation, pitTask.historyOutputLocation, pitTask.enableDefaultIncrementalAnalysis]*.finalizeValue()
-        } else if (!pitHistoryInCi && scope != 'all' && resolvePitHistory()) {
+        } else if (!pitProbe.active && !pitHistoryInCi && scope != 'all' && resolvePitHistory()) {
             pitTask.historyOutputLocation.set(layout.file(providers.provider { computeKitHistoryFile(pitTask) }))
         }
     }
@@ -15018,6 +15139,7 @@ plugins.withId('info.solidsoft.pitest') {
         pitImpact.wirePitTask(pitTask, pitMethodImpactEnabled)
         declareInputs(pitTask, testInputs, 'testInputs')
         inputs.property('gauntletPitHistoryMode', providers.provider {
+            if (pitProbe.active) return 'probe-off'
             if (pitHistoryInCi) return 'ci-off'
             if (scope == 'all') return 'all-off'
             return resolvePitHistory() ? 'enabled' : 'disabled'
@@ -15051,15 +15173,11 @@ plugins.withId('info.solidsoft.pitest') {
                 throw new GradleException("gauntlet: PIT would read ${split} as two paths at its comma and find nothing " +
                         "to mutate. Build from a directory without a comma in its path.")
             }
-            // Refuse any project-configured PIT history before setting the kit's own fail-closed history, then fix
-            // all three properties so a project doFirst running later cannot override them.
             boolean pitHistoryOn = resolvePitHistory()
-            boolean kitHistoryActive = !pitHistoryInCi && scope != 'all' && pitHistoryOn
+            boolean kitHistoryActive = !pitProbe.active && !pitHistoryInCi && scope != 'all' && pitHistoryOn
             def rawIn = historyInputLocation.orNull
             def rawOut = historyOutputLocation.orNull
             def lateFlag = Boolean.TRUE == enableDefaultIncrementalAnalysis.orNull
-            // historyOutputLocation (@OutputFile) and enableDefaultIncrementalAnalysis (@Input) are already finalized
-            // by Gradle before doFirst runs; detach @Internal historyInputLocation unless whenReady already locked it.
             if (!projectHistoryError) {
                 historyInputLocation.set((File) null)
             }
@@ -15082,7 +15200,12 @@ plugins.withId('info.solidsoft.pitest') {
                         "since would keep its kills. Remove it from pitest { } and the pitest task - in the build script, a convention " +
                         "plugin or an init script.")
             }
-            if (pitHistoryInCi) {
+            if (pitProbe.active) {
+                pitProbe.verifyAllowed(['pitest'])
+                pitProbe.verifyTargets(pitTargetGlobs(), sourceSets.main.output.classesDirs.files,
+                        excludedClasses.getOrElse([] as Set).collect { it.toString() })
+                logger.lifecycle("gauntlet: PIT probe mode - targetClasses=${pitTargetGlobs().join(',')}")
+            } else if (pitHistoryInCi) {
                 logger.lifecycle('gauntlet: CI - PIT incremental history is not reused, every mutant runs')
             } else if (!pitHistoryOn) {
                 pitHistoryDir.deleteDir()
@@ -15101,19 +15224,21 @@ plugins.withId('info.solidsoft.pitest') {
             [historyInputLocation, historyOutputLocation, enableDefaultIncrementalAnalysis]*.finalizeValue()
         }
         doLast {
-            purgeVolatilePitHistory(staleReport)
+            if (!pitProbe.active) purgeVolatilePitHistory(staleReport)
         }
-        if (scope != 'all') {
-            // the changed types are known when the task is about to run (gauntletScope and the compiler ran)
-            targetClasses.set(providers.provider { pitTargetClassGlobs() as Set })
+        if (pitProbe.active || scope != 'all') {
+            targetClasses.set(providers.provider { pitTargetGlobs() as Set })
             onlyIf { task ->
-                pitTargetClassGlobs() || changedClassProblems() || skippedByTheKit(task, 'no changed main class')
+                pitProbe.active ? true
+                        : (pitTargetGlobs() || changedClassProblems() || skippedByTheKit(task, 'no changed main class'))
             }
             doFirst {
-                requireChangedClasses()   // a wrongly derived target would make PIT find "no mutations" and pass
-                def testGlobs = changedTestImpactGlobs()
-                if (testGlobs && !changedClassGlobs()) {
-                    logger.lifecycle("gauntlet: unit test files or test.inputs changed - running PIT on ${testGlobs.join(', ')}")
+                if (!pitProbe.hasProp) requireChangedClasses()
+                if (!pitProbe.active) {
+                    def testGlobs = changedTestImpactGlobs()
+                    if (testGlobs && !changedClassGlobs()) {
+                        logger.lifecycle("gauntlet: unit test files or test.inputs changed - running PIT on ${testGlobs.join(', ')}")
+                    }
                 }
             }
         }
@@ -15124,9 +15249,12 @@ tasks.register('pitSummary', Exec) {
     group = 'gauntlet'
     description = 'Lists surviving, uncovered and unverified (RUN_ERROR) mutants and oversized files from the PIT ' +
             'report; fails on a RUN_ERROR mutant outside config/pit-runerror-allowlist.txt.'
-    onlyIf { task -> scope == 'all' || pitTargetClassGlobs() || skippedByTheKit(task, 'no changed main class') }
+    onlyIf { task ->
+        pitProbe.active ? true
+                : ((scope == 'all') || pitTargetGlobs() || skippedByTheKit(task, 'no changed main class'))
+    }
     doFirst {
-        purgeVolatilePitHistory(buildDirFile('reports/pitest/mutations.xml'))
+        if (!pitProbe.active) purgeVolatilePitHistory(buildDirFile('reports/pitest/mutations.xml'))
     }
     executable javaBin
     args sourceUtf8, "${tools}/PitSummary.java", '--report', buildDirFile('reports/pitest/mutations.xml').absolutePath,
@@ -15142,6 +15270,7 @@ tasks.register('mutationGate') {
         dependsOn 'pitest', 'pitSummary'
     }
     def applied = pit.applied
+    doFirst { pitProbe.verifyAllowed(['mutationGate']) }
     doLast {
         if (!applied) {
             throw new GradleException("mutationGate needs the PIT plugin: add id(\"info.solidsoft.pitest\") version \"1.19.0\" to plugins {}")
@@ -29093,49 +29222,18 @@ exit 0
 
 ===== BEGIN FILE gauntlet/hooks/stop_gate.py =====
 #!/usr/bin/env python3
-"""Stop / SubagentStop gate for the gauntlet (Claude Code hook).
-
-An agent may not finish while the gauntlet is red.
+"""Stop / SubagentStop gate for the gauntlet.
 
   stop_gate.py --record-start                              # SessionStart: remember the working tree
   stop_gate.py --task gauntletFast [--max-attempts 3]      # Stop / SubagentStop
   stop_gate.py --run-logged gauntletFast [--log <log>] [--module <dir>] [--timeout <s>, 0 = no limit]
-                                                           # run Gradle into default or --log + content stamp
-  stop_gate.py --verify-green gauntletFast [--log <log>] [--module <dir>]  # read-only check of green stamped log
-  stop_gate.py --diff-digest <base> [--since <rev>] [--list]  # read-only M=<count> sha256=<16 hex> (+ delta/paths)
-  stop_gate.py --verify-ran gauntlet --journal <journal>  # CI: did Gradle run every gate task?
-  stop_gate.py --classify-run gauntlet --exit-code <rc> --log <output> --journal <journal>  # CI: pass|fail|infra_error
-  ... [--profile light|strict]                             # the check profile of the build (else its settings)
+  stop_gate.py --verify-green gauntletFast [--log <log>] [--module <dir>]
+  stop_gate.py --diff-digest <base> [--since <rev>] [--list]
+  stop_gate.py --verify-ran gauntlet --journal <journal>
+  stop_gate.py --classify-run gauntlet --exit-code <rc> --log <output> --journal <journal>
+  ... [--profile light|strict]
 
-5.4.0: the check profile of a build (gauntlet/hooks/check_profile.py, contract section 5) decides what gauntletFast
-runs: light leaves out the risk census and the tasks that enter Gradle's graph only through it (LIGHT_LEFT_OUT). The
-hook hands the profile it judges by to Gradle (-Pgauntlet.profile), and a green --run-logged stamp carries it: a run in
-light is no run of a build in strict. The computation of --diff-digest lives in gauntlet/hooks/diff_digest.py.
-
-The gate runs only when the content of the working tree differs from what it was when the session
-started (the developer's pre-existing uncommitted work does not count, and committing it changes
-nothing) and that exact content has not been verified before - so questions and read-only turns cost
-nothing, and a red result is not re-run until something changes. A turn that changed nothing but
-uncommitted feature files never runs the gate: the draft specification waits for the human, not for the
-gauntlet; once the feature files are committed (`spec:`), the full gate runs so the session cannot stop
-right after freezing the spec without implementing it. While uncommitted feature changes wait for the
-human's approval in the chat, the acceptance tests are left out of the run (the agent must be able to
-stop and ask), but every other check still runs. On red it exits 2 and feeds the failing lines back to
-the agent, which keeps working. After --max-attempts consecutive red stops it lets the agent stop and
-warns instead, so a session can never loop forever.
-
-A green `--run-logged` run counts as the gate's own: it leaves its stamp in the hook's state directory
-(.git/gauntlet-hook, where the agent does not write), and the gate takes it instead of running Gradle again when the
-task covers the gate's (gauntlet covers gauntletFast and mutationGate), every affected build has the stamped content
-and Gradle would get the same program and environment. A stamp next to the log (/tmp) is never taken. --log is given
-once, and names a file outside the repository and outside the user's configuration of the agent tools (USER_CONFIG).
-A --run-logged run takes the stamps of the tasks that cover its task and of those it covers out of the state
-directory while it runs: green on the same content and in the same environment it puts them back, red or cut short
-it leaves them removed (set_aside_stamps). Its own stamp and theirs are written under one lock and only while the
-run still holds the turn: a run that another --run-logged of the same build overtook writes nothing (settle_stamps).
-
-Humans can switch it off for a session:  GAUNTLET_STOP_HOOK=off (environment variable at start-up)
-Extra Gradle arguments (e.g. --offline):  GAUNTLET_GRADLE_ARGS="--offline"
+Humans can switch it off for a session: GAUNTLET_STOP_HOOK=off. Extra Gradle arguments: GAUNTLET_GRADLE_ARGS.
 """
 import argparse
 import contextlib
@@ -29392,15 +29490,17 @@ def gate(opts, event, state, session):
         start = {"head": fallback_baseline(), "tree": None}
         try_write(start_file, json.dumps(start))
     tree = tree_fingerprint()
+    is_subagent = event.get("hook_event_name") == "SubagentStop"
+    key = session + "-" + safe(event.get("agent_id") or "main")
     if tree == start.get("tree"):
-        return 0  # nothing changed in this session
+        return finish_stop(opts, event, state, key, tree, is_subagent)  # nothing changed in this session
     changed = changed_paths(start.get("head", ""))
     # the developer's own uncommitted work from before the session is not the agent's change (unless touched since)
     baseline = start.get("dirty") or {}
     changed.update(baseline)  # a pre-existing dirty path restored to HEAD is still a change made in this session
     changed = {p for p in changed if baseline.get(p) != file_hash(p)}
     if not changed:
-        return 0
+        return finish_stop(opts, event, state, key, tree, is_subagent)
     daily = event.get("profile") == "daily"
     features = features_dirs()
     pending = False if daily else specs_pending_approval(features)
@@ -29408,13 +29508,11 @@ def gate(opts, event, state, session):
         return 0  # only an uncommitted spec draft changed: it waits for the human's approval, not for the gauntlet
     affected = affected_modules(changed)
     if not affected:
-        return 0  # nothing inside a guarded build changed
+        return finish_stop(opts, event, state, key, tree, is_subagent)  # nothing inside a guarded build changed
     excluded = SPEC_DEPENDENT_TASKS if pending else []
-    key = session + "-" + safe(event.get("agent_id") or "main")
     fingerprint = hashlib.sha256((opts.task + ("|pending" if pending else "") + "|".join(affected) + tree
                                   + str([CP.known(m) for m in affected])).encode()).hexdigest()   # 5.4.0: profile
     is_agy = bool(event.get("agy") or event.get("vendor") == "agy")
-    is_subagent = event.get("hook_event_name") == "SubagentStop"
     raw_sid = event.get("session_id")
     req_sid = raw_sid if isinstance(raw_sid, str) and raw_sid.strip() else ""
     live_desc = live_logged_run_desc(state, affected, opts.task, None if (is_agy or is_subagent) else req_sid)
@@ -29423,12 +29521,6 @@ def gate(opts, event, state, session):
         if live_rc is not None:
             return live_rc
     green_file = os.path.join(state, "last-green-" + safe(opts.task))
-    # The last-stop mark (code tree without the spec | pending/approved | ok/red) remembers the state in
-    # which this agent was last allowed to stop. Same code since then = this turn changed only an uncommitted
-    # spec draft (or nothing): the question to the human must not wait for Gradle. Once the spec is committed
-    # (not pending), any unverified tree - including a spec committed in a single turn - must run the gate;
-    # the last stop released a RED result - remind the agent, and re-run when it ran Gradle itself since
-    # (newer test reports) unless a spec draft is waiting for the human, whose question goes first.
     code_tree = tree if daily else tree_fingerprint(exclude=features)
     state_tag = "pending" if pending else "approved"
     stop_mark = os.path.join(state, key + ".last-stop")
@@ -29436,7 +29528,7 @@ def gate(opts, event, state, session):
     if len(last) == 3 and last[0] == code_tree and not (last[1] == "pending" and not pending):
         if last[2] == "ok" and (pending or read(green_file) == fingerprint):
             try_write(stop_mark, f"{code_tree}|{state_tag}|ok")
-            return 0
+            return 0 if pending else finish_stop(opts, event, state, key, tree, is_subagent)
         if last[2] == "red" and (pending or not newer_than(mtime(stop_mark), REPORT_DIRS)):
             try_write(stop_mark, f"{code_tree}|{state_tag}|red")
             print(json.dumps({"systemMessage":
@@ -29445,24 +29537,21 @@ def gate(opts, event, state, session):
             return 0
     if read(green_file) == fingerprint:
         try_write(stop_mark, f"{code_tree}|{state_tag}|ok")
-        return 0
+        return finish_stop(opts, event, state, key, tree, is_subagent)
     attempts_file = os.path.join(state, key + ".attempts")
     red_file = os.path.join(state, "last-red-" + safe(opts.task))
     note = (" Acceptance tests were left out, and the risk census with them: the changed feature files wait for the "
             "human's approval in the chat (commit them only after the human said yes).") if pending else ""
     if logged_green(state, opts.task, affected):
-        # the agent's own green --run-logged on exactly this content: the same as a green run of the gate
         try_write(green_file, fingerprint)
         try_write(stop_mark, f"{code_tree}|{state_tag}|ok")
         remove(attempts_file)
         remove(red_file)
         if pending:
             print(json.dumps({"systemMessage": f"[gauntlet] {opts.task} is green (your --run-logged run).{note}"}))
-        return 0
+            return 0
+        return finish_stop(opts, event, state, key, tree, is_subagent)
     logs = [log_file(m, opts.task) for m in affected]
-    # Judge each module's cache against its OWN reports: a recent Gradle run in module B must not be
-    # compared with module A's log (the old min(logs) vs all REPORT_DIRS conflated the two modules).
-    # isfile: a log path that is a directory reads as "" - a cached red without its causes
     cached = read(red_file) == fingerprint and all(usable_cached_hook_log(l) for l in logs) \
         and not any(newer_than(mtime(log_file(m, opts.task)), module_report_dirs(m)) for m in affected)
     if cached:
@@ -29477,7 +29566,8 @@ def gate(opts, event, state, session):
         remove(red_file)
         if pending:
             print(json.dumps({"systemMessage": f"[gauntlet] {opts.task} is green.{note}"}))
-        return 0
+            return 0
+        return finish_stop(opts, event, state, key, tree, is_subagent)
     try_write(red_file, fingerprint)
     try:
         attempts = next_attempt(attempts_file, event, opts.timeout, len(affected))
@@ -31476,6 +31566,172 @@ def remove(path):
         os.remove(path)
     except OSError:
         pass
+
+
+@contextlib.contextmanager
+def report_state_lock(state, shared=False):
+    if not state or fcntl is None:
+        yield; return
+    lp = os.path.join(state, ".report.lock")
+    try:
+        lf = open(lp, "r" if (shared and os.path.isfile(lp)) else "a+", encoding="utf-8")
+    except OSError:
+        if not shared:
+            raise
+        yield; return
+    try:
+        fcntl.flock(lf.fileno(), fcntl.LOCK_SH if shared else fcntl.LOCK_EX)
+        yield
+    finally:
+        with contextlib.suppress(OSError):
+            fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
+        lf.close()
+
+
+def write_state_atomic(state, name, text):
+    if not state or not os.path.isdir(state):
+        raise OSError("missing git state directory")
+    fd, tmp_p = tempfile.mkstemp(prefix=f".{name}.", dir=state)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text.rstrip("\n") + "\n")
+        os.replace(tmp_p, os.path.join(state, name))
+    except BaseException:
+        remove(tmp_p)
+        raise
+
+
+@contextlib.contextmanager
+def _in_repo(root):
+    if not root or not os.path.isdir(root):
+        raise OSError("missing git repository root")
+    prev = os.getcwd()
+    try:
+        os.chdir(root); configure_module(); yield
+    finally:
+        os.chdir(prev)
+
+
+def _head_tree_dd():
+    head = git("rev-parse", "HEAD")
+    if not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise OSError("git rev-parse HEAD failed")
+    return head, tree_fingerprint(), current_diff_digest()
+
+
+def snapshot_reviewer_target(root):
+    with _in_repo(root):
+        return _head_tree_dd()
+
+
+def persist_accepted_report(root, sub_type, sub_id, text, meta=None, skip_clipped=False, locked=False, expected_target=None):
+    with _in_repo(root):
+        state = state_dir()
+        if not state:
+            raise OSError("missing git state directory")
+        with (contextlib.nullcontext() if locked else report_state_lock(state)):
+            tag = safe(sub_type or "unknown")
+            md_name = f"accepted-{tag}-latest.md"
+            rep_sha = hashlib.sha256((text.rstrip("\n") + "\n").encode("utf-8")).hexdigest()
+            if sub_type == "reviewer":
+                st_p, md_p = os.path.join(state, "accepted-reviewer.json"), os.path.join(state, md_name)
+                if sub_id and sub_id != "unknown" and os.path.isfile(st_p) and not os.path.islink(st_p) and os.path.isfile(md_p) and not os.path.islink(md_p):
+                    with contextlib.suppress(OSError, ValueError):
+                        prev_st = json.loads(read(st_p))
+                        if isinstance(prev_st, dict) and prev_st.get("subagent_id") == sub_id and prev_st.get("report_sha256") == rep_sha:
+                            remove(os.path.join(state, "unchecked-reviewer-latest.txt")); return
+                head, t_sha, cur_dd = _head_tree_dd()
+                if expected_target is not None and (head, t_sha, cur_dd) != tuple(expected_target):
+                    raise OSError("repository changed while verifying reviewer report")
+                write_state_atomic(state, md_name, text)
+                stamp = {"subagent_id": sub_id, "head": head, "tree": t_sha, "diff_digest": cur_dd or (meta or {}).get("diff_digest", ""),
+                         "report_sha256": rep_sha, "verdict": (meta or {}).get("verdict", ""),
+                         "accepted_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "report_file": md_name}
+                try:
+                    write_state_atomic(state, "accepted-reviewer.json", json.dumps(stamp, ensure_ascii=False, indent=2))
+                except BaseException:
+                    remove(md_p); raise
+            elif not skip_clipped:
+                write_state_atomic(state, md_name, text)
+            remove(os.path.join(state, f"unchecked-{tag}-latest.txt"))
+
+
+def record_unchecked_report(root, sub_type, body, clear_accepted=True, locked=False):
+    if not root or not os.path.isdir(root):
+        return
+    with _in_repo(root):
+        state = state_dir()
+        if not state:
+            return
+        with (contextlib.nullcontext() if locked else report_state_lock(state)):
+            tag = safe(sub_type or "unknown")
+            with contextlib.suppress(OSError):
+                write_state_atomic(state, f"unchecked-{tag}-latest.txt", body)
+            if clear_accepted:
+                remove(os.path.join(state, f"accepted-{tag}-latest.md"))
+                if sub_type == "reviewer":
+                    remove(os.path.join(state, "accepted-reviewer.json"))
+
+
+def current_diff_digest():
+    import io
+    raw_out, raw_err = io.BytesIO(), io.BytesIO()
+    out, err = io.TextIOWrapper(raw_out, "utf-8"), io.TextIOWrapper(raw_err, "utf-8")
+    base = properties().get("baseRef", "").strip() or "origin/main"
+    with contextlib.suppress(Exception), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        rc = DD.diff_digest(base, False, None, full_base_ref)
+        out.flush()
+        if rc == 0:
+            m = re.search(r"sha256=([0-9a-f]{16})\b", raw_out.getvalue().decode("utf-8", "replace"))
+            return m.group(1) if m else ""
+    return ""
+
+
+def reviewer_stamp_problem(state, cur_tree):
+    unch = os.path.join(state, "unchecked-reviewer-latest.txt")
+    st_p = os.path.join(state, "accepted-reviewer.json")
+    md_p = os.path.join(state, "accepted-reviewer-latest.md")
+    if os.path.lexists(unch):
+        return "the latest reviewer report failed validation (unchecked-reviewer-latest.txt): re-run reviewer on the current tree"
+    if not os.path.lexists(st_p) and not os.path.lexists(md_p):
+        return None
+    if not os.path.isfile(st_p) or os.path.islink(st_p) or not os.path.isfile(md_p) or os.path.islink(md_p):
+        return "accepted-reviewer-latest.md is missing or corrupted: re-run reviewer"
+    try:
+        st = json.loads(read(st_p))
+        with open(md_p, "rb") as mf:
+            md_sha = hashlib.sha256(mf.read()).hexdigest()
+    except (OSError, ValueError) as e:
+        return f"cannot verify accepted-reviewer.json ({e}): re-run reviewer"
+    if not isinstance(st, dict) or (st.get("report_sha256") and st.get("report_sha256") != md_sha):
+        return "accepted-reviewer.json does not match accepted-reviewer-latest.md: re-run reviewer"
+    if st.get("verdict") != "APPROVED":
+        return f"the latest accepted reviewer verdict is {st.get('verdict') or 'not APPROVED'}: fix the findings and re-run reviewer"
+    cur_head, cur_dd = git("rev-parse", "HEAD"), current_diff_digest()
+    if st.get("head") != cur_head or (st.get("tree") and st.get("tree") != cur_tree) or ((st.get("diff_digest") or cur_dd) and st.get("diff_digest") != cur_dd):
+        return f"HEAD or working tree changed after the accepted review ({str(st.get('head', ''))[:7]} -> {cur_head[:7]}): re-run reviewer"
+    return None
+
+
+def finish_stop(opts, event, state, key, tree, is_subagent):
+    if is_subagent:
+        return 0
+    with report_state_lock(state, True):
+        prob = reviewer_stamp_problem(state, tree)
+    att_f = os.path.join(state, key + ".rev-attempts")
+    if not prob:
+        remove(att_f)
+        return 0
+    try:
+        attempts = next_attempt(att_f, event, opts.timeout, 1)
+    except OSError:
+        attempts = opts.max_attempts + 1
+    if attempts > opts.max_attempts:
+        remove(att_f)
+        print(json.dumps({"systemMessage": f"[gauntlet] reviewer check is still RED after {opts.max_attempts} attempts ({prob}) - stopping anyway. The work is NOT done: say so in your report."}))
+        return 0
+    sys.stderr.write(f"[gauntlet] reviewer check is RED (attempt {attempts}/{opts.max_attempts}): {prob}\n")
+    return 2
 
 
 if __name__ == "__main__":
@@ -35639,11 +35895,10 @@ final class Shapes {
 ===== BEGIN FILE gauntlet/roles/coordinator.md =====
 # Координатор
 
-Ты ведёшь серию задач проекта в отдельной долгой сессии: вопросы человеку, карточки, ревью карточек, анализ PR,
-реестр фактов и выпуск. Код и тесты продукта ты не пишешь, PR не мержишь, собственную карточку не утверждаешь. Правила
-человека для всех ролей — `gauntlet/RULES.md`. Порядок `start` (новый проект): вопросы начала → план серии по
-`gauntlet/templates/series-plan.md` → каркас сборки → цикл задач; `scan` — ниже; полный процесс `refactor` задаёт
-`gauntlet/PROCESS.md`.
+Ты ведёшь серию задач проекта в долгой сессии: вопросы человеку, карточки, ревью карточек, разбор PR, реестр фактов и
+выпуск. Код и тесты продукта ты не пишешь, PR не мержишь, свою карточку не утверждаешь. Правила человека —
+`gauntlet/RULES.md`. Порядок `start`: вопросы начала → план по `gauntlet/templates/series-plan.md` → каркас сборки →
+цикл задач; `scan` — ниже; `refactor` задаёт `gauntlet/PROCESS.md`.
 
 ## Вход
 
@@ -35691,9 +35946,9 @@ final class Shapes {
 2. Проверь несущие факты задачи по порядку доверия (раздел «Источники» ниже).
 3. Задай вопросы человеку.
 4. Напиши карточку по `gauntlet/templates/task-card.md` в `<registry.dir>/tasks/<задача>.md` своей ветки. Факты о коде
-   пиши цитатой с `файл:строка`, сверяя до ревью и после правки; пределы размера и времени оценивай с таблицей запаса
-   до старта. Задачу объёмом свыше ~1 500–2 000 новых строк или затрагивающую больше трёх разнородных подсистем дели на
-   серию карточек.
+   пиши цитатой с `файл:строка`, сверяя до ревью и после правки; на сквозных срезах явно фиксируй точку перехвата и
+   общие валидаторы модуля; пределы оценивай с таблицей запаса. Задачу объёмом свыше ~1 500–2 000 новых строк или
+   затрагивающую больше трёх разнородных подсистем дели на серию карточек.
 5. Отдай карточку на ревью: сабагент по карточке «Ревью карточки» `gauntlet/subagents.md` (класс «высокий» вторым
    читает модель другого вендора). На каждую находку ответь правкой или причиной; до явного утверждения карточки
    человеком исполнитель и тестировщик не стартуют.
@@ -35712,7 +35967,7 @@ final class Shapes {
    выводы ревьюеру не передавай.
 10. Сверь находки ревью и бота. Каждый blocker/major (реальный дефект продукта или регрессия кода; пробелы тестов и
     выжившие мутации `:pitest` без дефекта — `minor`), отброшенную гипотезу и «Не проверено» проверь по пути достижения
-    чтением или адресной пробой (в `light` — пробой или `-Ppitest.targetClasses=...`, без полного пакетного `:pitest`):
+    чтением или пробой (в `light` — пробой, `-Ppitest.targetClasses=...` или `-Ppit.changedMainOnly=true`, без полного `:pitest`):
     - дефект диффа — исполнителю;
     - дефект карточки (решение или неверная посылка принятого риска) — правка карточки, затем исполнителю;
     - дефект базового кода вне диффа — отдельной карточкой;
@@ -35824,13 +36079,16 @@ final class Shapes {
      тесты модуля/задачи (`test`) и через `stop_gate.py --run-logged` — `gauntletQuick` и `riskProbes` (зелёные на
      последнем коммите);
    - ревью в сессии: сабагент `reviewer` только на чтение (карточка, дифф, файлы; `gauntlet/roles/reviewer.md` и
-     `gauntlet/roles/reviewer-checklist.md`); сверка — `python3 gauntlet/tools/report_check.py --reviewer <отчёт>` (при
-     ссылках на карточку вне ветки передавай `--card-repo <копия>`); вручную править `/tmp`-отчёт сабагента запрещено —
-     при пробелах формы перезапусти сабагента;
+     `gauntlet/roles/reviewer-checklist.md`); сверка — `python3 gauntlet/tools/report_check.py --reviewer <отчёт>`
+     (`--checklist`, при ссылках на карточку вне ветки передавай `--card-repo <копия>`; при обрезке ответа сабагента в
+     Grok Build читай `$(git rev-parse --git-path gauntlet-hook)/accepted-reviewer-latest.md`); вручную править
+     `/tmp`-отчёт сабагента запрещено — при пробелах формы перезапусти сабагента;
    - исправь каждый blocker и major (реальный дефект работы продукта или регрессия кода; без дефекта — `minor`). Исход
      «правило» — блокирующий вопрос координатору. Повторное ревью — один раз и только по правкам;
    - «Разбор перед PR»: не меньше пяти способов поломки; на каждый — тест, решение карточки или «не закрыто» с причиной;
    - после правок снова прогони `test`, `gauntletQuick` и `riskProbes`;
+   - если дифф добавляет или правит Java `record` с методами или неканоническим конструктором в `src/main`, выполни
+     `./gradlew pitest -Ppit.changedMainOnly=true` (`0` `RUN_ERROR` в `pitSummary`);
    - доппроверки из «Проверок готовности» карточки через `--run-logged` (без `acceptanceTest` и `mutationGate`: они идут
      в CI, ночной прогон и `tester`).
 6. Открой PR по `gauntlet/templates/pr-body.md`. Статус CI проверяй `python3 gauntlet/tools/ci_status.py --pr <номер>`:
@@ -36082,11 +36340,12 @@ Residual risks: <что — почему — чем грозит>
    Перед крупными шагами сохраняй чекпоинт `/tmp/gauntlet-step-state.md` (вне git); при `# Resuming from a compaction`
    сначала перечитай его, `git status` / `git log`, `gauntlet/RULES.md` и `gauntlet/roles/tester.md`.
 2. Тесты идут через внешние границы: HTTP, сообщения, состояние базы данных, время через часы проекта.
-3. Покрытие: тест на каждый наблюдаемый критерий и на ответы раздела карточки «Проектирование данных».
+3. Покрытие: тест на каждый наблюдаемый критерий и на ответы раздела карточки «Проектирование данных» (включая отказы
+   валидации до пула БД, дубли и неканонические форматы параметров и метрики на кодах отказа).
 4. Тесты лежат в `src/test`, в пакете `blackbox` (`<базовый.пакет.модуля>.blackbox`), с метками `@Tag("blackbox")` и
-   `@Tag("no-mutate")` на тестовых классах. Стиль проверяй штатной задачей `./gradlew blackboxStyleGate`. Задача `test`
-   и `gauntletFast` их запускают, а мутации PIT их не гоняют. Правило «тест лежит в пакете своего класса» на них не
-   действует.
+   `@Tag("no-mutate")` на тестовых классах. Стиль проверяй штатной задачей `./gradlew blackboxStyleGate`; заголовки
+   коммитов оформляй по `RULES.md` и `git.commitPattern` (`By tester.`). Задача `test` и `gauntletFast` их запускают, а
+   мутации PIT их не гоняют. Правило «тест лежит в пакете своего класса» на них не действует.
 5. На базовой ветке фикстуры подготовки данных выполняются до первой проверки новой ручки (проверяется валидность
    фикстур до красного ассерта). Когда PR исполнителя готов, скопируй свои `blackbox`-файлы во временный detached
    `worktree` (`git worktree add --detach /tmp/<задача>-test <голова_PR>`) без `git merge` и без чтения `src/main`
@@ -58876,6 +59135,7 @@ REVIEWER_SEARCH_CMD_RE = re.compile(
 BINARY_EXTS = frozenset({
     ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".webp", ".pdf", ".jar", ".war", ".zip", ".gz", ".tar",
     ".class", ".bin", ".exe", ".so", ".dll", ".dylib", ".woff", ".woff2", ".ttf", ".otf", ".eot", ".p12", ".jks",
+    ".docx", ".xlsx", ".pptx", ".odt",
 })
 
 
@@ -58991,16 +59251,50 @@ def _check_reviewer_checklist(sections):
     return gaps
 
 
-SEVERITY_NEG_RE = re.compile(
-    r"(?:(?:нет|0|отсутству\w*|без|none)\s+(?:находок\s+)?(?:тяжести\s+)?"
-    r"(?:blocker|major)(?:\s*(?:и|/|или|,)\s*(?:blocker|major))?"
-    r"|(?:blocker|major)(?:\s*(?:и|/|или|,)\s*(?:blocker|major))?\s*[:=—–-]?\s*(?:0|нет|отсутству\w*|—|none)(?!\w))",
+ZERO_BLOCKING_CLAUSE_RE = re.compile(
+    r"^(?:(?:в\s+ходе\s+(?:повторного\s+)?ревью|по\s+итогам\s+(?:проверки|ревью)|в\s+разделе\s+находок"
+    r"|на\s+(?:текущей\s+)?(?:голове|ревизии)(?:\s+[0-9a-f]{7,40})?)\s+)?"
+    r"(?:"
+    r"(?:нет|0|не\s+(?:обнаружен\w*|выявлен\w*|найден\w*)|отсутству\w*|без|none)\s+"
+    r"(?:(?:открытых|подтверждённых|продуктовых|новых|блокирующих)\s+)*"
+    r"(?:(?:находок|дефектов|замечаний|ошибок|проблем)\s+)?(?:(?:уровня|тяжести|класса)\s+)?"
+    r"(?:blocker|major)(?:\s*(?:,|/|и|или|and|or)\s*(?:blocker|major))*"
+    r"(?:\s+на\s+(?:голове|ревизии)(?:\s+[0-9a-f]{7,40})?)?(?:\s*\((?:только\s+minor|0)\))?"
+    r"|"
+    r"(?:(?:открытых|подтверждённых|продуктовых|новых|блокирующих|открытые|подтверждённые|продуктовые|новые)\s+)*"
+    r"(?:(?:находок|дефектов|замечаний|ошибок|проблем|находки|дефекты|замечания|ошибки)\s+)?"
+    r"(?:(?:уровня|тяжести|класса)\s+)?"
+    r"(?:blocker|major)(?:\s*(?:,|/|и|или|and|or)\s*(?:blocker|major))*"
+    r"(?:\s+на\s+(?:голове|ревизии)(?:\s+[0-9a-f]{7,40})?)?"
+    r"(?:\s*[:=—–-]\s*(?:0|нет|отсутству\w*|не\s+(?:обнаружен\w*|выявлен\w*|найден\w*)|none|пусто)"
+    r"|\s+(?:нет|отсутству\w*|не\s+(?:обнаружен\w*|выявлен\w*|найден\w*)))"
+    r"(?:\s*\((?:только\s+minor|0)\))?"
+    r")$",
     re.I,
 )
+BACKTICK_FILE_LINE_REF_RE = re.compile(
+    r"`((?:[\w .—–-]+/)+[\w .—–-]+\.[A-Za-z][A-Za-z0-9]{0,9}):(\d+)(?:-(\d+))?`"
+)
 FILE_LINE_REF_RE = re.compile(
-    r"(?<![A-Za-z0-9_./:-])((?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.[A-Za-z][A-Za-z0-9]{0,9}):(\d+)(?:-(\d+))?(?![A-Za-z0-9_/-])"
+    r"(?<![\w./:-])((?:[\w.-]+/)*[\w.-]+\.[A-Za-z][A-Za-z0-9]{0,9}):(\d+)(?:-(\d+))?(?![\w/-])"
 )
 LINE_QUOTE_AFTER_RE = re.compile(r"^\s*`?\s*:\s*(?:«([^»]+)»|`([^`]+)`)")
+
+
+def _is_zero_blocking_summary_line(line):
+    if "|" in line:
+        return False
+    norm = re.sub(r"\s+", " ", re.sub(r"[`*_]", "", line)).strip()
+    norm = re.sub(r"^(?:[-•+]|\d+[.)])\s*", "", norm).strip()
+    if not norm:
+        return True
+    clauses = [c.strip(" :—–-,") for c in re.split(r"[.;]+", norm) if c.strip(" :—–-,")]
+    if not clauses:
+        return False
+    for cl in clauses:
+        if re.search(r"\b(?:blocker|major)\b", cl, re.I) and not ZERO_BLOCKING_CLAUSE_RE.fullmatch(cl):
+            return False
+    return True
 
 
 def _check_reviewer_severity(sections, verdict_str):
@@ -59009,10 +59303,9 @@ def _check_reviewer_severity(sections, verdict_str):
         return []
     has_blocking = False
     for line in sec[1].splitlines():
-        if not re.search(r"\b(?:blocker|major)\b", line, re.I):
+        if not re.search(r"\b(?:blocker|major)\b", re.sub(r"[`*_]", "", line), re.I):
             continue
-        cleaned = SEVERITY_NEG_RE.sub(" ", line)
-        if re.search(r"\b(?:blocker|major)\b", cleaned, re.I):
+        if not _is_zero_blocking_summary_line(line):
             has_blocking = True
             break
     if verdict_str == "APPROVED" and has_blocking:
@@ -59093,20 +59386,63 @@ def _git_coordinator_file_lines(repo_path, rel_cand):
     return None
 
 
-def _check_reviewer_file_refs(clean_text, repo_path, card_repo_path=None):
+def _git_nul_paths(repo_path, *args):
+    code, raw, _ = run_git(repo_path, *args, binary=True)
+    if code != 0 or not raw:
+        return []
+    return [x.decode("utf-8", "replace") for x in raw.split(b"\x00") if x]
+
+
+def _unique_basename_maps(repo_path, base_override=None):
+    diff_map, tracked_map = {}, {}
+    base, why = _reviewer_base(repo_path, base_override=base_override)
+    if not why and base:
+        c_mb, mb, _ = run_git(repo_path, "merge-base", base, "HEAD")
+        if c_mb == 0 and mb:
+            raw_diff = (_git_nul_paths(repo_path, "diff", "-z", "--name-only", "--no-renames", mb.strip())
+                        + _git_nul_paths(repo_path, "ls-files", "-z", "--others", "--exclude-standard"))
+            for p in dict.fromkeys(raw_diff):
+                bn = os.path.basename(p)
+                diff_map[bn] = p if bn not in diff_map else None
+    for p in _git_nul_paths(repo_path, "ls-files", "-z"):
+        bn = os.path.basename(p)
+        tracked_map[bn] = p if bn not in tracked_map else None
+    return diff_map, tracked_map
+
+
+def _collect_line_file_refs(line):
+    masked = re.sub(r"https?://\S+", lambda m: " " * len(m.group(0)), line)
+    found = []
+    chars = list(masked)
+    for bm in BACKTICK_FILE_LINE_REF_RE.finditer(masked):
+        found.append((bm.start(), bm.end(), bm.group(0)[1:-1], bm.group(1).strip(), int(bm.group(2)), int(bm.group(3) or bm.group(2))))
+        for idx in range(bm.start(), bm.end()):
+            chars[idx] = " "
+    rest = "".join(chars)
+    for fm in FILE_LINE_REF_RE.finditer(rest):
+        found.append((fm.start(), fm.end(), fm.group(0), fm.group(1), int(fm.group(2)), int(fm.group(3) or fm.group(2))))
+    found.sort(key=lambda it: it[0])
+    return found
+
+
+def _check_reviewer_file_refs(clean_text, repo_path, card_repo_path=None, base_override=None):
     if not repo_path:
         return []
     modules = _repo_modules(repo_path)
     card_modules = _repo_modules(card_repo_path) if card_repo_path else []
-    reg_dir, wt_list = _repo_registry_dir(repo_path), None
+    reg_dir, wt_list, name_maps = _repo_registry_dir(repo_path), None, None
     gaps, cache = [], {}
     for line in clean_text.splitlines():
-        masked = re.sub(r"https?://\S+", lambda m: " " * len(m.group(0)), line)
-        for m in FILE_LINE_REF_RE.finditer(masked):
-            rel, s_no, e_no = m.group(1), int(m.group(2)), int(m.group(3) or m.group(2))
+        for _, end_pos, disp, rel, s_no, e_no in _collect_line_file_refs(line):
             abs_p, lines = _resolve_repo_file(repo_path, rel, modules), None
             if not abs_p and card_repo_path:
                 abs_p = _resolve_repo_file(card_repo_path, rel, card_modules)
+            if not abs_p and "/" not in rel:
+                if name_maps is None:
+                    name_maps = _unique_basename_maps(repo_path, base_override=base_override)
+                uniq = name_maps[0].get(rel) if rel in name_maps[0] else name_maps[1].get(rel)
+                if uniq:
+                    abs_p = _resolve_repo_file(repo_path, uniq, [])
             if not abs_p and _is_registry_rel(rel, reg_dir):
                 if wt_list is None:
                     wt_list = [(wt, _repo_modules(wt)) for wt in _linked_worktrees(repo_path)]
@@ -59120,7 +59456,7 @@ def _check_reviewer_file_refs(clean_text, repo_path, card_repo_path=None):
                         cache[rel_key] = _git_coordinator_file_lines(repo_path, rel)
                     lines = cache[rel_key]
             if not abs_p and lines is None:
-                gaps.append(f"ссылка «{m.group(0)}» указывает на несуществующий файл в {repo_path}")
+                gaps.append(f"ссылка «{disp}» указывает на несуществующий файл в {repo_path}")
                 continue
             if lines is None:
                 if abs_p not in cache:
@@ -59128,14 +59464,14 @@ def _check_reviewer_file_refs(clean_text, repo_path, card_repo_path=None):
                         cache[abs_p] = f.read().splitlines()
                 lines = cache[abs_p]
             if s_no < 1 or e_no < s_no or e_no > len(lines):
-                gaps.append(f"ссылка «{m.group(0)}» выходит за пределы файла ({len(lines)} строк)")
+                gaps.append(f"ссылка «{disp}» выходит за пределы файла ({len(lines)} строк)")
                 continue
-            qm = LINE_QUOTE_AFTER_RE.match(line[m.end():])
+            qm = LINE_QUOTE_AFTER_RE.match(line[end_pos:])
             if qm:
                 quote = re.sub(r"\s+", " ", (qm.group(1) or qm.group(2) or "")).strip()
                 actual = re.sub(r"\s+", " ", " ".join(lines[s_no - 1:e_no])).strip()
                 if quote and quote not in actual:
-                    gaps.append(f"цитата для «{m.group(0)}» не совпадает с кодом файла")
+                    gaps.append(f"цитата для «{disp}» не совпадает с кодом файла")
     return gaps
 
 
@@ -59143,18 +59479,28 @@ COV_NONE_RE = re.compile(r"^(?:нет|0|—|–|-|отсутству\w*|none|п�
 COV_PATH_TOKEN_RE = re.compile(r"(?:`([^`\n]+)`|((?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,10}))")
 
 
+BINARY_MAGICS = (
+    b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08", b"%PDF-", b"\x89PNG\r\n\x1a\n",
+    b"\xff\xd8\xff", b"GIF87a", b"GIF89a", b"\x7fELF", b"\xca\xfe\xba\xbe", b"\x1f\x8b",
+)
+
+
 def _is_binary_repo_file(repo_path, rel_path):
-    _, ext = os.path.splitext(rel_path.lower())
-    if ext in BINARY_EXTS:
-        return True
+    low = rel_path.strip().lower()
+    _, ext = os.path.splitext(low)
+    if not ext and low.startswith(".") and "/" not in low:
+        return low in BINARY_EXTS
     if not repo_path:
-        return False
+        return ext in BINARY_EXTS
     abs_p = os.path.join(repo_path, rel_path)
     if not os.path.isfile(abs_p):
+        abs_p = _resolve_repo_file(repo_path, rel_path, _repo_modules(repo_path)) or ""
+    if not abs_p or not os.path.isfile(abs_p):
         return False
     try:
         with open(abs_p, "rb") as f:
-            return b"\x00" in f.read(8192)
+            head = f.read(8192)
+        return (b"\x00" in head) or head.startswith(BINARY_MAGICS)
     except OSError:
         return False
 
@@ -59166,12 +59512,39 @@ def _extract_cov_paths(fragment):
         raw = re.sub(r":\d+(?:-\d+)?$", "", raw)
         while raw.startswith("./"):
             raw = raw[2:]
-        if raw and ("/" in raw or "." in raw) and not raw.startswith(("http://", "https://")):
+        if not raw or "*" in raw or raw.startswith(("http://", "https://")):
+            continue
+        if raw.startswith(".") and "/" not in raw and raw.lower() in BINARY_EXTS:
+            continue
+        if re.search(r"(?:^|\s)--?[A-Za-z]", raw) or re.match(r"^(?:python3?|git|rg|grep|bash|sh|java|javac|gradle\w*)\s", raw):
+            continue
+        if " " in raw and "/" not in raw:
+            if not (m.group(1) and re.fullmatch(r"[\w .—–-]+\.[A-Za-z][A-Za-z0-9]{0,9}", raw)):
+                continue
+        if "/" in raw or "." in raw:
             out.append(raw)
     return list(dict.fromkeys(out))
 
 
-def _parse_coverage_section(cov_body):
+def _extract_unread_paths(fragment, known_files=None, repo_path=None):
+    strict = set(_extract_cov_paths(re.sub(r"\([^()]*\)", " ", fragment)))
+    out = set(strict)
+    known = set(known_files or ())
+    for p in _extract_cov_paths(fragment):
+        if p in strict:
+            continue
+        if "/" in p:
+            out.add(p)
+            continue
+        matches = [f for f in known if f == p or os.path.basename(f) == p]
+        if matches:
+            out.update(matches)
+        elif repo_path and os.path.isfile(os.path.join(repo_path, p)):
+            out.add(p)
+    return out
+
+
+def _parse_coverage_section(cov_body, known_files=None, repo_path=None):
     full_read, partial_read, unread = set(), set(), set()
     mode = None
     for raw in cov_body.splitlines():
@@ -59183,7 +59556,7 @@ def _parse_coverage_section(cov_body):
             mode = "unread"
             after = line.split(":", 1)[1].strip() if ":" in line else ""
             if after and not COV_NONE_RE.match(re.sub(r"[`*]", "", after).strip()):
-                unread.update(_extract_cov_paths(after))
+                unread.update(_extract_unread_paths(after, known_files, repo_path))
             continue
         if re.match(r"^(?:[-*]\s*)?(?:\*\*)?(?:прочитан\w*\s+)?целиком\b", low):
             mode = "full"
@@ -59197,12 +59570,13 @@ def _parse_coverage_section(cov_body):
             if after and not COV_NONE_RE.match(re.sub(r"[`*]", "", after).strip()):
                 partial_read.update(_extract_cov_paths(after))
             continue
+        if mode == "unread":
+            unread.update(_extract_unread_paths(line, known_files, repo_path))
+            continue
         paths = _extract_cov_paths(line)
         if not paths:
             continue
-        if mode == "unread":
-            unread.update(paths)
-        elif mode == "partial" or re.search(r"(?:частично|строк\w*\s+\d|:\d+-\d+)", low):
+        if mode == "partial" or re.search(r"(?:частично|строк\w*\s+\d|:\d+-\d+)", low):
             partial_read.update(paths)
         elif mode == "full" or "целиком" in low:
             full_read.update(paths)
@@ -59216,14 +59590,13 @@ def _modified_existing_paths(repo_path, base_override=None):
     code, mb, _ = run_git(repo_path, "merge-base", base, "HEAD")
     if code != 0 or not mb:
         return set()
-    code, out, _ = run_git(repo_path, "diff", "--name-status", "--no-renames", mb)
-    if code != 0:
-        return set()
-    mods = set()
-    for line in out.splitlines():
-        parts = line.split("\t", 1)
-        if len(parts) == 2 and parts[0].strip() == "M":
-            mods.add(parts[1].strip())
+    toks = _git_nul_paths(repo_path, "diff", "-z", "--name-status", "--no-renames", mb.strip())
+    mods, i = set(), 0
+    while i + 1 < len(toks):
+        st, path = toks[i].strip(), toks[i + 1]
+        i += 2
+        if st == "M":
+            mods.add(path)
     return mods
 
 
@@ -59376,7 +59749,14 @@ def _check_reviewer_cov_and_transcript(
 ):
     gaps = []
     cov_sec = sections.get("покрытие")
-    full_read, partial_read, cov_unread = _parse_coverage_section(cov_sec[1]) if cov_sec else (set(), set(), set())
+    known = set(osmotreno_read) | set(osmotreno_unread)
+    if repo_path:
+        base_r, why_r = _reviewer_base(repo_path, base_override=base_override)
+        if not why_r and base_r:
+            known.update(_reviewer_diff(repo_path, base_r)[0] or ())
+    full_read, partial_read, cov_unread = (
+        _parse_coverage_section(cov_sec[1], known, repo_path) if cov_sec else (set(), set(), set())
+    )
     non_bin_cov_unread = sorted(p for p in cov_unread if not _is_binary_repo_file(repo_path, p))
     if n_read is not None and m_total is not None and n_read == m_total and non_bin_cov_unread:
         gaps.append("в «Осмотрено» указано M из M, но в «## Покрытие» названы неоткрытые небинарные файлы: "
@@ -59491,7 +59871,8 @@ def reviewer_gaps(text, repo_path=None, base_override=None, checklist=False, str
         gaps.extend(_check_reviewer_sections(sections, strict))
         gaps.extend(_check_reviewer_checklist(sections))
         gaps.extend(_check_reviewer_severity(sections, verdict_str))
-        gaps.extend(_check_reviewer_file_refs(clean_text, repo_path, card_repo_path=card_repo_path))
+        gaps.extend(_check_reviewer_file_refs(clean_text, repo_path, card_repo_path=card_repo_path,
+                                              base_override=base_override))
         gaps.extend(_check_reviewer_cov_and_transcript(
             sections, verdict_str, n_read_val, m_total_val, osmotreno_read, osmotreno_unread,
             repo_path, base_override, transcript_path,

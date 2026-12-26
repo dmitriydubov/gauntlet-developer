@@ -2971,6 +2971,80 @@ class ReviewerSec17ChecksTest(unittest.TestCase):
         rep_bad = self.make_report(findings="По `docs/registry/tasks/wt-demo.md:3`: «чужая цитата». blocker и major отсутствуют.")
         self.assertTrue(any("цитата" in g for g in m.reviewer_report_gaps(rep_bad, self.repo)))
 
+    def test_5_4_4_reviewer_unique_basename_cyrillic_spaces_docx_unread_and_negated_severity(self):
+        m = module()
+        kit.write(os.path.join(self.repo, "src", "sub", "UniqueHelper.java"), "package sub;\nclass UniqueHelper { int k = 7; }\n")
+        kit.write(os.path.join(self.repo, "project_files", "Журнал решений REST.md"), "# Журнал\nРешение по as_of\n")
+        kit.write(os.path.join(self.repo, "docs", "Dup.md"), "one\n")
+        kit.write(os.path.join(self.repo, "sub", "Dup.md"), "two\n")
+        with open(os.path.join(self.repo, "project_files", "ТЗ.docx"), "wb") as f:
+            f.write(b"PK\x03\x04\x14\x00binary-docx")
+
+        paths = [
+            self.foo, self.foo_test, "src/sub/UniqueHelper.java",
+            "project_files/Журнал решений REST.md", "docs/Dup.md", "sub/Dup.md", "project_files/ТЗ.docx",
+        ]
+        seen = "Осмотрено: файлы диффа 7 из 7 — " + ", ".join(paths)
+        findings_ok = (
+            "Дефектов уровня `blocker` и `major` на голове `10591504` не обнаружено.\n"
+            "- F-1 (`minor`): проверен `UniqueHelper.java:2`: «int k = 7;» и "
+            "`project_files/Журнал решений REST.md:2`: «Решение по as_of»."
+        )
+        cov_ok = (
+            f"- Целиком: `{self.foo}`, `{self.foo_test}`, `src/sub/UniqueHelper.java`, "
+            "`project_files/Журнал решений REST.md`, `docs/Dup.md`, `sub/Dup.md`\n"
+            "- Не открытые: `project_files/ТЗ.docx` (бинарный контейнер `.docx`, проверен `prose_check.py`)"
+        )
+        rep_ok = self.make_report(seen=seen, findings=findings_ok, coverage=cov_ok)
+        self.assertEqual(m.reviewer_report_gaps(rep_ok, self.repo), [])
+
+        # Ambiguous short filename Dup.md:1 must still be rejected
+        rep_dup = self.make_report(seen=seen, findings="См. `Dup.md:1`. blocker и major не обнаружено.", coverage=cov_ok)
+        self.assertTrue(any("Dup.md:1" in g for g in m.reviewer_report_gaps(rep_dup, self.repo)))
+
+        # Real [MAJOR] / prose major / table major findings must STILL fail when APPROVED
+        for bad_finding in (
+            "- [MAJOR] F-1: метрика отказа на `UniqueHelper.java:2` не обнаружена.",
+            "- **MAJOR** в обработчике `UniqueHelper.java:2` нет проверки дублей.",
+            "major — дубль не найден в журнале `UniqueHelper.java:2`.",
+            "| № | Уровень |\n|---|---|\n| 1 | major |",
+        ):
+            gaps = m.reviewer_report_gaps(self.make_report(seen=seen, findings=bad_finding, coverage=cov_ok), self.repo)
+            self.assertTrue(any("не должен содержать находок blocker/major" in g for g in gaps), bad_finding)
+
+        # Unread modified text files inside parentheses, alongside .docx, with fake .docx suffix, or text-only .docx must fail
+        kit.write(os.path.join(self.repo, "TODO list.md"), "todo\n")
+        kit.write(os.path.join(self.repo, "docs", "spec.docx"), "plain text masquerading as docx\n")
+        paths_ext = paths + ["TODO list.md", "docs/spec.docx"]
+        seen_ext = f"Осмотрено: файлы диффа {len(paths_ext)} из {len(paths_ext)} — " + ", ".join(paths_ext)
+        for bad_unread in (
+            "(`Foo.java`)",
+            "нет (`.docx` `src/Foo.java`)",
+            "`src/Foo.java.docx`",
+            "`TODO list.md`",
+            "`docs/spec.docx`",
+        ):
+            cov_bad = "- Целиком: `src/FooTest.java`\n- Не открытые: " + bad_unread
+            gaps = m.reviewer_report_gaps(self.make_report(seen=seen_ext, findings=findings_ok, coverage=cov_bad), self.repo)
+            self.assertTrue(any("неоткрытые небинарные" in g for g in gaps), f"{bad_unread}: {gaps}")
+
+        # core.quotePath=true with Cyrillic unique and duplicate basenames (git -z)
+        self.git("config", "core.quotePath", "true")
+        kit.write(os.path.join(self.repo, "папка", "Код.java"), "class Код { int x = 1; }\n")
+        kit.write(os.path.join(self.repo, "папка", "DupCyr.md"), "one\n")
+        kit.write(os.path.join(self.repo, "docs", "DupCyr.md"), "two\n")
+        paths_cyr = paths_ext + ["папка/Код.java", "папка/DupCyr.md", "docs/DupCyr.md"]
+        seen_cyr = f"Осмотрено: файлы диффа {len(paths_cyr)} из {len(paths_cyr)} — " + ", ".join(paths_cyr)
+        cov_cyr = "- Целиком: `папка/Код.java`\n- Не открытые: `project_files/ТЗ.docx`"
+        rep_cyr_ok = self.make_report(
+            seen=seen_cyr,
+            findings="Проверен `Код.java:1`: «int x = 1;». Дефектов blocker и major нет.",
+            coverage=cov_cyr,
+        )
+        self.assertEqual(m.reviewer_report_gaps(rep_cyr_ok, self.repo), [])
+        rep_cyr_dup = self.make_report(seen=seen_cyr, findings="См. `DupCyr.md:1`. Дефектов blocker и major нет.", coverage=cov_cyr)
+        self.assertTrue(any("DupCyr.md:1" in g for g in m.reviewer_report_gaps(rep_cyr_dup, self.repo)))
+
 
 if __name__ == "__main__":
     unittest.main()

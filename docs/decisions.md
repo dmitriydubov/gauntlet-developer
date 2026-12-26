@@ -1,4 +1,4 @@
-# Решения по правкам ревизий 4.2–5.4.3
+# Решения по правкам ревизий 4.2–5.4.4
 
 Почему каждая правка сделана именно так. Сами файлы набора и инструкции намеренно кратки и нейтральны к
 проекту (это дистрибутив эталона); мотивация и разбор альтернатив живут здесь, чтобы будущий сопровождающий
@@ -6825,3 +6825,40 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   сужена с всего текста YAML до исполняемых строк `uses:`, `image:`, `container:` и команд `run:` (включая многострочные
   блоки `run: |` / `>` и исключая `name:` и `echo`/`printf`-заглушки). Отвергнуто: полагаться на ручной экспорт
   `GAUNTLET_BUNDLE` оператором или засчитывать `name: codeql` / `run: echo codeql` как настроенный сканер.
+
+## Ревизия 5.4.4: облачный контур Grok Build (`Cloud Agents` + `Projects`), сохранение отчётов сабагентов, адресные зонды PIT и точность `report_check.py`
+
+- **5.4.4.1. Согласование `loop_limit`, атомарное сохранение и проверка свежести отчётов сабагентов и белый список `subagent_model` (`stop_gate.py`, `grok_hooks.py`, `.cursor/hooks.json`).**
+  Форензика облачных Linux-ВМ `Grok Build → Projects` (`bc-*`) на задаче `historical-terms-and-lpu-catalog` показала три
+  наложившихся эффекта: (1) при `loop_limit: 2` в `.cursor/hooks.json` и `MAX_RETURNS = 2` в `grok_hooks.py` платформа
+  прекращала вызывать `subagentStop` после второго возврата, не давая хуку выпустить сабагента с меткой «не проверено» на
+  третьем вызове; (2) store дочернего сабагента не монтируется в родительскую ВМ, а UI-уведомление обрезалось, после чего
+  воркер на `Composer 2.5` вручную сфабриковал стаб `/tmp/reviewer-*.md`; (3) событие `subagentStart` не проверяло поле
+  `subagent_model` / `model`. В `5.4.4` `loop_limit` поднят до `max_attempts + 1` (`3` на обоих `subagentStop`, `4` на
+  `stop`), `stop_gate.py` под межпроцессной блокировкой `.report.lock` атомарно сохраняет необрезанный принятый текст (из
+  `agent_transcript_path` с откатом на `summary`/`result`) в `.git/gauntlet-hook/accepted-<тип>-latest.md` и штамп
+  `accepted-reviewer.json` (`head`, `tree`, `verdict`, `diff_digest`; идемпотентно по `(subagent_id, report_sha256)`, а при
+  исчерпании возвратов пишет `unchecked-<тип>-latest.txt` и удаляет устаревший `accepted-*`) и проверяет свежесть штампа
+  (`verdict == APPROVED`, текущий `HEAD`, `tree_fingerprint` и `diff_digest`) на `Stop`. В `subagent-start` проверяется
+  `subagent_model` (и родительская `model` при наследовании) по закрытому белому списку `grok-4.7` (`high`/`xhigh`, включая
+  `fast`), блокируя `composer*`, `default` и `low`/`medium`. Воркеры `Projects` переведены на `Model: Inherit + fast` (в
+  `grok` CLI — `-m grok-4.7 --effort xhigh`), а настройка снимка `Active build` (без дублирования `--storage-driver` в CLI
+  `dockerd` поверх `/etc/docker/daemon.json`) оформлена в `docs/vendors/grok-build/cloud.md`. Отвергнуто: коммитить
+  `.cursor/environment.json` в репозиторий, пропускать устаревший штамп ревью на новом коммите или полагаться на ручное
+  переписывание отчёта сабагента в `/tmp`.
+- **5.4.4.2. Fail-closed адресные зонды PIT (`pit-impact.gradle`, `pit.gradle`, `executor.md`, `coordinator.md`) и точность `report_check.py --reviewer`.**
+  В проектах с `profile=light` правка любого unit-теста расширяет `changedTestImpactGlobs` на весь `${basePackage}.*`
+  (`~26 мин`), что мешало быстро проверить изменённые классы (включая Java `record` с методами вроде `PriceContract#of` на
+  JDK 21) на `PIT RUN_ERROR`. Теперь `pit-impact.gradle` и `pit.gradle` поддерживают взаимно исключающие зонды
+  `-Ppit.probeClasses=<globs>`, `-Ppitest.targetClasses=<globs>` и `-Ppit.changedMainOnly=true` с автоматическим запуском
+  `pitSummary` и без записи в `pit-history`, отклоняя их fail-closed с `GradleException` в `CI`, при смешанных флагах,
+  при любых косвенных задачах CLI вне `:pitest`/`:pitSummary` и при `0` совпавших скомпилированных `.class` (а
+  `-Ppit.changedMainOnly=true` — также при `-Pgauntlet.scope=all`, тогда как явные именные зонды при `scope=all`
+  допустимы), а `executor.md` (`light`) обязывает прогонять `./gradlew pitest -Ppit.changedMainOnly=true` при добавлении или
+  правке `record` с методами или неканоническим конструктором в `src/main`. В `report_check.py --reviewer` добавлено
+  `NUL`-безопасное (`git -z`) разрешение уникальных коротких ссылок `Class.java:line` среди файлов диффа независимо от
+  `core.quotePath`, поддержка кириллических путей и корневых файлов с пробелами в бэктиках, проверка реального двоичного
+  содержимого `.docx` и фильтрация голых `.docx` без удаления скобок с путями в `Не открытые:` и строгий разбор полных фраз
+  отсутствия `blocker`/`major` при `VERDICT: APPROVED`. Отвергнуто: запрещать методы в Java `record` статическим AST-фильтром
+  в `StandardsGate.java` (ложные падения на валидных `record` и пропуск вложенных синтетических сигнатур) или ослаблять
+  `mutationGate` в CI.

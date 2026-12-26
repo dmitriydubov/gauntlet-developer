@@ -216,9 +216,10 @@
   `.git/gauntlet-hook/accepted-<тип>-latest.md`, штамп `accepted-reviewer.json` с проверкой свежести на `Stop` (`head`, `tree`,
   `diff_digest`, `verdict == APPROVED`) и проверка `subagent_model`/`model` в `subagentStart` по белому списку `grok-4.7`
   (`high`/`xhigh`, включая `fast`); в `pit-impact.gradle` и `pit.gradle` добавлены взаимно исключающие fail-closed зонды
-  `-Ppit.probeClasses` / `-Ppitest.targetClasses` / `-Ppit.changedMainOnly=true` для прямого `:pitest` вне `mutationGate`,
-  `CI` и `scope=all` (с отказом при `0` совпавших `.class` и обязательным прогоном в `executor.md` на Java `record` с
-  методами); в `report_check.py --reviewer` сняты 4 ложных отказа (`git -z` для уникальных коротких `Class.java:line`,
+  `-Ppit.probeClasses` / `-Ppitest.targetClasses` / `-Ppit.changedMainOnly=true` для прямого `:pitest` вне `mutationGate`
+  и `CI` (с отказом при `0` совпавших `.class`, запретом `-Ppit.changedMainOnly=true` при `-Pgauntlet.scope=all` и
+  обязательным прогоном в `executor.md` на Java `record` с методами); в `report_check.py --reviewer` сняты 4 ложных
+  отказа (`git -z` для уникальных коротких `Class.java:line`,
   кириллические и корневые пути с пробелами, проверка двоичного `.docx` в `Не открытые:` без удаления скобок с путями и
   строгие фразы отсутствия `blocker`/`major` при `APPROVED`); уточнены `coordinator.md`, `executor.md`, `tester.md`,
   `GEMINI.md`, `AGENTS.md`, расстановка моделей (`Helium Extra` `executor` + `Neon Extra` `tester` в `light`, `Grok 4.7` /

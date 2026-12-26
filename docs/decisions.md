@@ -6851,9 +6851,10 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   (`~26 мин`), что мешало быстро проверить изменённые классы (включая Java `record` с методами вроде `PriceContract#of` на
   JDK 21) на `PIT RUN_ERROR`. Теперь `pit-impact.gradle` и `pit.gradle` поддерживают взаимно исключающие зонды
   `-Ppit.probeClasses=<globs>`, `-Ppitest.targetClasses=<globs>` и `-Ppit.changedMainOnly=true` с автоматическим запуском
-  `pitSummary` и без записи в `pit-history`, отклоняя их fail-closed с `GradleException` в `CI`, при `gauntlet.scope=all`,
-  при смешанных флагах, при любых косвенных задачах CLI вне `:pitest`/`:pitSummary` и при `0` совпавших скомпилированных
-  `.class`, а `executor.md` (`light`) обязывает прогонять `./gradlew pitest -Ppit.changedMainOnly=true` при добавлении или
+  `pitSummary` и без записи в `pit-history`, отклоняя их fail-closed с `GradleException` в `CI`, при смешанных флагах,
+  при любых косвенных задачах CLI вне `:pitest`/`:pitSummary` и при `0` совпавших скомпилированных `.class` (а
+  `-Ppit.changedMainOnly=true` — также при `-Pgauntlet.scope=all`, тогда как явные именные зонды при `scope=all`
+  допустимы), а `executor.md` (`light`) обязывает прогонять `./gradlew pitest -Ppit.changedMainOnly=true` при добавлении или
   правке `record` с методами или неканоническим конструктором в `src/main`. В `report_check.py --reviewer` добавлено
   `NUL`-безопасное (`git -z`) разрешение уникальных коротких ссылок `Class.java:line` среди файлов диффа независимо от
   `core.quotePath`, поддержка кириллических путей и корневых файлов с пробелами в бэктиках, проверка реального двоичного

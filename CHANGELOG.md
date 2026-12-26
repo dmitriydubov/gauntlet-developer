@@ -28,10 +28,10 @@
   CLI — `-m grok-4.7 --effort xhigh`).
 - `pit-impact.gradle`, `pit.gradle`, `executor.md` и `coordinator.md`: поддержаны взаимно исключающие свойства
   `-Ppit.probeClasses`, `-Ppitest.targetClasses` и `-Ppit.changedMainOnly=true` для быстрого прямого зонда `:pitest`
-  (с `pitSummary`, проверкой `>= 1` совпавшего `.class` и без записи в `pit-history`), отклоняемые fail-closed в `CI`,
-  при `gauntlet.scope=all` и при любых задачах вне `:pitest` / `:pitSummary`; в `executor.md` (`light`) закреплён прогон
-  `./gradlew pitest -Ppit.changedMainOnly=true` при добавлении или правке Java `record` с методами или неканоническим
-  конструктором в `src/main`.
+  (с `pitSummary`, проверкой `>= 1` совпавшего `.class` и без записи в `pit-history`), отклоняемые fail-closed в `CI` и
+  при любых задачах вне прямого `:pitest` / `:pitSummary` (а `-Ppit.changedMainOnly=true` — также при
+  `-Pgauntlet.scope=all`); в `executor.md` (`light`) закреплён прогон `./gradlew pitest -Ppit.changedMainOnly=true` при
+  добавлении или правке Java `record` с методами или неканоническим конструктором в `src/main`.
 - `report_check.py`: в `--reviewer` поддержаны `NUL`-безопасное (`git -z`) разрешение уникальных коротких ссылок
   `Class.java:line` среди файлов диффа независимо от `core.quotePath`, кириллические и корневые пути с пробелами в
   бэктиках, проверка реального двоичного содержимого `.docx` и фильтрация голых `.docx` без удаления скобок с путями в
@@ -46,12 +46,12 @@
 |---|---|---|
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 7882 | 7937 |
 | `gauntlet/adapters/grok/README.md` | 18986 | 20913 |
-| `gauntlet/adapters/grok/grok_hooks.py` | 47985 | 47788 |
+| `gauntlet/adapters/grok/grok_hooks.py` | 47985 | 47908 |
 | `gauntlet/adapters/grok/project/.cursor/hooks.json` | 3731 | 3731 |
 | `gauntlet/adapters/grok/project/AGENTS.md` | 7886 | 7920 |
 | `gauntlet/gradle/pit-impact.gradle` | 21259 | 25802 |
 | `gauntlet/gradle/pit.gradle` | 29212 | 29668 |
-| `gauntlet/hooks/stop_gate.py` | 120533 | 124074 |
+| `gauntlet/hooks/stop_gate.py` | 120533 | 124571 |
 | `gauntlet/roles/coordinator.md` | 16286 | 16244 |
 | `gauntlet/roles/executor.md` | 9561 | 10008 |
 | `gauntlet/roles/tester.md` | 7444 | 7750 |

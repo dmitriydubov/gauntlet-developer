@@ -931,6 +931,25 @@ class GrokStopAndReportTests(unittest.TestCase):
                        "status": "completed", "result": good_rev, "cwd": p.root})
         self.assertIn("followup_message", json.loads(r_io.stdout))
         self.assertFalse(os.path.exists(p.path(".git/gauntlet-hook/accepted-reviewer.json")))
+        os.rmdir(p.path(".git/gauntlet-hook/accepted-reviewer-latest.md"))
+
+        # Concurrent commit right after reviewer_gaps_meta returns [] and before persist_accepted_report must be refused
+        spec = importlib.util.spec_from_file_location("gh_race_probe", p.script)
+        gh_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gh_mod)
+        real_rgm = gh_mod.reviewer_gaps_meta
+        def racing_rgm(txt, rt, ev):
+            gaps, meta = real_rgm(txt, rt, ev)
+            if not gaps:
+                kit.write(p.path("src/main/java/com/example/App.java"), "package com.example;\nclass App { int v = 99; }\n")
+                p.git("commit", "-q", "-am", "race commit")
+            return gaps, meta
+        gh_mod.reviewer_gaps_meta = racing_rgm
+        r_race = gh_mod.handle_report(
+            {"hook_event_name": "subagentStop", "subagent_type": "reviewer", "subagent_id": "rv-race",
+             "status": "completed", "result": good_rev, "cwd": p.root}, "cursor")
+        self.assertIn("repository changed while verifying reviewer report", r_race["followup_message"])
+        self.assertFalse(os.path.exists(p.path(".git/gauntlet-hook/accepted-reviewer.json")))
 
 
 if __name__ == "__main__":

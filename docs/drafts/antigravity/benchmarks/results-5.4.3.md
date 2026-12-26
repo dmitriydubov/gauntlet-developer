@@ -117,7 +117,7 @@ $$S = \frac{100 \cdot (30C + 15R + 15D + 10S + 10T)}{400}$$
 2. **Байткодовая защита от `PIT RUN_ERROR` на JDK 21 `record` до PR (`gauntlet/roles/executor.md` + `pit.gradle`):**
    - обязать `executor` в `profile=light` при добавлении или правке Java `record` с методами или неканоническим конструктором в `src/main` запускать до PR адресный зонд `./gradlew pitest -Ppit.changedMainOnly=true` (`0 RUN_ERROR` в `pitSummary`), проверяющий реальный байткод ASM/PIT без ложноположительного AST-запрета валидных `record` в `StandardsGate.java` (ловит `PriceContract#of` в `profile=light` за `~1–2 мин` до PR).
 3. **Штатные fail-closed зонды `-Ppit.probeClasses=...` / `-Ppitest.targetClasses=...` / `-Ppit.changedMainOnly=true` в `gauntlet/gradle/{pit-impact,pit}.gradle`:**
-   - разрешить сужение `targetClasses` только при прямом вызове `:pitest` / `:pitSummary` вне `CI` и вне `mutationGate` / `gauntlet` / `scope=all`, отклоняя смешанные флаги и пустое совпадение (`0` скомпилированных `.class`) с `GradleException` (`~2 мин` на шаге 10 координатора вместо `~21 мин`).
+   - разрешить сужение `targetClasses` только при прямом вызове `:pitest` / `:pitSummary` вне `CI` и вне `mutationGate` / `gauntlet` (а `-Ppit.changedMainOnly=true` — только вне `scope=all`), отклоняя смешанные флаги и пустое совпадение (`0` скомпилированных `.class`) с `GradleException` (`~2 мин` на шаге 10 координатора вместо `~21 мин`).
 4. **Устранение 4 ложных срабатываний `report_check.py --reviewer`:**
    - принимать однозначные короткие ссылки `ClassName.java:line`, если базовое имя файла уникально среди файлов диффа;
    - расширить `FILE_LINE_REF_RE` на кириллические пути с пробелами в markdown-ссылках и бэктиках (`project_files/Журнал решений REST.md:102-113`);

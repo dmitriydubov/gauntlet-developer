@@ -97,7 +97,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/refactor.md` (23765 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4486 байт)
 - `gauntlet/adapters/grok/README.md` (20913 байт)
-- `gauntlet/adapters/grok/grok_hooks.py` (47788 байт)
+- `gauntlet/adapters/grok/grok_hooks.py` (47908 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/hardener.md` (4271 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md` (4447 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md` (4260 байт)
@@ -146,7 +146,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (310801 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (124074 байт)
+- `gauntlet/hooks/stop_gate.py` (124571 байт)
 - `gauntlet/install.sh` (43607 байт)
 - `gauntlet/prose-documents.md` (13503 байт)
 - `gauntlet/prose-rules.md` (29835 байт)
@@ -9252,17 +9252,8 @@ def reviewer_gaps_meta(text, root, event):
       return gaps, {}
     clean = mod._strip_reviewer_fences(text) if hasattr(mod, "_strip_reviewer_fences") else text
     vm = re.search(r"^VERDICT:[ \t]*(APPROVED|CHANGES REQUESTED)[ \t]*$", clean, re.M)
-    d_sha = ""
-    if hasattr(mod, "_reviewer_base") and hasattr(mod, "_reviewer_diff"):
-      base, why = mod._reviewer_base(root)
-      if not why and base:
-        d_info, _ = mod._reviewer_diff(root, base)
-        if isinstance(d_info, dict):
-          d_sha = d_info.get("sha") or ""
-    if not d_sha:
-      om = re.search(r"^Осмотрено:[ \t]*.*?\bsha256=([0-9a-f]{16})\b", clean, re.M)
-      d_sha = om.group(1) if om else ""
-    return [], {"verdict": vm.group(1) if vm else "", "diff_digest": d_sha}
+    om = re.search(r"^Осмотрено:[ \t]*.*?\bsha256=([0-9a-f]{16})\b", clean, re.M)
+    return [], {"verdict": vm.group(1) if vm else "", "diff_digest": om.group(1) if om else ""}
   except (Exception, SystemExit) as err:
     return [f"{UNCHECKED}: сбой {REPORT_CHECK_REL} ({type(err).__name__}: {err})"], {}
 
@@ -9321,14 +9312,24 @@ def handle_report(event, surface):
   root = repository_of(event)
   folder = state_dir(root) if root else None
   counter = os.path.join(folder, "grok-report-" + safe(sub_id)) if folder else None
-  gaps, meta = reviewer_gaps_meta(text, root, event) if sub_type == "reviewer" else (card_gaps(text), {})
   sg = load_kit_module("stop_gate", root) if root else None
   lock_cm = sg.report_state_lock(folder) if (sg and folder and hasattr(sg, "report_state_lock")) else contextlib.nullcontext()
   with lock_cm:
+    pre_target = None
+    if sub_type == "reviewer" and sg and hasattr(sg, "snapshot_reviewer_target"):
+      try:
+        pre_target = sg.snapshot_reviewer_target(root)
+      except OSError as err:
+        gaps, meta = [f"{UNCHECKED}: ошибка чтения состояния git ({err})"], {}
+      else:
+        gaps, meta = reviewer_gaps_meta(text, root, event)
+    else:
+      gaps, meta = reviewer_gaps_meta(text, root, event) if sub_type == "reviewer" else (card_gaps(text), {})
     if not gaps:
       try:
         if sg and hasattr(sg, "persist_accepted_report"):
-          sg.persist_accepted_report(root, sub_type, sub_id, text, meta=meta, skip_clipped=bool(CLIPPED.search(text)), locked=True)
+          sg.persist_accepted_report(root, sub_type, sub_id, text, meta=meta, skip_clipped=bool(CLIPPED.search(text)),
+                                     locked=True, expected_target=pre_target)
         elif folder and not CLIPPED.search(text):
           write_atomic(folder, "accepted-" + safe(sub_type or "unknown") + "-latest.md", text)
         if counter:
@@ -31568,12 +31569,18 @@ def remove(path):
 
 
 @contextlib.contextmanager
-def report_state_lock(state):
+def report_state_lock(state, shared=False):
     if not state or fcntl is None:
         yield; return
-    lf = open(os.path.join(state, ".report.lock"), "a+", encoding="utf-8")
+    lp = os.path.join(state, ".report.lock")
     try:
-        fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+        lf = open(lp, "r" if (shared and os.path.isfile(lp)) else "a+", encoding="utf-8")
+    except OSError:
+        if not shared:
+            raise
+        yield; return
+    try:
+        fcntl.flock(lf.fileno(), fcntl.LOCK_SH if shared else fcntl.LOCK_EX)
         yield
     finally:
         with contextlib.suppress(OSError):
@@ -31594,56 +31601,65 @@ def write_state_atomic(state, name, text):
         raise
 
 
-def persist_accepted_report(root, sub_type, sub_id, text, meta=None, skip_clipped=False, locked=False):
+@contextlib.contextmanager
+def _in_repo(root):
     if not root or not os.path.isdir(root):
         raise OSError("missing git repository root")
     prev = os.getcwd()
     try:
-        os.chdir(root)
-        configure_module()
+        os.chdir(root); configure_module(); yield
+    finally:
+        os.chdir(prev)
+
+
+def _head_tree_dd():
+    head = git("rev-parse", "HEAD")
+    if not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise OSError("git rev-parse HEAD failed")
+    return head, tree_fingerprint(), current_diff_digest()
+
+
+def snapshot_reviewer_target(root):
+    with _in_repo(root):
+        return _head_tree_dd()
+
+
+def persist_accepted_report(root, sub_type, sub_id, text, meta=None, skip_clipped=False, locked=False, expected_target=None):
+    with _in_repo(root):
         state = state_dir()
         if not state:
             raise OSError("missing git state directory")
         with (contextlib.nullcontext() if locked else report_state_lock(state)):
             tag = safe(sub_type or "unknown")
             md_name = f"accepted-{tag}-latest.md"
-            norm = text.rstrip("\n") + "\n"
-            rep_sha = hashlib.sha256(norm.encode("utf-8")).hexdigest()
+            rep_sha = hashlib.sha256((text.rstrip("\n") + "\n").encode("utf-8")).hexdigest()
             if sub_type == "reviewer":
                 st_p, md_p = os.path.join(state, "accepted-reviewer.json"), os.path.join(state, md_name)
                 if sub_id and sub_id != "unknown" and os.path.isfile(st_p) and not os.path.islink(st_p) and os.path.isfile(md_p) and not os.path.islink(md_p):
                     with contextlib.suppress(OSError, ValueError):
                         prev_st = json.loads(read(st_p))
                         if isinstance(prev_st, dict) and prev_st.get("subagent_id") == sub_id and prev_st.get("report_sha256") == rep_sha:
-                            remove(os.path.join(state, "unchecked-reviewer-latest.txt"))
-                            return
-                head = git("rev-parse", "HEAD")
-                if not re.fullmatch(r"[0-9a-f]{40}", head):
-                    raise OSError("git rev-parse HEAD failed")
-                t_sha = tree_fingerprint()
-                dd = current_diff_digest() or (meta or {}).get("diff_digest", "")
-                now_s = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                            remove(os.path.join(state, "unchecked-reviewer-latest.txt")); return
+                head, t_sha, cur_dd = _head_tree_dd()
+                if expected_target is not None and (head, t_sha, cur_dd) != tuple(expected_target):
+                    raise OSError("repository changed while verifying reviewer report")
                 write_state_atomic(state, md_name, text)
-                stamp = {"subagent_id": sub_id, "head": head, "tree": t_sha, "diff_digest": dd,
-                         "report_sha256": rep_sha, "verdict": (meta or {}).get("verdict", ""), "accepted_at": now_s, "report_file": md_name}
+                stamp = {"subagent_id": sub_id, "head": head, "tree": t_sha, "diff_digest": cur_dd or (meta or {}).get("diff_digest", ""),
+                         "report_sha256": rep_sha, "verdict": (meta or {}).get("verdict", ""),
+                         "accepted_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "report_file": md_name}
                 try:
                     write_state_atomic(state, "accepted-reviewer.json", json.dumps(stamp, ensure_ascii=False, indent=2))
                 except BaseException:
-                    remove(md_p)
-                    raise
+                    remove(md_p); raise
             elif not skip_clipped:
                 write_state_atomic(state, md_name, text)
             remove(os.path.join(state, f"unchecked-{tag}-latest.txt"))
-    finally:
-        os.chdir(prev)
 
 
 def record_unchecked_report(root, sub_type, body, clear_accepted=True, locked=False):
     if not root or not os.path.isdir(root):
         return
-    prev = os.getcwd()
-    try:
-        os.chdir(root)
+    with _in_repo(root):
         state = state_dir()
         if not state:
             return
@@ -31655,8 +31671,6 @@ def record_unchecked_report(root, sub_type, body, clear_accepted=True, locked=Fa
                 remove(os.path.join(state, f"accepted-{tag}-latest.md"))
                 if sub_type == "reviewer":
                     remove(os.path.join(state, "accepted-reviewer.json"))
-    finally:
-        os.chdir(prev)
 
 
 def current_diff_digest():
@@ -31702,7 +31716,8 @@ def reviewer_stamp_problem(state, cur_tree):
 def finish_stop(opts, event, state, key, tree, is_subagent):
     if is_subagent:
         return 0
-    prob = reviewer_stamp_problem(state, tree)
+    with report_state_lock(state, True):
+        prob = reviewer_stamp_problem(state, tree)
     att_f = os.path.join(state, key + ".rev-attempts")
     if not prob:
         remove(att_f)

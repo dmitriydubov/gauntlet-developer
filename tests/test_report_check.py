@@ -2771,11 +2771,9 @@ class ReviewerSec17ChecksTest(unittest.TestCase):
     def test_all_seven_reviewer_checks_pass_and_catch_each_defect(self):
         # 0. Valid full 7-section report -> OK (and --base origin/main works)
         self.assertEqual(self.run_rev(self.make_report(), "--base", "origin/main").code, 0)
-        # 1. Missing section + --strict missing Классы риска + Осмотрено inside Покрытие
+        # 1. Missing section + retired --strict CLI flag rejected with code 2 + Осмотрено inside Покрытие
         self.assertIn("отсутствуют разделы", self.run_rev(self.make_report(drop_section="Правила")).out)
-        self.assertIn("Классы риска", self.run_rev(self.make_report(), "--strict").out)
-        strict_sec = "## Классы риска\n\n| Класс | Триггер или отказ | Вердикт | Доказательство |\n|---|---|---|---|\n| risk-x | нет | закрыт | тест |"
-        self.assertEqual(self.run_rev(self.make_report(extra_section=strict_sec), "--strict").code, 0)
+        self.assertEqual(self.run_rev(self.make_report(), "--strict").code, 2)
         self.assertIn("Покрытие", self.run_rev(self.make_report(coverage="Осмотрено: всё")).out)
         # 2. < 30 rows & «не применимо» without reason
         self.assertIn("отсутствуют строки: 30", self.run_rev(self.make_report(drop_rows=(30,))).out)
@@ -3044,6 +3042,29 @@ class ReviewerSec17ChecksTest(unittest.TestCase):
         self.assertEqual(m.reviewer_report_gaps(rep_cyr_ok, self.repo), [])
         rep_cyr_dup = self.make_report(seen=seen_cyr, findings="См. `DupCyr.md:1`. Дефектов blocker и major нет.", coverage=cov_cyr)
         self.assertTrue(any("DupCyr.md:1" in g for g in m.reviewer_report_gaps(rep_cyr_dup, self.repo)))
+
+    def test_5_5_0_command_with_shell_quoted_inner_backticks_and_double_backticks_runs(self):
+        kit.write(os.path.join(self.repo, "docs", "ticks.md"), "alpha `beta` gamma\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "add ticks.md")
+        rev = kit.run(["git", "rev-parse", "HEAD"], cwd=self.repo).out.strip()
+        for cmd_span in (
+            "``rg -n 'alpha `beta`' docs/ticks.md``",
+            "`rg -n 'alpha `beta`' docs/ticks.md`",
+        ):
+            card = (
+                f"## Карточка 4.1, проба; ревизия {rev}; модель carbon, high; лимит среды: не достигнут\n"
+                "## Итог\nНайдено.\n"
+                "## Проверено (покрытие: 1 из 1 по чек-листу; сверх карточки: 0)\n"
+                "1. Поиск строки с бэктиками. [гарантия]\n"
+                f"   - команда: {cmd_span} (код 0) → «1:alpha `beta` gamma»\n"
+                "## Найдено сверх карточки\n- нет\n"
+                "## Не проверено\n- нет\n"
+                "## Вопросы и риски для координатора\n- нет\n"
+            )
+            path = kit.write(os.path.join(self.tmp.name, "card-ticks.md"), card)
+            r = kit.run([sys.executable, "-B", tool(), "--repo", self.repo, "--run", path])
+            self.assertEqual(r.code, 0, f"{cmd_span}: {r.out}")
 
 
 if __name__ == "__main__":

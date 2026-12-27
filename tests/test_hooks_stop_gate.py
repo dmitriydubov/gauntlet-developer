@@ -42,14 +42,11 @@ def green_gradlew(prefix=":"):
     named in the file left-out ("*" = all) - and exits 0."""
     gate = kit.stop_gate()
     lines = ["#!/usr/bin/env bash", kit.journal_sh(), 'echo "$*" >> gradle-calls', "task=$1", "declare -A excluded",
-             "prev=", "profile=strict"]
+             "prev="]
     lines += ['for a in "$@"; do [ "$prev" != -x ] || excluded[$a]=1; prev=$a; done']
-    # 5.4.0: the check profile the hook hands to Gradle decides the composition, as in gauntlet.gradle
-    lines += ['for a in "$@"; do [ "$a" != -Pgauntlet.profile=light ] || profile=light; done']
-    lines += ["case $profile/$task in"]
-    for profile in ("light", "strict"):
-        for name in gate.GATE_TASKS:
-            lines += [f"  {profile}/{name}) names='{' '.join(gate.gate_tasks(name, profile))}' ;;"]
+    lines += ["case $task in"]
+    for name in gate.GATE_TASKS:
+        lines += [f"  {name}) names='{' '.join(gate.gate_tasks(name))}' ;;"]
     lines += ["  *) names=$task ;;", "esac"]
     lines += ["j_start", "for n in $names; do",
               "  [ -z \"${excluded[$n]}\" ] || continue",
@@ -60,17 +57,11 @@ def green_gradlew(prefix=":"):
     return "\n".join(lines)
 
 
-# The tasks of gauntletFast that enter Gradle's graph only through another: left out with it, Gradle drops them too
-ONLY_THROUGH = (("riskCoverage", "riskCensus"), ("riskTest", "riskCoverage"), ("riskAcceptanceTest", "riskCoverage"))
+ONLY_THROUGH = ()
 
 
 def graph_gradlew():
-    """green_gradlew, and a task that enters the graph only through one left out with -x is dropped as Gradle drops it
-    (5.2.2: green_gradlew printed it, and no test saw that a pending spec left riskTest out)."""
-    lines = green_gradlew().split("\n")
-    at = lines.index('for a in "$@"; do [ "$prev" != -x ] || excluded[$a]=1; prev=$a; done') + 1
-    return "\n".join(lines[:at] + [f'[ -z "${{excluded[{via}]}}" ] || excluded[{name}]=1'
-                                   for name, via in ONLY_THROUGH] + lines[at:])
+    return green_gradlew()
 
 
 def load_guard():
@@ -224,42 +215,17 @@ class GreenExitWithoutTheGates(HookCase):
                 self.assertIn(f"gauntlet: Gradle finished gauntletFast without running {task} - the journal", r.stderr)
                 self.assertEqual(len(gate.gate_tasks("gauntletFast")), 20)
 
-    def test_the_acceptance_tests_the_hook_leaves_out_for_a_pending_spec(self):
+    def test_feature_edit_in_unified_daily_mode_runs_full_gate_without_excluding_acceptance(self):
         p = self.project()
         kit.write(p.path("src/acceptanceTest/resources/features/orders.feature"), "Feature: Orders\n")
         r = p.stop(first=True)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("-x acceptanceTest -x acceptanceCheck", kit.read(p.path("gradle-calls")))
-        # the risk census judges the tagged scenarios too, and those of a pending spec have no glue yet (5.1.0)
-        self.assertIn("-x riskAcceptanceTest -x riskCoverage -x riskCensus", kit.read(p.path("gradle-calls")))
-        self.assertIn("Acceptance tests were left out, and the risk census with them", json.loads(r.stdout)["systemMessage"])
+        self.assertNotIn("-x acceptanceTest", kit.read(p.path("gradle-calls")))
+        self.assertEqual(kit.stop_gate().SPEC_DEPENDENT_TASKS, ["acceptanceTest", "acceptanceCheck"])
 
-    def test_5_2_2_a_pending_spec_does_not_ask_for_the_risk_test_gradle_drops_with_the_census(self):
-        # 5.2.2, contract section 5 (Astra on medius#89, rvl-online#359, medsi-integration#27): the hook leaves out
-        # riskCoverage and riskCensus while a spec waits for the human, and riskTest enters the graph of gauntletFast
-        # only through them - Gradle drops it (gauntletFast --dry-run), and the hook still asked for it: "without
-        # running riskTest", exit 2. The stand-in below drops it as Gradle does (test_gradle_e2e checks the stand-in
-        # against a real dry run)
-        p = self.project()
-        p.gradlew(graph_gradlew())
-        kit.write(p.path("src/acceptanceTest/resources/features/orders.feature"), "Feature: Orders\n")
-        r = p.stop(first=True)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertNotIn("without running riskTest", r.stderr)
-        self.assertIn("-x riskTest", kit.read(p.path("gradle-calls")))
-        self.assertIn("riskTest", kit.stop_gate().SPEC_DEPENDENT_TASKS)
-
-    def test_a_committed_spec_with_no_code_yet_runs_the_full_gate_and_holds_on_red(self):
-        # Step 3 -> Step 4: while the spec is an uncommitted draft, Stop exits 0 without running Gradle; once the human
-        # approves and the agent commits `spec:` with no implementation yet, Stop runs full gauntletFast (including
-        # acceptanceTest) and holds on red so the session cannot go to sleep right after freezing the spec.
+    def test_a_feature_change_with_no_code_yet_runs_the_full_gate_and_holds_on_red(self):
         p = Project(self.tmp.name)
         kit.write(p.path("src/acceptanceTest/resources/features/orders.feature"), "Feature: Orders\n")
-        r = p.stop(first=True)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertFalse(os.path.exists(p.path("build/gauntlet/gauntletFast-hook.log")))
-        p.git("add", "src/acceptanceTest/resources/features/orders.feature")
-        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "spec: orders")
         self.assert_held_then_released(p, "CRAP FAIL com.example.X#y")
         self.assertNotIn("-x acceptanceTest", kit.read(p.path("build/gauntlet/gauntletFast-hook.log")))
 
@@ -429,16 +395,10 @@ class VerifyRan(unittest.TestCase):
         ("riskProbes", "NO-SOURCE", False, False), ("riskProbes", "UP-TO-DATE", False, False),
         ("riskProbes", "FROM-CACHE", False, False), ("riskProbes", "SKIPPED", False, False),
         ("riskProbes", "SKIPPED", True, True), ("riskProbes", "EXECUTED", False, True),
-        ("riskTest", "NO-SOURCE", False, False), ("riskTest", "SKIPPED", False, False),
-        ("riskTest", "SKIPPED", True, True), ("riskTest", "UP-TO-DATE", False, True),
-        ("riskTest", "FROM-CACHE", False, True), ("riskTest", "EXECUTED", False, True),
-        ("riskAcceptanceTest", "NO-SOURCE", False, False), ("riskAcceptanceTest", "SKIPPED", False, False),
-        ("riskAcceptanceTest", "SKIPPED", True, True), ("riskAcceptanceTest", "UP-TO-DATE", False, True),
-        ("riskAcceptanceTest", "FROM-CACHE", False, True),
-        ("riskCoverage", "NO-SOURCE", False, False), ("riskCoverage", "SKIPPED", False, False),
-        ("riskCoverage", "SKIPPED", True, True), ("riskCoverage", "UP-TO-DATE", False, True),
-        ("riskCoverage", "FROM-CACHE", False, True),
-        # the other tasks the kit skips itself keep the rule of 5.2.1: SKIPPED only with the kit's record
+        ("recordMutationProbe", "SKIPPED", False, False), ("recordMutationProbe", "SKIPPED", True, True),
+        ("recordMutationProbe", "UP-TO-DATE", False, True), ("recordMutationProbe", "EXECUTED", False, True),
+        ("securityGate", "SKIPPED", False, False), ("securityGate", "SKIPPED", True, False),
+        ("securityGate", "UP-TO-DATE", False, False), ("securityGate", "EXECUTED", False, True),
         ("pitest", "UP-TO-DATE", False, True), ("acceptanceTest", "NO-SOURCE", False, True),
         ("checkstyleGate", "SKIPPED", False, False),
     )
@@ -467,11 +427,11 @@ class VerifyRan(unittest.TestCase):
         names = gate.gate_tasks("gauntletFast")
         full = [(f":{p}:{n}", "EXECUTED") for p in ("api", "lib") for n in names]
         self.assertEqual(gate.not_run("gauntletFast", self.journal(full)), [])
-        short = [e for e in full if e[0] != ":lib:riskCensus"]
-        self.assertEqual(gate.not_run("gauntletFast", self.journal(short)), [":lib:riskCensus"])
+        short = [e for e in full if e[0] != ":lib:securityGate"]
+        self.assertEqual(gate.not_run("gauntletFast", self.journal(short)), [":lib:securityGate"])
         r = self.verify("gauntletFast", short)
         self.assertEqual(r.returncode, 1, r.stdout)
-        self.assertIn("without running :lib:riskCensus", r.stdout)
+        self.assertIn("without running :lib:securityGate", r.stdout)
         # one build at the root (path ":") and one module build stay as in 5.2.2
         self.assertEqual(gate.not_run("riskProbes", self.journal([("kitSkip", ":riskProbes"), (":riskProbes", "SKIPPED")]),
                                       excluded=others), [])
@@ -501,13 +461,12 @@ class VerifyRan(unittest.TestCase):
         self.assertEqual(gate.not_run("gauntletFast", self.journal([(":lib:test", "EXECUTED"), (":api:test", "EXECUTED")])),
                          [n for n in names if n != "test"])
 
-    # 5.2.2, contract 15.4: the gate tasks only the kit creates, spelled out here - leaving one out of KIT_TASKS fails;
-    # 16.4 (Astra-3 27): riskListener, riskProbeClasses, gauntletPitImpact and gauntletInfo as well
-    KIT_ONLY = ("gauntletScope", "integrityCheck", "standardsGate", "testCensus", "acceptanceCheck", "crapGate", "dryGate",
-                "checkstyleGate", "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "blackboxStyleGate", "riskListener",
-                "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbeClasses", "riskProbes",
-                "gherkinMutants", "gherkinMutantsRun", "gherkinMutation", "pitSummary", "mutationGate",
-                "gauntletPitImpact", "gauntletInfo", "gauntletQuick", "gauntletFast", "gauntlet")
+    # 5.5.0: the gate tasks only the kit creates, spelled out here - leaving one out of KIT_TASKS fails
+    KIT_ONLY = ("gauntletScope", "integrityCheck", "standardsGate", "securityGate", "testCensus", "acceptanceCheck",
+                "crapGate", "dryGate", "checkstyleGate", "checkstyleBlackbox", "pmdGate", "pmdBlackbox",
+                "blackboxStyleGate", "censusListener", "recordMutationProbe", "riskProbeClasses", "riskProbes",
+                "pitSummary", "mutationGate", "gauntletPitImpact", "gauntletInfo", "gauntletQuick", "gauntletFast",
+                "gauntlet")
 
     def test_5_2_2_r5_a_project_is_guarded_by_a_task_only_the_kit_creates(self):
         # contract 15.4 (Astra-2 19 and 20 on PR #39): a dependency's own JVM test suite archTest, or its pitest outside
@@ -786,8 +745,6 @@ class GateTasksOfTheKit(unittest.TestCase):
                 names = {n for found in lists for n in re.findall(r"'(\w+)'", found)}
                 self.assertTrue(names, f"{task} depends on nothing in gauntlet.gradle")
                 self.assertLessEqual(names, set(self.gate.gate_tasks(task)))
-                # 5.4.0: the light composition is the strict one without the risk census and the tasks only it brings
-                self.assertLessEqual(names - set(self.gate.LIGHT_LEFT_OUT), set(self.gate.gate_tasks(task, "light")))
 
     def test_5_2_2_r6_kit_tasks_are_the_tasks_the_kit_registers(self):
         # contract 16.4 (Astra-3 27): KIT_TASKS against the kit's tasks.register; acceptanceTest, archTest and cpdReport
@@ -800,15 +757,16 @@ class GateTasksOfTheKit(unittest.TestCase):
         demanded = {n for names in self.gate.GATE_TASKS.values() for n in names} | set(self.gate.GATE_TASKS)
         self.assertEqual(demanded - kit_tasks, set())     # test, pitest, jacocoTestReport: the plugins', named by the kit
 
-    def test_blackbox_style_gate_is_registered_and_outside_gauntlet_aggregates(self):
+    def test_blackbox_style_security_and_record_probe_in_gauntlet_aggregates(self):
         self.assertEqual(self.gate.GATE_TASKS["blackboxStyleGate"],
                          ["gauntletScope", "integrityCheck", "checkstyleBlackbox", "pmdBlackbox"])
         for agg in ("gauntletQuick", "gauntletFast", "gauntlet"):
             self.assertNotIn("blackboxStyleGate", self.gate.gate_tasks(agg))
-            self.assertNotIn("checkstyleBlackbox", self.gate.gate_tasks(agg))
-            self.assertNotIn("pmdBlackbox", self.gate.gate_tasks(agg))
-        for task in ("checkstyleBlackbox", "pmdBlackbox"):
+            for required in ("securityGate", "checkstyleBlackbox", "pmdBlackbox", "recordMutationProbe"):
+                self.assertIn(required, self.gate.gate_tasks(agg))
+        for task in ("checkstyleBlackbox", "pmdBlackbox", "recordMutationProbe"):
             self.assertIn(task, self.gate.KIT_SKIPS)
+        for task in ("securityGate", "checkstyleBlackbox", "pmdBlackbox", "recordMutationProbe"):
             self.assertIn(task, self.gate.JUDGEMENT_GATES)
 
 
@@ -895,7 +853,7 @@ class ClassifyRunCli(unittest.TestCase):
         self.assertEqual(self.classify(0, all_tasks), "pass")
         self.assertEqual(self.classify(0, []), "infra_error")
         self.assertEqual(self.classify(1, scope + [(":test", "FAILED")]), "fail")
-        self.assertEqual(self.classify(1, scope + [(":sub:gherkinMutation", "FAILED")]), "fail")
+        self.assertEqual(self.classify(1, scope + [(":sub:securityGate", "FAILED")]), "fail")
         self.assertEqual(self.classify(1, [], "FAILURE: Build failed\n> Could not resolve all files for configuration "
                                               "':compileClasspath'.\n", journal=False), "infra_error")
         self.assertEqual(self.classify(1, scope + [(":checkstyleGate", "FAILED")],
@@ -1436,171 +1394,106 @@ def light_journal(root):
     return kit.journal_text([dict(r, root=os.path.realpath(root)) if "root" in r else r for r in records])
 
 
-def files_gradlew(profile):
-    """A Gradle that runs the task it is given in the composition of `profile` whatever profile the hook hands it - as
-    a build whose own files decide (gauntlet.gradle reads the key): green, with the journal of the run."""
-    gate = kit.stop_gate()
-    lines = ["#!/usr/bin/env bash", kit.journal_sh(), 'echo "$*" >> gradle-calls', "case $1 in"]
-    lines += [f"  {name}) names='{' '.join(gate.gate_tasks(name, profile))}' ;;" for name in gate.GATE_TASKS]
-    lines += ["  *) names=$1 ;;", "esac", "j_start", 'for n in $names; do echo "> Task :$n"; j_task ":$n"; done',
-              "j_end", "echo 'BUILD SUCCESSFUL in 1s'", "exit 0", ""]
-    return "\n".join(lines)
-
-
 class CheckProfile(StampCase):
-    """5.4.0, contract section 5: the check profile of a build - `profile` of gauntlet.properties - decides what
-    gauntletFast is. light leaves out the risk census and the tasks that enter Gradle's graph only through it; strict,
-    no key and an empty value are the gate of 5.3.1. --profile of stop_gate.py first, then the module's key, then the
-    common one; an empty key of the module leaves the common one. The hook hands the profile it judges by to Gradle and
-    keeps it in the stamp of --run-logged: a green run in light is no run of a build in strict."""
-
-    LEFT_OUT = {"riskCensus", "riskCoverage", "riskTest", "riskAcceptanceTest"}
+    """5.5.0: profile=strict is retired. Omitted, empty, or profile=light runs the unified daily gate; profile=strict and
+    any unknown profile value fail closed before Gradle starts, naming the key and file."""
 
     def judge(self, cwd, *args):
         return subprocess.run([sys.executable, "-B", os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"), *args],
                               cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
-    def test_light_leaves_the_census_and_the_tasks_only_it_brings_out_of_gauntletFast_and_gauntlet(self):
-        gate = kit.stop_gate()
-        for task in ("gauntletFast", "gauntlet"):
-            strict = gate.gate_tasks(task, "strict")
-            self.assertEqual(strict, gate.gate_tasks(task))           # without a profile: the gate of 5.3.1
-            self.assertLessEqual(self.LEFT_OUT, set(strict))
-            self.assertEqual(gate.gate_tasks(task, "light"), [n for n in strict if n not in self.LEFT_OUT])
-        self.assertIn("riskProbes", gate.gate_tasks("gauntletFast", "light"))
-        for task in ("gauntletQuick", "mutationGate", "gherkinMutation"):
-            self.assertEqual(gate.gate_tasks(task, "light"), gate.gate_tasks(task, "strict"))
-
-    def test_the_stop_hook_judges_by_the_profile_of_the_build_and_hands_it_to_gradle(self):
-        for n, (value, profile) in enumerate((("light", "light"), ("strict", "strict"), ("", "strict"),
-                                              (None, "strict"))):
+    def test_omitted_empty_and_light_profiles_run_unified_gate(self):
+        for n, value in enumerate(("light", "", None)):
             with self.subTest(profile=value):
                 p = Project(self.subdir(str(n)))
                 if value is not None:
                     kit.set_property(p.root, "profile", value)
-                p.gradlew(files_gradlew(profile))
+                p.gradlew(green_gradlew())
                 p.change()
                 r = p.stop(first=True)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 self.assertTrue(self.calls(p), "Gradle did not run")
-                self.assertTrue(all(c.endswith(f"-Pgauntlet.profile={profile}") for c in self.calls(p)), self.calls(p))
 
-    def test_after_a_green_stop_in_light_the_stop_of_the_build_in_strict_runs_gradle(self):
-        # 5.4.0, contract section 24.6 (probes/f6_stop_mark_profile.py): the profile of the run is part of the marks of
-        # the Stop hook. A project without the key, a green Stop given --profile light, then the Stop of the build in
-        # strict: its mark is no mark of the light run, Gradle runs again with -Pgauntlet.profile=strict
-        p = self.project()
-        p.gradlew(green_gradlew())
-        p.change()
-        event = {"session_id": "s", "hook_event_name": "Stop", "stop_hook_active": False}
-        args = ("--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60")
-        r = p.hook(event, *args, "--profile", "light")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        light = self.calls(p)
-        self.assertTrue(light and all(c.endswith("-Pgauntlet.profile=light") for c in light), light)
-        r = p.hook(event, *args)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        strict = self.calls(p)[len(light):]
-        self.assertTrue(strict, "the Stop in strict did not run Gradle")
-        self.assertTrue(all(c.endswith("-Pgauntlet.profile=strict") for c in strict), strict)
-
-    def test_a_build_that_runs_light_while_its_profile_is_strict_is_red(self):
-        p = self.project()                                              # no key: strict
-        p.gradlew(files_gradlew("light"))
-        r = p.stop(first=True)
-        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
-        self.assertIn("without running riskTest, riskAcceptanceTest, riskCoverage, riskCensus", r.stderr)
-
-    def test_the_module_key_replaces_the_common_one_and_an_empty_one_leaves_it(self):
-        for n, (common, own, profile) in enumerate((("strict", "light", "light"), ("light", "strict", "strict"),
-                                                    ("light", "", "light"), ("", "", "strict"),
-                                                    (None, "light", "light"))):
+    def test_module_overlay_light_or_empty_overrides_common_strict_and_strict_overlay_fails_closed(self):
+        for n, (common, own, ok) in enumerate((("strict", "light", True), ("strict", "", True),
+                                               ("light", "", True), ("", "", True), (None, "light", True),
+                                               ("light", "strict", False))):
             with self.subTest(common=common, module=own):
-                p = Project(self.subdir(str(n)), module="core")
+                p = Project(self.subdir(f"ov-{n}"), module="core")
                 if common is not None:
                     kit.set_property(p.root, "profile", common)
                 kit.set_property(p.root, "profile", own, module="core")
-                p.gradlew(files_gradlew(profile))
+                p.gradlew(green_gradlew())
                 p.change()
                 r = p.stop(first=True)
-                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-                self.assertTrue(all(c.endswith(f"-Pgauntlet.profile={profile}") for c in self.calls(p)), self.calls(p))
+                if ok:
+                    self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                    self.assertTrue(self.calls(p))
+                else:
+                    self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                    self.assertIn("profile 'strict' in gauntlet/config/core/gauntlet.properties was removed in Gauntlet 5.5.0",
+                                  r.stderr)
+                    self.assertEqual(self.calls(p), [])
 
-    def test_a_value_that_is_no_check_profile_is_red_with_the_key_and_the_file_before_gradle(self):
-        for n, (module, where, value) in enumerate((("", "gauntlet/config/gauntlet.properties", "lite"),
-                                                    ("core", "gauntlet/config/core/gauntlet.properties", "Light"))):
-            with self.subTest(where=where):
-                p = Project(self.subdir(str(n)), module=module)
+    def test_strict_or_unknown_profile_is_red_with_the_key_and_file_before_gradle(self):
+        for n, (module, where, value, expected) in enumerate((
+            ("", "gauntlet/config/gauntlet.properties", "strict",
+             "gauntlet: profile 'strict' in gauntlet/config/gauntlet.properties was removed in Gauntlet 5.5.0"),
+            ("", "gauntlet/config/gauntlet.properties", "lite",
+             "gauntlet: unknown check profile 'lite' in gauntlet/config/gauntlet.properties"),
+            ("core", "gauntlet/config/core/gauntlet.properties", "Light",
+             "gauntlet: unknown check profile 'Light' in gauntlet/config/core/gauntlet.properties"),
+        )):
+            with self.subTest(where=where, value=value):
+                p = Project(self.subdir(f"bad-{n}"), module=module)
                 kit.set_property(p.root, "profile", value, module=module or None)
                 p.gradlew(green_gradlew())
                 p.change()
                 r = p.stop(first=True)
                 self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
-                self.assertIn(f"gauntlet: profile '{value}' in {where} is not a check profile", r.stderr)
+                self.assertIn(expected, r.stderr)
                 self.assertEqual(self.calls(p), [])
+                r_log = self.judge(p.root, "--run-logged", "gauntletQuick", "--log", os.path.join(self.tmp.name, f"b{n}.log"))
+                self.assertEqual(r_log.returncode, 2, r_log.stdout + r_log.stderr)
+                self.assertIn(expected, r_log.stdout + r_log.stderr)
 
-    def test_verify_ran_and_classify_run_judge_by_the_profile_they_are_given(self):
-        root = self.subdir("ci")
-        journal = kit.write(os.path.join(root, "light.jsonl"), light_journal(root))
-        r = self.judge(root, "--verify-ran", "gauntletFast", "--profile", "light", "--journal", journal)
-        self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
-        for args in (("--profile", "strict"), ()):                      # outside git without --profile: strict
-            r = self.judge(root, "--verify-ran", "gauntletFast", *args, "--journal", journal)
-            self.assertEqual(r.returncode, 1, r.stdout)
-            self.assertIn("without running riskTest, riskAcceptanceTest, riskCoverage, riskCensus", r.stdout)
-        log = kit.write(os.path.join(root, "out.log"), "> Task :gauntletFast\nBUILD SUCCESSFUL in 1s\n")
-        for profile, verdict in (("light", "pass"), ("strict", "infra_error")):
-            r = self.judge(root, "--classify-run", "gauntletFast", "--profile", profile, "--exit-code", "0", "--log", log,
-                           "--journal", journal)
-            self.assertEqual(r.stdout.strip(), verdict, r.stderr)
-        r = self.judge(root, "--verify-ran", "gauntletFast", "--profile", "lite", "--journal", journal)
-        self.assertEqual(r.returncode, 2, r.stdout)
-        self.assertIn("--profile 'lite' is not a check profile", r.stderr)
-        # without --profile, inside a repository: the profile of the build in the current directory
-        p = Project(self.subdir("repo"))
-        kit.set_property(p.root, "profile", "light")
-        journal = kit.write(os.path.join(self.tmp.name, "repo.jsonl"), light_journal(p.root))
-        r = self.judge(p.root, "--verify-ran", "gauntletFast", "--journal", journal)
-        self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+    def test_without_diff_digest_module_the_hook_refuses_digest_while_stop_runs(self):
+        p = Project(self.subdir("diff_digest"))
+        os.remove(os.path.join(p.root, "gauntlet", "hooks", "diff_digest.py"))
+        p.gradlew(green_gradlew())
+        p.change()
+        r_dig = p.hook({}, "--diff-digest", "main")
+        self.assertEqual(r_dig.returncode, 2, r_dig.stdout + r_dig.stderr)
+        self.assertIn("gauntlet: no gauntlet/hooks/diff_digest.py: reinstall the kit\n", r_dig.stderr)
+        r_stop = p.stop(first=True)
+        self.assertEqual(r_stop.returncode, 0, r_stop.stdout + r_stop.stderr)
+        self.assertTrue(self.calls(p))
 
-    def test_without_its_modules_the_hook_refuses_naming_the_missing_one(self):
-        # 5.4.0, contract sections 5 and 18: check_profile.py and diff_digest.py are parts of the hook, each loaded
-        # where it is needed - the Stop hook reads the check profile, --diff-digest computes the digest
-        for name, needs_it in (("check_profile", "stop"), ("diff_digest", "digest")):
-            with self.subTest(name):
-                p = Project(self.subdir(name))
-                os.remove(os.path.join(p.root, "gauntlet", "hooks", name + ".py"))
-                p.gradlew(green_gradlew())
-                p.change()
-                runs = {"stop": p.stop(first=True), "digest": p.hook({}, "--diff-digest", "main")}
-                r = runs.pop(needs_it)
-                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
-                self.assertIn(f"gauntlet: no gauntlet/hooks/{name}.py: reinstall the kit\n", r.stderr)
-                other = runs.popitem()[1]
-                self.assertEqual(other.returncode, 0, other.stdout + other.stderr)
-                self.assertEqual(bool(self.calls(p)), needs_it == "digest")        # Gradle ran in the Stop hook only
-
-    def test_a_green_run_logged_in_light_is_no_run_of_the_build_in_strict(self):
-        p = self.project()                                              # no key: strict
-        log = os.path.join(self.tmp.name, "light.log")
-        r = self.judge(p.root, "--run-logged", "gauntletFast", "--log", log, "--profile", "light")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(json.loads(kit.read(log + ".stamp.json"))["profile"], "light")
-        self.assertTrue(self.calls(p)[-1].endswith("-Pgauntlet.profile=light"), self.calls(p))
-        ran = len(self.calls(p))
-        r = p.stop(first=True)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertGreater(len(self.calls(p)), ran, "the stamp of a light run counted for the build in strict")
-        self.assertTrue(self.calls(p)[-1].endswith("-Pgauntlet.profile=strict"), self.calls(p))
-        r = self.judge(p.root, "--verify-green", "gauntletFast", "--log", log)
-        self.assertEqual(r.returncode, 1, r.stdout)
-        # the stamp of a run in the build's own profile is the gate's run
-        kit.write(p.path("src/main/java/x/Fee.java"), "package x; class Fee {}\n")
-        r = self.logged(p, "gauntletFast")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        ran = len(self.calls(p))
-        r = p.stop(first=True)
-        self.assertEqual((r.returncode, len(self.calls(p))), (0, ran), r.stderr)    # the stamp taken: no Gradle
+    def test_5_5_0_java_home_and_gate_java_home_whitespace_is_stripped(self):
+        gate = kit.stop_gate()
+        p = Project(self.subdir("java_ws"))
+        with tempfile.TemporaryDirectory(dir=self.tmp.name) as jdir:
+            bin_dir = os.path.join(jdir, "bin")
+            os.makedirs(bin_dir)
+            java_bin = kit.write(os.path.join(bin_dir, "java"), "#!/bin/sh\necho 'openjdk version \"21.0.2\"' >&2\n")
+            os.chmod(java_bin, 0o755)
+            prev_cwd = os.getcwd()
+            os.chdir(p.root)
+            try:
+                with mock.patch.dict(os.environ, {"JAVA_HOME": jdir, "GAUNTLET_GATE_JAVA_HOME": jdir}):
+                    clean_fp = gate.gradle_environment("")
+                with mock.patch.dict(os.environ, {"JAVA_HOME": f"  {jdir} \n", "GAUNTLET_GATE_JAVA_HOME": f"\t{jdir}  \r\n"}):
+                    env = gate.gradle_env()
+                    ws_fp = gate.gradle_environment("")
+                with mock.patch.dict(os.environ, {"JAVA_HOME": "  \n", "GAUNTLET_GATE_JAVA_HOME": "\t\r\n"}):
+                    blank_env = gate.gradle_env()
+            finally:
+                os.chdir(prev_cwd)
+            self.assertEqual(env["JAVA_HOME"], jdir)
+            self.assertEqual(env["GAUNTLET_GATE_JAVA_HOME"], jdir)
+            self.assertEqual(ws_fp, clean_fp)
+            self.assertNotIn("JAVA_HOME", blank_env)
+            self.assertNotIn("GAUNTLET_GATE_JAVA_HOME", blank_env)
 
 
 class JournalOfTheRun(StampCase):
@@ -1974,7 +1867,7 @@ class LoggedGreenStamp(StampCase):
         before = len(self.calls(p))
         r = p.stop(first=True)
         self.assertEqual((r.returncode, len(self.calls(p))), (0, before), r.stderr)
-        self.assertIn("is green (your --run-logged run)", json.loads(r.stdout)["systemMessage"])
+        self.assertEqual(r.stderr, "")
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes a read-only directory")
     def test_a_read_only_state_directory_keeps_the_run_green_and_the_gate_runs_its_own(self):
@@ -2003,16 +1896,14 @@ class LoggedGreenStamp(StampCase):
 
 
 
-class RiskWaiversAreAnInput(StampCase):
-    """5.1.0, contract 18.2: a waiver closes a trigger of riskCensus, so the Stop hook watches the waivers file of each
-    guarded build like a test input - risk.waivers of the build, risk-waivers.txt of the build directory by default,
-    and when it is missing too. Creating, editing or deleting it changes the fingerprint: the green run of the tree
-    before is not taken, and the Stop hook runs the gate again."""
+class SecurityAllowlistIsAnInput(StampCase):
+    """5.5.0: security-allowlist.txt under gauntlet/config/ is watched by the Stop hook fingerprint. Editing or creating
+    a module overlay security-allowlist.txt invalidates the previous green stamp and re-runs the gate on Stop."""
 
-    WAIVER = "risk-time src/main/java/x/Order.java:1 # the stamp only labels a log line\n"
+    ENTRY = "SEC_JAVA_REST_NO_TIMEOUT src/main/java/x/Order.java # legacy internal client\n"
 
     def verify(self, p, module):
-        log = os.path.join(self.tmp.name, f"gauntletFast-{module or 'root'}.log")      # the log of self.logged
+        log = os.path.join(self.tmp.name, f"gauntletFast-{module or 'root'}.log")
         args = ["--verify-green", "gauntletFast", "--log", log]
         clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
         clean["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -2022,52 +1913,31 @@ class RiskWaiversAreAnInput(StampCase):
     def assert_the_gate_ran(self, p, before):
         self.assertIn("gauntletFast", [call.split()[0] for call in self.calls(p)[before:]], self.calls(p))
 
-    def assert_each_change_of_the_waivers_runs_the_gate(self, p, waivers, module=None):
-        for change, edit in (("created", lambda: kit.write(waivers, self.WAIVER)),
-                             ("edited", lambda: kit.write(waivers, self.WAIVER.replace("log line", "trace line"))),
-                             ("deleted", lambda: os.remove(waivers))):
-            with self.subTest(waivers=change):
+    def assert_each_change_runs_the_gate(self, p, allowlist, module=None):
+        for change, edit in (("created", lambda: kit.write(allowlist, self.ENTRY)),
+                             ("edited", lambda: kit.write(allowlist, self.ENTRY.replace("legacy", "updated"))),
+                             ("deleted", lambda: os.remove(allowlist))):
+            with self.subTest(allowlist=change):
                 self.assertEqual(self.logged(p, "gauntletFast", module=module).returncode, 0)
-                r = self.verify(p, module)
-                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(self.verify(p, module).returncode, 0)
                 edit()
-                r = self.verify(p, module)
-                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)        # the green run before is not taken
+                self.assertEqual(self.verify(p, module).returncode, 1)
                 before = len(self.calls(p))
                 r = p.stop(first=True)
                 self.assertEqual(r.returncode, 0, r.stderr)
-                self.assert_the_gate_ran(p, before)                             # the Stop hook runs it again
+                self.assert_the_gate_ran(p, before)
 
-    def test_the_waivers_of_the_build_at_the_root(self):
+    def test_the_security_allowlist_of_root_and_module(self):
         p = self.project()
-        self.assert_each_change_of_the_waivers_runs_the_gate(p, p.path("risk-waivers.txt"))
-
-    def test_the_waivers_of_a_module_and_its_own_risk_waivers(self):
-        p = self.project(module="core")
-        self.assert_each_change_of_the_waivers_runs_the_gate(p, p.path("risk-waivers.txt"), module="core")
-        # risk.waivers of the module's settings names another file: that one is the input, the default is not
-        kit.write(os.path.join(p.root, "gauntlet/config/core/gauntlet.properties"), "risk.waivers=config/waivers.txt\n")
-        self.assert_each_change_of_the_waivers_runs_the_gate(p, p.path("config/waivers.txt"), module="core")
-        self.assertEqual(self.logged(p, "gauntletFast", module="core").returncode, 0)
-        kit.write(p.path("risk-waivers.txt"), self.WAIVER)
-        r = self.verify(p, "core")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-
-    def test_a_waivers_file_outside_the_module_directory_is_the_input_of_that_module(self):
-        p = Project(self.tmp.name, module="core")
-        p.gradlew(green_gradlew(":"))
-        kit.write(os.path.join(p.root, "gauntlet/config/core/gauntlet.properties"),
-                  "risk.waivers=../shared-waivers.txt\n")
-        p.git("add", "-A")
-        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "shared waivers")
-        p.hook({"session_id": "s2", "hook_event_name": "SessionStart"}, "--record-start")
-        # the only change of the session: the shared file the module reads
-        kit.write(os.path.join(p.root, "shared-waivers.txt"), self.WAIVER)
-        before = len(self.calls(p))
-        r = p.hook({"session_id": "s2", "hook_event_name": "Stop", "stop_hook_active": False},
-                   "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assert_the_gate_ran(p, before)
+        root_allowlist = os.path.join(p.root, "gauntlet/config/security-allowlist.txt")
+        if os.path.exists(root_allowlist):
+            os.remove(root_allowlist)
+        self.assert_each_change_runs_the_gate(p, root_allowlist)
+        pm = Project(self.subdir("mod"), module="core")
+        pm.gradlew(green_gradlew(":"))
+        pm.change()
+        self.assert_each_change_runs_the_gate(pm, os.path.join(pm.root, "gauntlet/config/core/security-allowlist.txt"),
+                                              module="core")
 
 
 def project_gradlew():
@@ -3110,16 +2980,15 @@ class DefaultLogAndWriteFailure(StampCase):
         self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast", "--log", missing_log, XDG_RUNTIME_DIR=xdg).returncode, 0)
 
     def test_the_findings_of_the_risk_gates_reach_the_digest(self):
-        # 5.1.0: riskCensus and riskProbes print their verdict and one indented line per open trigger or finding; the
-        # Gradle failure report after them pushed both out of the last lines the digest kept
+        # Security gate and riskProbes print their verdict and one indented line per finding
         gate = kit.stop_gate()
-        lines = ["riskCensus: FAILED - 1 of 2 triggers are not closed (changed since abcdef123456). Close each ...",
-                 "  risk-time src/main/java/com/example/Stamps.java:11 Instant.now() - нет прошедшего теста с меткой risk-time",
+        lines = ["Security gate: FAILED - 1 finding(s):",
+                 "  - SEC_JAVA_SQL_CONCAT src/main/java/com/example/Dao.java:14 - SQL string concatenation",
                  "riskProbes: FAILED - 1 finding(s) in 1 endpoint(s), 14 request(s) (changed since abcdef123456):",
                  "  risk-storage POST /api/plans price=a number of 66 integer digits - 500 JdbcSQLDataException",
                  "riskProbes: RiskProbeFixtures in use"]
         filler = "\n".join(f"  report line {i}" for i in range(40))
-        raw = "> Task :riskCensus FAILED\n" + "\n".join(lines) + f"\n{filler}\nBUILD FAILED in 9s\n"
+        raw = "> Task :securityGate FAILED\n" + "\n".join(lines) + f"\n{filler}\nBUILD FAILED in 9s\n"
         digest = gate.summarize(raw).split("--- end of the Gradle output ---")[0]
         for line in lines:
             self.assertIn(line, digest)
@@ -4283,7 +4152,7 @@ class LiveLoggedRun(StampCase):
                 os.remove(gate)
             run.communicate(timeout=30)
 
-    def test_862_agy_hardener_role_holds_with_manage_task_then_releases(self):
+    def test_862_agy_daily_main_holds_with_manage_task_while_subagent_stop_is_noop(self):
         p = self.project()
         gate = os.path.join(self.tmp.name, "hold-862")
         kit.write(gate, "1")
@@ -4291,7 +4160,7 @@ class LiveLoggedRun(StampCase):
         state = p.path(".git/gauntlet-hook")
         os.makedirs(state, exist_ok=True)
         past = time.time() - 120
-        marks = ("last-green-mutationGate", "c1-hardener.last-stop", "last-red-mutationGate")
+        marks = ("last-green-mutationGate", "c1-main.last-stop", "last-red-mutationGate")
         snap = {}
         for i, m in enumerate(marks):
             mp = os.path.join(state, m)
@@ -4299,11 +4168,10 @@ class LiveLoggedRun(StampCase):
             os.utime(mp, (past, past))
             snap[m] = (kit.read(mp), os.stat(mp).st_mtime_ns)
         agy_script = p.path("gauntlet/adapters/antigravity/agy_hooks.py")
-        clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
-        clean["GAUNTLET_MODE"] = "refactor"
-        def agy_hd(cont):
+        clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_MODE")}
+        def agy_run(cont, extra=()):
             return subprocess.run(
-                [sys.executable, "-I", "-B", agy_script, "stop", "--agent", "hardener",
+                [sys.executable, "-I", "-B", agy_script, "stop", *extra,
                  "--task", "mutationGate", "--max-attempts", "2", "--timeout", "1"],
                 cwd=p.root, input=json.dumps({"hookEventName": "Stop", "conversationId": "c1", "cwd": p.root,
                                               "workspacePaths": [p.root], "continuationActive": cont}),
@@ -4312,14 +4180,15 @@ class LiveLoggedRun(StampCase):
         run = self.start_bg(p, "mutationGate", "agy-hd.log")
         try:
             self.wait_calls(p, 1)
+            self.assertEqual(json.loads(agy_run(False, ("--agent", "reviewer")).stdout), {})
             for attempt, cont in ((1, False), (2, True)):
-                doc = json.loads(agy_hd(cont).stdout)
+                doc = json.loads(agy_run(cont).stdout)
                 self.assertEqual(doc.get("decision"), "continue", doc)
                 self.assertIn(f"your --run-logged mutationGate (pid {run.pid}, started ", doc.get("reason", ""))
                 self.assertIn(f"wait for it with manage_task (status) before you end the turn (attempt {attempt}/2)",
                               doc.get("reason", ""))
                 self.assertNotIn("exit code:", doc.get("reason", ""))
-            r3 = agy_hd(True)
+            r3 = agy_run(True)
             self.assertEqual(json.loads(r3.stdout), {}, r3.stdout + r3.stderr)
             note = kit.read(os.path.join(state, "agy-last-stop.txt"))
             for needle in ("not checked yet", "Wait for the run to finish;", "NOT done"):

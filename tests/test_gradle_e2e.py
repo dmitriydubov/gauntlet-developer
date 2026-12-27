@@ -423,8 +423,18 @@ class GradleCase(unittest.TestCase):
         self.file(".gitignore", "build/\n.gradle/\n")
         if example:
             self.file(GLUE + "DiscountSteps.java", DISCOUNT_STEPS % steps_assert)
-            shutil.copy(os.path.join(self.lab, "gauntlet/templates/acceptanceTest/resources/features/example_discount.feature"),
-                        self.file(FEATURES + "example_discount.feature", ""))
+            self.file(FEATURES + "example_discount.feature", (
+                "# language: ru\nФункция: Расчёт скидки по заказу\n\n"
+                "  Структура сценария: Фиксированная скидка уменьшает сумму заказа\n"
+                "    Дано клиент со скидкой <скидка> руб.\n"
+                "    Когда клиент оформляет заказ на сумму <сумма> руб.\n"
+                "    Тогда итог заказа составляет <итог> руб.\n\n"
+                "    Примеры:\n"
+                "      | скидка | сумма | итог |\n"
+                "      | 100    | 10000 | 9900 |\n"
+                "      | 300    | 2500  | 2200 |\n"
+                "      | 50     | 400   | 350  |\n"
+            ))
         self.git("init", "-q", "-b", "main", ".")
         self.git("config", "user.email", "lab@example.invalid")
         self.git("config", "user.name", "lab")
@@ -485,49 +495,32 @@ class WholeGauntlet(GradleCase):
         self.project()
         r = self.gradle("gauntlet", "-Pgauntlet.scope=all", "--continue")
         self.assert_build(r, True)
-        for line in ("Integrity check: OK", "Checkstyle: OK", "PMD: OK", "Acceptance: 3 scenario(s), none skipped - OK",
+        for line in ("Integrity check: OK", "Security gate: OK (containers, K8s/Helm, runtime ASM, Java SAST)",
+                     "Checkstyle: OK", "PMD: OK", "Acceptance: 3 scenario(s), none skipped - OK",
                      "Test census: OK - test methods run (ran/compiled): test 1/1 in 1 class, archTest 12/12 in 1 class",
-                     "CRAP gate: OK", "DRY gate: OK", "riskCensus: nothing to check (all the code)",
-                     "PIT summary: 2 mutant(s) {KILLED=2}",
-                     "Gherkin mutation: 9 mutant(s) - 9 killed, 0 survived, 0 error(s); 6 control(s) - 6 passed",
-                     "Gherkin mutation: OK"):
+                     "CRAP gate: OK", "DRY gate: OK", "PIT summary: 2 mutant(s) {KILLED=2}"):
             self.assertIn(line, r.out)
-        # what the Stop hook and CI demand of a green run: a record of the kit's journal for every gate task run
         self.assertEqual(kit.stop_gate().not_run("gauntlet", self.journal()), [])
 
-    def test_hollow_step_definition_leaves_survivors(self):
-        self.project(steps_assert="assertEquals(true, total > 0)")
-        r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-        self.assert_build(r, False)
-        self.assertIn("MUTANT SURVIVED", r.out)
-        self.assertIn("6 control(s) - 6 passed", r.out)
-
     def test_shipped_example_passes_by_cucumber_s_message_streams_on_cucumber_7_and_8(self):
-        # The acceptance census and the order of the mutant run are judged by Cucumber's message stream. Cucumber 8
-        # writes it only with Jackson on the classpath (the kit's default acceptance dependencies bring Jackson 3);
-        # without it the run fails before any scenario.
         self.project()
         for version in (CUCUMBER, "8.0.1"):
             with self.subTest(cucumber=version):
                 kit.set_property(self.lab, "cucumber.version", version)
-                r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
+                r = self.gradle("acceptanceTest", "acceptanceCheck", "-Pgauntlet.scope=all")
                 self.assert_build(r, True)
                 for line in ("Acceptance census: 3 of 3 scenario(s) in 1 feature file(s) ran",
-                             "Acceptance: 3 scenario(s), none skipped - OK",
-                             "Gherkin mutation: 9 mutant(s) - 9 killed, 0 survived, 0 error(s); 6 control(s) - 6 passed",
-                             "Gherkin mutation: OK"):
+                             "Acceptance: 3 scenario(s), none skipped - OK"):
                     self.assertIn(line, r.out)
-                self.assertNotIn("run order", r.out)
-                for stream in ("build/cucumber-messages/acceptanceTest/jvm-1.ndjson",
-                               "build/gherkin-mutation/messages/jvm-1.ndjson"):
-                    self.assertIn(f'"version":"{version}"', kit.read(os.path.join(self.lab, stream)).replace(" ", ""))
+                stream = "build/cucumber-messages/acceptanceTest/jvm-1.ndjson"
+                self.assertIn(f'"version":"{version}"', kit.read(os.path.join(self.lab, stream)).replace(" ", ""))
 
 
 class WithoutGherkin(GradleCase):
     """5.0, contract item 3: a new project in Claude Code gets no Gherkin acceptance - only the empty features directory
     with a .gitkeep the install session creates (what install.sh leaves is checked in InstallOnAProject, contract 15.7);
     Cucumber stays what the kit's acceptanceTest configuration declares, as in 4.x (contract 14.10). The kit's tasks do
-    not change: the acceptance and the scenario mutation are skipped and name why; a missing directory stays an error."""
+    not change: acceptanceTest is skipped and names why; a missing directory stays an error."""
 
     def without_gherkin(self):
         self.project(example=False)
@@ -548,9 +541,6 @@ class WithoutGherkin(GradleCase):
                 self.assertIn("> Task :acceptanceTest SKIPPED", r.out)
                 self.assertIn("no feature file", r.out)
                 self.assertRegex(r.out, r"Acceptance: no feature files in \S+ - nothing to check")
-                if task == "gauntlet":
-                    self.assertIn("> Task :gherkinMutantsRun SKIPPED", r.out)
-                    self.assertIn("no Examples value in scope", r.out)
 
     def test_without_the_features_directory_the_fast_gate_is_red_as_before(self):
         self.without_gherkin()
@@ -591,264 +581,13 @@ class InstallOnAProject(GradleCase):
         self.assert_build(r, True)
         self.assertEqual(kit.stop_gate().not_run("gauntletFast", self.journal()), [])
 
-    def test_5_2_1_gauntlet_info_prints_risk_baseline_entry_count(self):
-        # 5.2.1, contract section 7: gauntletInfo prints the risk-baseline.txt path and active entry count.
+    def test_5_5_0_gauntlet_info_lists_security_allowlist_and_omits_retired_risk_baseline(self):
         self.project(example=False)
         r0 = self.gradle("gauntletInfo")
         self.assert_build(r0, True)
-        self.assertIn("risk baseline: config/risk-baseline.txt (0 entries)", r0.out)
-
-        baseline = os.path.join(self.lab, "gauntlet/config/risk-baseline.txt")
-        kit.write(baseline, "# header\n\nrisk-time\tsrc/main/java/A.java\tInstant.now()\n")
-        r1 = self.gradle("gauntletInfo")
-        self.assert_build(r1, True)
-        self.assertIn("risk baseline: config/risk-baseline.txt (1 entry)", r1.out)
-
-        kit.write(baseline, "# header\nrisk-time\tsrc/main/java/A.java\tInstant.now()\n"
-                            "   # indented comment\nrisk-io\tsrc/main/java/B.java\tnew URL(u)\n")
-        r2 = self.gradle("gauntletInfo")
-        self.assert_build(r2, True)
-        self.assertIn("risk baseline: config/risk-baseline.txt (2 entries)", r2.out)
-
-        os.remove(baseline)
-        rm = self.gradle("gauntletInfo")
-        self.assert_build(rm, True)
-        self.assertIn("risk baseline: config/risk-baseline.txt (0 entries, missing)", rm.out)
-
-
-class GherkinVerdict(GradleCase):
-
-    def test_cucumber_s_own_table_diff_in_a_step_is_a_kill(self):
-        # DataTable.diff throws io.cucumber.datatable.TableDiffException - no java.lang.AssertionError by name
-        self.project(example=False)
-        self.file(FEATURES + "doubling.feature",
-                  "Feature: Doubling\n\n  Scenario Outline: The price is doubled\n    When the price <price> is doubled\n"
-                  "    Then the result table is:\n      | value    |\n      | <result> |\n\n"
-                  "    Examples:\n      | price | result |\n      | 5     | 10     |\n")
-        self.file(GLUE + "DoublingSteps.java", """package com.example.service.acceptance;
-
-import io.cucumber.datatable.DataTable;
-import io.cucumber.java.en.Then;
-import io.cucumber.java.en.When;
-import java.util.List;
-
-public class DoublingSteps {
-    private int actual;
-
-    @When("the price {int} is doubled")
-    public void doubled(int price) {
-        actual = price * 2;
-    }
-
-    @Then("the result table is:")
-    public void resultTable(DataTable expected) {
-        expected.diff(DataTable.create(List.of(List.of("value"), List.of(String.valueOf(actual)))));
-    }
-}
-""")
-        self.commit("doubling")
-        r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-        self.assert_build(r, True)
-        self.assertIn("Gherkin mutation: 2 mutant(s) - 2 killed (2 by a non-assertion exception thrown in a step), "
-                      "0 survived, 0 error(s); 2 control(s) - 2 passed", r.out)
-
-    def test_fixture_that_fails_in_the_mutant_run_is_no_kill(self):
-        self.project()
-        self.file(GLUE + "Harness.java", """package com.example.service.acceptance;
-
-import io.cucumber.java.Before;
-import io.cucumber.java.Scenario;
-import java.io.IOException;
-
-public class Harness {
-    @Before
-    public void connect(Scenario scenario) throws IOException {
-        if (scenario.getName().startsWith("MUTANT") || scenario.getName().startsWith("CONTROL")) {
-            throw new IOException("Database URL is undefined");
-        }
-    }
-}
-""")
-        self.commit("a fixture that is down for the mutant run")
-        r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-        self.assert_build(r, False)
-        self.assertIn("Gherkin mutation: 9 mutant(s) - 0 killed, 0 survived, 9 error(s); 6 control(s) - 0 passed", r.out)
-        self.assertIn("failed outside a step (java.io.IOException", r.out)
-
-    def test_mutants_of_a_scenario_whose_prerequisite_never_runs_are_no_kills(self):
-        # Scenario B needs state that scenario A (another, unchanged feature) leaves behind. scope=changed runs
-        # only B's mutants: every one fails on the missing prerequisite. Its Then step is hollow, so in a sound
-        # harness its mutant survives - counting those failures as kills is a green gate over an unchecked step.
-        self.project(example=False)
-        self.file(GLUE + "RateSteps.java", """package com.example.service.acceptance;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-
-import io.cucumber.java.en.Then;
-import io.cucumber.java.en.When;
-
-public class RateSteps {
-    private static Integer baseRate;
-    private int rated;
-
-    @When("the base rate is set to {int}")
-    public void setBaseRate(int rate) {
-        baseRate = rate;
-    }
-
-    @Then("the stored base rate is {int}")
-    public void storedBaseRate(int expected) {
-        assertEquals(expected, baseRate);
-    }
-
-    @When("the price {int} is rated")
-    public void rate(int price) {
-        assertNotNull(baseRate, "no base rate - scenario A must run first");
-        rated = price * baseRate;
-    }
-
-    @Then("the rated price is {int}")
-    public void ratedPrice(int expected) {
-        assertEquals(true, rated > 0);
-    }
-}
-""")
-        self.file(FEATURES + "a.feature",
-                  "Feature: Rates A\n\n  Scenario Outline: The base rate is stored\n    When the base rate is set to <rate>\n"
-                  "    Then the stored base rate is <stored>\n\n    Examples:\n      | rate | stored |\n      | 10   | 10     |\n")
-        self.git("checkout", "-q", "main")
-        self.commit("scenario A and the steps")
-        self.git("push", "-q", "origin", "main")
-        self.git("checkout", "-q", "-B", "feature", "main")
-        self.file(FEATURES + "b.feature",
-                  "Feature: Rates B\n\n  Scenario Outline: A price uses the stored base rate\n    When the price <price> is rated\n"
-                  "    Then the rated price is <rated>\n\n    Examples:\n      | price | rated |\n      | 5     | 50    |\n")
-        self.commit("scenario B")
-        r = self.gradle("gherkinMutation")
-        self.assert_build(r, False)
-        self.assertIn("2 control(s) - 0 passed", r.out)
-        self.assertRegex(r.out, r"MUTANT ERROR +c1 control \(unmutated scenario\) failed in a step")
-
-    def test_lookup_switch_column_fails_gherkin_mutation_and_passes_with_f4(self):
-        self.project(example=False)
-        self.file(FEATURES + "promo.feature",
-                  "# language: ru\nФункция: Промокоды\n\n  Структура сценария: Отклонение некорректного запроса\n"
-                  "    Когда клиент отправляет случай \"<случай>\"\n    Тогда ответ имеет статус <статус>\n\n"
-                  "    Примеры:\n      | случай      | статус |\n      | нет поля    | 400    |\n      | пустой код  | 400    |\n")
-        self.file(GLUE + "PromoSteps.java", """package com.example.service.acceptance;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import io.cucumber.java.ru.Когда;
-import io.cucumber.java.ru.Тогда;
-
-public class PromoSteps {
-    private int status;
-
-    @Когда("клиент отправляет случай {string}")
-    public void sendCase(String c) {
-        status = switch (c) {
-            case "нет поля", "пустой код" -> 400;
-            default -> throw new IllegalArgumentException("Unknown case: " + c);
-        };
-    }
-
-    @Тогда("ответ имеет статус {int}")
-    public void hasStatus(int expected) {
-        assertEquals(expected, status);
-    }
-}
-""")
-        self.commit("lookup switch")
-        r_red = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-        self.assert_build(r_red, False)
-        self.assertIn("GHERKIN LOOKUP ", r_red.out)
-        self.assertIn("1 lookup column(s)", r_red.out)
-        self.file("gauntlet/config/integrity-allowlist.txt",
-                  "src/acceptanceTest/resources/features/promo.feature:4 F4 # legacy lookup\n")
-        self.commit("allow F4")
-        r_ok = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-        self.assert_build(r_ok, True)
-        self.assertIn("1 lookup column(s) accepted by F4", r_ok.out)
-
-
-class GherkinRetry(GradleCase):
-    """The test-retry plugin runs a failed scenario again - every scenario of the run, in fact: Cucumber reports one
-    class, its engine. Gradle writes the attempts as a <testcase> each or, with reports.junitXml.mergeReruns, those
-    of a test that failed in one <testcase> (<flakyFailure>; <failure> + <rerunFailure>). Every attempt is judged:
-    the same verdict on every attempt is that verdict, different verdicts are no kill and a broken control."""
-
-    def ledger(self, **fails):
-        # first=<title prefix>: that scenario fails on its first attempt only; again=<title prefix>: on every later one
-        self.project(example=False, build_extra=RETRY % "\n".join(f"    systemProperty 'ledger.{key}', '{prefix}'"
-                                                                  for key, prefix in fails.items()))
-        build = os.path.join(self.lab, "build.gradle")
-        plugin = "    id 'org.gradle.test-retry' version '1.6.2'\n"
-        kit.write(build, kit.read(build).replace("    id 'java'\n", "    id 'java'\n" + plugin))
-        self.file(GLUE + "LedgerSteps.java", LEDGER_STEPS)
-        self.file(FEATURES + "deposits.feature", LEDGER)
-        self.commit("a ledger")
-
-    def mutation(self, merge):
-        shutil.rmtree(os.path.join(self.lab, "build", "attempts"), ignore_errors=True)
-        return self.gradle("gherkinMutation", "-Pgauntlet.scope=all", f"-PmergeReruns={merge}")
-
-    def results(self):
-        """The JUnit XML of the mutant run: the scenario must have produced the shape it is about."""
-        return "".join(kit.read(p) for p in glob.glob(os.path.join(self.lab, "build/gherkin-mutation/results/*.xml")))
-
-    def test_a_control_that_passed_only_on_a_retry_is_broken(self):
-        # merged, the control's failed attempt is a <flakyFailure> and no <failure>: it counted as passed and the
-        # gate passed (review of 2c1cd0b)
-        self.ledger(first="CONTROL c1 |")
-        for merge in ("true", "false"):
-            with self.subTest(mergeReruns=merge):
-                r = self.mutation(merge)
-                self.assertEqual(merge == "true", "<flakyFailure " in self.results())
-                self.assert_build(r, False)
-                # both mutants failed on both attempts - a retried kill stays a kill -, z1 passed on both
-                self.assertIn("Gherkin mutation: 2 mutant(s) - 2 killed, 0 survived, 0 error(s); 2 control(s) - 1"
-                              " passed", r.out)
-                self.assertRegex(r.out, r"MUTANT ERROR +c1 control \(unmutated scenario\) ran more than once with "
-                                        r"different results")
-
-    def test_every_retry_round_is_judged_by_its_own_message_stream(self):
-        # each round runs in a JVM of its own and would write the stream anew: the kit keeps one stream per JVM. Here
-        # an argument file runs both rounds in parallel on the quota stand - the mutant "killed" on both attempts, the
-        # controls passed on both, and the gate passed (issue #4). Gradle lists the file, not the -D inside it.
-        self.project(example=False)
-        argfile = self.file("build-args/parallel.args", "".join(f"-D{key}={value}\n" for key, value in PARALLEL.items()))
-        build = os.path.join(self.lab, "build.gradle")
-        kit.write(build, kit.read(build).replace("apply from: 'gauntlet/gauntlet.gradle'\n", RETRY % (
-            f"    doFirst {{ jvmArgumentProviders.add({{ ['@{argfile}'] }} as CommandLineArgumentProvider) }}") +
-            "\napply from: 'gauntlet/gauntlet.gradle'\n"))
-        kit.write(build, kit.read(build).replace("    id 'java'\n", "    id 'java'\n    id 'org.gradle.test-retry' version '1.6.2'\n"))
-        self.file(GLUE + "CreditSteps.java", CREDIT_STEPS)
-        self.file(GLUE + "PurchaseSteps.java", PURCHASE_STEPS)
-        self.file(FEATURES + "credits.feature", CREDITS)
-        self.commit("credits, retried")
-        for merge in ("true", "false"):
-            with self.subTest(mergeReruns=merge):
-                r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", f"-PmergeReruns={merge}")
-                self.assert_build(r, False)
-                self.assertNotIn("Gherkin mutation: OK", r.out)
-                streams = sorted(os.listdir(os.path.join(self.lab, "build/gherkin-mutation/messages")))
-                self.assertEqual(["jvm-1.ndjson", "jvm-2.ndjson"], streams)        # a round each
-                for stream in streams:
-                    self.assertRegex(r.out, r"MUTANT ERROR +run order: \S+ and \S+ ran at the same time \(" + stream)
-
-    def test_a_mutant_that_failed_before_the_value_on_a_retry_is_no_kill(self):
-        # m1 fails in its Then step (line 6, after <amount> on line 5) and, on the retry, in its Given step (line 4):
-        # the first failure was kept, a kill (review of 2c1cd0b)
-        self.ledger(again="MUTANT m1 |")
-        for merge in ("true", "false"):
-            with self.subTest(mergeReruns=merge):
-                r = self.mutation(merge)
-                self.assertEqual(merge == "true", "<rerunFailure " in self.results())
-                self.assert_build(r, False)
-                self.assertIn("Gherkin mutation: 2 mutant(s) - 1 killed, 0 survived, 1 error(s); 2 control(s) - 2"
-                              " passed", r.out)
-                self.assertRegex(r.out, r"MUTANT ERROR +m1 ran more than once with different results")
+        self.assertIn("config/security-allowlist.txt", r0.out)
+        self.assertNotIn("risk baseline:", r0.out)
+        self.assertFalse(os.path.exists(os.path.join(self.lab, "gauntlet/config/risk-baseline.txt")))
 
 
 ANY_STEPS = """package com.example.service.acceptance;
@@ -917,13 +656,19 @@ class SpringBoot(GradleCase):
         kit.set_property(self.lab, "cucumber.version", "8.0.1")
         self.file("build.gradle", SPRING_BOOT_4)
         self.file("src/main/java/com/example/service/DemoApplication.java", SPRING_APPLICATION)
-        template = "gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java"
-        self.file(GLUE + "CucumberSpringConfiguration.java", kit.read(os.path.join(self.lab, template)))
+        self.file(GLUE + "CucumberSpringConfiguration.java", (
+            "package com.example.service.acceptance;\n"
+            "import io.cucumber.spring.CucumberContextConfiguration;\n"
+            "import org.springframework.boot.test.context.SpringBootTest;\n"
+            "@CucumberContextConfiguration\n"
+            "@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)\n"
+            "public class CucumberSpringConfiguration {}\n"
+        ))
         self.commit("spring boot 4")
-        r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "--continue")
+        r = self.gradle("acceptanceTest", "acceptanceCheck", "-Pgauntlet.scope=all", "--continue")
         self.assert_build(r, True)
         self.assertIn("Acceptance census: 3 of 3 scenario(s) in 1 feature file(s) ran", r.out)
-        self.assertIn("Gherkin mutation: 9 mutant(s) - 9 killed, 0 survived, 0 error(s); 6 control(s) - 6 passed", r.out)
+        self.assertIn("Acceptance: 3 scenario(s), none skipped - OK", r.out)
         deps = self.gradle("dependencies", "--configuration", "acceptanceTestRuntimeClasspath")
         self.assertRegex(deps.out, r"tools\.jackson\.core:jackson-databind -> 3\.\d+\.\d+")   # the version Boot manages
 
@@ -1064,203 +809,10 @@ class AcceptanceCensus(GradleCase):
                         self.assertEqual((11, 0), (xml.count("<testcase "), xml.count("<skipped")))
 
 
-class GherkinScope(GradleCase):
-
-    def test_a_deleted_glue_file_mutates_every_feature(self):
-        # deleting a hook or a step class changes the glue as much as editing one; git's ACMR filter left the
-        # deletion out, and no feature was mutated (review of 65c03da)
-        self.project()
-        self.file(GLUE + "AuditHooks.java", "package com.example.service.acceptance;\n\nclass AuditHooks {\n}\n")
-        self.commit("audit hooks")
-        self.git("push", "-q", "origin", "HEAD:main")
-        self.git("fetch", "-q", "origin")
-        self.git("rm", "-q", GLUE + "AuditHooks.java")
-        self.commit("no audit hooks")
-        r = self.gradle("gherkinMutation")
-        self.assert_build(r, True)
-        self.assertIn("acceptance glue file(s) changed (" + GLUE + "AuditHooks.java) - every feature is mutated", r.out)
-        self.assertIn("Gherkin mutation: 9 mutant(s) - 9 killed, 0 survived, 0 error(s)", r.out)
-
-    def changed_feature_under(self, features_setting):
-        # the features directory as a human may write it: Gradle reads it as the same directory, and so must the
-        # changed scope - as a text prefix "features/" or "./features" named no changed path, and scope=changed
-        # mutated nothing (review of the merged fixes for 2c1cd0b)
-        self.project()
-        kit.set_property(self.lab, "acceptance.features", features_setting)
-        self.git("mv", FEATURES + "example_discount.feature", FEATURES + "discount.feature")
-        self.commit("the feature renamed")
-        r = self.gradle("gherkinMutation")
-        self.assert_build(r, True)
-        self.assertIn("Gherkin mutation: 9 mutant(s) - 9 killed, 0 survived, 0 error(s)", r.out)
-
-    def test_a_trailing_slash_in_the_features_setting(self):
-        self.changed_feature_under("src/acceptanceTest/resources/features/")
-
-    def test_a_leading_dot_in_the_features_setting(self):
-        self.changed_feature_under("./src/acceptanceTest/resources/features")
-
-    def test_acceptance_features_at_build_root_is_rejected_at_configuration(self):
-        # 5.2.0, contract 18.2: acceptance.features=. (or ./) would let Cucumber scan the entire project including
-        # gauntlet/templates/... and build/; gauntlet.gradle must fail at configuration time naming the setting.
-        self.project()
-        for bad in (".", "./"):
-            with self.subTest(features=bad):
-                kit.set_property(self.lab, "acceptance.features", bad)
-                r = self.gradle("help")
-                self.assert_build(r, False)
-                self.assertIn("acceptance.features", r.out)
-                self.assertIn("subdirectory of the build", r.out)
-
-    def test_added_step_in_shared_glue_mutates_only_impacted_feature_and_skips_repeat_mutant_run(self):
-        self.project()
-        self.git("checkout", "-q", "main")
-        self.file(
-            GLUE + "StandHooks.java",
-            "package com.example.service.acceptance;\n\nimport io.cucumber.java.After;\nimport io.cucumber.java.Before;\n\n"
-            "public class StandHooks {\n    @Before\n    public void beforeScenario() {}\n\n"
-            "    @After\n    public void afterScenario() {}\n}\n",
-        )
-        self.commit("unchanged scenario hooks on main")
-        self.git("push", "-q", "origin", "main")
-        self.git("checkout", "-q", "-B", "feature", "main")
-        # Add a new step + static field to DiscountSteps (used by example_discount.feature) and a new vip.feature
-        vip_steps = DISCOUNT_STEPS.replace(
-            "public class DiscountSteps {\n",
-            "public class DiscountSteps {\n    private static final int VIP_BONUS = 50;\n",
-        ).replace(
-            "    @Тогда(\"итог заказа составляет {int} руб.\")",
-            "    @Дано(\"VIP-клиент с базовой скидкой {int} руб.\")\n"
-            "    public void vipClient(int base) {\n        discount = base + VIP_BONUS;\n    }\n\n"
-            "    @Тогда(\"итог заказа составляет {int} руб.\")",
-        ) % "assertEquals(expected, total)"
-        self.file(GLUE + "DiscountSteps.java", vip_steps)
-        self.file(
-            FEATURES + "vip.feature",
-            "# language: ru\nФункция: VIP-скидка\n\n  Структура сценария: Заказ VIP-клиента\n"
-            "    Дано VIP-клиент с базовой скидкой <база> руб.\n"
-            "    Когда клиент оформляет заказ на сумму <сумма> руб.\n"
-            "    Тогда итог заказа составляет <итог> руб.\n\n"
-            "    Примеры:\n      | база | сумма | итог |\n      | 100  | 1000  | 850  |\n",
-        )
-        self.commit("vip discount step in shared glue")
-        # 1. gherkinMutation narrows scope to vip.feature only (3 mutants + 2 controls, not 9+3=12)
-        r1 = self.gradle("gherkinMutation")
-        self.assert_build(r1, True)
-        self.assertIn("narrowing scope via bytecode + message stream", r1.out)
-        self.assertIn("glue impact narrowed scope to 1 of 2 feature file(s)", r1.out)
-        self.assertIn("Gherkin mutation: 3 mutant(s) - 3 killed, 0 survived, 0 error(s); 2 control(s) - 2 passed", r1.out)
-        # 2. Immediate `gauntlet` skips re-running gherkinMutantsRun while executing gherkinMutants + gherkinMutation
-        r2 = self.gradle("gauntlet", "--continue")
-        self.assert_build(r2, True)
-        self.assertIn("gauntlet: :gherkinMutantsRun skipped by the kit - inputs unchanged since green gherkinMutation", r2.out)
-        self.assertIn("Gherkin mutation: OK", r2.out)
-        self.assertEqual(kit.stop_gate().not_run("gauntlet", self.journal()), [])
-        # 2b. In CI the verified cache is never reused: the same unchanged inputs run every mutant again
-        ci = self.gradle("gherkinMutation", env={"GITHUB_ACTIONS": "true"})
-        self.assert_build(ci, True)
-        self.assertIn("gauntlet: CI - the verified Gherkin mutant cache is not reused, every mutant runs", ci.out)
-        self.assertNotIn("skipped by the kit - inputs unchanged since green gherkinMutation", ci.out)
-        self.assertIn("Gherkin mutation: 3 mutant(s) - 3 killed, 0 survived, 0 error(s); 2 control(s) - 2 passed", ci.out)
-        # 3. Non-gauntlet tasks (dependencies, compileJava) stay configuration-cache compatible
-        deps = self.gradle("dependencies", "--configuration", "testRuntimeClasspath", "--configuration-cache")
-        self.assert_build(deps, True)
-        comp = self.gradle("compileJava", "--configuration-cache")
-        self.assert_build(comp, True)
-        # 4. Per-feature verified cache: adding a second feature with a shared-placeholder survivor keeps vip.feature
-        # cached; fixing the second feature mutates ONLY the second feature (not vip.feature again)
-        self.file(
-            FEATURES + "second.feature",
-            "# language: ru\nФункция: Повтор VIP\n\n  Структура сценария: Эхо суммы\n"
-            "    Дано VIP-клиент с базовой скидкой <база> руб.\n"
-            "    Когда клиент оформляет заказ на сумму <сумма> руб.\n"
-            "    Тогда итог заказа составляет <итог> руб.\n\n"
-            "    Примеры:\n      | база | сумма | итог |\n      | 50   | 500   | 400  |\n",
-        )
-        # Introduce a second feature that initially has a survivor by sharing <общ> for discount=0? Even simpler:
-        # vip.feature is ALREADY in verified-features/<envStamp>.tsv from r1! Running gherkinMutation now must skip
-        # vip.feature via verified cache and mutate ONLY second.feature (3 mutants + 2 controls instead of 6 + 4)!
-        r3 = self.gradle("gherkinMutation")
-        self.assert_build(r3, True)
-        self.assertIn("verified cache matched 1 of 2 feature file(s) in scope (3 mutant(s) + 2 control(s) already verified on current runtime) - mutating 1 remaining", r3.out)
-        self.assertIn("Gherkin mutation: 3 mutant(s) - 3 killed, 0 survived, 0 error(s); 2 control(s) - 2 passed", r3.out)
-        # 5. --rerun-tasks clears verified cache and mutates both features in scope (6 mutants + 4 controls)
-        r4 = self.gradle("gherkinMutation", "--rerun-tasks")
-        self.assert_build(r4, True)
-        self.assertNotIn("verified cache matched", r4.out)
-        self.assertIn("Gherkin mutation: 6 mutant(s) - 6 killed, 0 survived, 0 error(s); 4 control(s) - 4 passed", r4.out)
-
-    def test_sharded_mutant_run_executes_shards_in_parallel_silences_expected_stack_traces_and_reports_slowest(self):
-        # Even when build.gradle enables full stack traces for all Test tasks, gherkinMutantsRun stays quiet on killed
-        # mutants (both for shards=1 and shards=2), while acceptanceTest still prints full stack traces on failure.
-        noisy_logging = """
-tasks.withType(Test).configureEach {
-    testLogging {
-        events 'failed'
-        exceptionFormat = 'full'
-        showStackTraces = true
-    }
-}
-"""
-        self.project(build_extra=noisy_logging)
-        self.file(
-            FEATURES + "second_discount.feature",
-            "# language: ru\nФункция: Второй расчёт скидки\n\n  Структура сценария: Корпоративная скидка\n"
-            "    Дано клиент со скидкой <скидка> руб.\n"
-            "    Когда клиент оформляет заказ на сумму <сумма> руб.\n"
-            "    Тогда итог заказа составляет <итог> руб.\n\n"
-            "    Примеры:\n      | скидка | сумма | итог |\n      | 250    | 2000  | 1750 |\n",
-        )
-        self.commit("add second feature")
-
-        # 1. Single-shard run silences expected mutant failure stack traces despite project-wide tasks.withType(Test)
-        r1 = self.gradle("gauntlet", "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=1", "--continue")
-        self.assert_build(r1, True)
-        self.assertNotIn("AssertionFailedError", r1.out)
-        self.assertIn("Acceptance slowest scenario(s)", r1.out)
-        self.assertIn("Acceptance slowest step(s)", r1.out)
-        self.assertIn("Gherkin mutation slowest scenario(s)", r1.out)
-        self.assertIn("Gherkin mutation slowest step(s)", r1.out)
-
-        # 2. 2-shard run splits the 2 features into s1 and s2, executes 2 isolated shard JVMs concurrently,
-        #    keeps logs clean, reports Top-N slowest from NDJSON, and passes every gate
-        r2 = self.gradle("gauntlet", "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=2", "--continue")
-        self.assert_build(r2, True)
-        self.assertNotIn("AssertionFailedError", r2.out)
-        self.assertIn("running 2 Gherkin mutant shards in parallel (s1, s2)", r2.out)
-        self.assertIn("Gherkin mutation: 12 mutant(s) - 12 killed, 0 survived, 0 error(s); 8 control(s) - 8 passed", r2.out)
-        self.assertIn("Gherkin mutation slowest scenario(s) (top 10 of 20):", r2.out)
-        self.assertIn("Gherkin mutation: OK", r2.out)
-        self.assertTrue(os.path.isfile(os.path.join(self.lab, "build/gherkin-mutation/results/TEST-gherkin-shard-s1.xml")))
-        self.assertTrue(os.path.isfile(os.path.join(self.lab, "build/gherkin-mutation/results/TEST-gherkin-shard-s2.xml")))
-        self.assertTrue(os.path.isfile(os.path.join(self.lab, "build/gherkin-mutation/messages/s1-jvm-1.ndjson")))
-        self.assertTrue(os.path.isfile(os.path.join(self.lab, "build/gherkin-mutation/messages/s2-jvm-1.ndjson")))
-        self.assertEqual(kit.stop_gate().not_run("gauntlet", self.journal()), [])
-
-        # 3. Immediate repeat run with shards=2 skips gherkinMutantsRun cleanly via verified.sha256
-        r3 = self.gradle("gauntlet", "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=2", "--continue")
-        self.assert_build(r3, True)
-        self.assertIn("gauntlet: :gherkinMutantsRun skipped by the kit - inputs unchanged since green gherkinMutation", r3.out)
-
-        # 4. A broken acceptance scenario still prints full stack trace in acceptanceTest
-        self.file(
-            FEATURES + "second_discount.feature",
-            "# language: ru\nФункция: Второй расчёт скидки\n\n  Структура сценария: Корпоративная скидка\n"
-            "    Дано клиент со скидкой <скидка> руб.\n"
-            "    Когда клиент оформляет заказ на сумму <сумма> руб.\n"
-            "    Тогда итог заказа составляет <итог> руб.\n\n"
-            "    Примеры:\n      | скидка | сумма | итог |\n      | 250    | 2000  | 9999 |\n",
-        )
-        r_fail = self.gradle("acceptanceTest")
-        self.assert_build(r_fail, False)
-        self.assertIn("AssertionFailedError", r_fail.out)
-
-
 class PathLists(GradleCase):
     """A name that holds a separator reaches every tool whole (review of 2c1cd0b)."""
 
-    def test_a_changed_feature_named_with_a_comma_or_a_double_quote_is_mutated(self):
-        # gauntlet.gradle joined the changed features with commas for GherkinMutator, and git quotes a name with a
-        # double quote: either way scope=changed mutated nothing and gherkinMutation passed
+    def test_a_changed_feature_named_with_a_comma_or_a_double_quote_runs_in_acceptance(self):
         self.project()
         current = "example_discount.feature"
         for name in ("Скидка, рубли.feature", 'Скидка "VIP".feature'):
@@ -1268,10 +820,9 @@ class PathLists(GradleCase):
                 self.git("mv", FEATURES + current, FEATURES + name)
                 self.commit("the example feature renamed")
                 current = name
-                r = self.gradle("gherkinMutation")
+                r = self.gradle("acceptanceTest", "acceptanceCheck")
                 self.assert_build(r, True)
-                self.assertIn("Gherkin mutation: 9 mutant(s) - 9 killed, 0 survived, 0 error(s); 6 control(s) - 6 passed",
-                              r.out)
+                self.assertIn("Acceptance: 3 scenario(s), none skipped - OK", r.out)
 
     def test_a_changed_source_named_with_a_comma_is_judged_by_every_gate(self):
         # PMD split its --dir at the comma and judged no file ("PMD: OK"), CrapGate could not read either half
@@ -1298,367 +849,12 @@ class PathLists(GradleCase):
         self.file(DOMAIN + "Ledger.java", LEDGER_JAVA)
         self.file(DOMAIN + "LedgerCopy.java", LEDGER_COPY)
         self.commit("a ledger and its copy")
-        r = self.gradle("pmdGate", "dryGate", "gherkinMutation", "mutationGate", "-Pgauntlet.scope=all", "--continue")
+        r = self.gradle("pmdGate", "dryGate", "acceptanceTest", "acceptanceCheck", "mutationGate", "-Pgauntlet.scope=all", "--continue")
         self.assert_build(r, False)
         self.assertRegex(r.out, r"LedgerCopy\.java:25: Avoid empty catch blocks \[EmptyCatchBlock\]")
         self.assertIn("DRY gate: 1 duplication(s) found by CPD, 1 in scope (all sources)", r.out)
         self.assertIn("Acceptance: 3 scenario(s), none skipped - OK", r.out)
-        self.assertIn("Gherkin mutation: 9 mutant(s) - 9 killed, 0 survived, 0 error(s); 6 control(s) - 6 passed", r.out)
         self.assertIn("Build from a directory without a comma in its path", r.out)       # PIT: refused, not green
-
-
-class GherkinHarness(GradleCase):
-    """Failures the changed value did not cause are no kills: a row that cannot be repeated in one run, a stand that
-    fails in a step before the one that uses the value, a value Cucumber rejected before the step definition saw it."""
-
-    def test_a_row_that_cannot_run_twice_on_one_stand_kills_nothing(self):
-        # every scenario shares one account store (as a cached Spring context shares a database); the Then step is
-        # hollow. The control before the mutants passes, then each mutant fails on "already exists".
-        self.project(example=False)
-        self.file(GLUE + "AccountSteps.java", ACCOUNT_STEPS)
-        self.file(FEATURES + "deposits.feature", "Feature: Deposits\n\n  Scenario Outline: A deposit increases the balance\n"
-                  "    Given a new account \"ACC-1\"\n    When <amount> is deposited\n    Then the balance is <balance>\n\n"
-                  "    Examples:\n      | amount | balance |\n      | 100    | 100     |\n")
-        self.commit("deposits")
-        r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-        self.assert_build(r, False)
-        self.assertIn("2 mutant(s) - 0 killed, 0 survived, 2 error(s); 2 control(s) - 1 passed", r.out)
-        self.assertIn("before the first step that uses <amount>", r.out)
-        self.assertRegex(r.out, r"MUTANT ERROR +z1 control \(unmutated scenario, after the mutants\) failed in a step")
-
-    def test_the_controls_run_before_and_after_the_mutants_whatever_the_project_s_own_acceptance_run_does(self):
-        # the project runs its scenarios in parallel - in junit-platform.properties, as system properties of every
-        # Test task after the kit, in a doFirst of its own or as JVM arguments before the kit - or, on Cucumber 8, in
-        # a random order: both controls ran first, the stand's quota failed the mutant - a "kill" of a step that
-        # ignores <credits> - and the gate passed (review of efa4c50 and of its fixes). Its forks each ran every
-        # scenario once more.
-        self.project(example=False)
-        self.file(GLUE + "CreditSteps.java", CREDIT_STEPS)
-        self.file(GLUE + "PurchaseSteps.java", PURCHASE_STEPS)
-        self.file(FEATURES + "credits.feature", CREDITS)
-        build = os.path.join(self.lab, "build.gradle")
-        properties_file = os.path.join(self.lab, "src/acceptanceTest/resources/junit-platform.properties")
-        plain = kit.read(build)
-        apply = "apply from: 'gauntlet/gauntlet.gradle'"
-
-        def results(task):
-            return "".join(kit.read(p) for p in glob.glob(os.path.join(self.lab, "build", task, "*.xml")))
-
-        def before_the_kit(block):
-            return plain.replace(apply, "tasks.withType(Test).configureEach {\n" + block + "}\n" + apply, 1)
-
-        properties = "".join(f"        systemProperty '{key}', '{value}'\n" for key, value in PARALLEL.items())
-        arguments = ", ".join(f"'-D{key}={value}'" for key, value in PARALLEL.items())
-        variants = {    # build script, junit-platform.properties, Cucumber, the project's own run is parallel
-            "tasks.withType(Test) after the kit": (plain + "tasks.withType(Test).configureEach {\n    maxParallelForks = 2\n"
-                                                   "    forkEvery = 1\n" + properties.replace("        ", "    ") + "}\n",
-                                                   None, CUCUMBER, True),
-            "junit-platform.properties": (plain, PARALLEL, CUCUMBER, True),
-            "a doFirst of the project before the kit": (before_the_kit("    doFirst {\n" + properties + "    }\n"), None,
-                                                        CUCUMBER, True),
-            "JVM arguments of a provider before the kit": (before_the_kit(
-                "    jvmArgumentProviders.add({ [" + arguments + "] } as CommandLineArgumentProvider)\n"), None, CUCUMBER, True),
-            "a random order on Cucumber 8": (plain, {"cucumber.execution.order": "random",
-                                                     "cucumber.execution.order.random.seed": "7"}, "8.0.1", False),
-        }
-        for where, (script, platform, version, parallel) in variants.items():
-            with self.subTest(where):
-                kit.write(build, script)
-                kit.set_property(self.lab, "cucumber.version", version)
-                if platform:
-                    kit.write(properties_file, "".join(f"{key}={value}\n" for key, value in platform.items()))
-                elif os.path.exists(properties_file):
-                    os.remove(properties_file)
-                self.commit(where)
-                r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-                self.assert_build(r, False)
-                self.assertIn("1 mutant(s) - 0 killed, 1 survived, 0 error(s); 2 control(s) - 1 passed", r.out)
-                self.assertRegex(r.out, r"MUTANT ERROR +z1 control \(unmutated scenario, after the mutants\) failed")
-                mutant_run = results("gherkin-mutation/results")
-                self.assertEqual(3, mutant_run.count("<testcase "), "c1, m1 and z1 once each, one at a time")
-                self.assertNotIn("purchase on ForkJoinPool-", mutant_run)
-                if parallel:    # the project's own acceptance run keeps its parallel mode
-                    self.assertIn("purchase on ForkJoinPool-", results("test-results/acceptanceTest"))
-
-    # The acceptance census of the forks variant (revision 4.21.0, item 11). Its two JVMs both run the one scenario of
-    # credits.feature (line 9) and write the one message stream of acceptanceTest (jvm-1.ndjson) concurrently. Every
-    # outcome of GherkinStreams + GherkinCensus on this race is one of:
-    # - unreadable stream (interleaved JSON, empty file, or a testCaseStarted whose testCase/pickle was overwritten);
-    # - defined=1 (scenarios={9}): 1 of 1 (finished) or 0 of 1 with F2 (no testCaseFinished survived);
-    # - defined=2 (scenarios={-1, 9}, when one JVM's gherkinDocument was overwritten so its pickle's AST id resolves to
-    #   line -1 in GherkinStreams): 1 of 2 with F2, 0 of 2 with F2, or 2 of 2 (both -1 and 9 finished).
-    # Which one is the order of writes, not the kit; every outcome leaves the build red, and the gate's own refusal of
-    # the two JVMs is asserted on its own above. Any other output fails the test.
-    FORKS_FEATURE = "src/acceptanceTest/resources/features/credits.feature"
-    FORKS_SCENARIO = "Credits are spent within the quota"
-    FORKS_CENSUS = (
-        ("Acceptance census: 1 of 1 scenario(s) in 1 feature file(s) ran",),
-        (f"ACCEPTANCE F2 {FORKS_FEATURE}  0 of 1 scenario(s) ran",
-         f"ACCEPTANCE F2 {FORKS_FEATURE}:9  did not run  |  {FORKS_SCENARIO}",
-         "Acceptance census: 0 of 1 scenario(s) in 1 feature file(s) ran"),
-        (f"ACCEPTANCE F2 {FORKS_FEATURE}  0 of 1 scenario(s) ran - Cucumber did not load the file",
-         f"ACCEPTANCE F2 {FORKS_FEATURE}:9  did not run  |  {FORKS_SCENARIO}",
-         "Acceptance census: 0 of 1 scenario(s) in 1 feature file(s) ran"),
-        (f"ACCEPTANCE F2 {FORKS_FEATURE}  1 of 2 scenario(s) ran",
-         f"ACCEPTANCE F2 {FORKS_FEATURE}:-1  did not run  |  {FORKS_SCENARIO}",
-         "Acceptance census: 1 of 2 scenario(s) in 1 feature file(s) ran"),
-        (f"ACCEPTANCE F2 {FORKS_FEATURE}  1 of 2 scenario(s) ran",
-         f"ACCEPTANCE F2 {FORKS_FEATURE}:9  did not run  |  {FORKS_SCENARIO}",
-         "Acceptance census: 1 of 2 scenario(s) in 1 feature file(s) ran"),
-        (f"ACCEPTANCE F2 {FORKS_FEATURE}  0 of 2 scenario(s) ran",
-         f"ACCEPTANCE F2 {FORKS_FEATURE}:-1  did not run  |  {FORKS_SCENARIO}",
-         f"ACCEPTANCE F2 {FORKS_FEATURE}:9  did not run  |  {FORKS_SCENARIO}",
-         "Acceptance census: 0 of 2 scenario(s) in 1 feature file(s) ran"),
-        ("Acceptance census: 2 of 2 scenario(s) in 1 feature file(s) ran",),
-    )
-    CENSUS_PREFIXES = ("Acceptance census:", "ACCEPTANCE F2", "ACCEPTANCE ERROR")
-
-    @classmethod
-    def extract_census_lines(cls, output):
-        return [line.strip() for line in output.splitlines()
-                if line.strip().startswith(cls.CENSUS_PREFIXES)]
-
-    @classmethod
-    def matches_forks_census(cls, output):
-        actual = cls.extract_census_lines(output)
-        if len(actual) == 1 and actual[0].startswith("ACCEPTANCE ERROR cannot read the message stream "):
-            return True
-        return tuple(actual) in cls.FORKS_CENSUS
-
-    def test_a_mutant_run_the_project_changed_after_the_kit_is_refused(self):
-        # a doFirst registered before the kit - tasks.withType(Test) above the apply line, as a convention plugin,
-        # allprojects or an init script registers it - runs after the kit's: its provider won, the scenarios ran in
-        # parallel (or at random on Cucumber 8), both controls ran before the mutant, the stand's quota failed it - a
-        # kill - and the gate passed; its forks went through as well (review of 7061885). The kit judges the settings
-        # once the mutants have run, and a run without the kit's provider is refused as well.
-        self.project(example=False)
-        self.file(GLUE + "CreditSteps.java", CREDIT_STEPS)
-        self.file(GLUE + "PurchaseSteps.java", PURCHASE_STEPS)
-        self.file(FEATURES + "credits.feature", CREDITS)
-        build = os.path.join(self.lab, "build.gradle")
-        plain = kit.read(build)
-        apply = "apply from: 'gauntlet/gauntlet.gradle'"
-
-        def provider(properties):
-            arguments = ", ".join(f"'-D{key}={value}'" for key, value in properties.items())
-            return "        jvmArgumentProviders.add({ [" + arguments + "] } as CommandLineArgumentProvider)\n"
-
-        # The same doFirst reaches acceptanceTest. Without the kit's provider Cucumber writes no message stream there,
-        # and the acceptance census fails first; its forks run every scenario in each of two JVMs, and when the two
-        # write the one stream at the same time, the census cannot read it (--continue: the mutant run still runs, and
-        # is refused as before).
-        variants = {    # the project's doFirst, Cucumber, what the kit names, what the acceptance census says
-            "a provider that runs the scenarios in parallel": (provider(PARALLEL), CUCUMBER,
-                                                               "cucumber.execution.parallel.enabled=true", None),
-            "forks": ("        maxParallelForks = 2\n        forkEvery = 1\n", CUCUMBER,
-                      "maxParallelForks=2, forkEvery=1", None),     # the census: one of FORKS_CENSUS, by the race
-            "a provider of a random order on Cucumber 8": (
-                provider({"cucumber.execution.order": "random", "cucumber.execution.order.random.seed": "7"}), "8.0.1",
-                "cucumber.execution.order=random", None),
-            # without the kit's provider acceptanceTest itself is refused first (review of 4.4: dry-run and the root
-            # engine are the kit's there too), and the mutant run never starts
-            "the kit's provider removed": ("        jvmArgumentProviders.clear()\n", CUCUMBER,
-                                           "acceptanceTest ran with cucumber.execution.dry-run=unset, "
-                                           "cucumber.junit-platform.discovery.as-root-engine=unset: the gates judge",
-                                           "ACCEPTANCE ERROR no Cucumber message stream in "),
-        }
-        for what, (block, version, named, census) in variants.items():
-            with self.subTest(what):
-                kit.write(build, plain.replace(apply, "tasks.withType(Test).configureEach {\n    doFirst {\n" + block
-                                               + "    }\n}\n" + apply, 1))
-                kit.set_property(self.lab, "cucumber.version", version)
-                self.commit(what)
-                r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "--continue")
-                self.assert_build(r, False)
-                self.assertIn("gauntlet: " + named if named.startswith("acceptanceTest ") else
-                              "gauntlet: gherkinMutantsRun ran with " + named + ": its controls prove nothing", r.out)
-                self.assertNotIn("Gherkin mutation: OK", r.out)
-                counted = "Acceptance census: 1 of 1 scenario(s) in 1 feature file(s) ran" in r.out
-                if what == "forks":         # which JVM wrote the stream when: exact census lines of one outcome
-                    self.assertTrue(self.matches_forks_census(r.out),
-                                    f"unexpected census lines: {self.extract_census_lines(r.out)!r}\n{r.out[-6000:]}")
-                elif census:
-                    self.assertIn(census, r.out)
-                else:
-                    self.assertTrue(counted, r.out[-3000:])
-
-    def credits_project(self, version=CUCUMBER):
-        """The quota stand: c1 and m1 use up the two purchases, z1 is refused unless the scenarios ran one at a time."""
-        self.project(example=False)
-        kit.set_property(self.lab, "cucumber.version", version)
-        self.file(GLUE + "CreditSteps.java", CREDIT_STEPS)
-        self.file(GLUE + "PurchaseSteps.java", PURCHASE_STEPS)
-        self.file(FEATURES + "credits.feature", CREDITS)
-        self.commit("credits")
-        return os.path.join(self.lab, "build.gradle")
-
-    @staticmethod
-    def before_the_kit(script, block):
-        """The build script with a tasks.withType(Test) block above the apply line: its doFirst runs after the kit's,
-        its doLast before the kit's."""
-        apply = "apply from: 'gauntlet/gauntlet.gradle'"
-        return script.replace(apply, "tasks.withType(Test).configureEach {\n" + block + "}\n" + apply, 1)
-
-    def results(self):
-        """The JUnit XML of the mutant run."""
-        return "".join(kit.read(p) for p in glob.glob(os.path.join(self.lab, "build/gherkin-mutation/results/*.xml")))
-
-    def test_a_mutant_run_that_ran_otherwise_than_its_arguments_say_is_judged_by_what_it_did(self):
-        # The kit checked the arguments Gradle lists for the mutant run, after the run. Past them (review of 7061885,
-        # issue #4): _JAVA_OPTIONS in the task's environment, which the JVM reads after its command line; an argument
-        # file (@file, -XX:VMOptionsFile) whose -D Gradle never lists; a provider that answers otherwise at launch than
-        # when the kit asks after the run; a doLast of the project, run before the kit's, that takes its provider back.
-        # The scenarios ran in parallel, the stand's quota failed the mutant - a "kill" of a step that ignores
-        # <credits> -, and the gate passed. Cucumber's message stream of the run shows what it did.
-        build = self.credits_project()
-        plain = kit.read(build)
-        arguments = [f"-D{key}={value}" for key, value in PARALLEL.items()]
-        listed = ", ".join(f"'{argument}'" for argument in arguments)
-        argfile = self.file("build-args/parallel.args", "\n".join(arguments) + "\n")
-        random = "-Dcucumber.execution.order=random -Dcucumber.execution.order.random.seed=7"
-        variants = {    # the project's tasks.withType(Test) block, Cucumber, whether the scenarios ran in parallel
-            "_JAVA_OPTIONS in the task's environment": (f"    environment '_JAVA_OPTIONS', '{' '.join(arguments)}'\n",
-                                                        CUCUMBER, True),
-            "an argument file": (f"    doFirst {{ jvmArgumentProviders.add({{ ['@{argfile}'] }} as "
-                                 "CommandLineArgumentProvider) }\n", CUCUMBER, True),
-            "a VM options file": (f"    doFirst {{ jvmArgumentProviders.add({{ ['-XX:VMOptionsFile={argfile}'] }} as "
-                                  "CommandLineArgumentProvider) }\n", CUCUMBER, True),
-            "a provider that answers otherwise when asked again": ("    doFirst {\n        def asked = 0\n"
-                f"        jvmArgumentProviders.add({{ asked++ == 0 ? [{listed}] : [] }} as CommandLineArgumentProvider)\n"
-                "    }\n", CUCUMBER, True),
-            "a doLast of the project that takes its provider back": (f"    def parallel = {{ [{listed}] }} as "
-                "CommandLineArgumentProvider\n    doFirst { jvmArgumentProviders.add(parallel) }\n"
-                "    doLast { jvmArgumentProviders.remove(parallel) }\n", CUCUMBER, True),
-            "a random order in _JAVA_OPTIONS on Cucumber 8": (f"    environment '_JAVA_OPTIONS', '{random}'\n", "8.0.1",
-                                                               False),
-        }
-        for what, (block, version, parallel) in variants.items():
-            with self.subTest(what):
-                kit.write(build, self.before_the_kit(plain, block))
-                kit.set_property(self.lab, "cucumber.version", version)
-                self.commit(what)
-                r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-                self.assert_build(r, False)
-                self.assertNotIn("Gherkin mutation: OK", r.out)
-                if "_JAVA_OPTIONS" in what:     # refused after the run, before the verdict (review of 4.4): the same
-                    # tasks.withType(Test) block reaches acceptanceTest, which is refused first
-                    self.assertRegex(r.out, r"gauntlet: (acceptanceTest|gherkinMutantsRun) ran with _JAVA_OPTIONS -Dcucumber\.")
-                    continue
-                self.assertNotIn("gherkinMutantsRun ran with", r.out)          # the arguments Gradle lists were the kit's
-                self.assertIn("Gherkin mutation: 1 mutant(s) - ", r.out)      # the verdict ran, and judged the order
-                self.assertEqual(parallel, "purchase on ForkJoinPool-" in self.results())
-                if parallel:
-                    self.assertRegex(r.out, r"MUTANT ERROR +run order: \S+ and \S+ ran at the same time \(jvm-1\.ndjson: ")
-                self.assertRegex(r.out, r"MUTANT ERROR +run order: m1 did not run between its controls c1 and z1 - ")
-
-    def test_a_stand_failure_in_a_step_whose_text_holds_a_line_break_kills_nothing(self):
-        # the address cell holds \n, so the Given's text - and Cucumber's step frame - holds a line break. The stand
-        # is down while the mutant of <count> runs, in that Given, before the hollow Then that first uses <count>. Read
-        # only to the end of the frame's first line, the failure named no line and counted as a kill (review of efa4c50)
-        self.project(example=False)
-        self.file(GLUE + "LabelSteps.java", """package com.example.service.acceptance;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-import io.cucumber.java.Before;
-import io.cucumber.java.Scenario;
-import io.cucumber.java.en.Given;
-import io.cucumber.java.en.Then;
-
-public class LabelSteps {
-    private String scenario;
-
-    @Before
-    public void name(Scenario current) {
-        scenario = current.getName();
-    }
-
-    @Given("the parcel goes to {string}")
-    public void address(String value) {
-        if (scenario.contains("| count: ")) {
-            throw new IllegalStateException("stand unavailable");
-        }
-        assertEquals("line1\\nline2", value);
-    }
-
-    @Then("the label shows {int} parcels")
-    public void label(int count) {
-    }
-}
-""")
-        self.file(FEATURES + "labels.feature", "Feature: Parcel labels\n\n  Scenario Outline: A parcel is labelled\n"
-                  "    Given the parcel goes to \"<address>\"\n    Then the label shows <count> parcels\n\n"
-                  "    Examples:\n      | address      | count |\n      | line1\\nline2 | 3     |\n")
-        self.commit("labels")
-        r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-        self.assert_build(r, False)
-        self.assertIn("2 mutant(s) - 1 killed, 0 survived, 1 error(s); 2 control(s) - 2 passed", r.out)
-        self.assertRegex(r.out, r"MUTANT ERROR +m2 failed on line 4, before the first step that uses <count> \(line 5\)"
-                         r" - the changed value did not cause it, not a kill")
-
-    def test_a_value_the_step_never_receives_is_no_kill(self):
-        # a dithered enum constant cannot be converted: Cucumber fails before the hollow Then step runs
-        self.project(example=False)
-        self.file(GLUE + "Status.java", "package com.example.service.acceptance;\n\npublic enum Status { NEW, PAID, SHIPPED }\n")
-        self.file(GLUE + "OrderSteps.java", ORDER_STEPS)
-        self.file(FEATURES + "orders.feature", "Feature: Order status\n\n  Scenario Outline: Paying moves the order on\n"
-                  "    Given an order in status <before>\n    When the order is paid\n    Then the order is in status <after>\n\n"
-                  "    Examples:\n      | before | after   |\n      | NEW    | SHIPPED |\n")
-        self.commit("order status")
-        r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-        self.assert_build(r, False)
-        self.assertIn("0 killed, 0 survived, 2 error(s)", r.out)
-        self.assertIn("the value never reached a step definition", r.out)
-
-
-class GherkinTransformers(GradleCase):
-    """A transformer (@ParameterType, ...) is known as Cucumber knows it: by the class and the name of its compiled
-    method, whatever the source encoding of the glue, its debug information or a namesake elsewhere."""
-
-    def view_project(self, compile_options, encoding="utf-8"):
-        # the Then step is hollow: a value the transformer rejected must be an error, never a kill
-        self.project(example=False, build_extra="tasks.withType(JavaCompile).configureEach {\n"
-                     f"    if (name == 'compileAcceptanceTestJava') {{\n        {compile_options}\n    }}\n}}")
-        self.file(GLUE + "Status.java", "package com.example.service.acceptance;\n\npublic enum Status { NEW, PAID, SHIPPED }\n",
-                  encoding)
-        self.file(GLUE + "StatusTypes.java", STATUS_TYPES, encoding)
-        self.file(GLUE + "ViewSteps.java", VIEW_STEPS, encoding)
-        self.file(FEATURES + "view.feature", "Feature: Order view\n\n  Scenario Outline: An order in any status can be viewed\n"
-                  "    Given an order in status <status>\n    Then the order can be viewed\n\n"
-                  "    Examples:\n      | status |\n      | PAID   |\n")
-        self.commit("order view")
-        r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-        self.assert_build(r, False)
-        self.assertIn("1 mutant(s) - 0 killed, 0 survived, 1 error(s); 2 control(s) - 2 passed", r.out)
-        self.assertIn("the value never reached a step definition (java.lang.IllegalArgumentException", r.out)
-
-    def test_a_transformer_rejects_the_value_whatever_the_encoding_of_the_glue_sources(self):
-        # read as UTF-8, a UTF-16LE source named no transformer: the rejected value was a kill (review of 2c1cd0b)
-        self.view_project("options.encoding = 'UTF-16LE'", "utf-16-le")
-
-    def test_a_transformer_compiled_without_debug_information_rejects_the_value(self):
-        # without debug information the frame names no source file - "StatusTypes.status(Unknown Source)"
-        self.view_project("options.debug = false")
-
-    def test_a_namesake_transformer_in_another_package_takes_no_kill(self):
-        # a @ParameterType `result` in another package's DiscountSteps.java turned the 9 kills of the step
-        # definition DiscountSteps.result into 9 errors (review of 2c1cd0b)
-        self.project()
-        self.file(GLUE + "reporting/DiscountSteps.java", """package com.example.service.acceptance.reporting;
-
-import io.cucumber.java.ParameterType;
-
-public class DiscountSteps {
-    @ParameterType("сводка|отчёт")
-    public String result(String value) {
-        return value;
-    }
-}
-""")
-        self.commit("a report parameter type")
-        r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-        self.assert_build(r, True)
-        self.assertIn("Gherkin mutation: 9 mutant(s) - 9 killed, 0 survived, 0 error(s); 6 control(s) - 6 passed", r.out)
 
 
 class ChangedScope(GradleCase):
@@ -2955,25 +2151,20 @@ class HardenerStop(GradleCase):
     def hook(self, event, command):
         env = kit.java_env()
         env["CLAUDE_PROJECT_DIR"] = self.lab
-        for name in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK"):
+        for name in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_MODE"):
             env.pop(name, None)
-        # the Stop and SubagentStop hooks of .claude/settings.json run in the refactor mode only (5.0, mode.sh)
-        env["GAUNTLET_MODE"] = "refactor"
         return kit.run(["bash", "-c", command], cwd=self.lab, env=env, input=json.dumps(dict(event, cwd=self.lab)))
 
     def start_session(self):
         self.project(example=False)
         r = self.hook({"session_id": "s1", "hook_event_name": "SessionStart"},
-                      'python3 "$CLAUDE_PROJECT_DIR/gauntlet/hooks/stop_gate.py" --record-start')   # as session_start.sh
+                      'python3 "$CLAUDE_PROJECT_DIR/gauntlet/hooks/stop_gate.py" --record-start')
         self.assertEqual(r.code, 0, r)
 
     def hardener_stops(self):
-        """The hardener's SubagentStop hook, run as Claude Code runs it: the command of .claude/settings.json."""
-        settings = json.loads(kit.read(os.path.join(kit.kit(), ".claude", "settings.json")))
-        command, = [h["command"] for entry in settings["hooks"]["SubagentStop"] if entry.get("matcher") == "^hardener$"
-                    for h in entry["hooks"]]
-        return self.hook({"session_id": "s1", "hook_event_name": "SubagentStop", "agent_type": "hardener",
-                          "agent_id": "h1", "stop_hook_active": False}, command)
+        """stop_gate.py gating mutationGate directly after local PIT runs."""
+        command = 'python3 -I -B "$CLAUDE_PROJECT_DIR/gauntlet/hooks/stop_gate.py" --task mutationGate --max-attempts 3'
+        return self.hook({"session_id": "s1", "hook_event_name": "Stop", "stop_hook_active": False}, command)
 
     def test_the_survivor_a_test_data_change_leaves_stops_the_hardener(self):
         self.start_session()
@@ -3338,16 +2529,15 @@ class GateRan(GradleCase):
                       'python3 "$CLAUDE_PROJECT_DIR/gauntlet/hooks/stop_gate.py" --record-start')
         self.assertEqual(r.code, 0, r)
 
-    def stops(self):
-        """The Stop hook, run as Claude Code runs it: the command of .claude/settings.json."""
+    def stops(self, task=None):
+        """The Stop hook, run as Claude Code runs it (.claude/settings.json) or with an explicit --task override."""
         settings = json.loads(kit.read(os.path.join(kit.kit(), ".claude", "settings.json")))
         command, = [h["command"] for entry in settings["hooks"]["Stop"] for h in entry["hooks"]]
+        if task:
+            command = command.replace("--task gauntletQuick", f"--task {task}")
         return self.hook({"session_id": "s1", "hook_event_name": "Stop", "stop_hook_active": False}, command)
 
     def test_5_2_2_r5_the_kit_names_a_task_of_an_included_build_by_its_path_in_the_tree(self):
-        # contract 15.4 (Astra-2 17 on PR #39): in includeBuild('lib') Gradle prints "> Task :lib:riskAcceptanceTest",
-        # while task.path is :riskAcceptanceTest - the kit's line named that one, and the Stop hook took the skip of
-        # the included build for a task the build switched off (d5561e7)
         self.project(example=False)
         lib = os.path.join(self.lab, "lib")
         shutil.copytree(os.path.join(self.lab, "gauntlet"), os.path.join(lib, "gauntlet"))
@@ -3357,29 +2547,29 @@ class GateRan(GradleCase):
         self.file("lib/" + DOMAIN_TEST + "OrdersTest.java", ORDERS_TEST)
         self.file("settings.gradle", "rootProject.name = 'lab'\nincludeBuild('lib')\n")
         self.commit("an included build with the kit")
-        r = self.gradle(":lib:riskAcceptanceTest")
+        r = self.gradle(":lib:checkstyleBlackbox")
         self.assert_build(r, True)
-        self.assertIn("> Task :lib:riskAcceptanceTest SKIPPED", r.out)
-        self.assertIn("gauntlet: :lib:riskAcceptanceTest skipped by the kit - no feature file", r.out)
+        self.assertIn("> Task :lib:checkstyleBlackbox SKIPPED", r.out)
+        self.assertIn("gauntlet: :lib:checkstyleBlackbox skipped by the kit - no blackbox test source in scope", r.out)
         gate = kit.stop_gate()
-        others = [n for n in gate.gate_tasks("riskAcceptanceTest") if n != "riskAcceptanceTest"]
-        self.assertEqual(gate.not_run("riskAcceptanceTest", self.journal(), excluded=others), [])
+        others = [n for n in gate.gate_tasks("checkstyleBlackbox") if n != "checkstyleBlackbox"]
+        self.assertEqual(gate.not_run("checkstyleBlackbox", self.journal(), excluded=others), [])
 
     def test_a_build_script_that_leaves_gate_tasks_out_of_the_build(self):
         self.start_session()
         build = kit.read(os.path.join(self.lab, "build.gradle"))
-        for left_out, named in ((["gauntletFast", "gauntlet"], None), (["integrityCheck"], "integrityCheck - the journal")):
+        for left_out, named in ((["gauntletQuick", "gauntletFast", "gauntlet"], None),
+                                (["integrityCheck"], "integrityCheck - the journal")):
             with self.subTest(left_out):
                 names = ", ".join(f"'{n}'" for n in left_out)
                 self.file("build.gradle", build + f"gradle.startParameter.excludedTaskNames.addAll([{names}])\n")
-                r = self.gradle("gauntletFast", "--continue")
-                self.assert_build(r, True)                                      # all the exit code knows
+                r = self.gradle("gauntletQuick", "--continue")
+                self.assert_build(r, True)
                 self.assertNotIn("> Task :integrityCheck", r.out)
                 r = self.stops()
                 self.assertEqual(r.code, 2, r)
-                # 5.3.1: a build that left every task out ran none - the kit's service wrote no journal: no verdict
-                self.assertIn(f"gauntlet: Gradle finished gauntletFast without running {named}" if named else
-                              "gauntlet: cannot judge gauntletFast: the kit could not write it (no directory, a "
+                self.assertIn(f"gauntlet: Gradle finished gauntletQuick without running {named}" if named else
+                              "gauntlet: cannot judge gauntletQuick: the kit could not write it (no directory, a "
                               "path the JVM cannot encode), Gradle ran no task (all left out: "
                               "gradle.startParameter.excludedTaskNames", r.out)
 
@@ -3416,9 +2606,6 @@ class GateRan(GradleCase):
                 self.assertIn(named, r.out)
 
     def test_5_2_2_what_a_pending_spec_leaves_out_is_what_gradle_drops_with_it(self):
-        # 5.2.2, contract section 5: the hook's exclusions for a pending spec against the real graph of gauntletFast
-        # (--dry-run), not against a stand-in: riskTest enters it only through riskCoverage and riskCensus, and the
-        # hook asked for it (Astra on medius#89). The selftest's stand-in drops the same gate tasks as the real graph.
         gate = kit.stop_gate()
         self.project()
         spec = [a for t in gate.SPEC_DEPENDENT_TASKS for a in ("-x", t)]
@@ -3429,20 +2616,15 @@ class GateRan(GradleCase):
         r = self.gradle("gauntletFast", "--dry-run", *spec)
         self.assert_build(r, True)
         graph = planned(r.out)
-        self.assertNotIn("riskTest", graph)
+        self.assertNotIn("acceptanceTest", graph)
+        self.assertNotIn("acceptanceCheck", graph)
         journal = kit.journal_records(self.lab, [(f":{n}", "EXECUTED") for n in sorted(graph)])
         self.assertEqual(gate.not_run("gauntletFast", journal, excluded=gate.SPEC_DEPENDENT_TASKS), [])
-        # contract 14.8 (Astra 12 on PR #39): with every task of the spec left out explicitly the stand-in matched the
-        # graph without ONLY_THROUGH too; -x riskCensus alone, and the spec's tasks without an explicit -x riskTest,
-        # leave riskCoverage, riskTest and riskAcceptanceTest to what Gradle drops with them
-        alone = ["-x", "riskCensus"]
-        implicit = [a for t in gate.SPEC_DEPENDENT_TASKS if t != "riskTest" for a in ("-x", t)]
-        for args in (spec, alone, implicit):
+        for args in (spec, ["-x", "acceptanceTest"]):
             with self.subTest(excluded=" ".join(args)):
                 r = self.gradle("gauntletFast", "--dry-run", *args)
                 self.assert_build(r, True)
                 graph = planned(r.out) & set(gate.gate_tasks("gauntletFast"))
-                self.assertNotIn("riskTest", graph)
                 self.assertEqual(selftest_stand_in(self.tmp, "gauntletFast", *args), graph)
 
     def test_the_whole_fast_gate_is_green_for_the_stop_hook(self):
@@ -3461,7 +2643,7 @@ class GateRan(GradleCase):
         self.file(skipped, "package com.example.service.domain;\n\nimport org.junit.jupiter.api.Disabled;\n"
                   "import org.junit.jupiter.api.Test;\n\nclass DisabledQuickTest {\n    @Disabled(\"x\")\n"
                   "    @Test\n    void skip() {\n    }\n}\n")
-        r_quick = self.stops()
+        r_quick = self.stops("gauntletFast")
         self.assertEqual(r_quick.code, 2, r_quick)
         self.assertIn("integrityCheck FAILED", r_quick.out)
         quick_log = kit.read(os.path.join(self.lab, "build/gauntlet/gauntletFast-hook.log"))
@@ -3470,13 +2652,13 @@ class GateRan(GradleCase):
         # 2. Fix quick failure, break acceptance step -> stage 1 passes and stage 2 reports acceptanceTest failure
         os.remove(os.path.join(self.lab, skipped))
         self.file(GLUE + "DiscountSteps.java", DISCOUNT_STEPS % "assertEquals(expected + 1, total)")
-        r_acc = self.stops()
+        r_acc = self.stops("gauntletFast")
         self.assertEqual(r_acc.code, 2, r_acc)
         self.assertIn("acceptanceTest FAILED", r_acc.out)
 
         # 3. Fix acceptance step (keeping a real change vs SessionStart) -> Stop hook passes (verify-green 1), --run-logged -> 0
         self.file(GLUE + "DiscountSteps.java", "// verified\n" + (DISCOUNT_STEPS % "assertEquals(expected, total)"))
-        r_ok = self.stops()
+        r_ok = self.stops("gauntletFast")
         self.assertEqual(r_ok.code, 0, r_ok)
         r_ver_stop = kit.run([kit.sys.executable, "-B", os.path.join(self.lab, "gauntlet/hooks/stop_gate.py"),
                               "--verify-green", "gauntletFast"], cwd=self.lab)
@@ -3667,16 +2849,16 @@ class TaskJournal(GradleCase):
         # contract section 4: skippedByTheKit prints its line and writes the record kitSkip; the included build finds the
         # root's service when the task runs (it is configured before the root, critic 4)
         self.included_lib()
-        r, path = self.journal_run(":lib:riskAcceptanceTest", "riskAcceptanceTest")
+        r, path = self.journal_run(":lib:checkstyleBlackbox", "checkstyleBlackbox")
         self.assert_build(r, True)
-        self.assertIn("gauntlet: :lib:riskAcceptanceTest skipped by the kit - no feature file", r.out)
+        self.assertIn("gauntlet: :lib:checkstyleBlackbox skipped by the kit - no blackbox test source in scope", r.out)
         records = self.records(path)
         tasks = self.assert_one_run(records, self.lab)
         skips = [{k: v for k, v in s.items() if k != "run"} for s in records if "kitSkip" in s]
         self.assertEqual(sorted(skips, key=lambda s: s["kitSkip"]), [
-            {"kitSkip": ":lib:riskAcceptanceTest", "tree": True, "rootBuild": False, "reason": "no feature file"},
-            {"kitSkip": ":riskAcceptanceTest", "tree": True, "rootBuild": True, "reason": "no feature file"}])
-        self.assertIn({"run": records[0]["run"], "task": ":lib:riskAcceptanceTest", "outcome": "SKIPPED",
+            {"kitSkip": ":checkstyleBlackbox", "tree": True, "rootBuild": True, "reason": "no blackbox test source in scope"},
+            {"kitSkip": ":lib:checkstyleBlackbox", "tree": True, "rootBuild": False, "reason": "no blackbox test source in scope"}])
+        self.assertIn({"run": records[0]["run"], "task": ":lib:checkstyleBlackbox", "outcome": "SKIPPED",
                        "skip": "SKIPPED"}, tasks)
 
     def test_5_3_1_on_gradle_8_2_1_the_kit_s_skip_says_it_is_no_path_in_the_tree(self):
@@ -3685,15 +2867,15 @@ class TaskJournal(GradleCase):
         self.included_lib()
         gradle = self.gradle_821()
         path = os.path.join(self.tmp, "journal-821.jsonl")
-        r = gradle(":lib:riskAcceptanceTest", "riskAcceptanceTest", journal=path)
+        r = gradle(":lib:checkstyleBlackbox", "checkstyleBlackbox", journal=path)
         self.assertIn("BUILD SUCCESSFUL", r.out, r.out[-4000:])
         records = self.records(path)
         self.assertEqual(records[0]["gradle"], "8.2.1")
         skips = [{k: v for k, v in s.items() if k != "run"} for s in records if "kitSkip" in s]
         self.assertEqual(sorted(skips, key=lambda s: s["rootBuild"]), [
-            {"kitSkip": ":riskAcceptanceTest", "tree": False, "rootBuild": False, "reason": "no feature file"},
-            {"kitSkip": ":riskAcceptanceTest", "tree": False, "rootBuild": True, "reason": "no feature file"}])
-        self.assertIn(":lib:riskAcceptanceTest", [t.get("task") for t in records])
+            {"kitSkip": ":checkstyleBlackbox", "tree": False, "rootBuild": False, "reason": "no blackbox test source in scope"},
+            {"kitSkip": ":checkstyleBlackbox", "tree": False, "rootBuild": True, "reason": "no blackbox test source in scope"}])
+        self.assertIn(":lib:checkstyleBlackbox", [t.get("task") for t in records])
 
     hook = HardenerStop.hook
     start_session = GateRan.start_session
@@ -3717,7 +2899,7 @@ class TaskJournal(GradleCase):
         self.file("gradle.properties", "org.gradle.logging.level=quiet\n")
         r = self.stops()
         self.assertEqual(r.code, 0, r)
-        self.assertNotIn("> Task", kit.read(os.path.join(self.lab, "build/gauntlet/gauntletFast-hook.log")))
+        self.assertNotIn("> Task", kit.read(os.path.join(self.lab, "build/gauntlet/gauntletQuick-hook.log")))
         for what, extra in (("org.gradle.logging.level=quiet", {}), ("-q", {"GAUNTLET_GRADLE_ARGS": "-q"})):
             with self.subTest(what):
                 if extra:
@@ -3750,7 +2932,7 @@ class TaskJournal(GradleCase):
             with self.subTest(what):
                 self.file("build.gradle", script)
                 self.file("src/main/resources/service.properties", f"case={what}\n")
-                env = dict(kit.java_env(), CLAUDE_PROJECT_DIR=self.lab, GAUNTLET_MODE="refactor", **extra)
+                env = dict(kit.java_env(), CLAUDE_PROJECT_DIR=self.lab, **extra)
                 for name in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK"):
                     env.pop(name, None)
                 event = {"session_id": "s1", "hook_event_name": "Stop", "stop_hook_active": False, "cwd": self.lab}
@@ -3766,27 +2948,27 @@ class TaskJournal(GradleCase):
         self.included_lib()
         gradle = self.gradle_821()
         path = os.path.join(self.tmp, "journal-821.jsonl")
-        self.assertIn("BUILD SUCCESSFUL", gradle(":lib:riskAcceptanceTest", "riskAcceptanceTest", journal=path).out)
-        r = self.verify_ran("riskAcceptanceTest", path)
+        self.assertIn("BUILD SUCCESSFUL", gradle(":lib:checkstyleBlackbox", "checkstyleBlackbox", journal=path).out)
+        r = self.verify_ran("checkstyleBlackbox", path)
         self.assertEqual(r.code, 1, r)
-        self.assertIn("without running :lib:riskAcceptanceTest - the journal", r.out)
+        self.assertIn("without running :lib:checkstyleBlackbox - the journal", r.out)
         self.assertIn("Gradle before 8.3 does not name the task of an included build the kit skipped "
-                      "(:riskAcceptanceTest)", r.out)
-        # the root switched its own riskAcceptanceTest off, the included build's was skipped by the kit: both, and why
+                      "(:checkstyleBlackbox)", r.out)
+        # the root switched its own checkstyleBlackbox off, the included build's was skipped by the kit: both, and why
         self.file("build.gradle", kit.read(os.path.join(self.lab, "build.gradle"))
-                  + "tasks.named('riskAcceptanceTest') { enabled = false }\n")
+                  + "tasks.named('checkstyleBlackbox') { enabled = false }\n")
         os.remove(path)
-        self.assertIn("BUILD SUCCESSFUL", gradle(":lib:riskAcceptanceTest", "riskAcceptanceTest", journal=path).out)
-        r = self.verify_ran("riskAcceptanceTest", path)
+        self.assertIn("BUILD SUCCESSFUL", gradle(":lib:checkstyleBlackbox", "checkstyleBlackbox", journal=path).out)
+        r = self.verify_ran("checkstyleBlackbox", path)
         self.assertEqual(r.code, 1, r)
-        self.assertIn("without running :riskAcceptanceTest, :lib:riskAcceptanceTest - the journal", r.out)
+        self.assertIn("without running :checkstyleBlackbox, :lib:checkstyleBlackbox - the journal", r.out)
         # on Gradle 8.3+ the kit names the task of the included build: its skip counts for it
         os.remove(path)
         self.file("build.gradle", kit.read(os.path.join(self.lab, "build.gradle")).replace(
-            "tasks.named('riskAcceptanceTest') { enabled = false }\n", ""))
-        r, path = self.journal_run(":lib:riskAcceptanceTest", "riskAcceptanceTest", name="journal-8143.jsonl")
+            "tasks.named('checkstyleBlackbox') { enabled = false }\n", ""))
+        r, path = self.journal_run(":lib:checkstyleBlackbox", "checkstyleBlackbox", name="journal-8143.jsonl")
         self.assert_build(r, True)
-        self.assertEqual(self.verify_ran("riskAcceptanceTest", path).code, 0)
+        self.assertEqual(self.verify_ran("checkstyleBlackbox", path).code, 0)
 
     def test_5_3_1_one_settings_file_for_the_tree_and_a_task_path_without_the_colon(self):
         # review of PR #41, Carbon 1: Gradle started in api/ of a build whose one settings.gradle is in the root writes
@@ -3913,23 +3095,20 @@ class JournalVariable(GradleCase):
     """5.3.1 (contract 3.4): the variable that names the journal of a run is new on every run. It must not change the
     stamps of the kit's caches, and the code of the tests must not see it."""
 
-    def test_5_3_1_a_new_journal_on_every_run_keeps_the_verified_gherkin_mutant_run(self):
+    def test_5_3_1_a_new_journal_on_every_run_is_hidden_from_acceptance_scenarios_and_keeps_up_to_date(self):
         self.project()
-        # the JVMs of the scenarios - acceptanceTest and the shards of gherkinMutantsRun - do not see the variable: with
-        # it every control fails, and gherkinMutation is red
         self.file(GLUE + "JournalHook.java", "package com.example.service.acceptance;\n\nimport io.cucumber.java.Before;\n\n"
                   "public class JournalHook {\n    @Before\n    public void noJournal() {\n"
                   '        if (System.getenv("GAUNTLET_" + "TASK_JOURNAL") != null) {\n'
                   '            throw new IllegalStateException("the scenario sees the journal");\n        }\n    }\n}\n')
         outs = []
         for n in (1, 2):
-            r = self.gradle("gherkinMutation", "-Pgauntlet.scope=all",
+            r = self.gradle("acceptanceTest", "acceptanceCheck", "-Pgauntlet.scope=all",
                             env={"GAUNTLET_TASK_JOURNAL": os.path.join(self.tmp, f"run-{n}.jsonl")})
             self.assert_build(r, True)
             outs.append(r.out)
-        self.assertIn("gauntlet: :gherkinMutantsRun skipped by the kit - inputs unchanged since green gherkinMutation",
-                      r.out)
-        self.assertIn("6 control(s) - 6 passed", outs[0])
+        self.assertIn("> Task :acceptanceTest UP-TO-DATE", outs[1])
+        self.assertIn("Acceptance: 3 scenario(s), none skipped - OK", outs[0])
 
     def test_5_3_1_the_code_of_the_tests_does_not_see_the_journal(self):
         # a test, a JavaExec and the Gradle a test would start get no variable: a child Gradle with it is a second run
@@ -4037,22 +3216,11 @@ class PairedEquivalenceAndGaps(GradleCase):
         for r in (r_changed, r_all):
             self.assertIn("SURVIVED    com.example.service.domain.Fees:", r.out)
 
-    def test_mutant_cache_and_scope_changed_cover_acceptance_inputs_env_assertions_and_argfiles(self):
-        self.project(build_extra=(
-            "tasks.matching { it.name == 'gherkinMutantsRun' }.configureEach {\n"
-            "    systemProperty 'check.strict', (findProperty('strictProp') ?: 'true').toString()\n"
-            "    if (project.hasProperty('disableEa')) {\n"
-            "        enableAssertions = false\n"
-            "    }\n"
-            "    if (project.hasProperty('useArgFile')) {\n"
-            "        jvmArgs '@config/mutant-jvm.args'\n"
-            "    }\n"
-            "}\n"
-        ))
+    def test_acceptance_inputs_and_acceptance_env_invalidate_acceptance_test(self):
+        self.project()
         kit.set_property(self.lab, "acceptance.inputs", "docs/rules.txt")
         kit.set_property(self.lab, "acceptance.env", "PAYMENT_CURRENCY")
         self.file("docs/rules.txt", "STRICT\n")
-        self.file("config/mutant-jvm.args", "-Dargfile.strict=true\n")
         self.file(GLUE + "DiscountSteps.java", (
             "package com.example.service.acceptance;\n"
             "import static org.junit.jupiter.api.Assertions.assertEquals;\n"
@@ -4069,16 +3237,11 @@ class PairedEquivalenceAndGaps(GradleCase):
             "        if (cur != null && !cur.isEmpty()) {\n"
             "            assertEquals(\"SEK\", cur);\n"
             "        }\n"
-            "        String doc = Files.readString(Path.of(\"docs/rules.txt\")).trim();\n"
-            "        boolean strict = \"true\".equals(System.getProperty(\"check.strict\", \"true\"))\n"
-            "                && \"true\".equals(System.getProperty(\"argfile.strict\", \"true\"))\n"
-            "                && \"STRICT\".equals(doc);\n"
-            "        if (strict) {\n"
-            "            assert expected == total : \"mismatch\";\n"
-            "        }\n"
+            "        assertEquals(\"STRICT\", Files.readString(Path.of(\"docs/rules.txt\")).trim());\n"
+            "        assertEquals(expected, total);\n"
             "    }\n}\n"
         ))
-        self.commit("configurable strictness + acceptance.env + assertions + argfile")
+        self.commit("acceptance.inputs + acceptance.env")
 
         # 1. acceptance.env invalidates acceptanceTest when PAYMENT_CURRENCY changes SEK -> EUR without --rerun-tasks
         r_sek = self.gradle("acceptanceTest", "acceptanceCheck", env={"PAYMENT_CURRENCY": "SEK"})
@@ -4087,87 +3250,20 @@ class PairedEquivalenceAndGaps(GradleCase):
         self.assert_build(r_eur, False)
         self.assertNotIn("> Task :acceptanceTest UP-TO-DATE", r_eur.out)
 
-        # 2. Green baseline with @argfile populates verified cache
-        ok = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-PuseArgFile=true")
-        self.assert_build(ok, True)
-
-        # 3. Editing @config/mutant-jvm.args contents (same path) invalidates cache and catches 9 survivors
-        self.file("config/mutant-jvm.args", "-Dargfile.strict=false\n")
-        bad_argfile = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-PuseArgFile=true")
-        self.assert_build(bad_argfile, False)
-        self.assertIn("9 survived", bad_argfile.out)
-        self.file("config/mutant-jvm.args", "-Dargfile.strict=true\n")
-
-        # 4. Toggling enableAssertions from true to false invalidates cache and catches 9 survivors
-        ok_ea = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-        self.assert_build(ok_ea, True)
-        bad_ea = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-PdisableEa=true")
-        self.assert_build(bad_ea, False)
-        self.assertIn("9 survived", bad_ea.out)
-
-        # 5. Editing ONLY acceptance.inputs in scope=changed mutates every feature and catches 9 survivors (matching scope=all)
+        # 2. acceptance.inputs invalidates acceptanceTest when docs/rules.txt changes STRICT -> LAX
+        self.assert_build(self.gradle("acceptanceTest", "acceptanceCheck", env={"PAYMENT_CURRENCY": "SEK"}), True)
         self.file("docs/rules.txt", "LAX\n")
-        bad_changed = self.gradle("gherkinMutation", "-Pgauntlet.scope=changed")
-        bad_all = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-        self.assert_build(bad_changed, False)
-        self.assert_build(bad_all, False)
-        self.assertIn("acceptance.inputs file(s) changed (docs/rules.txt) - every feature is mutated", bad_changed.out)
-        self.assertIn("9 survived", bad_changed.out)
-        self.assertIn("9 survived", bad_all.out)
+        r_doc = self.gradle("acceptanceTest", "acceptanceCheck", env={"PAYMENT_CURRENCY": "SEK"})
+        self.assert_build(r_doc, False)
+        self.assertNotIn("> Task :acceptanceTest UP-TO-DATE", r_doc.out)
 
-    def test_shards_with_test_retry_falls_back_to_single_shard_and_matches_shards_1_verdict(self):
-        self.project(example=False, build_extra=RETRY % "    systemProperty 'ledger.first', 'CONTROL c1'\n")
-        build = os.path.join(self.lab, "build.gradle")
-        kit.write(build, kit.read(build).replace("    id 'java'\n", "    id 'java'\n    id 'org.gradle.test-retry' version '1.6.2'\n"))
-        self.file(GLUE + "LedgerSteps.java", LEDGER_STEPS)
-        self.file(FEATURES + "deposits_a.feature", LEDGER)
-        self.file(FEATURES + "deposits_b.feature", LEDGER.replace("Deposits", "Deposits B"))
-        self.commit("two features with flaky control under test-retry")
-
-        r1 = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-PmergeReruns=true", "-Pgauntlet.gherkinShards=1")
-        shutil.rmtree(os.path.join(self.lab, "build", "attempts"), ignore_errors=True)
-        r2 = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-PmergeReruns=true", "-Pgauntlet.gherkinShards=2")
-        self.assert_build(r1, False)
-        self.assert_build(r2, False)
-        self.assertIn("falling back to 1 Gherkin mutant shard (test-retry maxRetries=1 is active)", r2.out)
-        self.assertRegex(r1.out, r"MUTANT ERROR +c1 control \(unmutated scenario\) ran more than once with different results")
-        self.assertRegex(r2.out, r"MUTANT ERROR +c1 control \(unmutated scenario\) ran more than once with different results")
-
-    def block_tool_caches(self):
-        """A plain file where each cache of compiled gauntlet tools would be a directory; returns the undo."""
-        user_home = os.environ.get("GRADLE_USER_HOME") or os.path.join(os.path.expanduser("~"), ".gradle")
-        shared = os.path.join(user_home, "caches", "gauntlet-tools")
-        aside = f"{shared}.aside-{os.getpid()}"
-        if os.path.exists(shared):
-            os.rename(shared, aside)
-        kit.write(shared, "blocked by a kit test\n")
-        local = os.path.join(self.lab, "build", "gauntlet", "tool-classes")
-        shutil.rmtree(local, ignore_errors=True)
-        kit.write(local, "blocked by a kit test\n")
-
-        def restore():
-            os.remove(shared)
-            if os.path.exists(aside):
-                os.rename(aside, shared)
-            os.remove(local)
-        return restore
-
-    def test_sharded_env_removal_plugins_character_encoding_and_extra_test_sourceset(self):
+    def test_acceptance_env_removal_character_encoding_and_extra_test_sourceset(self):
         self.project(build_extra=(
             "sourceSets { test { java.srcDir 'extra-test/java' } }\n"
-            "tasks.matching { it.name in ['acceptanceTest', 'gherkinMutantsRun'] }.configureEach {\n"
+            "tasks.matching { it.name == 'acceptanceTest' }.configureEach {\n"
             "    environment.remove('GAUNTLET_INHERITED_SECRET')\n"
             "    if (project.hasProperty('latin1Encoding')) {\n"
             "        defaultCharacterEncoding = 'ISO-8859-1'\n"
-            "    }\n"
-            "}\n"
-            "tasks.matching { it.name == 'gherkinMutantsRun' }.configureEach {\n"
-
-            "    if (project.hasProperty('withJsonPlugin')) {\n"
-            "        systemProperty 'cucumber.plugin', 'json:build/custom-cucumber.json'\n"
-            "    }\n"
-            "    if (project.hasProperty('withClassPlugin')) {\n"
-            "        systemProperty 'cucumber.plugin', 'com.example.service.acceptance.ScenarioCountPlugin'\n"
             "    }\n"
             "}\n"
         ))
@@ -4177,21 +3273,6 @@ class PairedEquivalenceAndGaps(GradleCase):
                   "    Когда клиент оформляет заказ на сумму <сумма> руб.\n"
                   "    Тогда итог заказа составляет <итог> руб.\n"
                   "    Примеры:\n      | скидка | сумма | итог |\n      | 50 | 500 | 450 |\n")
-        self.file(GLUE + "ScenarioCountPlugin.java", (
-            "package com.example.service.acceptance;\n"
-            "import io.cucumber.plugin.ConcurrentEventListener;\n"
-            "import io.cucumber.plugin.event.*;\n"
-            "import java.nio.file.*;\nimport java.util.concurrent.atomic.AtomicInteger;\n"
-            "public class ScenarioCountPlugin implements ConcurrentEventListener {\n"
-            "    private final AtomicInteger count = new AtomicInteger();\n"
-            "    @Override public void setEventPublisher(EventPublisher p) {\n"
-            "        p.registerHandlerFor(TestCaseFinished.class, e -> count.incrementAndGet());\n"
-            "        p.registerHandlerFor(TestRunFinished.class, e -> {\n"
-            "            try { Files.writeString(Path.of(\"build/plugin-count.txt\"), Integer.toString(count.get())); }\n"
-            "            catch (Exception ex) { throw new RuntimeException(ex); }\n"
-            "        });\n"
-            "    }\n}\n"
-        ))
         latin1_path = os.path.join(self.lab, "docs", "latin1.bin")
         os.makedirs(os.path.dirname(latin1_path), exist_ok=True)
         with open(latin1_path, "wb") as bf:
@@ -4216,180 +3297,19 @@ class PairedEquivalenceAndGaps(GradleCase):
             "        assertEquals(expected, total);\n"
             "    }\n}\n"
         ))
-        self.commit("two features + env removal + custom plugins + latin1 encoding")
+        self.commit("two features + env removal + latin1 encoding")
 
-        # 1. With GAUNTLET_INHERITED_SECRET in daemon/client env and defaultCharacterEncoding='ISO-8859-1',
-        #    shards=2 preserves ISO-8859-1 (reading 0xE9 cleanly without UTF-8 override), clears inherited secret,
-        #    and --info does not spam AssertionFailedError stack traces
-        r_sharded = self.gradle("--no-daemon", "gherkinMutation", "-Pgauntlet.scope=all",
-                                "-Pgauntlet.gherkinShards=2", "-Platin1Encoding=true", "--info",
-                                env={"GAUNTLET_INHERITED_SECRET": "leaked"})
-        self.assert_build(r_sharded, True)
-        self.assertIn("running 2 Gherkin mutant shards in parallel (s1, s2)", r_sharded.out)
-        self.assertNotIn("org.opentest4j.AssertionFailedError", r_sharded.out)
+        r_enc = self.gradle("--no-daemon", "acceptanceTest", "acceptanceCheck",
+                            "-Platin1Encoding=true", env={"GAUNTLET_INHERITED_SECRET": "leaked"})
+        self.assert_build(r_enc, True)
 
-        # Also verify shards=1 + defaultCharacterEncoding='ISO-8859-1' matches
-        r_single_enc = self.gradle("gherkinMutation", "-Pgauntlet.scope=all",
-                                   "-Pgauntlet.gherkinShards=1", "-Platin1Encoding=true", "--rerun-tasks")
-        self.assert_build(r_single_enc, True)
-
-        # 2a. Custom file-writing cucumber.plugin (json:path) falls back to 1 shard and keeps all 20 scenarios
-        r_json = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=2",
-                             "-PwithJsonPlugin=true", "--rerun-tasks")
-        self.assert_build(r_json, True)
-        self.assertIn("falling back to 1 Gherkin mutant shard (non-console cucumber.plugin (json:build/custom-cucumber.json) is configured)", r_json.out)
-        report = json.loads(kit.read(os.path.join(self.lab, "build/custom-cucumber.json")))
-        total_elements = sum(len(feat.get("elements", [])) for feat in report)
-        self.assertEqual(20, total_elements)
-
-        # 2b. Custom class-name cucumber.plugin WITHOUT ':path' also falls back to 1 shard and records all 20 scenarios
-        r_cls = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=2",
-                            "-PwithClassPlugin=true", "--rerun-tasks")
-        self.assert_build(r_cls, True)
-        self.assertIn("falling back to 1 Gherkin mutant shard (non-console cucumber.plugin (com.example.service.acceptance.ScenarioCountPlugin) is configured)", r_cls.out)
-        self.assertEqual("20", kit.read(os.path.join(self.lab, "build/plugin-count.txt")).strip())
-
-        # 2c. Neither tool cache can be written: there is no compiled GherkinMutator runner, and a shard launched from
-        #     the UTF-8 source read it in the task's ISO-8859-1 defaultCharacterEncoding. One Gradle Test run instead.
-        restore_tool_caches = self.block_tool_caches()
-        try:
-            r_nocache = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=2",
-                                    "-Platin1Encoding=true", "--rerun-tasks")
-        finally:
-            restore_tool_caches()
-        self.assert_build(r_nocache, True)
-        self.assertIn("falling back to 1 Gherkin mutant shard (the compiled GherkinMutator runner is unavailable)",
-                      r_nocache.out)
-        self.assertNotIn("Gherkin mutant shards in parallel", r_nocache.out)
-        self.assertIn("Gherkin mutation: OK", r_nocache.out)
-
-        # 3. @Disabled test in extra-test/java sourceSet is caught by integrityCheck
+        # @Disabled test in extra-test/java sourceSet is caught by integrityCheck
         self.file("extra-test/java/com/example/service/domain/HiddenDisabledTest.java",
                   "package com.example.service.domain;\nimport org.junit.jupiter.api.*;\n"
                   "class HiddenDisabledTest { @Disabled @Test void hidden() {} }\n")
         r_int = self.gradle("integrityCheck")
         self.assert_build(r_int, False)
         self.assertIn("INTEGRITY T1 extra-test/java/com/example/service/domain/HiddenDisabledTest.java", r_int.out)
-
-
-class GherkinAotCache(GradleCase):
-    """JEP 483 JVM AOTCache for parallel Gherkin mutant shards (JDK 24+, local only)."""
-
-    SECOND_FEATURE = (
-        "# language: ru\n\nФункция: Скидка 2\n\n"
-        "  Структура сценария: Вторая скидка\n"
-        "    Дано клиент со скидкой <скидка> руб.\n"
-        "    Когда клиент оформляет заказ на сумму <сумма> руб.\n"
-        "    Тогда итог заказа составляет <итог> руб.\n\n"
-        "    Примеры:\n"
-        "      | скидка | сумма | итог |\n"
-        "      | 200    | 5000  | 4800 |\n"
-    )
-
-    def _two_feature_project(self, extra_after_apply=""):
-        self.project(example=True)
-        if extra_after_apply:
-            bpath = os.path.join(self.lab, "build.gradle")
-            kit.write(bpath, kit.read(bpath) + "\n" + extra_after_apply)
-        self.file(FEATURES + "second_discount.feature", self.SECOND_FEATURE)
-        self.commit("two features")
-
-    def test_aot_skips_on_jdk_below_24_ci_flag_off_and_incompatible_jvm_args(self):
-        self._two_feature_project(
-            "tasks.named('gherkinMutantsRun') {\n"
-            "  if (project.hasProperty('withAddOpens')) { jvmArgs '--add-opens=java.base/java.lang=ALL-UNNAMED' }\n"
-            "  if (project.hasProperty('withAgent')) { jvmArgs '-javaagent:/nonexistent/agent.jar' }\n"
-            "}\n"
-        )
-        aot_dir = os.path.join(self.lab, "build/gauntlet/aot")
-
-        # 1. Default JDK 21 (< 24): full no-op, no AOT files created
-        r21 = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=2",
-                          "-Pgauntlet.gherkinAot=auto")
-        self.assert_build(r21, True)
-        self.assertEqual(glob.glob(os.path.join(aot_dir, "*.aot")), [])
-
-        java24 = kit.newest_java(24)
-        if not java24:
-            return
-        jdk24_home = os.path.dirname(os.path.dirname(java24))
-        env24 = {"GAUNTLET_GATE_JAVA_HOME": jdk24_home}
-
-        # 2. CI=true on JDK 24+: never builds or uses AOTCache
-        r_ci = self.gradle("gherkinMutation", "--rerun-tasks", "-Pgauntlet.scope=all",
-                           "-Pgauntlet.gherkinShards=2", "-Pgauntlet.gherkinAot=auto",
-                           env=dict(env24, CI="true"))
-        self.assert_build(r_ci, True)
-        self.assertEqual(glob.glob(os.path.join(aot_dir, "*.aot")), [])
-
-        # 3. -Pgauntlet.gherkinAot=false on JDK 24+: disabled
-        r_off = self.gradle("gherkinMutation", "--rerun-tasks", "-Pgauntlet.scope=all",
-                            "-Pgauntlet.gherkinShards=2", "-Pgauntlet.gherkinAot=false", env=env24)
-        self.assert_build(r_off, True)
-        self.assertEqual(glob.glob(os.path.join(aot_dir, "*.aot")), [])
-
-        # 4. --add-opens in auto mode: silent no-op without failure
-        r_opens = self.gradle("gherkinMutation", "--rerun-tasks", "-Pgauntlet.scope=all",
-                              "-Pgauntlet.gherkinShards=2", "-Pgauntlet.gherkinAot=auto",
-                              "-PwithAddOpens=true", env=env24)
-        self.assert_build(r_opens, True)
-        self.assertEqual(glob.glob(os.path.join(aot_dir, "*.aot")), [])
-
-        # 5. -javaagent: detected as incompatible flag in gherkin.aot=true (logs skip, does not run AOT create)
-        r_agent = self.gradle("gherkinMutation", "--rerun-tasks", "-Pgauntlet.scope=all",
-                              "-Pgauntlet.gherkinShards=2", "-Pgauntlet.gherkinAot=true",
-                              "-PwithAgent=true", env=env24)
-        self.assertIn("gauntlet: gherkin.aot=true skipped (incompatible JVM flag: -javaagent:/nonexistent/agent.jar)",
-                      r_agent.out)
-        self.assertEqual(glob.glob(os.path.join(aot_dir, "*.aot")), [])
-
-    def test_aot_cache_records_builds_packs_cp_deterministically_and_reuses_on_jdk_24_plus(self):
-        import zipfile
-        java24 = kit.newest_java(24)
-        if not java24:
-            self.skipTest("JDK 24+ not installed")
-        jdk24_home = os.path.dirname(os.path.dirname(java24))
-        aot_log = os.path.join(self.tmp, "aot-use.log")
-        self._two_feature_project(
-            f"tasks.named('gherkinMutantsRun') {{ jvmArgs '-Xlog:aot=info:file={aot_log}' }}\n"
-        )
-        env24 = {"GAUNTLET_GATE_JAVA_HOME": jdk24_home}
-
-        # Run 1: shards[0] records AOTConfiguration, post-pool builds build/gauntlet/aot/<stamp>.aot
-        r1 = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=2",
-                         "-Pgauntlet.gherkinAot=auto", env=env24)
-        self.assert_build(r1, True)
-        self.assertIn("built JVM AOTCache", r1.out)
-        self.assertIn("Gherkin mutation: OK", r1.out)
-        aot_files = glob.glob(os.path.join(self.lab, "build/gauntlet/aot/*.aot"))
-        self.assertEqual(len(aot_files), 1, aot_files)
-        cp_jars = sorted(glob.glob(os.path.join(self.lab, "build/gauntlet/aot/cp/*.jar")))
-        self.assertTrue(cp_jars, "expected packed directory JARs under build/gauntlet/aot/cp/")
-        # Verify deterministic JAR packing (fixed timestamp and directory entries for ClassLoader.getResources)
-        found_glue_dir = False
-        for jp in cp_jars:
-            with zipfile.ZipFile(jp) as zf:
-                names = zf.namelist()
-                for info in zf.infolist():
-                    self.assertEqual(info.date_time[:3], (1980, 1, 1), f"non-deterministic timestamp in {jp}: {info}")
-                if "com/example/service/acceptance/" in names:
-                    found_glue_dir = True
-        self.assertTrue(found_glue_dir, "packed classpath JARs missing explicit directory entry for acceptance glue")
-        cp_stats_before = {p: (os.stat(p).st_mtime_ns, os.stat(p).st_size) for p in cp_jars}
-
-        # Run 2: preserves packed cp JAR mtimes and loads -XX:AOTCache=... cleanly
-        if os.path.exists(aot_log):
-            os.remove(aot_log)
-        r2 = self.gradle("gherkinMutation", "--rerun-tasks", "-Pgauntlet.scope=all",
-                         "-Pgauntlet.gherkinShards=2", "-Pgauntlet.gherkinAot=auto", env=env24)
-        self.assert_build(r2, True)
-        self.assertIn("with JVM AOTCache", r2.out)
-        self.assertIn("Gherkin mutation: OK", r2.out)
-        cp_stats_after = {p: (os.stat(p).st_mtime_ns, os.stat(p).st_size) for p in cp_jars}
-        self.assertEqual(cp_stats_before, cp_stats_after, "existing cp/*.jar mtime/size must stay untouched for HotSpot")
-        log_txt = kit.read(aot_log)
-        self.assertIn("Opened AOT cache", log_txt)
-        self.assertIn("Using AOT-linked classes: true", log_txt)
 
 
 class PitMethodImpact(GradleCase):
@@ -4579,882 +3499,18 @@ class PitMethodImpact(GradleCase):
 
         r_info_ci = self.gradle("gauntletInfo", env={"CI": "true"})
         self.assert_build(r_info_ci, True)
-        self.assertIn("accelerators : pit.history=false (CI), pit.methodImpact=false (CI), gherkin.aot=false (CI)", r_info_ci.out)
+        self.assertIn("accelerators : pit.history=false (CI), pit.methodImpact=false (CI)", r_info_ci.out)
 
         r_info_all = self.gradle("gauntletInfo", "-Pgauntlet.scope=all")
         self.assert_build(r_info_all, True)
-        self.assertIn("accelerators : pit.history=false (scope=all), pit.methodImpact=false (scope=all), gherkin.aot=auto", r_info_all.out)
-
-
-STAMPS = """package com.example.service.domain;
-
-import java.time.Instant;
-
-public class Stamps {
-    public long seconds(Instant at) {
-        return at.getEpochSecond();
-    }
-
-    public Instant now() {
-        return Instant.now();
-    }
-}
-"""
-STAMPS_LINE = 11      # return Instant.now(); - the trigger of risk-time
-STAMPS_TEST = """package com.example.service.domain;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-import java.time.Instant;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
-
-class StampsTest {
-    @Test
-    %s
-    void secondsOfAnInstant() {
-        assertEquals(1L, new Stamps().seconds(Instant.ofEpochSecond(1)));
-    }
-}
-"""
-STAMPS_NOW_TEST = """package com.example.service.domain;
-
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.time.Instant;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
-
-@Tag("risk-time")
-class StampsNowTest {
-    @Test
-    void nowIsNotBeforeTheEpoch() {
-        assertTrue(!new Stamps().now().isBefore(Instant.EPOCH));
-    }
-}
-"""
-STAMP_STEPS = """package com.example.service.acceptance;
-
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import com.example.service.domain.Stamps;
-import io.cucumber.java.ru.Когда;
-import io.cucumber.java.ru.Тогда;
-import java.time.Instant;
-import java.time.ZoneOffset;
-
-public class StampSteps {
-    private Instant stamp;
-
-    @Когда("отметка времени берётся сейчас")
-    public void now() {
-        stamp = new Stamps().now();
-    }
-
-    @Тогда("отметка не раньше {int} года")
-    public void notBefore(int year) {
-        assertTrue(stamp.atZone(ZoneOffset.UTC).getYear() >= year);
-    }
-}
-"""
-STAMPS_FEATURE = ("# language: ru\n@risk-time\nФункционал: Отметки времени\n\n  Сценарий: Отметка берётся сейчас\n"
-                  "    Когда отметка времени берётся сейчас\n    Тогда отметка не раньше 2020 года\n")
-RISK_TIME_ON = "risk.risk-time.census=on\n"
-
-
-def census_lines(out):
-    """What riskCensus judged: its own lines, the open triggers it names and the rows of its table."""
-    return [line for line in out.splitlines() if line.startswith(("riskCensus:", "  risk-", "| `risk-"))]
-
-
-PICKS = """package com.example.service.domain;
-
-import java.time.LocalDate;
-import java.util.List;
-
-public class Picks {
-    public LocalDate day(String text) {
-        return LocalDate.parse(text);
-    }
-
-    public int first(List<Integer> values) {
-        return values.stream().findFirst().orElse(-1);
-    }
-}
-"""
-PICKS_DAY, PICKS_FIRST = 8, 12      # LocalDate.parse( - risk-input-cost; .findFirst() - risk-order
-# a tagged test class that calls one method of Picks; %s: the class, the tag, the body of the test
-PICKS_TEST = """package com.example.service.domain;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-import java.util.List;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
-
-@Tag("%s")
-class %s {
-    @Test
-    void picks() throws Exception {
-%s
-    }
-}
-"""
-DAY_CALL = '        assertEquals(2000, new Picks().day("2000-01-01").getYear());'
-FIRST_CALL = "        assertEquals(1, new Picks().first(List.of(1, 2)));"
-# a tagged test class whose call runs outside its test - in @BeforeAll or a static block - and an empty test
-PICKS_OUTSIDE_TEST = """package com.example.service.domain;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
-
-@Tag("%s")
-class %s {
-%s
-
-    @Test
-    void picks() throws Exception {
-    }
-}
-"""
-BEFORE_ALL = "    @BeforeAll\n    static void setup() throws Exception {\n%s\n    }"
-STATIC_BLOCK = "    static {\n%s\n    }"
-# both tests wait for each other around their call: the calls run while both tests run
-TOGETHER = """package com.example.service.domain;
-
-import java.util.concurrent.CyclicBarrier;
-import java.util.concurrent.TimeUnit;
-
-final class Together {
-    private static final CyclicBarrier BARRIER = new CyclicBarrier(2);
-
-    static void meet() throws Exception {
-        BARRIER.await(60, TimeUnit.SECONDS);
-    }
-}
-"""
-JUPITER_PARALLEL = ("junit.jupiter.execution.parallel.enabled=true\n"
-                    "junit.jupiter.execution.parallel.mode.default=concurrent\n"
-                    "junit.jupiter.execution.parallel.mode.classes.default=concurrent\n"
-                    "junit.jupiter.execution.parallel.config.strategy=fixed\n"
-                    "junit.jupiter.execution.parallel.config.fixed.parallelism=2\n")
-# 5.2.2, contract 15.1 (Astra-2 1): work of the class container while another test of it runs. The second instance of
-# PicksDayTest waits for the first test, then calls; the factory's lazy second element does the same. The waits end
-# after 5 s, so a run one test at a time still finishes.
-LATCHES = """    private static final java.util.concurrent.CountDownLatch START = new java.util.concurrent.CountDownLatch(1);
-    private static final java.util.concurrent.CountDownLatch DONE = new java.util.concurrent.CountDownLatch(1);
-
-    private static void await(java.util.concurrent.CountDownLatch latch) {
-        try {
-            latch.await(5, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    private static void waitForTheOther() {
-        START.countDown();
-        await(DONE);
-    }
-
-    private static void callAfterTheOtherStarted() {
-        await(START);
-        assertEquals(2000, new Picks().day("2000-01-01").getYear());
-        DONE.countDown();
-    }
-"""
-PICKS_RACE = """package com.example.service.domain;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-import java.util.stream.Stream;
-import org.junit.jupiter.api.*;
-
-@Tag("risk-input-cost")
-class PicksDayTest {
-""" + LATCHES + """
-%s
-}
-"""
-RACES = {
-    "a second instance of the class": """    private static final java.util.concurrent.atomic.AtomicInteger CREATED =
-            new java.util.concurrent.atomic.AtomicInteger();
-
-    PicksDayTest() {
-        if (CREATED.incrementAndGet() == 2) {
-            callAfterTheOtherStarted();
-        }
-    }
-
-    @Test
-    void one() {
-        waitForTheOther();
-    }
-
-    @Test
-    void two() {
-        waitForTheOther();
-    }""",
-    "the lazy second element of a @TestFactory": """    @TestFactory
-    Stream<DynamicTest> picks() {
-        return Stream.of(1, 2).map(i -> {
-            if (i == 2) {
-                callAfterTheOtherStarted();
-            }
-            return DynamicTest.dynamicTest("d" + i, PicksDayTest::waitForTheOther);
-        });
-    }""",
-}
-# 5.2.2, contract 16.1 (Astra-3 3): a test that marks its start in build/overlap and waits up to 3 s for the other
-# test to start; its interval goes to build/overlap/<name>.interval. One at a time the intervals do not meet.
-OVERLAP = """package com.example.service.domain;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-
-final class Overlap {
-    static void meet(String me, String other) throws Exception {
-        Path dir = Path.of("build", "overlap");
-        Files.createDirectories(dir);
-        long start = System.currentTimeMillis();
-        Files.writeString(dir.resolve(me + ".started"), "");
-        for (long end = start + 3000; System.currentTimeMillis() < end && !Files.exists(dir.resolve(other + ".started")); ) {
-            Thread.sleep(20);
-        }
-        Files.writeString(dir.resolve(me + ".interval"), start + " " + System.currentTimeMillis());
-    }
-}
-"""
-# 5.2.2, contract 16.1 (Astra-3 42): two scenarios of two risk classes, each meets the other around its call; the waits
-# end after 5 s, so a run one scenario at a time still finishes
-RACE_STEPS = """package com.example.service.acceptance;
-
-import com.example.service.domain.Picks;
-import com.example.service.domain.Stamps;
-import io.cucumber.java.ru.Когда;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-
-public class RaceSteps {
-    private static final CountDownLatch STARTED = new CountDownLatch(2);
-    private static final CountDownLatch DONE = new CountDownLatch(2);
-
-    private static void meet(CountDownLatch latch) {
-        latch.countDown();
-        try {
-            latch.await(5, TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    @Когда("отметка берётся вместе с другим сценарием")
-    public void stamp() {
-        meet(STARTED);
-        new Stamps().now();
-        meet(DONE);
-    }
-
-    @Когда("день разбирается вместе с другим сценарием")
-    public void day() {
-        meet(STARTED);
-        new Picks().day("2000-01-01");
-        meet(DONE);
-    }
-}
-"""
-RACE_FEATURE = ("# language: ru\nФункционал: Два сценария сразу\n\n  @risk-time\n  Сценарий: Отметка вместе с другим\n"
-                "    Когда отметка берётся вместе с другим сценарием\n\n  @risk-input-cost\n"
-                "  Сценарий: День вместе с другим\n    Когда день разбирается вместе с другим сценарием\n")
-CUCUMBER_PARALLEL = ("cucumber.execution.parallel.enabled=true\ncucumber.execution.parallel.config.strategy=fixed\n"
-                     "cucumber.execution.parallel.config.fixed.parallelism=2\n")
-PARALLEL_REFUSED = ("riskCensus: FAILED - the risk-* tests of {task} ran in parallel ({key}=true in the test JVM): the work "
-                    "of one test closes another's line.")
-AROUND = {
-    "the body of the test": "    @Test\n    void picks() {\n%s\n    }",
-    "@BeforeEach": "    @BeforeEach\n    void before() {\n%s\n    }\n\n    @Test\n    void picks() {\n    }",
-    "@AfterEach": "    @AfterEach\n    void after() {\n%s\n    }\n\n    @Test\n    void picks() {\n    }",
-}
-
-
-class RiskCensus(GradleCase):
-    """5.1.0, contract item 3: riskCensus judges the risk map of the change (gauntlet/tools/risk_map.py) against the
-    risk-* tests that riskTest and riskAcceptanceTest ran with JaCoCo and against risk-waivers.txt. The trigger of
-    these scenarios is of risk-time, which the census checks once the project switches it in (contract 16.2)."""
-
-    TRIGGER = f"src/main/java/com/example/service/domain/Stamps.java:{STAMPS_LINE} Instant.now("
-    FAILED = r"riskCensus: FAILED - 1 of 1 triggers are not closed \(changed since \w{12}\)"
-    OK = r"riskCensus: OK - 1 triggers in 1 classes closed, (\d) by a waiver \(changed since \w{12}\)"
-
-    def census(self, ok, *tasks):
-        """The census, and once more without a change (r.again): the same verdict (contract 18.1) - the second run
-        finds the risk-* tests and their JaCoCo report UP-TO-DATE."""
-        tasks = tasks or ("riskCensus",)
-        r = self.gradle(*tasks)
-        self.assert_build(r, ok)
-        r.again = self.gradle(*tasks)
-        self.assert_build(r.again, ok)
-        self.assertEqual(census_lines(r.again.out), census_lines(r.out), r.again.out[-4000:])
-        return r
-
-    def scripts_only(self):
-        """A build without unit tests: src/test holds no class, riskTest is NO-SOURCE."""
-        self.project(example=False)
-        os.remove(os.path.join(self.lab, DOMAIN_TEST, "OrdersTest.java"))
-
-    def test_a_trigger_is_closed_by_a_tagged_test_that_executes_its_line_or_by_a_waiver(self):
-        self.project()
-        r = self.census(True)
-        self.assertRegex(r.out, r"riskCensus: nothing to check \(changed since \w{12}\)")
-        self.assertIn("gauntlet: :riskTest skipped by the kit - the risk map of the change is empty", r.out)
-
-        self.file(DOMAIN + "Stamps.java", STAMPS)
-        self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % "")
-        self.commit("stamps")
-        # the census checks seven classes: risk-time stays in the map for the card and the reviewer (contract 16.2)
-        r = self.census(True)
-        self.assertIn("riskCensus: risk-time not checked - 1 trigger(s) of the map go to the card and the reviewer "
-                      "(gauntlet/risks.md); risk.risk-time.census=on in gauntlet/config/risks.properties checks them",
-                      r.out)
-        self.assertRegex(r.out, r"riskCensus: nothing to check \(changed since \w{12}\)")
-        # the project switches it in
-        self.file("gauntlet/config/risks.properties", "risk.risk-time.census=on\n")
-        self.commit("risk-time in the census")
-        r = self.census(False)
-        self.assertRegex(r.out, r"riskCensus: FAILED - 1 of 1 triggers are not closed \(changed since \w{12}\)")
-        self.assertIn(f"  risk-time {self.TRIGGER} - нет прошедшего теста с меткой risk-time; закрытие "
-                      "(gauntlet/risks.md): время только из `Clock`", r.out)
-
-        self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % '@Tag("risk-time")')
-        self.commit("a tagged test of another line")
-        r = self.census(False)
-        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один прошедший тест с меткой risk-time", r.out)
-
-        self.file(DOMAIN_TEST + "StampsNowTest.java", STAMPS_NOW_TEST)
-        self.commit("a tagged test of the line")
-        r = self.census(True)
-        self.assertRegex(r.out, r"riskCensus: OK - 1 triggers in 1 classes closed, 0 by a waiver \(changed since")
-        self.assertIn("`com.example.service.domain.StampsNowTest#nowIsNotBeforeTheEpoch`", r.out)
-        self.assertIn("| закрыт |", kit.read(os.path.join(self.lab, "build/gauntlet/risk/risk-census.md")))
-
-        os.remove(os.path.join(self.lab, DOMAIN_TEST, "StampsNowTest.java"))
-        self.file("risk-waivers.txt", f"risk-time src/main/java/com/example/service/domain/Stamps.java:{STAMPS_LINE}"
-                                      " # the stamp only labels a log line\n")
-        self.commit("a waiver instead")
-        r = self.census(True)
-        self.assertRegex(r.out, r"riskCensus: OK - 1 triggers in 1 classes closed, 1 by a waiver")
-        self.assertIn("| отказ: the stamp only labels a log line | отказ |", r.out)
-
-    def picks(self, day_tag, first_tag, call=lambda body: body):
-        self.file(DOMAIN + "Picks.java", PICKS)
-        self.file(DOMAIN_TEST + "PicksDayTest.java", PICKS_TEST % (day_tag, "PicksDayTest", call(DAY_CALL)))
-        self.file(DOMAIN_TEST + "PicksFirstTest.java", PICKS_TEST % (first_tag, "PicksFirstTest", call(FIRST_CALL)))
-
-    def test_a_line_executed_only_by_a_test_tagged_with_another_class_stays_open(self):
-        # 5.2.2, contract item 1 (Astra on rvl-online#359 and medius#89): two passing tests in one build, each tagged
-        # with the class of the trigger it does NOT execute. 5.2.1 merged the coverage of every risk-* test and closed
-        # both: "riskCensus: OK - 2 triggers in 2 classes closed"
-        self.project()
-        self.picks("risk-order", "risk-input-cost")
-        self.commit("picks, tags swapped")
-        r = self.census(False)
-        self.assertRegex(r.out, r"riskCensus: FAILED - 2 of 2 triggers are not closed \(changed since \w{12}\)")
-        path = DOMAIN + "Picks.java"
-        self.assertIn(f"  risk-input-cost {path}:{PICKS_DAY} LocalDate.parse( - строку не выполнил ни один прошедший "
-                      "тест с меткой risk-input-cost", r.out)
-        self.assertIn(f"  risk-order {path}:{PICKS_FIRST} .findFirst() - строку не выполнил ни один прошедший тест с "
-                      "меткой risk-order", r.out)
-        self.picks("risk-input-cost", "risk-order")
-        self.commit("picks, each test tagged with the class of its line")
-        r = self.census(True)
-        self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed, 0 by a waiver \(changed since")
-        self.assertRegex(r.out, r"\| `risk-input-cost` \| `[^`]*Picks\.java:8` [^|]*\| "
-                                r"`com\.example\.service\.domain\.PicksDayTest#picks` \| закрыт \|")
-        self.assertRegex(r.out, r"\| `risk-order` \| `[^`]*Picks\.java:12` [^|]*\| "
-                                r"`com\.example\.service\.domain\.PicksFirstTest#picks` \| закрыт \|")
-
-    def test_5_2_2_a_line_executed_outside_the_test_closes_nothing(self):
-        # 5.2.2, contract 14.1 (Astra 1 on PR #39): a passing test closes only what ran inside it. The call in @BeforeAll
-        # of its class with an empty test, or in a static block with maxParallelForks=2 (a JVM per class), ran in a
-        # window of the class container alone: 1285d9b closed the trigger with PicksDayTest#picks
-        self.project(build_extra="tasks.withType(Test).configureEach { maxParallelForks = 2 }\n")
-        self.picks("risk-input-cost", "risk-order")
-        path = DOMAIN + "Picks.java"
-        for name, block in (("@BeforeAll", BEFORE_ALL), ("a static block", STATIC_BLOCK)):
-            with self.subTest(outside=name):
-                self.file(DOMAIN_TEST + "PicksDayTest.java",
-                          PICKS_OUTSIDE_TEST % ("risk-input-cost", "PicksDayTest", block % DAY_CALL))
-                self.commit(f"the call of PicksDayTest in {name}")
-                r = self.census(False)
-                self.assertRegex(r.out, r"riskCensus: FAILED - 1 of 2 triggers are not closed")
-                self.assertIn(f"  risk-input-cost {path}:{PICKS_DAY} LocalDate.parse( - строку не выполнил ни один "
-                              "прошедший тест с меткой risk-input-cost", r.out)
-        # the same call in the body of the test closes it
-        self.picks("risk-input-cost", "risk-order")
-        self.commit("the call of PicksDayTest in its test")
-        r = self.census(True)
-        self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed")
-
-    def test_5_2_2_r5_the_work_of_a_shared_container_closes_nothing_in_a_parallel_project(self):
-        # 5.2.2, contract 15.1 (Astra-2 1 on PR #39): the project runs its tests in parallel (junit-platform.properties).
-        # A second instance of the class or the lazy second element of a @TestFactory, made while the first test ran,
-        # was credited to that test: d5561e7 closed the trigger. riskTest runs one test at a time (-D wins over the
-        # file): that work falls into the window of the container, and the body, @BeforeEach and @AfterEach still close.
-        # The coordinator's remark on 234a6dc: the same switch set by the project for every Test task - as a system
-        # property, a -D of jvmArgs or an argument provider - is outranked by the kit's provider added in doFirst
-        self.project()
-        self.file("src/test/resources/junit-platform.properties", JUPITER_PARALLEL)
-        self.picks("risk-input-cost", "risk-order")
-        path = DOMAIN + "Picks.java"
-        for race, body in RACES.items():
-            with self.subTest(race=race):
-                self.file(DOMAIN_TEST + "PicksDayTest.java", PICKS_RACE % body)
-                self.commit(race)
-                r = self.census(False)
-                self.assertRegex(r.out, r"riskCensus: FAILED - 1 of 2 triggers are not closed")
-                self.assertIn(f"  risk-input-cost {path}:{PICKS_DAY} LocalDate.parse( - строку не выполнил ни один "
-                              "прошедший тест с меткой risk-input-cost", r.out)
-        for place, body in AROUND.items():
-            with self.subTest(closes=place):
-                self.file(DOMAIN_TEST + "PicksDayTest.java", PICKS_RACE % (body % DAY_CALL))
-                self.commit(place)
-                r = self.census(True)
-                self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed")
-        os.remove(os.path.join(self.lab, "src/test/resources/junit-platform.properties"))
-        switches = [line.split("=", 1) for line in JUPITER_PARALLEL.splitlines()]
-        arguments = ", ".join(f"'-D{key}={value}'" for key, value in switches)
-        forms = {"systemProperty": "".join(f"    systemProperty '{key}', '{value}'\n" for key, value in switches),
-                 "jvmArgs": f"    jvmArgs {arguments}\n",
-                 "jvmArgumentProviders": f"    jvmArgumentProviders.add({{ [{arguments}] }} "
-                                         "as CommandLineArgumentProvider)\n"}
-        for form, lines in forms.items():
-            self.file("build.gradle", BUILD.format(junit=JUNIT, extra="tasks.withType(Test).configureEach {\n" + lines
-                                                                        + "}\n"))
-            for race, body in RACES.items():
-                with self.subTest(race=race, parallel=form):
-                    self.file(DOMAIN_TEST + "PicksDayTest.java", PICKS_RACE % body)
-                    self.commit(f"{race}, parallel by {form}")
-                    r = self.census(False)
-                    self.assertRegex(r.out, r"riskCensus: FAILED - 1 of 2 triggers are not closed")
-                    self.assertIn(f"  risk-input-cost {path}:{PICKS_DAY} LocalDate.parse( - строку не выполнил ни "
-                                  "один прошедший тест с меткой risk-input-cost", r.out)
-
-    def test_5_2_2_r6_parallel_put_back_by_java_options_fails_the_census(self):
-        # 5.2.2, contract 16.1 (Astra-3 1 on PR #39): HotSpot applies _JAVA_OPTIONS after the command line, so its -D
-        # outranks the kit's: the second instance of PicksDayTest ran while its first test ran, and 53643aa closed the
-        # trigger ("riskCensus: OK - 2 triggers"). The listener notes the switch in effect in the test JVM
-        self.project(build_extra="tasks.withType(Test).configureEach {\n    environment '_JAVA_OPTIONS', "
-                                 "'-Djunit.jupiter.execution.parallel.enabled=true'\n}\n")
-        self.file("src/test/resources/junit-platform.properties", JUPITER_PARALLEL)
-        self.file(DOMAIN + "Picks.java", PICKS.replace(PICKS[PICKS.index("\n    public int first"):-2], ""))
-        self.file(DOMAIN_TEST + "PicksDayTest.java", PICKS_RACE % RACES["a second instance of the class"])
-        self.commit("parallel by _JAVA_OPTIONS")
-        r = self.census(False)
-        self.assertIn(PARALLEL_REFUSED.format(task="riskTest", key="junit.jupiter.execution.parallel.enabled"), r.out)
-        self.assertNotIn("riskCensus: OK", r.out)
-
-    def test_5_2_2_r6_a_map_of_system_properties_set_by_the_project_keeps_the_records(self):
-        # 5.2.2, contract 16.1 (Astra-3 2 on PR #39): systemProperties = [...] after apply replaced the map, and with
-        # it the directory of the listener's records: 53643aa found no passing test of the class. The kit passes the
-        # directory with its own argument provider
-        self.project()
-        kit.write(os.path.join(self.lab, "build.gradle"), BUILD.format(junit=JUNIT, extra="") +
-                  "tasks.withType(Test).configureEach {\n    systemProperties = ['junit.jupiter.execution.parallel.enabled': "
-                  "'true', 'cucumber.execution.parallel.enabled': 'true']\n}\n")
-        self.picks("risk-input-cost", "risk-order")
-        self.commit("a map of system properties")
-        r = self.census(True)
-        self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed")
-
-    def test_5_2_2_r6_the_forks_of_the_risk_tests_run_one_after_another_and_a_scenario_once(self):
-        # 5.2.2, contract 16.1 (Astra-3 3 and 4 on PR #39): maxParallelForks = 2 ran PicksDayTest and PicksFirstTest in
-        # two JVMs at once; forkEvery = 1 ran the scenario once per class of steps (StampSteps, DiscountSteps). The
-        # kit sets maxParallelForks = 1 and forkEvery = 0 for riskTest and riskAcceptanceTest
-        self.project(build_extra="tasks.withType(Test).configureEach { maxParallelForks = 2; forkEvery = 1 }\n")
-        self.file(DOMAIN + "Picks.java", PICKS)
-        self.file(DOMAIN_TEST + "Overlap.java", OVERLAP)
-        for cls, tag, me, other, call in (("PicksDayTest", "risk-input-cost", "day", "first", DAY_CALL),
-                                          ("PicksFirstTest", "risk-order", "first", "day", FIRST_CALL)):
-            self.file(DOMAIN_TEST + f"{cls}.java",
-                      PICKS_TEST % (tag, cls, f'        Overlap.meet("{me}", "{other}");\n' + call))
-        self.file(DOMAIN + "Stamps.java", STAMPS)
-        self.file(GLUE + "StampSteps.java", STAMP_STEPS)
-        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE)
-        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
-        self.commit("two forks, a fork per class")
-        r = self.gradle("riskCensus")
-        (a, b), (c, d) = (map(int, kit.read(os.path.join(self.lab, "build/overlap", f"{name}.interval")).split())
-                          for name in ("day", "first"))
-        records = os.path.join(self.lab, "build/gauntlet/risk/tests/riskAcceptanceTest")
-        runs = [line for name in os.listdir(records) if name.endswith(".tsv")
-                for line in kit.read(os.path.join(records, name)).splitlines() if "stamps.feature" in line]
-        # PicksDayTest and PicksFirstTest one after the other; the scenario once
-        self.assertEqual((b <= c or d <= a, len(runs)), (True, 1), f"day {a}-{b}, first {c}-{d}; scenario runs {runs}")
-        self.assert_build(r, True)
-        self.assertRegex(r.out, r"riskCensus: OK - 3 triggers in 3 classes closed")
-
-    def test_5_2_2_r6_each_scenario_of_a_parallel_cucumber_project_closes_its_own_line(self):
-        # 5.2.2, contract 16.1 (Astra-3 42 on PR #39): the project runs its scenarios in parallel; riskAcceptanceTest
-        # runs them one at a time (-Dcucumber.execution.parallel.enabled=false), so each closes the line of its own
-        # class. In parallel the two met around their calls: neither closed, and the census failed
-        self.project()
-        self.file(DOMAIN + "Picks.java", PICKS)
-        self.file(DOMAIN_TEST + "PicksFirstTest.java", PICKS_TEST % ("risk-order", "PicksFirstTest", FIRST_CALL))
-        self.file(DOMAIN + "Stamps.java", STAMPS)
-        self.file(GLUE + "RaceSteps.java", RACE_STEPS)
-        self.file(FEATURES + "race.feature", RACE_FEATURE)
-        self.file("src/acceptanceTest/resources/junit-platform.properties", CUCUMBER_PARALLEL)
-        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
-        self.commit("two scenarios of a parallel project")
-        r = self.census(True)
-        self.assertRegex(r.out, r"riskCensus: OK - 3 triggers in 3 classes closed")
-        self.assertRegex(r.out, r"\| `risk-time` \| `[^`]*Stamps\.java:11` [^|]*\| `[^`]*race\.feature:\d+` \| закрыт \|")
-        self.assertRegex(r.out, r"\| `risk-input-cost` \| `[^`]*Picks\.java:8` [^|]*\| `[^`]*race\.feature:\d+` \| "
-                                r"закрыт \|")
-
-    def test_lines_executed_while_tests_of_two_classes_run_at_once_close_neither(self):
-        # 5.2.2, contract item 1: in parallel within one JVM a line executed while tests of different classes ran is
-        # credited to the classes they share - none here - even with the tags right; one class closes in sequence.
-        # 15.1: riskTest runs one test at a time; a doFirst registered before apply runs after the kit's and puts
-        # parallel back - what the listener does then is what this scenario checks. 16.1 (Astra-3 1): the census
-        # fails with the switch the listener noted; in sequence the project's doFirst is gone
-        self.project(build_extra="tasks.withType(Test).configureEach {\n    doFirst { jvmArgumentProviders.add({ "
-                                 "['-Djunit.jupiter.execution.parallel.enabled=true'] } as CommandLineArgumentProvider) }"
-                                 "\n}\n")
-        self.file("src/test/resources/junit-platform.properties", JUPITER_PARALLEL)
-        self.file(DOMAIN_TEST + "Together.java", TOGETHER)
-        self.picks("risk-input-cost", "risk-order",
-                   call=lambda body: "        Together.meet();\n" + body + "\n        Together.meet();")
-        self.commit("picks in parallel")
-        r = self.census(False)
-        self.assertRegex(r.out, r"riskCensus: FAILED - 2 of 2 triggers are not closed")
-        self.assertIn("строку не выполнил ни один прошедший тест с меткой risk-input-cost; тесты шли параллельно в "
-                      "одной JVM: строка, выполненная при тестах разных классов сразу, не засчитана ни одному", r.out)
-        # 16.1: the listener notes the switch in effect, and the census fails with it as well
-        self.assertIn(PARALLEL_REFUSED.format(task="riskTest", key="junit.jupiter.execution.parallel.enabled"), r.out)
-        os.remove(os.path.join(self.lab, "src/test/resources/junit-platform.properties"))
-        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=""))
-        self.picks("risk-input-cost", "risk-order")
-        self.commit("picks in sequence")
-        r = self.census(True)
-        self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed")
-
-    def test_a_build_directory_other_than_build_stops_the_risk_gates(self):
-        # contract 17.1: risk_map.py writes under build/ of the build only, and the risk gates name another
-        # layout.buildDirectory before the map - on the run again without a change too
-        self.project(build_extra="layout.buildDirectory = layout.projectDirectory.dir('out')\n")
-        for _ in range(2):
-            r = self.gradle("riskCensus")
-            self.assert_build(r, False)
-            self.assertRegex(r.out, r"gauntlet: the risk gates write under build/ of the build, and its "
-                                    r"layout\.buildDirectory is \S+/lab/out: gauntlet/tools/risk_map\.py writes "
-                                    r'nowhere else \(gauntlet/risks\.md, "Ограничения"\)\.')
-            self.assertFalse(os.path.exists(os.path.join(self.lab, "out", "gauntlet", "risk-map.json")))
-
-    def test_a_gherkin_scenario_tagged_with_the_class_closes_it_and_the_fast_gate_runs_the_census(self):
-        self.project()
-        self.file(DOMAIN + "Stamps.java", STAMPS)
-        self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % "")
-        self.file(GLUE + "StampSteps.java", STAMP_STEPS)
-        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE)
-        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
-        self.commit("stamps with a scenario")
-        r = self.census(True, "gauntletFast", "--continue")
-        self.assertRegex(r.out, r"riskCensus: OK - 1 triggers in 1 classes closed, 0 by a waiver \(changed since")
-        self.assertRegex(r.out, r"\| `risk-time` \| `src/main/java/com/example/service/domain/Stamps\.java:11` "
-                                r"Instant\.now\( \| `[^`]*stamps\.feature:\d+` \| закрыт \|")
-        self.assertEqual(kit.stop_gate().not_run("gauntletFast", self.journal()), [])
-
-    def test_a_scenario_tagged_with_another_class_closes_nothing(self):
-        # 5.2.2, contract item 1: the scenario executes Instant.now() and passes, but its tag is risk-order; the unit
-        # test tagged risk-time executes another line. 5.2.1 closed the trigger
-        self.project()
-        self.file(DOMAIN + "Stamps.java", STAMPS)
-        self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % '@Tag("risk-time")')
-        self.file(GLUE + "StampSteps.java", STAMP_STEPS)
-        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE.replace("@risk-time", "@risk-order"))
-        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
-        self.commit("stamps with a scenario of another class")
-        r = self.census(False, "gauntletFast", "--continue")
-        self.assertRegex(r.out, self.FAILED)
-        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один прошедший тест с меткой risk-time", r.out)
-
-    def test_the_execution_data_of_a_deleted_scenario_closes_nothing(self):
-        # contract 18.1: the scenario closed the trigger; once it is deleted riskAcceptanceTest is skipped by the kit,
-        # and its execution data of the earlier run stays on disk - it must not close the line, whether the tagged
-        # unit test of another line stays as it was or changes in the same commit
-        self.project(example=False)
-        self.file(FEATURES + ".gitkeep", "")
-        self.file(DOMAIN + "Stamps.java", STAMPS)
-        self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % '@Tag("risk-time")')
-        self.file(GLUE + "StampSteps.java", STAMP_STEPS)
-        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE)
-        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
-        self.commit("closed by the scenario")
-        self.assertRegex(self.census(True).out, self.OK)
-        os.remove(os.path.join(self.lab, FEATURES, "stamps.feature"))
-        self.commit("the scenario is gone")
-        r = self.census(False)
-        self.assertIn("gauntlet: :riskAcceptanceTest skipped by the kit - no feature file", r.out)
-        self.assertRegex(r.out, self.FAILED)
-        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один прошедший тест с меткой risk-time", r.out)
-        self.file(DOMAIN_TEST + "StampsTest.java", (STAMPS_TEST % '@Tag("risk-time")').replace(
-            "class StampsTest {", "class StampsTest {\n    // the unit test changes after the scenario is gone"))
-        self.commit("the tagged unit test of another line changes")
-        r = self.census(False)
-        self.assertRegex(r.out, self.FAILED)
-        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один прошедший тест с меткой risk-time", r.out)
-
-    def test_the_last_unit_test_that_closed_the_line_is_deleted(self):
-        # contract 18.1: the only test class of src/test closed the line. Without it the kit skips riskTest with its own
-        # line (5.2.2: a NO-SOURCE riskTest without it is no run for the Stop hook), and the records of the earlier run
-        # on disk close nothing - in the run without a change neither
-        self.scripts_only()
-        self.file(FEATURES + ".gitkeep", "")
-        self.file(DOMAIN + "Stamps.java", STAMPS)
-        self.file(DOMAIN_TEST + "StampsNowTest.java", STAMPS_NOW_TEST)
-        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
-        self.commit("closed by the only unit test")
-        self.assertRegex(self.census(True).out, self.OK)
-        os.remove(os.path.join(self.lab, DOMAIN_TEST, "StampsNowTest.java"))
-        self.commit("the unit test is gone")
-        r = self.census(False)
-        for out in (r.out, r.again.out):
-            self.assertIn("gauntlet: :riskTest skipped by the kit - no test class in src/test", out)
-        self.assertRegex(r.out, self.FAILED)
-        self.assertIn(f"  risk-time {self.TRIGGER} - нет прошедшего теста с меткой risk-time", r.out)
-
-    def test_a_build_without_unit_tests_closes_a_trigger_by_a_scenario_or_by_a_waiver(self):
-        # contract 18.1: riskTest has no test class - zero results of that task (5.2.2: skipped by the kit with its own
-        # line), and the census goes on to the scenarios and the waivers
-        self.scripts_only()
-        self.file(DOMAIN + "Stamps.java", STAMPS)
-        self.file(GLUE + "StampSteps.java", STAMP_STEPS)
-        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE)
-        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
-        self.commit("closed by the scenario")
-        r = self.census(True)
-        self.assertIn("gauntlet: :riskTest skipped by the kit - no test class in src/test", r.out)
-        self.assertRegex(r.out, self.OK)
-        os.remove(os.path.join(self.lab, FEATURES, "stamps.feature"))
-        self.file(FEATURES + ".gitkeep", "")
-        self.file("risk-waivers.txt", f"risk-time src/main/java/com/example/service/domain/Stamps.java:{STAMPS_LINE}"
-                                      " # the stamp only labels a log line\n")
-        self.commit("a waiver instead of the scenario")
-        r = self.census(True)
-        self.assertRegex(r.out, self.OK)
-        self.assertEqual(re.search(self.OK, r.out).group(1), "1")
-        os.remove(os.path.join(self.lab, "risk-waivers.txt"))
-        self.commit("no waiver")
-        r = self.census(False)
-        self.assertRegex(r.out, self.FAILED)
-
-    def outcome(self, out, task):
-        """The outcome Gradle printed for a task ('' - it ran) and whether the kit printed its own skip line."""
-        m = re.search(rf"(?m)^> Task :{task}(?: ([A-Z-]+))?$", out)
-        self.assertIsNotNone(m, f"no line of {task}: " + out[-3000:])
-        return m.group(1) or "", f"gauntlet: :{task} skipped by the kit - " in out
-
-    def test_5_2_2_what_gradle_prints_for_the_risk_tasks_and_what_the_stop_hook_counts(self):
-        # 5.2.2, contract section 5: the table "task x outcome x the kit's line -> run" on real Gradle. Every skip of
-        # the kit carries its line, a run without a change finds riskTest and riskCoverage UP-TO-DATE (this build's
-        # data, a run), and the Stop hook counts each as run: not_run is empty
-        gate = kit.stop_gate()
-        self.project()
-        table = []
-
-        def fast(label, expected):
-            r = self.gradle("gauntletFast", "--continue")
-            self.assert_build(r, True)
-            for task, want in expected.items():
-                got = self.outcome(r.out, task)
-                table.append((label, task) + got)
-                self.assertEqual(got, want, (label, task))
-            self.assertEqual(gate.not_run("gauntletFast", self.journal()), [], label)
-            return r
-
-        fast("empty map", {"riskTest": ("SKIPPED", True), "riskAcceptanceTest": ("SKIPPED", True),
-                           "riskCoverage": ("SKIPPED", True), "riskProbes": ("SKIPPED", True)})
-        self.file(DOMAIN + "Stamps.java", STAMPS)
-        self.file(DOMAIN_TEST + "StampsNowTest.java", STAMPS_NOW_TEST)
-        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
-        self.commit("a trigger and a tagged test of its line")
-        fast("a trigger and its tagged test", {"riskTest": ("", False), "riskAcceptanceTest": ("", False),
-                                                "riskCoverage": ("", False), "riskProbes": ("SKIPPED", True)})
-        fast("again without a change", {"riskTest": ("UP-TO-DATE", False), "riskCoverage": ("UP-TO-DATE", False),
-                                         "riskProbes": ("SKIPPED", True)})
-        for name in ("OrdersTest.java", "StampsNowTest.java"):
-            os.remove(os.path.join(self.lab, DOMAIN_TEST, name))
-        self.file("risk-waivers.txt", f"risk-time src/main/java/com/example/service/domain/Stamps.java:{STAMPS_LINE}"
-                                      " # the stamp only labels a log line\n")
-        self.commit("no unit test, a waiver")
-        fast("no unit test", {"riskTest": ("SKIPPED", True)})
-        print("\n".join(f"5.2.2 outcome: {label} | {task} | {outcome or 'ran'} | kit line {line}"
-                         for label, task, outcome, line in table))
-
-    def test_risk_test_reruns_when_test_inputs_or_test_env_changes(self):
-        # 5.1.0 review #4861376983: riskTest must declare test.inputs and test.env like test does
-        self.project(example=False)
-        self.file(FEATURES + ".gitkeep", "")
-        self.file(DOMAIN + "Stamps.java", STAMPS)
-        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
-        kit.set_property(self.lab, "test.inputs", "scenario.txt")
-        kit.set_property(self.lab, "test.env", "RISK_STAMP_MODE")
-        self.file("scenario.txt", "NOW\n")
-        self.file(DOMAIN_TEST + "StampsNowTest.java", """package com.example.service.domain;
-
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Instant;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
-
-@Tag("risk-time")
-class StampsNowTest {
-    @Test
-    void nowDependsOnDeclaredInputAndEnv() throws Exception {
-        String mode = Files.readString(Path.of("scenario.txt")).trim();
-        String env = System.getenv("RISK_STAMP_MODE");
-        if ("NOW".equals(mode) && !"SKIP".equals(env)) {
-            assertTrue(!new Stamps().now().isBefore(Instant.EPOCH));
-        } else {
-            assertTrue(new Stamps().seconds(Instant.ofEpochSecond(1)) == 1L);
-        }
-    }
-}
-""")
-        self.commit("risk-time unit test driven by test.inputs and test.env")
-        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
-        self.assert_build(r, True)
-        self.assertRegex(r.out, self.OK)
-
-        # Changing only scenario.txt without --rerun-tasks must invalidate riskTest and riskCoverage
-        self.file("scenario.txt", "SKIP\n")
-        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
-        self.assert_build(r, False)
-        self.assertNotIn("> Task :riskTest UP-TO-DATE", r.out)
-        self.assertNotIn("> Task :riskCoverage UP-TO-DATE", r.out)
-        self.assertRegex(r.out, self.FAILED)
-
-        # Restoring scenario.txt turns riskCensus green again; changing only test.env turns it red
-        self.file("scenario.txt", "NOW\n")
-        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
-        self.assert_build(r, True)
-        self.assertRegex(r.out, self.OK)
-
-        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "SKIP"})
-        self.assert_build(r, False)
-        self.assertNotIn("> Task :riskTest UP-TO-DATE", r.out)
-        self.assertNotIn("> Task :riskCoverage UP-TO-DATE", r.out)
-        self.assertRegex(r.out, self.FAILED)
-
-    def test_risk_acceptance_test_reruns_when_acceptance_inputs_or_acceptance_env_changes(self):
-        # 5.1.0 review #4861376983: riskAcceptanceTest must declare acceptance.inputs and acceptance.env
-        self.scripts_only()
-        self.file(DOMAIN + "Stamps.java", STAMPS)
-        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
-        kit.set_property(self.lab, "acceptance.inputs", "scenario.txt")
-        kit.set_property(self.lab, "acceptance.env", "RISK_STAMP_MODE")
-        self.file("scenario.txt", "NOW\n")
-        self.file(GLUE + "StampSteps.java", """package com.example.service.acceptance;
-
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import com.example.service.domain.Stamps;
-import io.cucumber.java.ru.Когда;
-import io.cucumber.java.ru.Тогда;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Instant;
-import java.time.ZoneOffset;
-
-public class StampSteps {
-    private Instant stamp;
-
-    @Когда("отметка времени берётся сейчас")
-    public void now() throws Exception {
-        String mode = Files.readString(Path.of("scenario.txt")).trim();
-        String env = System.getenv("RISK_STAMP_MODE");
-        if ("NOW".equals(mode) && !"SKIP".equals(env)) {
-            stamp = new Stamps().now();
-        } else {
-            stamp = Instant.parse("2025-01-01T00:00:00Z");
-        }
-    }
-
-    @Тогда("отметка не раньше {int} года")
-    public void notBefore(int year) {
-        assertTrue(stamp.atZone(ZoneOffset.UTC).getYear() >= year);
-    }
-}
-""")
-        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE)
-        self.commit("risk-time scenario driven by acceptance.inputs and acceptance.env")
-        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
-        self.assert_build(r, True)
-        self.assertRegex(r.out, self.OK)
-
-        # Changing only scenario.txt without --rerun-tasks must invalidate riskAcceptanceTest and riskCoverage
-        self.file("scenario.txt", "SKIP\n")
-        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
-        self.assert_build(r, False)
-        self.assertNotIn("> Task :riskAcceptanceTest UP-TO-DATE", r.out)
-        self.assertNotIn("> Task :riskCoverage UP-TO-DATE", r.out)
-        self.assertRegex(r.out, self.FAILED)
-
-        # Restoring scenario.txt turns riskCensus green again; changing only acceptance.env turns it red
-        self.file("scenario.txt", "NOW\n")
-        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
-        self.assert_build(r, True)
-        self.assertRegex(r.out, self.OK)
-
-        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "SKIP"})
-        self.assert_build(r, False)
-        self.assertNotIn("> Task :riskAcceptanceTest UP-TO-DATE", r.out)
-        self.assertNotIn("> Task :riskCoverage UP-TO-DATE", r.out)
-        self.assertRegex(r.out, self.FAILED)
-
-    def test_5_2_2_the_baseline_takes_the_probe_only_from_the_gradle_run_of_the_census(self):
-        # 5.2.2, contract section 8 and the coordinator's edition 2: the kit's skip of riskProbes is written by the task
-        # and stays on disk; a later run of riskCensus alone at the same HEAD left the earlier skip standing for it, and
-        # without any report of riskProbes --baseline warned and exited 0 (5.2.1)
-        self.project()
-        self.file(DOMAIN + "Stamps.java", STAMPS)
-        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
-        self.commit("a trigger of the old code")
-        owner = lambda: kit.run([sys.executable, "-B", "gauntlet/tools/risk_map.py", "--baseline"], cwd=self.lab)
-        r = self.gradle("riskCensus", "riskProbes", "-Pgauntlet.scope=all", "--continue")
-        self.assert_build(r, False)
-        self.assertIn("gauntlet: :riskProbes skipped by the kit - no @SpringBootApplication class in src/main/java", r.out)
-        r = owner()
-        self.assertEqual(r.code, 0, r)
-        self.assertIn("riskProbes skipped over all the code at this HEAD - no @SpringBootApplication class", r.out)
-        # the census alone, at the same HEAD: the skip on disk is the earlier run's
-        r = self.gradle("riskCensus", "-Pgauntlet.scope=all")
-        self.assert_build(r, True)        # the list of the first run holds the trigger
-        r = owner()
-        self.assertEqual(r.code, 2, r)
-        self.assertIn("of another Gradle run than the debt of riskCensus", r.out)
-        # no report of riskProbes at all
-        shutil.rmtree(os.path.join(self.lab, "build", "gauntlet", "risk", "probe"))
-        r = owner()
-        self.assertEqual(r.code, 2, r)
-        self.assertIn('read the output of riskProbes: "riskProbes: the probe test failed before the probe"', r.out)
+        self.assertIn("accelerators : pit.history=false (scope=all), pit.methodImpact=false (scope=all)", r_info_all.out)
 
 
 class CheckProfileOnGradle(GradleCase):
-    """5.4.0, contract section 5, on a real Gradle: the check profile of the build decides what gauntletFast and the
-    whole gauntlet run. light leaves out riskCensus and the tasks that enter the graph only through it; strict, no key
-    and an empty value are the graph of 5.3.1. -Pgauntlet.profile wins over the files, the module's key over the
-    common one, and an empty module key leaves the common one. A value that is no check profile stops the build with
-    the key. The verdicts of stop_gate.py go by the same profile."""
+    """5.5.0: unified daily check contour (omitted, empty, or profile=light); profile=strict and unknown values fail closed."""
 
-    LEFT_OUT = {"riskCensus", "riskCoverage", "riskTest", "riskAcceptanceTest"}
+    RETIRED = {"riskCensus", "riskCoverage", "riskTest", "riskAcceptanceTest",
+               "gherkinMutation", "gherkinMutants", "gherkinMutantsRun"}
 
     def planned(self, task, *args):
         r = self.gradle(task, "--dry-run", *args)
@@ -5468,178 +3524,47 @@ class CheckProfileOnGradle(GradleCase):
         return kit.run([sys.executable, "-B", os.path.join(self.lab, "gauntlet", "hooks", "stop_gate.py"), *args],
                        cwd=self.lab, env=env)
 
-    def test_light_runs_gauntletFast_without_the_risk_census_and_the_judges_agree(self):
+    def test_unified_daily_runs_gauntletFast_matches_fixture_and_refuses_strict_or_unknown_profiles(self):
         gate = kit.stop_gate()
         self.project()
-        kit.set_property(self.lab, "profile", "light")
-        graph = self.planned("gauntletFast") & set(gate.gate_tasks("gauntletFast"))
-        self.assertEqual(graph, set(gate.gate_tasks("gauntletFast", "light")))
-        self.assertIn("riskProbes", graph)
+        for val in (None, "", "light"):
+            if val is not None:
+                kit.set_property(self.lab, "profile", val)
+            graph = self.planned("gauntletFast") & set(gate.gate_tasks("gauntletFast"))
+            self.assertEqual(graph, set(gate.gate_tasks("gauntletFast")))
+            for must_have in ("securityGate", "checkstyleBlackbox", "pmdBlackbox", "recordMutationProbe", "riskProbes"):
+                self.assertIn(must_have, graph)
         r = self.gradle("gauntletFast")
         self.assert_build(r, True)
         ran = {t["task"] for t in self.journal() if "task" in t}
-        self.assertFalse({t.rsplit(":", 1)[-1] for t in ran} & self.LEFT_OUT, ran)
-        # the journal the unit tests judge (tests/fixtures/journal/gradle-8.14.3-light.jsonl) is the record of this run
+        self.assertFalse({t.rsplit(":", 1)[-1] for t in ran} & self.RETIRED, ran)
         fixture = [json.loads(line) for line in kit.read(os.path.join(kit.JOURNAL_FIXTURES,
                                                                       "gradle-8.14.3-light.jsonl")).splitlines()]
-        self.assertEqual({r["task"] for r in fixture if "task" in r}, ran)
-        r = self.stop_gate("--verify-ran", "gauntletFast", "--journal", self.journal_path)
-        self.assertEqual((r.code, r.out), (0, ""))
-        r = self.stop_gate("--verify-ran", "gauntletFast", "--profile", "strict", "--journal", self.journal_path)
-        self.assertEqual(r.code, 1, r)
-        self.assertIn("without running riskTest, riskAcceptanceTest, riskCoverage, riskCensus", r.out)
-        # the hook's own run: --run-logged hands the profile to Gradle and stamps a green run of light
+        self.assertEqual({rec["task"] for rec in fixture if "task" in rec}, ran)
+        self.assertEqual((self.stop_gate("--verify-ran", "gauntletFast", "--journal", self.journal_path).code), 0)
         log = os.path.join(self.tmp, "light.log")
-        r = self.stop_gate("--run-logged", "gauntletFast", "--log", log, "--timeout", "0")
-        self.assertEqual(r.code, 0, r)
-        self.assertEqual(json.loads(kit.read(log + ".stamp.json"))["profile"], "light")
-        self.assertIn("check profile: light (config/gauntlet.properties)", self.gradle("gauntletInfo").out)
+        self.assertEqual(self.stop_gate("--run-logged", "gauntletFast", "--log", log, "--timeout", "0").code, 0)
+        stamp = json.loads(kit.read(log + ".stamp.json"))
+        self.assertEqual(stamp["task"], "gauntletFast")
+        self.assertNotIn("profile", stamp)
+        whole = self.planned("gauntlet", "-Pgauntlet.scope=all")
+        self.assertLessEqual(set(gate.gate_tasks("gauntlet")), whole)
+        self.assertFalse(whole & self.RETIRED, whole)
 
-    def test_strict_no_key_and_an_empty_value_run_the_graph_of_5_3_1(self):
-        gate = kit.stop_gate()
-        strict = set(gate.gate_tasks("gauntletFast", "strict"))
-        self.project()
-        for value, source in ((None, "no profile key"), ("strict", "config/gauntlet.properties"), ("", "no profile key")):
-            with self.subTest(profile=value):
-                if value is not None:
-                    kit.set_property(self.lab, "profile", value)
-                self.assertEqual(self.planned("gauntletFast") & strict, strict)
-                self.assertIn(f"check profile: strict ({source})", self.gradle("gauntletInfo").out)
+        for prop_val, cli_args, expected in (
+            ("strict", (), "profile 'strict' (config/gauntlet.properties) is not supported in 5.5.0"),
+            ("lite", (), "profile 'lite' (config/gauntlet.properties) is not supported in 5.5.0"),
+            ("light", ("-Pgauntlet.profile=strict",), "profile 'strict' (-Pgauntlet.profile) is not supported in 5.5.0"),
+            ("light", ("-Pgauntlet.profile=Strict",), "profile 'Strict' (-Pgauntlet.profile) is not supported in 5.5.0"),
+        ):
+            kit.set_property(self.lab, "profile", prop_val)
+            r_bad = self.gradle("gauntletInfo", *cli_args)
+            self.assert_build(r_bad, False)
+            self.assertIn(expected, r_bad.out)
+        self.assert_build(self.gradle("gauntletInfo", "-Pgauntlet.profile=light"), True)
 
-    def test_the_parameter_wins_over_the_file(self):
-        # a pull request that changes `profile` runs by the base's value, which CI hands every build as -P
-        self.project()
-        for file_value, given, census in (("light", "strict", True), ("strict", "light", False), ("light", "", False)):
-            with self.subTest(file=file_value, given=given):
-                kit.set_property(self.lab, "profile", file_value)
-                self.assertEqual("riskCensus" in self.planned("gauntletFast", f"-Pgauntlet.profile={given}"), census)
 
-    def test_the_parameter_is_the_one_of_the_command_line(self):
-        # 5.4.0, contract sections 24.4 and 24.21: the parameter of the profile is -Pgauntlet.profile of the command line
-        # (the root build's start parameter). findProperty would also read gradle.properties and the system property
-        # org.gradle.project.gauntlet.profile (-D): both gave light before the fix. A variable ORG_GRADLE_PROJECT_<name>
-        # is no source of a name with a dot on Gradle 8.14.3 (probes/r2_property_sources.py). A project without the key
-        # stays strict
-        self.project()
-        self.file("gradle.properties", "gauntlet.profile=light\n")
-        r = self.gradle("gauntletInfo")
-        self.assert_build(r, True)
-        self.assertIn("check profile: strict (no profile key)", r.out)
-        self.assertIn("riskCensus", self.planned("gauntletFast"))
-        os.remove(os.path.join(self.lab, "gradle.properties"))
-        system = "-Dorg.gradle.project.gauntlet.profile=light"
-        r = self.gradle("gauntletInfo", system)
-        self.assert_build(r, True)
-        self.assertIn("check profile: strict (no profile key)", r.out)
-        r = self.gradle("gauntletFast", "--dry-run", system)
-        self.assert_build(r, True)
-        self.assertIn("riskCensus", set(re.findall(r"(?m)^:(\w+) SKIPPED$", r.out)))
-        r = self.gradle("gauntletInfo", "-Pgauntlet.profile=light")
-        self.assert_build(r, True)
-        self.assertIn("check profile: light (-Pgauntlet.profile)", r.out)
 
-    def test_an_included_build_with_the_kit_takes_the_parameter_of_the_root(self):
-        # contract section 24.4: an included build with the kit, light by its files - the parameter given to the root
-        # names its profile too (Carbon's finding 3, part 2, did not hold: probes/f3_included_build.py)
-        self.project(example=False)
-        lib = os.path.join(self.lab, "lib")
-        shutil.copytree(os.path.join(self.lab, "gauntlet"), os.path.join(lib, "gauntlet"))
-        self.file("lib/settings.gradle", "rootProject.name = 'lib'\n")
-        self.file("lib/build.gradle", BUILD.format(junit=JUNIT, extra=""))
-        self.file("lib/" + DOMAIN + "Orders.java", ORDERS)
-        self.file("settings.gradle", "rootProject.name = 'lab'\nincludeBuild('lib')\n")
-        for root in (self.lab, lib):
-            kit.set_property(root, "profile", "light")
-        self.commit("an included build with the kit, both light by the files")
-        for args, expected in (((), "light (config/gauntlet.properties)"),
-                               (("-Pgauntlet.profile=strict",), "strict (-Pgauntlet.profile)")):
-            with self.subTest(args=args):
-                r = self.gradle("gauntletInfo", ":lib:gauntletInfo", *args)
-                self.assert_build(r, True)
-                shown = {m.group(1): re.search(r"(?m)^check profile: (.*)$", m.group(2)).group(1)
-                         for m in re.finditer(r"(?ms)^> Task (:\S*gauntletInfo)\n(.*?)(?=^> Task |\Z)", r.out)}
-                self.assertEqual(shown, {":gauntletInfo": expected, ":lib:gauntletInfo": expected}, r.out[-3000:])
-
-    def test_a_value_that_is_no_check_profile_stops_the_build_with_the_key(self):
-        self.project()
-        kit.set_property(self.lab, "profile", "lite")
-        r = self.gradle("gauntletInfo")
-        self.assert_build(r, False)
-        self.assertIn("gauntlet: profile 'lite' (config/gauntlet.properties) is not a check profile", r.out)
-        kit.set_property(self.lab, "profile", "light")
-        r = self.gradle("gauntletInfo", "-Pgauntlet.profile=Strict")
-        self.assert_build(r, False)
-        self.assertIn("gauntlet: profile 'Strict' (-Pgauntlet.profile) is not a check profile", r.out)
-
-    def test_the_whole_gauntlet_in_light_is_the_light_fast_gate_and_the_mutations(self):
-        # the nightly run and the release run of a project in light: no risk census anywhere
-        gate = kit.stop_gate()
-        self.project()
-        kit.set_property(self.lab, "profile", "light")
-        graph = self.planned("gauntlet", "-Pgauntlet.scope=all")
-        self.assertLessEqual(set(gate.gate_tasks("gauntlet", "light")), graph)
-        self.assertFalse(graph & self.LEFT_OUT, graph)
-
-    def monorepo(self):
-        """The builds core and adapter of one repository, the kit at its root, without a profile key."""
-        shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(self.lab, "gauntlet"))
-        kit.drop_profile(self.lab)
-        for key, value in (("module", "core,adapter"), ("acceptance.spring", "false"), ("cucumber.version", CUCUMBER)):
-            kit.set_property(self.lab, key, value)
-        for module in ("core", "adapter"):
-            self.file(f"{module}/settings.gradle", f"rootProject.name = '{module}'\n")
-            self.file(f"{module}/build.gradle", BUILD.format(junit=JUNIT, extra="").replace("'gauntlet/", "'../gauntlet/"))
-            self.file(f"{module}/" + DOMAIN + "Orders.java", ORDERS)
-
-    def test_the_build_and_check_profile_py_give_one_profile_on_the_shared_table(self):
-        # contract section 5 (edition 7): the build reads the profile with its own code, the Python side with
-        # gauntlet/hooks/check_profile.py - one profile, or one refusal, for every case of kit.PROFILE_CASES
-        cp = kit.check_profile()
-        self.monorepo()
-        root = self.lab
-        for case, given, common, overlay, expected in kit.PROFILE_CASES:
-            with self.subTest(case):
-                kit.profile_files(root, common, overlay)
-                try:
-                    python = cp.resolve(cp.tree(root), "core", given)
-                except cp.ProfileError:
-                    python = None
-                self.lab = os.path.join(root, "core")
-                try:
-                    r = self.gradle("gauntletInfo", *([f"-Pgauntlet.profile={given}"] if given else []))
-                finally:
-                    self.lab = root
-                shown = re.search(r"(?m)^check profile: (\w+) \(", r.out)
-                gradle = shown.group(1) if r.code == 0 and shown else None
-                if gradle is None:
-                    self.assert_build(r, False)
-                    self.assertIn("is not a check profile", r.out)
-                self.assertEqual((gradle, python), (expected, expected), r.out[-2000:])
-
-    def test_monorepo_each_build_takes_its_own_profile(self):
-        self.monorepo()
-        root = self.lab
-        cases = (("strict", "light", {"core": "light", "adapter": "strict"}),
-                 ("light", "strict", {"core": "strict", "adapter": "light"}),
-                 ("light", "", {"core": "light", "adapter": "light"}))
-        for common, own, expected in cases:
-            with self.subTest(common=common, core=own):
-                kit.set_property(root, "profile", common)
-                kit.set_property(root, "profile", own, module="core")
-                for module, profile in expected.items():
-                    self.lab = os.path.join(root, module)
-                    try:
-                        self.assertEqual("riskCensus" in self.planned("gauntletFast"), profile == "strict", module)
-                    finally:
-                        self.lab = root
-        kit.set_property(root, "profile", "lite", module="core")
-        self.lab = os.path.join(root, "core")
-        try:
-            r = self.gradle("gauntletInfo")
-        finally:
-            self.lab = root
-        self.assert_build(r, False)
-        self.assertIn("gauntlet: profile 'lite' (config/core/gauntlet.properties) is not a check profile", r.out)
 
 
 
@@ -5691,10 +3616,13 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 %(tags)sclass %(name)s {
+    private static final int AMOUNT = 100;
+    private static final int EXPECTED = 130;
+
     @Test
     void addsTheFee() {
         PitProbe.mark("%(marker)s");
-        assertEquals(130, new Fees().withFee(100));
+        assertEquals(EXPECTED, new Fees().withFee(AMOUNT));
     }
 }
 """
@@ -5719,7 +3647,9 @@ class TesterBlackboxOnGradle(GradleCase):
         r = self.gradle("gauntletFast")
         self.assert_build(r, True)
         ran = {t["task"]: t["outcome"] for t in self.journal() if "task" in t}
-        self.assertEqual((ran.get(":test"), ran.get(":testCensus")), ("EXECUTED", "EXECUTED"))
+        self.assertEqual((ran.get(":test"), ran.get(":testCensus"),
+                          ran.get(":checkstyleBlackbox"), ran.get(":pmdBlackbox")),
+                         ("EXECUTED", "EXECUTED", "EXECUTED", "EXECUTED"))
         self.assertTrue(os.path.isfile(os.path.join(
             self.lab, "build/test-results/test/TEST-com.example.service.blackbox.FeesBlackboxTest.xml")))
         r = self.gradle("pitest")
@@ -5817,30 +3747,6 @@ class BlackboxStyleGateOnGradle(GradleCase):
         r_dis = self.gradle("blackboxStyleGate", "--continue")
         self.assert_build(r_dis, False)
         self.assertIn("INTEGRITY T1", r_dis.out)
-
-
-class ForksCensusMatchTest(unittest.TestCase):
-    """Exact census-line matching for the forks race in GherkinHarness (revision 4.21.0, review r14 item 4)."""
-
-    def test_valid_outcomes_match_and_extra_or_duplicate_census_lines_fail(self):
-        extra = "Acceptance census: 3 of 3 scenario(s) in 1 feature file(s) ran"
-        for outcome in GherkinHarness.FORKS_CENSUS:
-            body = "> Task :acceptanceCheck\n" + "\n".join(outcome) + "\nBUILD FAILED\n"
-            with self.subTest(outcome=outcome[-1]):
-                self.assertTrue(GherkinHarness.matches_forks_census(body))
-                self.assertFalse(GherkinHarness.matches_forks_census(body + extra + "\n"))
-                self.assertFalse(GherkinHarness.matches_forks_census(body + outcome[0] + "\n"))
-        err_line = "ACCEPTANCE ERROR cannot read the message stream /tmp/jvm-1.ndjson: broken JSON"
-        self.assertTrue(GherkinHarness.matches_forks_census(f"> Task :acceptanceCheck\n{err_line}\n"))
-        self.assertFalse(GherkinHarness.matches_forks_census(f"{err_line}\n{extra}\n"))
-        self.assertFalse(GherkinHarness.matches_forks_census(f"{err_line}\n{err_line}\n"))
-        self.assertFalse(GherkinHarness.matches_forks_census(
-            "ACCEPTANCE ERROR no Cucumber message stream in /tmp/messages\n"))
-        self.assertFalse(GherkinHarness.matches_forks_census("> Task :acceptanceCheck\nBUILD FAILED\n"))
-        # Incomplete F2 outcome (missing the per-scenario did-not-run line) must fail
-        self.assertFalse(GherkinHarness.matches_forks_census(
-            f"ACCEPTANCE F2 {GherkinHarness.FORKS_FEATURE}  0 of 1 scenario(s) ran\n"
-            "Acceptance census: 0 of 1 scenario(s) in 1 feature file(s) ran\n"))
 
 
 class StandardsGateOnGradle(GradleCase):
@@ -6136,6 +4042,53 @@ class PitProbeMode(GradleCase):
         r_no_main = self.gradle("pitest", "-Ppit.changedMainOnly=true")
         self.assert_build(r_no_main, False)
         self.assertIn("no changed main classes", r_no_main.out)
+
+
+class SecurityGateAndRecordProbeOnGradle(GradleCase):
+    """5.5.0: securityGate and automatic recordMutationProbe run unconditionally inside gauntletQuick/gauntletFast."""
+
+    def test_security_gate_and_record_mutation_probe_in_gauntlet_quick(self):
+        self.project(example=False)
+        r0 = self.gradle("gauntletQuick")
+        self.assert_build(r0, True)
+        self.assertIn("Security gate: OK (containers, K8s/Helm, runtime ASM, Java SAST)", r0.out)
+        self.assertIn("gauntlet: :recordMutationProbe skipped by the kit - no changed Java record", r0.out)
+
+        # 1. securityGate catches SQL string concatenation in src/main and enforces # reason in security-allowlist.txt
+        self.file(DOMAIN + "UnsafeRepo.java", (
+            "package com.example.service.domain;\nimport java.sql.*;\npublic class UnsafeRepo {\n"
+            "    public ResultSet find(Statement st, String id) throws SQLException {\n"
+            "        return st.executeQuery(\"SELECT * FROM orders WHERE id = '\" + id + \"'\");\n    }\n}\n"
+        ))
+        r_sec_fail = self.gradle("securityGate")
+        self.assert_build(r_sec_fail, False)
+        self.assertIn("SEC_JAVA_SQL_INJECTION", r_sec_fail.out)
+
+        allowlist = os.path.join(self.lab, "gauntlet/config/security-allowlist.txt")
+        kit.write(allowlist, "SEC_JAVA_SQL_INJECTION src/main/java/**\n")
+        r_bad_allow = self.gradle("securityGate")
+        self.assert_build(r_bad_allow, False)
+        self.assertIn("SEC_ALLOWLIST", r_bad_allow.out)
+
+        kit.write(allowlist, "SEC_JAVA_SQL_INJECTION src/main/java/** # legacy read-only migration adapter\n")
+        self.assert_build(self.gradle("securityGate"), True)
+        os.remove(os.path.join(self.lab, DOMAIN + "UnsafeRepo.java"))
+        kit.write(allowlist, "# human-owned allowlist\n")
+
+        # 2. Adding a Java record with a custom method in src/main automatically triggers recordMutationProbe in gauntletQuick
+        self.file(DOMAIN + "QuoteLine.java", (
+            "package com.example.service.domain;\npublic record QuoteLine(int amount) {\n"
+            "    public int doubled() {\n        return amount * 2;\n    }\n}\n"
+        ))
+        self.file(DOMAIN_TEST + "QuoteLineTest.java", (
+            "package com.example.service.domain;\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n"
+            "import org.junit.jupiter.api.Test;\nclass QuoteLineTest {\n"
+            "    @Test void doubles() { assertEquals(40, new QuoteLine(20).doubled()); }\n}\n"
+        ))
+        r_rec = self.gradle("gauntletQuick")
+        self.assert_build(r_rec, True)
+        self.assertNotIn(":recordMutationProbe SKIPPED", r_rec.out)
+        self.assertIn("QuoteLine", kit.read(os.path.join(self.lab, "build/reports/pitest-records/mutations.xml")))
 
 
 if __name__ == "__main__":

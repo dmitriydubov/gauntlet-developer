@@ -61,7 +61,7 @@ docker info --format '{{.ServerVersion}} {{.CgroupDriver}}'
 
 ## 3. Установка шаблонов адаптера в проект
 
-Ни `gauntlet/install.sh`, ни агенты корневые файлы адаптера не создают. Человек копирует `14` шаблонов из `gauntlet/adapters/grok/project/` в корень репозитория отдельным запросом на слияние (PR) и проверяет совпадение:
+Ни `gauntlet/install.sh`, ни агенты корневые файлы адаптера не создают. Человек копирует `12` шаблонов из `gauntlet/adapters/grok/project/` в корень репозитория отдельным запросом на слияние (PR) и проверяет совпадение:
 
 ```bash
 cp -R gauntlet/adapters/grok/project/. .
@@ -70,8 +70,8 @@ env -u GAUNTLET_GUARD python3 -I -B gauntlet/adapters/grok/grok_hooks.py verify
 
 Команда `verify` работает только на чтение и завершается кодом `0`, когда:
 
-- все `14` шаблонов корня побайтно совпадают с эталоном (`14 root files match project/ byte for byte`): `AGENTS.md`, `.cursor/rules/gauntlet.mdc`, `.cursor/hooks.json`, `.cursor/agents/*.md` (`9` файлов), `.grok/hooks/gauntlet.json` и `.grok/config.toml`;
-- самопроверка хуков проходит на всех четырёх сочетаниях `cursor|cli × daily|refactor` (`selftest (cursor/daily): PASSED`, `selftest (cursor/refactor): PASSED`, `selftest (cli/daily): PASSED`, `selftest (cli/refactor): PASSED`).
+- все `12` шаблонов корня побайтно совпадают с эталоном (`12 root files match project/ byte for byte`): `AGENTS.md`, `.cursor/rules/gauntlet.mdc`, `.cursor/hooks.json`, `.cursor/agents/*.md` (`7` файлов), `.grok/hooks/gauntlet.json` и `.grok/config.toml`;
+- самопроверка хуков проходит на обеих поверхностях `cursor` и `cli` в режиме `daily` (`selftest (cursor/daily): PASSED`, `selftest (cli/daily): PASSED`).
 
 Если в корне проекта уже лежит `GEMINI.md`, `verify` печатает предупреждение `WARNING:` (код возврата `0`), напоминая, что оба адаптера установлены рядом. CI-проверка `gauntlet kit unchanged` и шаблон `CODEOWNERS` охраняют `AGENTS.md`, `.cursor/`, `.cursorignore`, `.cursorindexingignore` и `.grok/` наравне с `gauntlet/`.
 
@@ -92,7 +92,7 @@ YAML-шапка `.cursor/agents/reviewer.md` закрепляет `grok-4.7[cont
 - открывайте отдельную сессию на каждую задачу и называйте роль первым сообщением: `Ты — <роль>: работай по gauntlet/roles/<роль>.md`;
 - в локальном `Agents Window` агент приводит `.git/gauntlet-hook/grok-session-status.txt`, а в облачных ВМ `Projects` (`bc-*`, где `sessionStart` не пишет этот файл) отрабатывает по откату `AGENTS.md §0.1` и доказывает чтение `gauntlet/RULES.md` (`wc -l` и заголовки `##`);
 - встроенные команды `/goal`, `/workflow` и `/deep-research` в сессиях набора не используются;
-- в режиме `daily` хук `stop` (`loop_limit: 4`) автоматически ведёт ветку тестировщика `test/*` (правки только в `src/test/`) на `blackboxStyleGate`, профиль `light` — на `gauntletQuick`, профиль `strict` и режим `refactor` — на `gauntletFast`.
+- хук `stop` (`loop_limit: 4`) автоматически ведёт ветку тестировщика `test/*` (правки только в `src/test/`) на `blackboxStyleGate`, основную разработку — на `gauntletQuick` (включая `securityGate`, `checkstyleBlackbox`/`pmdBlackbox` и `recordMutationProbe`), а при изменённых `.feature` — на `gauntletFast`.
 
 ## 5. Диагностика сети (`Network Diagnostics`) и чек-лист проверки
 
@@ -106,6 +106,6 @@ YAML-шапка `.cursor/agents/reviewer.md` закрепляет `grok-4.7[cont
 
 1. `colima start` и `docker info` отвечают без ошибок; в `~/.zshenv` прописан блок `gauntlet-mac-env`.
 2. В приложении включён `Privacy Mode`, выключен `Third-Party Imports`, в `Agents → Auto-Run` выбран `Run Everything`, `Command Allowlist` пуст, а в `~/.cursor/permissions.json` нет `terminalAllowlist`.
-3. `env -u GAUNTLET_GUARD python3 -I -B gauntlet/adapters/grok/grok_hooks.py verify` завершается кодом `0` (`14 root files match project/ byte for byte` и 4 строки `selftest (...): PASSED`).
+3. `env -u GAUNTLET_GUARD python3 -I -B gauntlet/adapters/grok/grok_hooks.py verify` завершается кодом `0` (`12 root files match project/ byte for byte` и 2 строки `selftest (...): PASSED`).
 4. После старта новой локальной сессии `Agents Window` создан свежий `.git/gauntlet-hook/grok-session-status.txt`, а модель вывела его в первом сообщении (в облачных ВМ режима `Projects` `bc-*`, где `sessionStart` не вызывается, модель первой строкой фиксирует отсутствие файла и отрабатывает по `AGENTS.md §0.1`).
 5. Пробный вызов сабагента `reviewer` идёт на `Grok 4.7` (`500k`, `xhigh`), не может править файлы и проходит `python3 -B gauntlet/tools/report_check.py --reviewer --checklist`.

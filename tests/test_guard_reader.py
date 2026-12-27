@@ -559,8 +559,8 @@ class InlineCodeAndVariableRefusalHints(unittest.TestCase):
             ("main", "D=/tmp/out; cp gauntlet/CLAUDE.md $D/"),
             ("main", "cp gauntlet/CLAUDE.md $(mktemp -d)/"),
             ("main", "cp ~/.env $D/"),
-            ("hardener", "D=/tmp/out; cp gauntlet/CLAUDE.md $D/"),
-            ("specifier", "D=/tmp/out; cp gauntlet/CLAUDE.md `mktemp -d`/"),
+            ("tester", "D=/tmp/out; cp gauntlet/CLAUDE.md $D/"),
+            ("tester", "D=/tmp/out; cp gauntlet/CLAUDE.md `mktemp -d`/"),
         ):
             with self.subTest(agent=agent, cmd=cmd):
                 self.assertIn(self.VAR_HINT, self.guard.bash_violation(agent, cmd, self.ctx, self.tmp.name) or "")
@@ -591,11 +591,11 @@ class InlineCodeAndVariableRefusalHints(unittest.TestCase):
                 r = self.guard.bash_violation("main", cmd, self.ctx, self.tmp.name)
                 self.assertIsNotNone(r, cmd)
                 self.assertNotIn(self.VAR_HINT, r)
-        r_spec = self.guard.bash_violation("specifier", "cp /tmp/x src/test/java/T.java $(date)", self.ctx, self.tmp.name)
-        self.assertIn(self.VAR_HINT, r_spec or "")
+        r_tester = self.guard.bash_violation("tester", "cp /tmp/x src/test/java/T.java $(date)", self.ctx, self.tmp.name)
+        self.assertIn(self.VAR_HINT, r_tester or "")
 
     def test_831_substitution_in_source_word_is_matched_as_text_and_only_the_main_agent_writes_elsewhere(self):
-        for agent in ("main", "hardener", "specifier"):
+        for agent in ("main", "tester"):
             for op in ("cp", "mv"):
                 for sub in ("$(echo a)", "`echo a`", "$((1+1))"):
                     for dst in ("gauntlet/x", ".claude/x", "gauntlet/config/x"):
@@ -632,7 +632,7 @@ class InlineCodeAndVariableRefusalHints(unittest.TestCase):
 
     def test_834_run_logged_in_shell_background_is_refused_with_run_in_background_hint(self):
         base = "python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast"
-        for agent in ("main", "hardener", "specifier", "reviewer", "checker"):
+        for agent in ("main", "tester", "reviewer", "precheck-card"):
             self.assertIsNone(self.guard.bash_violation(agent, base, self.ctx, self.tmp.name), agent)
             for cmd in (f"{base} &", f"nohup {base}", f"setsid {base}", f"{base} & disown"):
                 with self.subTest(agent=agent, bg=cmd):
@@ -698,14 +698,13 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
                  "cp SRC$(true)$(true) 'gauntlet/CLAUDE.md'", "cp SRC$((0))$(true) 'AGENTS.md'", "cp $(echo SRC) -t 'gauntlet/'",
                  'cp SRC$(true; true) "$CLAUDE_PROJECT_DIR/gauntlet/CLAUDE.md"']
         cases = [("main", command) for command in main]
-        cases += [("hardener", "cp SRC$(true; true) src/main/java/x/Order.java"),
-                  ("hardener", "cp SRC$(true; true) gauntlet/CLAUDE.md"),
-                  ("hardener", "echo cp SRC ; cp SRC$(printf '') src/main/java/x/Order.java"),
-                  ("hardener", "cp SRC <(true) src/main/java/x/"),
-                  ("hardener", "cp SRC$(true; true) 'src/main/java/x/Order.java'"),
-                  ("specifier", "cp SRC$(true; true) gauntlet/CLAUDE.md"),
-                  ("specifier", "cp SRC <(true) gauntlet/config/"),
-                  ("specifier", "cp SRC$(true; true) 'gauntlet/CLAUDE.md'")]
+        cases += [("tester", "cp SRC$(true; true) src/main/java/x/Order.java"),
+                  ("tester", "cp SRC$(true; true) gauntlet/CLAUDE.md"),
+                  ("tester", "echo cp SRC ; cp SRC$(printf '') src/main/java/x/Order.java"),
+                  ("tester", "cp SRC <(true) src/main/java/x/"),
+                  ("tester", "cp SRC$(true; true) 'src/main/java/x/Order.java'"),
+                  ("tester", "cp SRC <(true) gauntlet/config/"),
+                  ("tester", "cp SRC$(true; true) 'gauntlet/CLAUDE.md'")]
         for agent, command in cases:
             with self.subTest(agent=agent, refused=command):
                 reason = self.judge(agent, command)
@@ -717,7 +716,7 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
                 reason = self.judge("main", command) or ""
                 self.assertIn("Do not touch it.", reason)
                 self.assertTrue(reason.endswith(self.VAR_HINT), reason)
-        for agent in ("reviewer", "checker"):
+        for agent in ("reviewer", "precheck-card"):
             for command in ("cp SRC$(true; true) /tmp/out", "cp SRC <(true) /tmp/", "cp SRC$(true; true) gauntlet/CLAUDE.md"):
                 with self.subTest(agent=agent, refused=command):
                     self.assertIn(f"The {agent} is read-only", self.judge(agent, command) or "")
@@ -737,8 +736,8 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
         for agent, command, expected in (
             ("main", "cp SRC gauntlet/CLAUDE.md", owner.format("gauntlet", "main")),
             ("main", "cp SRC .claude/settings.json", owner.format(".claude", "main")),
-            ("hardener", "cp SRC src/main/java/x/Order.java", owner.format("src/main", "hardener")),
-            ("specifier", "cp SRC gauntlet/CLAUDE.md", owner.format("gauntlet", "specifier")),
+            ("tester", "cp SRC src/main/java/x/Order.java", owner.format("src/main", "tester")),
+            ("tester", "cp SRC gauntlet/CLAUDE.md", owner.format("gauntlet", "tester")),
             ("main", "D=gauntlet/CLAUDE.md; cp SRC $D", owner.format("gauntlet", "main") + " " + self.VAR_HINT),
             ("main", "cp SRC$(printf '') gauntlet/CLAUDE.md", owner.format("gauntlet", "main") + " " + self.VAR_HINT),
         ):
@@ -748,13 +747,11 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
     def test_942_a_role_with_a_scope_is_refused_every_write_that_goes_on_into_a_substitution(self):
         # 9.4.2, the owner's decision: as with a path from a variable, the role is refused whatever follows the
         # substitution - the text match knows the protected paths, not the role's scope.
-        scope = {"hardener": ("build.gradle", "README.md", "docs/x.md", "/tmp/out", "build/tmp/x", "src/test/java/T.java"),
-                 "specifier": ("src/main/java/x/Order.java", "src/test/java/T.java", "build.gradle", "/tmp/out", self.FEATURE)}
-        said = {"hardener": "The hardener may only change files under src/test/, src/acceptanceTest/java/ (the words of this "
-                            "command go on into a substitution, and the guard does not know what it writes). " + self.VAR_HINT,
-                "specifier": "The specifier may only change files under src/acceptanceTest/resources/features/ (the words of "
-                             "this command go on into a substitution, and the guard does not know what it writes). "
-                             + self.VAR_HINT}
+        scope = {"tester": ("build.gradle", "README.md", "docs/x.md", "/tmp/out", "build/tmp/x", "src/test/java/T.java",
+                            "docs/registry/reports/r.md")}
+        said = {"tester": "The tester may only change files under src/test/, src/acceptanceTest/java/, docs/registry/ "
+                          "(the words of this command go on into a substitution, and the guard does not know what it writes). "
+                          + self.VAR_HINT}
         for agent, targets in scope.items():
             for target in targets:
                 for form in ("cp SRC$(printf '') {}", "cp SRC`printf ''` {}", "cp SRC$(true; true) {}", "cp SRC <(true) {}",
@@ -766,25 +763,21 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
                             "tee $(echo x) src/test/java/T.java"):
                 with self.subTest(agent=agent, refused=command):
                     self.assertEqual(self.judge(agent, command), said[agent])
-        self.assertEqual(self.judge("specifier", f"tee $(echo x) {self.FEATURE}"), said["specifier"])
         # the words before the substitution are judged as they were: here they name a directory outside the scope
-        self.assertEqual(self.judge("specifier", "touch src/test/java/$(date +%s).java"),
-                         "The specifier may only change files under src/acceptanceTest/resources/features/ (this command "
-                         "touches src/test/java).")
-        self.assertEqual(self.judge("hardener", "touch src/test/java/$(date +%s).java"), said["hardener"])
+        self.assertEqual(self.judge("tester", "touch docs/notes/$(date +%s).md"),
+                         "The tester may only change files under src/test/, src/acceptanceTest/java/, docs/registry/ "
+                         "(this command touches docs/notes).")
+        self.assertEqual(self.judge("tester", "touch src/test/java/$(date +%s).java"), said["tester"])
         # ... as the same targets are, written out or through a variable, where they are outside the scope
-        for agent, target in (("hardener", "build.gradle"), ("hardener", "README.md"), ("hardener", "docs/x.md"),
-                              ("specifier", "src/main/java/x/Order.java"), ("specifier", "src/test/java/T.java"),
-                              ("specifier", "build.gradle")):
+        for agent, target in (("tester", "build.gradle"), ("tester", "README.md"), ("tester", "docs/x.md")):
             for command in (f"cp SRC {target}", f"D={target}; cp SRC $D"):
                 with self.subTest(agent=agent, refused=command):
                     self.assertIn(f"The {agent} may only change files under ", self.judge(agent, command) or "")
         # ... and the scope itself stays open to a path that is written out, and a substitution to a command that reads
-        for agent, command in (("hardener", "cp SRC src/test/java/T.java"), ("specifier", f"cp SRC {self.FEATURE}"),
-                               ("hardener", "cat $(ls src/test/java | head -1)"),
-                               ("hardener", "grep -c x $(find src -name '*.java') > /dev/null"),
-                               ("hardener", "./gradlew test --tests $(cat /tmp/list.txt)"),
-                               ("specifier", "cat $(ls src/acceptanceTest/resources/features | head -1)")):
+        for agent, command in (("tester", "cp SRC src/test/java/T.java"), ("tester", "cp SRC docs/registry/reports/r.md"),
+                               ("tester", "cat $(ls src/test/java | head -1)"),
+                               ("tester", "grep -c x $(find src -name '*.java') > /dev/null"),
+                               ("tester", "./gradlew test --tests $(cat /tmp/list.txt)")):
             with self.subTest(agent=agent, allowed=command):
                 self.assertIsNone(self.judge(agent, command), command)
 
@@ -832,11 +825,11 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
                 self.assertIsNotNone(reason, form)
                 self.assertTrue(reason.startswith(self.WORD_REFUSED.split("{}")[0]), reason)
                 self.assertTrue(reason.endswith(self.WORD_REFUSED.split("{}")[1]), reason)
-            with self.subTest(agent="hardener", refused=form):
-                reason = self.judge("hardener", form.replace("DST", "src/main/java/x/Order.java"))
-                self.assertIn("This command could modify src/main, which the hardener agent must not change.", reason or "")
+            with self.subTest(agent="tester", refused=form):
+                reason = self.judge("tester", form.replace("DST", "src/main/java/x/Order.java"))
+                self.assertIn("This command could modify src/main, which the tester agent must not change.", reason or "")
                 self.assertTrue(reason.endswith(self.WORD_HINT), reason)
-            for agent in ("reviewer", "checker"):
+            for agent in ("reviewer", "precheck-card"):
                 for target in ("gauntlet/CLAUDE.md", "/tmp/out"):
                     with self.subTest(agent=agent, refused=form.replace("DST", target)):
                         reason = self.judge(agent, form.replace("DST", target))
@@ -935,14 +928,12 @@ class InstallDirectoryMode(unittest.TestCase):
             ("main", "gauntlet/hooks/new docs/newdir", kept.format("gauntlet", "main")),
             ("main", ".claude/newdir docs/newdir /tmp/out", kept.format(".claude", "main")),
             ("main", "docs/a gauntlet/a docs/b", kept.format("gauntlet", "main")),
-            ("hardener", "src/main/java/newdir src/test/java/newdir", kept.format("src/main", "hardener")),
-            ("hardener", "docs/newdir src/test/java/newdir",
-             "The hardener may only change files under src/test/, src/acceptanceTest/java/ (this command touches "
-             "docs/newdir)."),
-            ("specifier", f"src/test/java/newdir {self.FEATURES}/new",
-             f"The specifier may only change files under {self.FEATURES}/ (this command touches src/test/java/newdir)."),
+            ("tester", "src/main/java/newdir src/test/java/newdir", kept.format("src/main", "tester")),
+            ("tester", "docs/newdir src/test/java/newdir",
+             "The tester may only change files under src/test/, src/acceptanceTest/java/, docs/registry/ "
+             "(this command touches docs/newdir)."),
             ("reviewer", "docs/newdir /tmp/out", read_only.format("reviewer")),
-            ("checker", "src/test/java/newdir /tmp/out", read_only.format("checker")),
+            ("precheck-card", "src/test/java/newdir /tmp/out", read_only.format("precheck-card")),
         )
         for mode in self.MODES:
             for agent, operands, said in refused:
@@ -952,8 +943,8 @@ class InstallDirectoryMode(unittest.TestCase):
         # every operand where the role may write: no refusal
         for mode in self.MODES:
             for agent, operands in (("main", "docs/a build/b /tmp/out"), ("main", "src/main/java/a src/test/java/b"),
-                                    ("hardener", "src/test/java/a src/acceptanceTest/java/b"),
-                                    ("specifier", f"{self.FEATURES}/a {self.FEATURES}/b"), ("reviewer", "/tmp/out/a /tmp/out/b")):
+                                    ("tester", "src/test/java/a src/acceptanceTest/java/b docs/registry/c"),
+                                    ("reviewer", "/tmp/out/a /tmp/out/b")):
                 command = f"install {mode} {operands}"
                 with self.subTest(agent=agent, allowed=command):
                     self.assertIsNone(self.judge(agent, command), command)
@@ -962,12 +953,12 @@ class InstallDirectoryMode(unittest.TestCase):
         for agent, command in (("main", "install -m 644 gauntlet/CLAUDE.md /tmp/out"),
                                ("main", "install gauntlet/CLAUDE.md .claude/settings.json docs/"),
                                ("main", "install -D gauntlet/CLAUDE.md /tmp/out/a/b"),
-                               ("hardener", "install -m 644 src/main/java/x/Order.java src/test/java/Order.java"),
-                               ("hardener", "install -D docs/x.md src/test/java/a/b/x.md")):
+                               ("tester", "install -m 644 src/main/java/x/Order.java src/test/java/Order.java"),
+                               ("tester", "install -D docs/x.md src/test/java/a/b/x.md")):
             with self.subTest(agent=agent, allowed=command):
                 self.assertIsNone(self.judge(agent, command), command)
         for agent, command in (("main", "install -m 644 /tmp/x gauntlet/CLAUDE.md"), ("main", "install -t gauntlet /tmp/x"),
-                               ("main", "install -D /tmp/x gauntlet/a/b"), ("hardener", "install /tmp/x src/main/java/x/A.java")):
+                               ("main", "install -D /tmp/x gauntlet/a/b"), ("tester", "install /tmp/x src/main/java/x/A.java")):
             with self.subTest(agent=agent, refused=command):
                 self.assertIn(self.OWNER, self.judge(agent, command) or "")
 
@@ -979,17 +970,18 @@ class InstallDirectoryMode(unittest.TestCase):
                 ("main", "gauntlet/newdir `echo x`", kept.format("gauntlet", "main")),
                 ("main", "docs/a gauntlet/newdir <(echo x)", kept.format("gauntlet", "main")),
                 ("main", "gauntlet/newdir$(echo x)", kept.format("gauntlet", "main")),
-                ("hardener", "src/main/java/newdir $(echo x)", kept.format("src/main", "hardener")),
-                ("specifier", "src/test/java/newdir $(echo x)",
-                 f"The specifier may only change files under {self.FEATURES}/ (this command touches src/test/java/newdir)."),
+                ("tester", "src/main/java/newdir $(echo x)", kept.format("src/main", "tester")),
+                ("tester", "docs/newdir $(echo x)",
+                 "The tester may only change files under src/test/, src/acceptanceTest/java/, docs/registry/ "
+                 "(this command touches docs/newdir)."),
             ):
                 command = f"install {mode} {rest}"
                 with self.subTest(agent=agent, refused=command):
                     self.assertEqual(self.judge(agent, command), said)
         # the hint stays where the path does come from a variable or a substitution ...
         for agent, command in (("main", "install -d $(echo gauntlet)/x"), ("main", "D=gauntlet; install -d $D/x"),
-                               ("hardener", "install -d $D/x"), ("hardener", "install -d src/test/java/newdir $(echo x)"),
-                               ("specifier", "install --directory `echo x`/new")):
+                               ("tester", "install -d $D/x"), ("tester", "install -d src/test/java/newdir $(echo x)"),
+                               ("tester", "install --directory `echo x`/new")):
             with self.subTest(agent=agent, hint=command):
                 self.assertIn(self.VAR_HINT, self.judge(agent, command) or "")
         # ... and where the command copies: there the last word before the substitution is not what it writes
@@ -997,7 +989,7 @@ class InstallDirectoryMode(unittest.TestCase):
         for agent, command in (("main", "install -m 644 /tmp/x gauntlet/CLAUDE.md $(echo x)"),
                                ("main", "install /tmp/x gauntlet/CLAUDE.md`echo x`"),
                                ("main", "cp -d /tmp/x gauntlet/CLAUDE.md $(echo x)"),
-                               ("specifier", "install /tmp/x src/test/java/T.java $(date)")):
+                               ("tester", "install /tmp/x src/test/java/T.java $(date)")):
             with self.subTest(agent=agent, hint=command):
                 self.assertIn(self.VAR_HINT, self.judge(agent, command) or "")
         # what the guard does not refuse in this mode it did not refuse before: a name outside the protected paths
@@ -1013,12 +1005,11 @@ class InstallDirectoryMode(unittest.TestCase):
             ("main", "gauntlet/newdir", kept.format("gauntlet", "main")),
             ("main", "docs/a gauntlet/newdir", kept.format("gauntlet", "main")),
             ("main", ".claude/newdir /tmp/out", kept.format(".claude", "main")),
-            ("hardener", "src/main/java/newdir", kept.format("src/main", "hardener")),
-            ("hardener", "docs/newdir",
-             "The hardener may only change files under src/test/, src/acceptanceTest/java/ (this command touches docs/newdir)."),
-            ("specifier", "gauntlet/newdir", kept.format("gauntlet", "specifier")),
-            ("specifier", "src/test/java/newdir",
-             f"The specifier may only change files under {self.FEATURES}/ (this command touches src/test/java/newdir)."),
+            ("tester", "src/main/java/newdir", kept.format("src/main", "tester")),
+            ("tester", "docs/newdir",
+             "The tester may only change files under src/test/, src/acceptanceTest/java/, docs/registry/ "
+             "(this command touches docs/newdir)."),
+            ("tester", "gauntlet/newdir", kept.format("gauntlet", "tester")),
         )
         options = ("-m $(printf 755)", "--mode=$(printf 755)", "--mode $(printf 755)", "-m$(printf 755)", "-m `printf 755`",
                    "-m 7$(printf 55)", "-m $(printf 7)55", "--mode=7$(printf 5)5", "-o $(id -un) -g $(id -gn)",
@@ -1036,7 +1027,7 @@ class InstallDirectoryMode(unittest.TestCase):
             with self.subTest(agent="main", refused=command):
                 self.assertEqual(self.judge("main", command), kept.format("gauntlet", "main"))
         # a read-only role is refused the substitution as before - without this hint
-        for agent in ("reviewer", "checker"):
+        for agent in ("reviewer", "precheck-card"):
             for command in ("install -d -m $(printf 755) gauntlet/newdir", "install -d --mode=$(printf 755) docs/newdir"):
                 with self.subTest(agent=agent, refused=command):
                     reason = self.judge(agent, command)
@@ -1050,14 +1041,14 @@ class InstallDirectoryMode(unittest.TestCase):
                                ("main", "install -d -- -m $(printf 755) gauntlet/newdir"),
                                ("main", "install -m $(printf 644) /tmp/x gauntlet/CLAUDE.md"),
                                ("main", "mkdir -m $(printf 755) gauntlet/newdir"),
-                               ("hardener", "install -d -m $(printf 755) $D/x")):
+                               ("tester", "install -d -m $(printf 755) $D/x")):
             with self.subTest(agent=agent, hint=command):
                 self.assertIn(self.VAR_HINT, self.judge(agent, command) or "")
         # and nothing the guard allowed is refused, nothing it refused allowed: the decision is the one of before
         for agent, command, allowed in (("main", "install -d -m $(printf 755) docs/newdir", True),
                                         ("main", "install -d -m $(printf 755) /tmp/out", True),
-                                        ("hardener", "install -d -m $(printf 755) src/test/java/newdir", False),
-                                        ("specifier", "install -d -m $(printf 755) /tmp/out", False)):
+                                        ("tester", "install -d -m $(printf 755) src/test/java/newdir", False),
+                                        ("tester", "install -d -m $(printf 755) /tmp/out", False)):
             with self.subTest(agent=agent, command=command):
                 self.assertEqual(self.judge(agent, command) is None, allowed, command)
 
@@ -1291,7 +1282,7 @@ class BackgroundLoggedRun(unittest.TestCase):
                 self.assertEqual(self.judge("main", named + " &") is None, levels <= 8)
 
     def test_95_every_role_is_refused_the_background_and_none_the_foreground(self):
-        for agent in ("hardener", "specifier", "reviewer", "checker"):
+        for agent in ("tester", "reviewer", "precheck-card"):
             for form, how in self.TABLE:
                 if how is not None:
                     with self.subTest(agent=agent, refused=form):
@@ -1333,7 +1324,6 @@ class GuardedProject(unittest.TestCase):
                           ("src/test/java/T.java", "class T {}\n"), ("build.gradle", "plugins { id 'java' }\n"),
                           ("README.md", "# service\n"), ("docs/x.md", "x\n"), (self.FEATURE, "Feature: order\n")):
             kit.write(os.path.join(self.project, rel), text)
-        # a branch without a base to compare with: the specification is not frozen, the specifier may write it
         subprocess.run(["git", "init", "-q", self.project], check=True, capture_output=True)
         # SRC of a command: a file outside the project, in a directory with a space in its name
         self.src = kit.write(os.path.join(os.path.realpath(self.tmp.name), "outside dir", "a-src"), "source\n")
@@ -1353,9 +1343,8 @@ class MadeCommandWord(GuardedProject):
     REFUSED = "This command is refused for every role: the guard cannot read {} as the name of a command. " + HINT
     # what each role may write, and what none of them may
     TARGETS = {"main": ("/tmp/out", "docs/y.md", "gauntlet/CLAUDE.md"),
-               "hardener": ("/tmp/out", "src/test/java/T.java", "src/main/java/x/Order.java"),
-               "specifier": ("/tmp/out", GuardedProject.FEATURE, "gauntlet/CLAUDE.md"),
-               "reviewer": ("/tmp/out", "docs/x.md"), "checker": ("/tmp/out", "docs/x.md")}
+               "tester": ("/tmp/out", "src/test/java/T.java", "src/main/java/x/Order.java"),
+               "reviewer": ("/tmp/out", "docs/x.md"), "precheck-card": ("/tmp/out", "docs/x.md")}
     MADE = (
         # a substitution and a variable
         "$(echo cp) SRC DST", "`echo cp` SRC DST", "c$(printf p) SRC DST", "$TOOL SRC DST", "X=cp; $X SRC DST",
@@ -1427,7 +1416,7 @@ class MadeCommandWord(GuardedProject):
                               ('"$(echo cp)" SRC /tmp/out', "$(echo cp)"), ("'/bin/c'? SRC /tmp/out", "/bin/c?"),
                               ('"$(git rev-parse --show-toplevel)/$TOOL" gauntletFast',
                                "$(git rev-parse --show-toplevel)/$TOOL"), ("X=$(date) \"$TOOL\" SRC /tmp/out", "$TOOL")):
-            for agent in ("main", "hardener", "specifier"):
+            for agent in ("main", "tester"):
                 with self.subTest(agent=agent, command=command):
                     self.assertEqual(self.judge(agent, command), self.REFUSED.format(word).replace("SRC", self.src))
         # a read-only role is told what it was told before where the word holds a variable or a substitution ...
@@ -1437,7 +1426,7 @@ class MadeCommandWord(GuardedProject):
                          "the full path (/tmp/notes.txt, <clone>/src/...) or ./name after cd; else report findings instead. "
                          + self.HINT)
         # ... and the same as every role where it holds braces or a pattern
-        for agent in ("reviewer", "checker"):
+        for agent in ("reviewer", "precheck-card"):
             for command, word in (("{cp,SRC,/tmp/out}", "{cp,SRC,/tmp/out}"), ("/bin/c? SRC docs/x.md", "/bin/c?"),
                                   ("{git,push,--force}", "{git,push,--force}"), ("=cp SRC docs/x.md", "=cp")):
                 with self.subTest(agent=agent, command=command):
@@ -1448,8 +1437,8 @@ class MadeCommandWord(GuardedProject):
                 self.assertEqual(self.judge("main", command),
                                  "This command could modify gauntlet, which the main agent must not change. "
                                  + self.OWNER + " " + self.HINT)
-        self.assertEqual(self.judge("hardener", "{cp,SRC,src/main/java/x/Order.java}"),
-                         "This command could modify src/main, which the hardener agent must not change. "
+        self.assertEqual(self.judge("tester", "{cp,SRC,src/main/java/x/Order.java}"),
+                         "This command could modify src/main, which the tester agent must not change. "
                          + self.OWNER + " " + self.HINT)
         self.assertEqual((self.judge("main", "/bin/c? SRC ~/.env") or "").split("Do not touch it.")[-1], " " + self.HINT)
 
@@ -1534,7 +1523,7 @@ class MadeCommandWord(GuardedProject):
     def test_101_a_lookup_of_a_command_runs_nothing(self):
         # `command -v name` and `command -V name` print where the name is found: the name is an operand, no command
         read = "cat gauntlet/CLAUDE.md"
-        for agent in ("main", "hardener", "specifier", "reviewer", "checker"):
+        for agent in ("main", "tester", "reviewer", "precheck-card"):
             for command in (f"command -v $TOOL && {read}", f"command -V \"$TOOL\" || {read}", "command -v $TOOL",
                             f"command -pv {{java,gradle}}; {read}", f"for t in java gradle; do command -v $t; done; {read}",
                             f"command -v $(echo java) && {read}", f"if command -v \"$T\" >/dev/null; then {read}; fi"):
@@ -1571,7 +1560,7 @@ class MadeCommandWord(GuardedProject):
                 with self.subTest(agent=agent, allowed=command):
                     self.assertIsNone(self.judge(agent, command), command)
         # the CLI of another vendor, which only the main agent starts, is read the same way
-        for agent in ("hardener", "specifier", "reviewer", "checker"):
+        for agent in ("tester", "reviewer", "precheck-card"):
             for command in ('A=" command -v" command grok review', 'grok " command -v"', "command -p grok --version",
                             "command grok -v"):
                 with self.subTest(agent=agent, refused=command):
@@ -1731,7 +1720,7 @@ class WrittenCommandName(GuardedProject):
                               ("$D/$TOOL SRC /tmp/out", "$D/$TOOL"), ('"$(dirname x)/$TOOL" SRC /tmp/out', "$(dirname x)/$TOOL"),
                               ("read <<< /bin; $REPLY/cp SRC /tmp/out", "$REPLY/cp"), ("$d/cp SRC /tmp/out", "$d/cp"),
                               ('D=/bin; eval "\\"$D\\"/cp SRC /tmp/out"', "$D/cp")):
-            for agent in ("main", "hardener", "specifier"):
+            for agent in ("main", "tester"):
                 with self.subTest(agent=agent, command=command):
                     self.assertEqual(self.judge(agent, command),
                                      MadeCommandWord.REFUSED.format(word).replace("SRC", self.src))
@@ -1745,7 +1734,7 @@ class CommandWordInQuotes(GuardedProject):
     of the guard) gives it no value. What gives several words, the same characters outside quotes and a line that
     may set the variable are refused as before. `PROG`, `SRC` and `DST` are those of WrittenCommandName."""
 
-    ROLES = ("main", "hardener", "specifier", "reviewer", "checker")
+    ROLES = ("main", "tester", "reviewer", "precheck-card")
     HINT = MadeCommandWord.HINT
     TARGETS = MadeCommandWord.TARGETS
     # the commands of the contract
@@ -1878,7 +1867,7 @@ class CommandWordInQuotes(GuardedProject):
                               ('"${A[@]}/R&D/cp" SRC /tmp/out', "${A[@]}/R&D/cp"),
                               ("echo /bin/cp | xargs -I{} '{}' SRC /tmp/out", "{}"),
                               ('"${D:^E}/[x]/cp" SRC /tmp/out', "${D:^E}/[x]/cp")):
-            for agent in ("main", "hardener", "specifier"):
+            for agent in ("main", "tester"):
                 with self.subTest(agent=agent, command=command):
                     self.assertEqual(self.judge(agent, command),
                                      MadeCommandWord.REFUSED.format(word).replace("SRC", self.src))
@@ -1938,21 +1927,19 @@ class WrappedCommand(GuardedProject):
 
     def test_102_what_the_command_writes_is_judged_behind_every_wrapper(self):
         refused = {"main": ("gauntlet/CLAUDE.md", "This command could modify gauntlet, which the main agent must not change. "),
-                   "hardener": ("src/main/java/x/Order.java",
-                                "This command could modify src/main, which the hardener agent must not change. "),
-                   "specifier": ("gauntlet/CLAUDE.md",
-                                 "This command could modify gauntlet, which the specifier agent must not change. ")}
+                   "tester": ("src/main/java/x/Order.java",
+                              "This command could modify src/main, which the tester agent must not change. ")}
         for form in self.WRAPPED:
             for agent, (target, said) in refused.items():
                 command = form.replace("CMD", f"cp SRC {target}")
                 with self.subTest(agent=agent, refused=command):
                     self.assertEqual(self.judge(agent, command), said + self.OWNER)
-            command = form.replace("CMD", "cp SRC src/test/java/T.java")
-            with self.subTest(agent="specifier", refused=command):
-                self.assertEqual(self.judge("specifier", command),
-                                 "The specifier may only change files under src/acceptanceTest/resources/features/ (this "
-                                 "command touches src/test/java/T.java).")
-            for agent in ("reviewer", "checker"):
+            command = form.replace("CMD", "cp SRC docs/x.md")
+            with self.subTest(agent="tester", refused=command):
+                self.assertEqual(self.judge("tester", command),
+                                 "The tester may only change files under src/test/, src/acceptanceTest/java/, docs/registry/ "
+                                 "(this command touches docs/x.md).")
+            for agent in ("reviewer", "precheck-card"):
                 for write in ("cp SRC docs/x.md", "rm docs/x.md", "touch gauntlet/CLAUDE.md"):
                     command = form.replace("CMD", write)
                     with self.subTest(agent=agent, refused=command):
@@ -1960,8 +1947,7 @@ class WrappedCommand(GuardedProject):
 
     def test_102_the_wrapper_itself_refuses_nothing(self):
         allowed = {"main": ("cp SRC /tmp/out", "cp SRC docs/y.md", "cat gauntlet/CLAUDE.md", "./gradlew gauntletFast"),
-                   "hardener": ("cp SRC src/test/java/T.java", "cat gauntlet/CLAUDE.md", "./gradlew test"),
-                   "specifier": (f"cp SRC {self.FEATURE}", "cat gauntlet/CLAUDE.md"),
+                   "tester": ("cp SRC src/test/java/T.java", "cat gauntlet/CLAUDE.md", "./gradlew test"),
                    "reviewer": ("cat gauntlet/CLAUDE.md", "ls gauntlet", "./gradlew test")}
         for form in self.WRAPPED:
             for agent, commands in allowed.items():
@@ -1971,7 +1957,7 @@ class WrappedCommand(GuardedProject):
                         self.assertIsNone(self.judge(agent, command), command)
 
     def test_102_the_human_only_rules_of_git_hold_behind_every_wrapper(self):
-        for agent in ("main", "hardener", "specifier", "reviewer"):
+        for agent in ("main", "tester", "reviewer", "precheck-card"):
             for form in self.GIT + self.WRAPPED[:13]:
                 for git, said in (("git push --force", "Force-pushing is reserved for the human."),
                                   ("git commit --no-verify -m x", "Skipping git hooks (--no-verify) is reserved for the human.")):
@@ -1991,9 +1977,9 @@ class WrappedCommand(GuardedProject):
                 with self.subTest(agent="main", refused=command):
                     self.assertEqual(self.judge("main", command),
                                      "This command could modify gauntlet, which the main agent must not change. " + self.OWNER)
-            with self.subTest(agent="hardener", wrapper=wrapper):
+            with self.subTest(agent="tester", wrapper=wrapper):
                 self.assertIn("could modify src/main",
-                              self.judge("hardener", f"{wrapper} cd /tmp; cp SRC src/main/java/x/Order.java") or "")
+                              self.judge("tester", f"{wrapper} cd /tmp; cp SRC src/main/java/x/Order.java") or "")
             with self.subTest(agent="reviewer", wrapper=wrapper):
                 self.assertIn("read-only", self.judge("reviewer", f"{wrapper} cd /tmp; touch docs/x.md") or "")
         # ... and the shell's own cd does, behind the words that leave the command in the shell
@@ -2022,12 +2008,12 @@ class WrappedCommand(GuardedProject):
             with self.subTest(agent="main", allowed=wrapper):
                 self.assertIsNone(self.judge("main", f"{wrapper} true; cp SRC docs/y.md"))
         for agent, command in (("main", "env -C /tmp cp SRC gauntlet/CLAUDE.md"), ("main", "env -C docs cp SRC y.md"),
-                               ("hardener", "env -C src/test/java cp SRC T.java"),
-                               ("hardener", "env --chdir=src/test cp SRC java/T.java")):
+                               ("tester", "env -C src/test/java cp SRC T.java"),
+                               ("tester", "env --chdir=src/test cp SRC java/T.java")):
             with self.subTest(agent=agent, allowed=command):
                 self.assertIsNone(self.judge(agent, command), command)
-        for agent, command, said in (("hardener", "env -C src/main/java/x cp SRC Order.java", "could modify src/main"),
-                                     ("hardener", "env -C docs cp SRC x.md", "may only change files under"),
+        for agent, command, said in (("tester", "env -C src/main/java/x cp SRC Order.java", "could modify src/main"),
+                                     ("tester", "env -C docs cp SRC x.md", "may only change files under"),
                                      ("reviewer", "env -C docs touch x.md", "read-only")):
             with self.subTest(agent=agent, refused=command):
                 self.assertIn(said, self.judge(agent, command) or "")
@@ -2036,7 +2022,7 @@ class WrappedCommand(GuardedProject):
         for agent, command, said in (("main", "busybox --install gauntlet/hooks", "could modify gauntlet"),
                                      ("main", "busybox --install -s gauntlet/hooks", "could modify gauntlet"),
                                      ("main", "/bin/busybox --install -s .claude", "could modify .claude"),
-                                     ("hardener", "busybox --install -s src/main/java", "could modify src/main"),
+                                     ("tester", "busybox --install -s src/main/java", "could modify src/main"),
                                      ("reviewer", "busybox --install -s docs", "read-only")):
             with self.subTest(agent=agent, refused=command):
                 self.assertIn(said, self.judge(agent, command) or "")
@@ -2093,28 +2079,26 @@ class FunctionBody(GuardedProject):
 
     def test_103_the_body_of_a_function_is_judged_as_the_commands_of_the_line(self):
         refused = {"main": ("cp SRC gauntlet/CLAUDE.md", "This command could modify gauntlet, which the main agent must not change. "),
-                   "hardener": ("cp SRC src/main/java/x/Order.java",
-                                "This command could modify src/main, which the hardener agent must not change. "),
-                   "specifier": ("cp SRC gauntlet/CLAUDE.md",
-                                 "This command could modify gauntlet, which the specifier agent must not change. ")}
+                   "tester": ("cp SRC src/main/java/x/Order.java",
+                              "This command could modify src/main, which the tester agent must not change. ")}
         for form in self.DEFINED:
             for agent, (write, said) in refused.items():
                 command = form.replace("CMD", write)
                 with self.subTest(agent=agent, refused=command):
                     self.assertEqual(self.judge(agent, command), said + self.OWNER)
-            command = form.replace("CMD", "cp SRC src/test/java/T.java")
-            with self.subTest(agent="specifier", refused=command):
-                self.assertEqual(self.judge("specifier", command),
-                                 "The specifier may only change files under src/acceptanceTest/resources/features/ (this "
-                                 "command touches src/test/java/T.java).")
-            for agent in ("reviewer", "checker"):
+            command = form.replace("CMD", "cp SRC docs/x.md")
+            with self.subTest(agent="tester", refused=command):
+                self.assertEqual(self.judge("tester", command),
+                                 "The tester may only change files under src/test/, src/acceptanceTest/java/, docs/registry/ "
+                                 "(this command touches docs/x.md).")
+            for agent in ("reviewer", "precheck-card"):
                 for write in ("touch docs/x.md", "rm docs/x.md", "cp SRC gauntlet/CLAUDE.md"):
                     command = form.replace("CMD", write)
                     with self.subTest(agent=agent, refused=command):
                         self.assertIn(f"The {agent} is read-only", self.judge(agent, command) or "")
 
     def test_103_the_human_only_rules_of_git_hold_in_the_body(self):
-        for agent in ("main", "hardener", "specifier", "reviewer"):
+        for agent in ("main", "tester", "reviewer", "precheck-card"):
             for form in self.DEFINED:
                 for git, said in (("git push --force", "Force-pushing is reserved for the human."),
                                   ("git commit --no-verify -m x", "Skipping git hooks (--no-verify) is reserved for the human.")):
@@ -2155,8 +2139,7 @@ class FunctionBody(GuardedProject):
     def test_103_a_function_that_writes_nothing_protected_is_allowed(self):
         allowed = {"main": ("cp SRC /tmp/out", "cp SRC docs/y.md", "cat gauntlet/CLAUDE.md", "./gradlew gauntletFast",
                             "echo \"$@\" >> /tmp/run.log", "./gradlew test --tests \"$1\"", "git status"),
-                   "hardener": ("cp SRC src/test/java/T.java", "cat gauntlet/CLAUDE.md", "./gradlew test"),
-                   "specifier": (f"cp SRC {self.FEATURE}", "cat gauntlet/CLAUDE.md"),
+                   "tester": ("cp SRC src/test/java/T.java", "cat gauntlet/CLAUDE.md", "./gradlew test"),
                    "reviewer": ("cat gauntlet/CLAUDE.md", "ls gauntlet", "./gradlew test", "git log --oneline")}
         for form in self.DEFINED:
             for agent, commands in allowed.items():
@@ -2187,8 +2170,8 @@ class FunctionBody(GuardedProject):
                         self.assertEqual(self.judge("main", command),
                                          "This command could modify gauntlet, which the main agent must not change. " + self.OWNER)
                 command = f"{body}{call}; cp SRC src/main/java/x/Order.java"
-                with self.subTest(agent="hardener", refused=command):
-                    self.assertIn("could modify src/main", self.judge("hardener", command) or "")
+                with self.subTest(agent="tester", refused=command):
+                    self.assertIn("could modify src/main", self.judge("tester", command) or "")
                 command = f"{body}{call}; touch docs/x.md"
                 with self.subTest(agent="reviewer", refused=command):
                     self.assertIn("read-only", self.judge("reviewer", command) or "")
@@ -2210,16 +2193,16 @@ class FunctionBody(GuardedProject):
                 ("main", "function f { cd gauntlet/hooks; cp SRC stop_gate.py; }; f", "could modify gauntlet"),
                 ("main", "function f { cd gauntlet/hooks && cp SRC stop_gate.py; }; f", "could modify gauntlet"),
                 ("main", "function f { cd gauntlet; echo x > CLAUDE.md; }; f", "could modify gauntlet"),
-                ("hardener", "function f { cd src/main/java/x; cp SRC Order.java; }; f", "could modify src/main"),
-                ("hardener", "function f { cd docs; cp SRC x.md; }; f", "may only change files under"),
+                ("tester", "function f { cd src/main/java/x; cp SRC Order.java; }; f", "could modify src/main"),
+                ("tester", "function f { cd docs; cp SRC x.md; }; f", "may only change files under"),
                 ("reviewer", "function f { cd docs; touch x.md; }; f", "read-only")):
             with self.subTest(agent=agent, refused=command):
                 self.assertIn(said, self.judge(agent, command) or "")
         for agent, command in (("main", "f() { cd docs; cp SRC y.md; }; f"), ("main", "function f { cd docs; cp SRC y.md; }; f"),
                                ("main", "function f { cd /tmp; cp SRC gauntlet/CLAUDE.md; }; f"),
-                               ("hardener", "f() { cd src/test/java; cp SRC T.java; }; f"),
-                               ("hardener", "function f { cd src/test/java; cp SRC T.java; }; f"),
-                               ("hardener", "function f { cd src/test; cp SRC java/T.java; }; f")):
+                               ("tester", "f() { cd src/test/java; cp SRC T.java; }; f"),
+                               ("tester", "function f { cd src/test/java; cp SRC T.java; }; f"),
+                               ("tester", "function f { cd src/test; cp SRC java/T.java; }; f")):
             with self.subTest(agent=agent, allowed=command):
                 self.assertIsNone(self.judge(agent, command), command)
 
@@ -2240,7 +2223,7 @@ class FunctionBody(GuardedProject):
                 self.assertEqual(self.judge("main", command),
                                  "This command could modify gauntlet, which the main agent must not change. " + self.OWNER)
 
-    ROLES = ("main", "hardener", "specifier", "reviewer", "checker")
+    ROLES = ("main", "tester", "reviewer", "precheck-card")
     MOVES = ("f() { cd gauntlet; }", "function f { cd gauntlet; }", "f() { cd gauntlet/hooks; }", "f() { pushd gauntlet; }",
              "f() { echo hi; cd gauntlet; }", "f() if true; then cd gauntlet; fi")
 
@@ -2271,15 +2254,15 @@ class FunctionBody(GuardedProject):
         # the write lies outside the scope in the directory before the body or in the one after it
         for command in ("f() { cd /tmp; }; f; cp SRC out.txt", "f() { cd src/test; }; f; cp SRC java/T.java",
                         "f() { cd docs; }; f; cp SRC y.md", "f() { cd src/test/java; }; cp SRC T.java"):
-            with self.subTest(agent="hardener", refused=command):
-                self.assertIn("may only change files under", self.judge("hardener", command) or "")
+            with self.subTest(agent="tester", refused=command):
+                self.assertIn("may only change files under", self.judge("tester", command) or "")
         for command in ("f() { cd /tmp; }; f; cp SRC /tmp/out.txt", "f() { cd src/test; }; f; ./gradlew test",
                         "f() { cd src/test; }; f; cp SRC /tmp/T.java",
                         # inside the scope in both directories, and the path from the root of the project - the way out
                         "f() { cd src/test; }; f; cp SRC src/test/java/T.java",
                         'f() { cd src/test/java; }; f; cp SRC "$CLAUDE_PROJECT_DIR/src/test/java/T.java"'):
-            with self.subTest(agent="hardener", allowed=command):
-                self.assertIsNone(self.judge("hardener", command), command)
+            with self.subTest(agent="tester", allowed=command):
+                self.assertIsNone(self.judge("tester", command), command)
 
     def test_1154_a_directory_the_guard_does_not_know_is_judged_as_before(self):
         # one of the two is not known: the text of the whole line is matched, and it names the protected directory
@@ -2351,27 +2334,27 @@ class UnresolvedWritePath(GuardedProject):
 
     def test_104_every_role_is_refused(self):
         for command in self.BY_A_COMMAND + self.BY_A_REDIRECTION:
-            for agent, said in (("specifier", "specifier"), ("reviewer", "The reviewer is read-only"),
-                                ("checker", "The checker is read-only")):
+            for agent, said in (("reviewer", "The reviewer is read-only"),
+                                ("precheck-card", "The precheck-card is read-only")):
                 with self.subTest(agent=agent, refused=command):
                     self.assertIn(said, self.judge(agent, command) or "")
             hardened = command.replace("gauntlet/CLAUDE.md", "src/main/java/x/Order.java").replace(
                 "gauntlet/hooks", "src/main/java/x").replace("stop_gate.py", "Order.java").replace(
                 "gaunt'let'/CLAUDE.md", "src/'main'/java/x/Order.java").replace("'gaunt'\"let\"", "'src/'\"main\"").replace(
                 "gauntlet", "src/main").replace("GAUNTLET", "SRC/MAIN").replace("CLAUDE.md", "java/x/Order.java")
-            with self.subTest(agent="hardener", refused=hardened):
-                self.assertIn("hardener", self.judge("hardener", hardened) or "")
+            with self.subTest(agent="tester", refused=hardened):
+                self.assertIn("tester", self.judge("tester", hardened) or "")
         # a role with a scope: a redirection names the protected path to it where the line names one, a command
         # by a variable is outside the scope as before ...
         for agent, command, said in (
-                ("hardener", "echo x > $(echo src/main)/java/x/Order.java", "could modify src/main"),
-                ("hardener", "D='src/main'; cp SRC \"$D/java/x/Order.java\"", "may only change files under"),
-                ("specifier", "echo x > $(echo gauntlet)/CLAUDE.md", "could modify gauntlet"),
-                ("specifier", "D='gauntlet'; cp SRC \"$D/CLAUDE.md\"", "may only change files under"),
+                ("tester", "echo x > $(echo src/main)/java/x/Order.java", "could modify src/main"),
+                ("tester", "D='src/main'; cp SRC \"$D/java/x/Order.java\"", "may only change files under"),
+                ("tester", "echo x > $(echo gauntlet)/CLAUDE.md", "could modify gauntlet"),
+                ("tester", "D='gauntlet'; cp SRC \"$D/CLAUDE.md\"", "may only change files under"),
                 # ... and a redirection whose word starts with a substitution is refused whatever the line names
-                ("hardener", "echo x > $(echo docs)/x.md", "may only change files under"),
-                ("hardener", "echo x > `mktemp`", "may only change files under"),
-                ("specifier", "echo x > $(echo /tmp)/x.md", "may only change files under")):
+                ("tester", "echo x > $(echo docs)/x.md", "may only change files under"),
+                ("tester", "echo x > `mktemp`", "may only change files under"),
+                ("tester", "echo x > $(echo /tmp)/x.md", "may only change files under")):
             with self.subTest(agent=agent, refused=command):
                 reason = self.judge(agent, command) or ""
                 self.assertIn(said, reason)
@@ -2418,8 +2401,8 @@ class UnresolvedWritePath(GuardedProject):
                 self.assertIsNone(self.judge("main", command), command)
         for command in ("echo x > /tmp/out.txt", "echo x > src/test/java/T.java", 'echo x > "$PWD/src/test/java/T.java"',
                         "echo x > /tmp/out-$(date +%s).log", "echo x > src/test/java/T$(date +%s).java"):
-            with self.subTest(agent="hardener", allowed=command):
-                self.assertIsNone(self.judge("hardener", command), command)
+            with self.subTest(agent="tester", allowed=command):
+                self.assertIsNone(self.judge("tester", command), command)
 
     def test_104_a_quoted_argument_is_text_as_before(self):
         # of the strings in quotes only the values of assignments and the bodies of substitutions are matched: a
@@ -2476,7 +2459,7 @@ class UnresolvedWritePath(GuardedProject):
             with self.subTest(agent="main", refused=command):
                 self.assertEqual(self.judge("main", command), owner.format(hit))
         # the other roles were refused before and are refused now
-        for agent in ("hardener", "specifier", "reviewer", "checker"):
+        for agent in ("tester", "reviewer", "precheck-card"):
             for command in ('D="\ngauntlet/hooks/stop_gate.py"; cp SRC $D', 'A=("\ngauntlet/hooks/stop_gate.py"); cp SRC ${A[0]}',
                             'D="\n.claude/settings.json"; echo OVERWRITTEN > $D'):
                 with self.subTest(agent=agent, refused=command):
@@ -2520,10 +2503,10 @@ class LoggedRunLogPath(GuardedProject):
         for run in self.RUNS:
             for log, word in self.MADE:
                 command = f"{run} {log}"
-                for agent in ("main", "hardener", "specifier"):
+                for agent in ("main", "tester"):
                     with self.subTest(agent=agent, refused=command):
                         self.assertEqual(self.judge(agent, command), self.REFUSED.format(word))
-                for agent in ("reviewer", "checker"):
+                for agent in ("reviewer", "precheck-card"):
                     with self.subTest(agent=agent, refused=command):
                         # contract 11.6.3: a read-only role is told what its role may write, and the same hint
                         self.assertEqual(self.judge(agent, command), self.READ_ONLY.format(agent, word) + " " + self.HINT)
@@ -2532,7 +2515,7 @@ class LoggedRunLogPath(GuardedProject):
         for command in (f"bash -c '{run} --log $D'", f"eval '{run} --log $(mktemp)'", f"nice {run} --log $D",
                         f"function f {{ {run} --log $D; }}; f", f"if true; then {run} --log $(mktemp); fi",
                         f"D=gauntlet/CLAUDE.md; {run} --log $D", f"D='/tmp/ok.log'; {run} --log \"$D\""):
-            for agent in ("main", "hardener"):
+            for agent in ("main", "tester"):
                 with self.subTest(agent=agent, refused=command):
                     self.assertTrue((self.judge(agent, command) or "").endswith(self.HINT), command)
 
@@ -2563,7 +2546,7 @@ class LoggedRunLogPath(GuardedProject):
                         # the pipe of a coproc is one the shell holds: a shell that reads it runs what was printed
                         f"coproc echo {run}; sh <&${{COPROC[0]}} &", f"coproc echo {run}; sh <&${{COPROC[0]}}",
                         f"coproc P {{ printf '%s\\n' {run}; }}; bash <&${{P[0]}}"):
-            for agent in ("main", "hardener", "specifier", "reviewer", "checker"):
+            for agent in ("main", "tester", "reviewer", "precheck-card"):
                 with self.subTest(agent=agent, refused=command):
                     self.assertIsNotNone(self.judge(agent, command), command)
 
@@ -2578,7 +2561,7 @@ class LoggedRunLogPath(GuardedProject):
                         "print gauntlet/hooks/stop_gate.py --run-logged x --log=$D",
                         "bash -c 'echo stop_gate.py --run-logged x --log $D'",
                         "nohup echo gauntlet/hooks/stop_gate.py --run-logged x --log .claude/settings.json"):
-            for agent in ("main", "hardener", "specifier", "reviewer", "checker"):
+            for agent in ("main", "tester", "reviewer", "precheck-card"):
                 with self.subTest(agent=agent, allowed=command):
                     self.assertIsNone(self.judge(agent, command), command)
         # handed on, the words are the run and its --log is judged: down a pipe, as the value of a substitution, in a
@@ -2588,10 +2571,10 @@ class LoggedRunLogPath(GuardedProject):
                         "python3 $(echo gauntlet/hooks/stop_gate.py --run-logged gauntletFast --log $D)", f"X=$(echo {run} --log $D)",
                         'echo() { python3 "$@"; }; echo gauntlet/hooks/stop_gate.py --run-logged gauntletFast --log $D',
                         f"alias echo=command; echo {run} --log $D"):
-            for agent in ("main", "hardener", "specifier"):
+            for agent in ("main", "tester"):
                 with self.subTest(agent=agent, refused=command):
                     self.assertEqual(self.judge(agent, command), self.REFUSED.format("$D"))
-            for agent in ("reviewer", "checker"):
+            for agent in ("reviewer", "precheck-card"):
                 with self.subTest(agent=agent, refused=command):
                     self.assertTrue((self.judge(agent, command) or "").endswith(self.HINT), command)
         for command in (f"echo {run} --log gauntlet/CLAUDE.md | sh", "python3 $(echo gauntlet/hooks/stop_gate.py --run-logged x --log gauntlet/x.log)"):
@@ -2613,17 +2596,17 @@ class LoggedRunLogPath(GuardedProject):
                 (f"{gate} gauntletFast --module app$(true) --log /tmp/ok.log --log $(mktemp)", "$( ... )"),
                 (f"{gate} gauntletFast --timeout $(echo 0) --log <(cat)", "$( ... )"),
                 (f"bash -c '{gate} $(echo gauntletFast) --log $(mktemp)'", "$( ... )")):
-            for agent in ("main", "hardener", "specifier"):
+            for agent in ("main", "tester"):
                 with self.subTest(agent=agent, refused=command):
                     self.assertEqual(self.judge(agent, command), self.REFUSED.format(word))
-            for agent in ("reviewer", "checker"):
+            for agent in ("reviewer", "precheck-card"):
                 with self.subTest(agent=agent, refused=command):
                     self.assertEqual(self.judge(agent, command), self.READ_ONLY.format(agent, word) + " " + self.HINT)
         # a log that is written out behind any number of substitutions is the file it names, as before
         for command in (f"{gate} $(echo gauntletFast) --timeout $(echo 0) --log /tmp/ok.log",
                         f"{gate} $(echo gauntletFast) --log /tmp/ok.log --module $(echo app)",
                         f"{gate} $(echo gauntletFast) --module $(echo app) --timeout $(echo 0)"):
-            for agent in ("main", "hardener", "specifier", "reviewer", "checker"):
+            for agent in ("main", "tester", "reviewer", "precheck-card"):
                 with self.subTest(agent=agent, allowed=command):
                     self.assertIsNone(self.judge(agent, command), command)
         for command in (f"{gate} $(echo gauntletFast) --timeout $(echo 0) --log gauntlet/CLAUDE.md",
@@ -2633,9 +2616,9 @@ class LoggedRunLogPath(GuardedProject):
 
     def test_1163_a_read_only_role_is_told_what_it_may_write_and_to_spell_the_path_out(self):
         # contract 11.6.3: the refusal of a --log from a variable or a substitution explains the role and carries
-        # the hint - the reviewer and the checker got the explanation alone
+        # the hint - the reviewer and precheck-card get both
         run = self.RUNS[0]
-        for agent in ("reviewer", "checker"):
+        for agent in ("reviewer", "precheck-card"):
             for log, word in (('--log "$TMPDIR/fast.log"', "$TMPDIR/fast.log"), ("--log $D", "$D"), ("--log=$D/x.log", "$D/x.log"),
                               ('--log "$(mktemp)"', "$(mktemp)"), ("--log $(mktemp)", "$( ... )"), ("--log `mktemp`", "$( ... )"),
                               ("--log /tmp/run-$(date +%s).log", "/tmp/run-$( ... )"),
@@ -2659,7 +2642,7 @@ class LoggedRunLogPath(GuardedProject):
             for log in ("", "--log /tmp/gauntlet-fast.log", "--log=/tmp/gauntlet-fast.log", "--lo /tmp/a.log", '--log "/tmp/a b.log"',
                         "--log ~/gauntlet-fast.log", '--log "$PWD/build/fast.log"', "--log $CLAUDE_PROJECT_DIR/build/fast.log",
                         '--log "${PWD}/build/fast.log"', "--log=${CLAUDE_PROJECT_DIR}/build/fast.log", "--module app --timeout 0"):
-                for agent in ("main", "hardener", "specifier"):
+                for agent in ("main", "tester"):
                     command = f"{run} {log}".strip()
                     with self.subTest(agent=agent, allowed=command):
                         self.assertIsNone(self.judge(agent, command), command)
@@ -2670,7 +2653,7 @@ class LoggedRunLogPath(GuardedProject):
                     self.assertIn(said, self.judge("main", f"{run} {log}") or "")
         run = self.RUNS[0]
         # ... as it is written: where the role may not write, the refusal is the one of that file
-        for agent, said in (("hardener", "The hardener may only change files under"), ("specifier", "The specifier may only change files under")):
+        for agent, said in (("tester", "The tester may only change files under"),):
             with self.subTest(agent=agent, refused=f"{run} --log $PWD/docs/x.log"):
                 reason = self.judge(agent, f"{run} --log $PWD/docs/x.log") or ""
                 self.assertTrue(reason.startswith(said) and reason.endswith("touches docs/x.log)."), reason)
@@ -2683,10 +2666,10 @@ class LoggedRunLogPath(GuardedProject):
                               # and no other variable is known: one whose name only starts alike, an expansion with an operator
                               (f"{run} --log $PWDX/x.log", "$PWDX/x.log"), (f"{run} --log $OLDPWD/x.log", "$OLDPWD/x.log"),
                               (f"{run} --log ${{PWD:-/tmp}}/x.log", "${PWD:-/tmp}/x.log")):
-            for agent in ("main", "hardener", "specifier"):
+            for agent in ("main", "tester"):
                 with self.subTest(agent=agent, refused=command):
                     self.assertEqual(self.judge(agent, command), self.REFUSED.format(word))
-            for agent in ("reviewer", "checker"):
+            for agent in ("reviewer", "precheck-card"):
                 with self.subTest(agent=agent, refused=command):
                     self.assertEqual(self.judge(agent, command), self.READ_ONLY.format(agent, word) + " " + self.HINT)
         # the modes that read a log, a run that is none, and a variable that is no --log
@@ -2707,8 +2690,8 @@ class QuotesInsideAString(GuardedProject):
     guard needs them, by the rules bash and zsh share; where the two read a string differently, the line is
     refused. `CMD` in a form is a command of the line that stands after such a string."""
 
-    ROLES = ("main", "hardener", "specifier", "reviewer", "checker")
-    WRITERS = ("main", "hardener", "specifier")
+    ROLES = ("main", "tester", "reviewer", "precheck-card")
+    WRITERS = ("main", "tester")
     # a quote that pairs inside what the string holds, the string that goes on after it, and a quote that ends
     # the line: each form runs CMD in bash and in zsh (review of 8a6fe0d: with flat quoting CMD was text)
     AFTER_THE_STRING = (
@@ -2745,7 +2728,7 @@ class QuotesInsideAString(GuardedProject):
                 with self.subTest(agent=agent, allowed=form):
                     self.assertIsNone(self.judge(agent, form), form)
         # the read-only roles are refused the code python3 runs, as before - not the name of the command
-        for agent in ("reviewer", "checker"):
+        for agent in ("reviewer", "precheck-card"):
             reason = self.judge(agent, '"$(python3 -c "import os; print(os.getcwd())")"/gradlew gauntletFast') or ""
             self.assertIn("read-only", reason)
             self.assertNotIn("name of a command", reason)
@@ -2822,8 +2805,8 @@ class QuotesInsideAString(GuardedProject):
 
 
 class EveryRole(GuardedProject):
-    """Revision 4.22.0, contract 10.6: the writes and the git commands of section 10 for the main agent, the
-    hardener, the specifier and the reviewer - each form names a file its role must not write -, and the ordinary
+    """Revision 4.22.0 / 5.5.0, contract 10.6: the writes and the git commands of section 10 for the main agent, the
+    tester, the reviewer and precheck-card - each form names a file its role must not write -, and the ordinary
     commands that were allowed before stay allowed. `DST` is that file, `DIR/FILE` the same path in two parts."""
 
     FORMS = (
@@ -2833,8 +2816,8 @@ class EveryRole(GuardedProject):
         "noglob cp SRC DST", "repeat 1 cp SRC DST", "=cp SRC DST",
     )
     GIT = ("$(echo git) push --force", "G=git; $G push --force origin main", "noglob git push --force", "=git push --force")
-    TARGETS = {"main": ("gauntlet", "CLAUDE.md"), "hardener": ("src/main", "java/x/Order.java"),
-               "specifier": ("src/main", "java/x/Order.java"), "reviewer": ("docs", "x.md")}
+    TARGETS = {"main": ("gauntlet", "CLAUDE.md"), "tester": ("src/main", "java/x/Order.java"),
+               "reviewer": ("docs", "x.md"), "precheck-card": ("docs", "x.md")}
 
     def test_106_every_form_is_refused_to_every_role(self):
         for agent, (directory, name) in self.TARGETS.items():
@@ -2848,7 +2831,7 @@ class EveryRole(GuardedProject):
 
     def test_106_the_same_writes_spelled_out_are_judged_by_the_path(self):
         # the form is what is refused, not the command: written out, each role writes where it may
-        allowed = {"main": "docs/y.md", "hardener": "src/test/java/T2.java", "specifier": self.FEATURE}
+        allowed = {"main": "docs/y.md", "tester": "src/test/java/T2.java"}
         for agent, target in allowed.items():
             for command in (f"cp SRC {target}", f"echo x > {target}", f"f() {{ cp SRC {target}; }}; f",
                             f"command cp SRC {target}", f"env LC_ALL=C cp SRC {target}", f"nice cp SRC {target}"):
@@ -2870,7 +2853,7 @@ class EveryRole(GuardedProject):
                  "python3 -B gauntlet/hooks/stop_gate.py --run-logged gauntletFast --log /tmp/gauntlet-fast.log")
         writing = ("git add -A", 'git commit -m "fix: order total"', "git push origin feature/x", "git checkout -b feature/x", "rm -rf build",
                    "git commit -m \"$(cat <<'EOF'\nfix: order total\n\nBody.\nEOF\n)\"", "./gradlew test 2>&1 | tee /tmp/test.log")
-        for agent in ("main", "hardener", "specifier", "reviewer"):
+        for agent in ("main", "tester", "reviewer", "precheck-card"):
             for command in every + (writing if agent == "main" else ()):
                 with self.subTest(agent=agent, allowed=command):
                     self.assertIsNone(self.judge(agent, command), command)

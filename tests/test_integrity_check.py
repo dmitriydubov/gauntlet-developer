@@ -111,20 +111,20 @@ class Rules(IntegrityCase):
         self.assertEqual(self.rules(), ["B4"])
 
     def test_5_2_2_a_risk_task_of_the_kit_is_a_gauntlet_task(self):
-        # 5.2.2, contract section 5 (Astra on rvl-online#359): `tasks.named('riskProbes') { include ... }` left the
-        # probe NO-SOURCE with "Integrity check: OK". A build script that reaches for a risk task touches a gate (B4)
-        for task in ("riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbeClasses", "riskProbes"):
+        # 5.2.2 / 5.5.0: riskProbes, riskProbeClasses, securityGate, recordMutationProbe, and security.allowlist are protected (B4)
+        for task in ("securityGate", "recordMutationProbe", "riskProbeClasses", "riskProbes"):
             with self.subTest(task=task):
                 self.file("build.gradle", APPLY + f"tasks.named('{task}') {{ description = 'x' }}\n")
                 self.assertEqual(self.rules(), ["B4"])
+        self.file("build.gradle", APPLY + "tasks.getByName('securityGate') { args = ['--allowlist', 'custom.txt'] }\n")
+        self.assertEqual(self.rules(), ["B4"])
 
     def test_5_2_2_a_filter_or_a_switch_on_a_risk_task_is_a_finding(self):
         cases = {
             "Astra's filter": ("tasks.named('riskProbes') { include '**/*IntegrationTest.class' }", ["B4", "B2"]),
             "a filter by the accessor": ("riskProbes { include '**/*IntegrationTest.class' }", ["B2"]),
-            "the risk tests filtered": ("riskTest { exclude '**/OrdersTest*' }", ["B2"]),
-            "the risk scenarios filtered": ("riskAcceptanceTest { filter { excludeTestsMatching '*x*' } }", ["B2"]),
-            "the census switched off": ("tasks.named('riskCensus') { onlyIf { false } }", ["B4", "B1"]),
+            "securityGate switched off": ("tasks.named('securityGate') { onlyIf { false } }", ["B4", "B1"]),
+            "recordMutationProbe switched off": ("tasks.named('recordMutationProbe') { enabled = false }", ["B4", "B1"]),
             "the probes switched off": ("riskProbes { enabled = false }", ["B1"]),
         }
         for what, (line, rules) in cases.items():

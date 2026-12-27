@@ -18,10 +18,8 @@ NIGHTLY_CHECK = "Check whether main already passed scope=all"
 BASE = "Resolve the base branch"
 FETCH_BASE = "Fetch the base branch"
 RUN = "Run the gauntlet in every guarded build"
-PARITY_RUN = "Run accelerator parity check"
 AGGREGATE = "Verify all guarded builds passed"
 FULL_AGGREGATE = "Publish full scope=all release check run"
-PARITY_AGGREGATE = "Verify accelerator parity across all guarded builds"
 
 
 # a wrapper that records how it was called and, like Gradle, reads whatever stdin offers. `gauntlet` prints a
@@ -29,14 +27,11 @@ PARITY_AGGREGATE = "Verify accelerator parity across all guarded builds"
 # every gate task - except the names listed in the file left-out (a build script that left them out of the graph; "*" =
 # all of them). The variable each command got goes to $CALLS.journal
 JOURNALED = "#!/usr/bin/env bash\n" + kit.journal_sh()
-# 5.4.0: like gauntlet.gradle, the wrapper runs the gate of the check profile it is given (-Pgauntlet.profile)
 GRADLEW = JOURNALED + """cat >/dev/null
 echo "$(basename "$PWD")|$*|JAVA_HOME=$JAVA_HOME|GATE=$GAUNTLET_GATE_JAVA_HOME|java=$(command -v java)" >> "$CALLS"
 echo "$1|${GAUNTLET_TASK_JOURNAL:-}" >> "$CALLS.journal"
 [ ! -f fail ] || exit 1
-profile=strict
-for a in "$@"; do [ "$a" != -Pgauntlet.profile=light ] || profile=light; done
-case $profile/$1 in
+case $1 in
 %s
   *) names= ;;
 esac
@@ -48,8 +43,8 @@ if [ -n "$names" ]; then
   j_end
   echo 'BUILD SUCCESSFUL in 1s'
 fi
-""".replace("%s", "\n".join(f"  {p}/{t}) names='{' '.join(kit.stop_gate().gate_tasks(t, p))}' ;;"
-                            for p in ("light", "strict") for t in ("gauntlet", "gauntletFast")), 1)
+""".replace("%s", "\n".join(f"  {t}) names='{' '.join(kit.stop_gate().gate_tasks(t))}' ;;"
+                            for t in ("gauntlet", "gauntletFast", "gauntletQuick")), 1)
 
 
 def workflow(name="gauntlet.yml"):
@@ -90,8 +85,7 @@ class Workspace:
         self.jdks = os.path.join(tmp, "jdks")
         os.makedirs(self.temp)
         os.makedirs(os.path.join(self.root, "gauntlet", "hooks"))
-        # the hook and, since 5.4.0, its modules: the check profile's reader and the computation of --diff-digest
-        for name in ("stop_gate.py", "check_profile.py", "diff_digest.py"):
+        for name in ("stop_gate.py", "diff_digest.py"):
             shutil.copy(os.path.join(kit.kit(), "gauntlet", "hooks", name), os.path.join(self.root, "gauntlet", "hooks"))
         kit.write(os.path.join(self.root, "gauntlet/config/gauntlet.properties"),
                   f"module={modules}\nbaseRef=origin/develop\nproject.java.version=17\ngate.java.version=21\n")
@@ -138,8 +132,7 @@ class Workspace:
 class WorkflowText(unittest.TestCase):
 
     def test_scripts_take_runner_values_from_the_environment(self):
-        # an expression inside a script is pasted into the shell text; env: keeps the value data
-        for name in (NIGHTLY_CHECK, PLAN, BASE, FETCH_BASE, RUN, PARITY_RUN, AGGREGATE, FULL_AGGREGATE, PARITY_AGGREGATE):
+        for name in (NIGHTLY_CHECK, PLAN, BASE, FETCH_BASE, RUN, AGGREGATE, FULL_AGGREGATE):
             self.assertNotIn("${{", step_script(name), name)
         lines = workflow().split("\n")
         for idx, line in enumerate(lines):
@@ -152,31 +145,24 @@ class WorkflowText(unittest.TestCase):
 
     def test_one_setup_java_step_installs_every_planned_version(self):
         text = workflow()
-        # Exactly one setup-java step in each matrix job (`build` and `parity-run`), both taking `matrix.java`
-        self.assertEqual(text.count("actions/setup-java@"), 2)
-        self.assertEqual(text.count("java-version: ${{ matrix.java }}"), 2)
-        self.assertEqual(text.count("matrix: ${{ fromJson(needs.plan.outputs.matrix) }}"), 2)
-        # No workflow job is named `gauntlet (scope=all)`, so partial runs never create a `skipped` check run under that name
+        self.assertEqual(text.count("actions/setup-java@"), 1)
+        self.assertEqual(text.count("java-version: ${{ matrix.java }}"), 1)
+        self.assertEqual(text.count("matrix: ${{ fromJson(needs.plan.outputs.matrix) }}"), 1)
         self.assertNotRegex(text, r"(?m)^    name: gauntlet \(scope=all\)$")
-        # `gauntlet` and `release-verdict` depend ONLY on `[plan, build]`, never sharing timeouts with `parity-run`
         self.assertRegex(text, r"(?m)^  gauntlet:\n    name: gauntlet\n    needs: \[plan, build\]\n"
                                r"    if: always\(\) && needs\.plan\.outputs\.skip_reason != 'already-verified'$")
         self.assertRegex(text, r"(?m)^  release-verdict:\n    name: release verdict\n    needs: \[plan, build\]\n"
                                r"    permissions:\n      contents: read\n      checks: write\n")
-        self.assertRegex(text, r"(?m)^  parity-run:\n    name: gauntlet parity \(\$\{\{ matrix\.dir \}\}\)\n"
-                               r"    needs: plan\n    if: needs\.plan\.outputs\.run_parity == 'true'\n")
-        self.assertRegex(text, r"(?m)^  parity:\n    name: gauntlet parity\n    needs: \[plan, build, parity-run\]\n"
-                               r"    if: always\(\) && needs\.plan\.outputs\.run_parity == 'true'\n")
+        self.assertNotIn("parity-run:", text)
+        self.assertNotIn("run_parity", text)
         self.assertRegex(text, r"(?m)^  build:\n    name: gauntlet \(\$\{\{ matrix\.dir \}\}\)\n    needs: plan\n"
                                r"    if: needs\.plan\.outputs\.run_builds == 'true'\n    runs-on: ubuntu-24\.04\n"
                                r"    timeout-minutes: \$\{\{ fromJSON\(needs\.plan\.outputs\.build_timeout\) \}\}\n")
-        # 5.2.1 R2 (owner decision 13.6, option A): empty-matrix PR skipping is removed
         self.assertNotIn("pr_is_docs_only", text)
         self.assertNotIn("no-guarded-build-changed", text)
         self.assertNotIn("no guarded build changed", text)
 
     def test_setup_java_is_not_a_deprecated_major(self):
-        # v1-v4 are deprecated upstream: v4 warns "setup-java v4 is deprecated ..." on every run
         for major in re.findall(r"uses: actions/setup-java@v(\d+)\n", workflow()):
             self.assertGreaterEqual(int(major), 5)
 
@@ -185,10 +171,7 @@ class WorkflowText(unittest.TestCase):
 
     def test_a_nightly_schedule_runs_and_never_cancels_a_pull_request_run(self):
         text = workflow()
-        self.assertRegex(
-            text,
-            r"(?m)^  schedule:\n(?:    #.*\n)*    - cron: '17 1 \* \* 1-6'\n(?:    #.*\n)*    - cron: '17 1 \* \* 0'$",
-        )
+        self.assertRegex(text, r"(?m)^  schedule:\n(?:    #.*\n)*    - cron: '17 1 \* \* \*'$")
         self.assertIn("group: gauntlet-${{ github.event_name }}-${{ github.ref }}", text)
         self.assertRegex(text, r"(?m)^  plan:\n    name: plan\n    permissions:\n      contents: read\n      checks: read\n")
 
@@ -209,17 +192,15 @@ class WorkflowText(unittest.TestCase):
 
 
     def test_5_3_1_the_journal_of_each_run_of_the_gate_goes_to_the_artifact(self):
-        # contract 5.7: the journals the verdicts rest on are kept with the reports of the run
         text = workflow()
-        for step in (RUN, PARITY_RUN):
-            script = step_script(step)
-            self.assertNotIn("--verify-ran gauntlet --log", script, step)
-            for line in (l for l in script.splitlines() if "--classify-run" in l or "--verify-ran" in l):
-                self.assertIn("--journal", line, line)
-            for line in (l for l in script.splitlines() if "./gradlew gauntlet " in l):
-                self.assertRegex(line, r"GAUNTLET_TASK_JOURNAL=\S+ \./gradlew gauntlet ", line)
-            for line in (l for l in script.splitlines() if "./gradlew gauntletInfo" in l):
-                self.assertNotIn("GAUNTLET_TASK_JOURNAL", line)
+        script = step_script(RUN)
+        self.assertNotIn("--verify-ran gauntlet --log", script)
+        for line in (l for l in script.splitlines() if "--classify-run" in l or "--verify-ran" in l):
+            self.assertIn("--journal", line, line)
+        for line in (l for l in script.splitlines() if './gradlew "$gate_task"' in l):
+            self.assertRegex(line, r'GAUNTLET_TASK_JOURNAL=\S+ \./gradlew "\$gate_task" ', line)
+        for line in (l for l in script.splitlines() if "./gradlew gauntletInfo" in l):
+            self.assertNotIn("GAUNTLET_TASK_JOURNAL", line)
         self.assertIn("${{ runner.temp }}/gauntlet-journal-*.jsonl", text)
 
 
@@ -422,11 +403,9 @@ class RunStep(unittest.TestCase):
         jdk17, jdk21 = ws.jdk(17), ws.jdk(21)
         calls = ws.called()
         self.assertEqual(len(calls), 6, calls)       # --version, gauntletInfo, gauntlet in both builds
-        self.assertEqual(calls[2], f"core|gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main "
-                                   f"-Pgauntlet.profile=strict|"
+        self.assertEqual(calls[2], f"core|gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main|"
                                    f"JAVA_HOME={jdk17}|GATE={jdk21}|java={jdk17}/bin/java")
-        self.assertEqual(calls[5], f"adapter|gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main "
-                                   f"-Pgauntlet.profile=strict|"
+        self.assertEqual(calls[5], f"adapter|gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main|"
                                    f"JAVA_HOME={jdk21}|GATE={jdk17}|java={jdk21}/bin/java")
 
     def test_plain_java_on_the_path_is_the_application_jvm(self):
@@ -588,15 +567,13 @@ class MatrixAndAggregatorTests(unittest.TestCase):
 
     def test_plan_emits_matrix_json_with_unique_artifacts_and_java_pairs(self):
         ws = Workspace(self.tmp.name, "core,adapter")
-        ws.properties("project.java.version=21\ngate.java.version=21\ngherkin.shards=1\n", "adapter")
+        ws.properties("project.java.version=21\ngate.java.version=21\n", "adapter")
         r = ws.step(PLAN)
         self.assertEqual(r.code, 0, r)
         include = self.matrix_of(ws)
         self.assertEqual(include, [
-            {"dir": "core", "project": "17", "gate": "21", "java": "17\n21",
-             "shards": "", "profile": "strict", "artifact": "1-core"},
-            {"dir": "adapter", "project": "21", "gate": "21", "java": "21",
-             "shards": "1", "profile": "strict", "artifact": "2-adapter"},
+            {"dir": "core", "project": "17", "gate": "21", "java": "17\n21", "artifact": "1-core"},
+            {"dir": "adapter", "project": "21", "gate": "21", "java": "21", "artifact": "2-adapter"},
         ])
 
     def git_repo(self, ws):
@@ -752,96 +729,36 @@ class MatrixAndAggregatorTests(unittest.TestCase):
         return calls
 
     def test_nightly_schedule_and_default_workflow_dispatch_run_unsharded_scope_all_and_pass_flags_to_gauntlet_info(self):
-        # Layer-1 full runs force -Pgauntlet.scope=all -Pgauntlet.gherkinShards=1 even on 4-vCPU runners or when
-        # gherkin.shards=3 is configured, and pass the effective flags to both gauntletInfo and gauntlet.
         for event, inp, tag in (("schedule", "", "sched"),
                                 ("workflow_dispatch", "", "wd-default"),
                                 ("workflow_dispatch", "all", "wd-all")):
             with self.subTest(event=event, input_scope=inp):
-                calls = self.run_with_event(event, inp, tag, cpus="4", shards="3")
-                expected_flags = "-Pgauntlet.baseRef=origin/main -Pgauntlet.scope=all -Pgauntlet.gherkinShards=1 -Pgauntlet.profile=strict|"
+                calls = self.run_with_event(event, inp, tag, cpus="4")
+                expected_flags = "-Pgauntlet.baseRef=origin/main -Pgauntlet.scope=all|"
                 self.assertIn("gauntletInfo " + expected_flags, calls[1])
                 self.assertIn("gauntlet --continue --console=plain " + expected_flags, calls[2])
 
         changed_calls = self.run_with_event("workflow_dispatch", "changed", "wd-changed", cpus="2")
-        self.assertIn("gauntletInfo -Pgauntlet.baseRef=origin/main -Pgauntlet.scope=changed -Pgauntlet.profile=strict|", changed_calls[1])
-        self.assertIn("gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main -Pgauntlet.scope=changed -Pgauntlet.profile=strict|",
+        self.assertIn("gauntletInfo -Pgauntlet.baseRef=origin/main -Pgauntlet.scope=changed|", changed_calls[1])
+        self.assertIn("gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main -Pgauntlet.scope=changed|",
                       changed_calls[2])
 
-        for event in ("pull_request", ""):
+        for event, expected_task in (("pull_request", "gauntletFast"), ("", "gauntlet")):
             with self.subTest(event=event):
                 pr_calls = self.run_with_event(event, "", f"pr-{event or 'empty'}")
                 self.assertNotIn("gauntlet.scope", pr_calls[1])
                 self.assertNotIn("gauntlet.scope", pr_calls[2])
+                self.assertIn(f"|{expected_task} --continue", pr_calls[2])
 
-        # Unknown GAUNTLET_INPUT_SCOPE and parity=true with scope=changed fail closed before Gradle runs
         ws_bad = Workspace(os.path.join(self.tmp.name, "wd-invalid"), "core")
         bad = ws_bad.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
                           GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                          GAUNTLET_MATRIX_SHARDS="", GAUNTLET_EVENT_NAME="workflow_dispatch",
-                          GAUNTLET_INPUT_SCOPE="partial")
+                          GAUNTLET_EVENT_NAME="workflow_dispatch", GAUNTLET_INPUT_SCOPE="partial")
         self.assertEqual(bad.code, 1, bad)
         self.assertIn("::error::invalid workflow_dispatch scope 'partial' (expected all or changed)", bad.out)
         self.assertEqual(ws_bad.called(), [])
 
-        ws_bad_parity = Workspace(os.path.join(self.tmp.name, "wd-parity-changed"), "core")
-        bad_p = ws_bad_parity.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                                   GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                                   GAUNTLET_MATRIX_SHARDS="", GAUNTLET_EVENT_NAME="workflow_dispatch",
-                                   GAUNTLET_INPUT_SCOPE="changed", GAUNTLET_INPUT_PARITY="true")
-        self.assertEqual(bad_p.code, 1, bad_p)
-        self.assertIn("::error::workflow_dispatch parity check requires scope=all (got scope='changed')", bad_p.out)
-        self.assertEqual(ws_bad_parity.called(), [])
 
-    def test_build_passes_ci_default_gherkin_shards_only_on_4_plus_vcpu_runners_unless_configured(self):
-        ws = Workspace(self.tmp.name, "core,adapter")
-        # 4-vCPU runner enables -Pgauntlet.gherkinShards=2 when gherkin.shards is unset
-        r4 = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                     GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                     GAUNTLET_MATRIX_SHARDS="", GAUNTLET_RUNNER_CPUS="4")
-        self.assertEqual(r4.code, 0, r4)
-        calls4 = ws.called()
-        self.assertEqual(len(calls4), 3, calls4)
-        self.assertIn("gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main -Pgauntlet.gherkinShards=2 -Pgauntlet.profile=strict|", calls4[2])
-
-        # 2-vCPU private runner keeps single-shard execution by default
-        os.remove(ws.calls)
-        r2cpu = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                        GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                        GAUNTLET_MATRIX_SHARDS="", GAUNTLET_RUNNER_CPUS="2")
-        self.assertEqual(r2cpu.code, 0, r2cpu)
-        calls2cpu = ws.called()
-        self.assertEqual(len(calls2cpu), 3, calls2cpu)
-        self.assertNotIn("gherkinShards", calls2cpu[2])
-
-        # Explicit gherkin.shards in properties/overlay suppresses the CI default override even on 4-vCPU runners
-        os.remove(ws.calls)
-        r_explicit = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="adapter",
-                             GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                             GAUNTLET_MATRIX_SHARDS="1", GAUNTLET_RUNNER_CPUS="4")
-        self.assertEqual(r_explicit.code, 0, r_explicit)
-        calls_exp = ws.called()
-        self.assertEqual(len(calls_exp), 3, calls_exp)
-        self.assertNotIn("gherkinShards", calls_exp[2])
-
-        # When GAUNTLET_RUNNER_CPUS is unset, nproc on PATH drives the threshold deterministically
-        fake_bin = os.path.join(self.tmp.name, "fake-bin")
-        os.makedirs(fake_bin, exist_ok=True)
-        fake_nproc = os.path.join(fake_bin, "nproc")
-        base_env = ws.env()
-        for cpu_str, expect_flag in (("5", True), ("2", False)):
-            kit.write(fake_nproc, f"#!/bin/sh\necho {cpu_str}\n")
-            os.chmod(fake_nproc, 0o755)
-            os.remove(ws.calls)
-            rn = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                         GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                         GAUNTLET_MATRIX_SHARDS="", GAUNTLET_RUNNER_CPUS="",
-                         PATH=fake_bin + ":" + base_env["PATH"])
-            self.assertEqual(rn.code, 0, rn)
-            if expect_flag:
-                self.assertIn("-Pgauntlet.gherkinShards=2 -Pgauntlet.profile=strict|", ws.called()[2])
-            else:
-                self.assertNotIn("gherkinShards", ws.called()[2])
 
     def test_aggregator_gauntlet_job_requires_both_plan_and_build_to_succeed(self):
         ws = Workspace(self.tmp.name)
@@ -918,26 +835,16 @@ class MatrixAndAggregatorTests(unittest.TestCase):
                 self.assertEqual(rn.code, 0, rn)
                 self.assertEqual(self.output_map(ws).get("skip"), want_skip, ws.outputs())
 
-        # 3. PLAN: Mon-Sat vs Sunday parity, nightly skip applies to Sunday too, and 120 vs 360 timeouts.
         plan_cases = (
-            ("mon-sat schedule", {"GAUNTLET_EVENT_NAME": "schedule", "GAUNTLET_EVENT_SCHEDULE": "17 1 * * 1-6"},
-             "true", "", "360", "false"),
-            ("sunday schedule", {"GAUNTLET_EVENT_NAME": "schedule", "GAUNTLET_EVENT_SCHEDULE": "17 1 * * 0"},
-             "true", "", "360", "true"),
-            ("sunday schedule already verified", {"GAUNTLET_EVENT_NAME": "schedule", "GAUNTLET_EVENT_SCHEDULE": "17 1 * * 0",
-                                                  "GAUNTLET_NIGHTLY_SKIP": "true"},
-             "false", "already-verified", "360", "false"),
-            ("dispatch scope=changed", {"GAUNTLET_EVENT_NAME": "workflow_dispatch", "GAUNTLET_INPUT_SCOPE": "changed",
-                                        "GAUNTLET_INPUT_PARITY": "false"},
-             "true", "", "120", "false"),
-            ("dispatch scope=all with parity", {"GAUNTLET_EVENT_NAME": "workflow_dispatch", "GAUNTLET_INPUT_SCOPE": "all",
-                                                "GAUNTLET_INPUT_PARITY": "true"},
-             "true", "", "360", "true"),
-            ("dispatch scope=all without parity", {"GAUNTLET_EVENT_NAME": "workflow_dispatch", "GAUNTLET_INPUT_SCOPE": "all",
-                                                   "GAUNTLET_INPUT_PARITY": "false"},
-             "true", "", "360", "false"),
+            ("nightly schedule", {"GAUNTLET_EVENT_NAME": "schedule"}, "true", "", "360"),
+            ("nightly schedule already verified", {"GAUNTLET_EVENT_NAME": "schedule", "GAUNTLET_NIGHTLY_SKIP": "true"},
+             "false", "already-verified", "360"),
+            ("dispatch scope=changed", {"GAUNTLET_EVENT_NAME": "workflow_dispatch", "GAUNTLET_INPUT_SCOPE": "changed"},
+             "true", "", "120"),
+            ("dispatch scope=all", {"GAUNTLET_EVENT_NAME": "workflow_dispatch", "GAUNTLET_INPUT_SCOPE": "all"},
+             "true", "", "360"),
         )
-        for label, extra, want_run, want_skip_reason, want_timeout, want_parity in plan_cases:
+        for label, extra, want_run, want_skip_reason, want_timeout in plan_cases:
             with self.subTest(plan_case=label):
                 if os.path.exists(ws.output):
                     os.remove(ws.output)
@@ -947,119 +854,10 @@ class MatrixAndAggregatorTests(unittest.TestCase):
                 self.assertEqual(outs.get("run_builds"), want_run, outs)
                 self.assertEqual(outs.get("skip_reason"), want_skip_reason, outs)
                 self.assertEqual(outs.get("build_timeout"), want_timeout, outs)
-                self.assertEqual(outs.get("run_parity"), want_parity, outs)
 
-    def test_5_2_2_sunday_skips_the_parity_only_on_its_own_green_check(self):
-        # 5.2.2, contract section 6 (the Codex bot on rvl-online#359 and medius#89): with GAUNTLET_NIGHTLY_SKIP the plan
-        # set run_parity=false by a green `gauntlet (scope=all)` alone - merges on weekdays leave Saturday's nightly on
-        # the head, and Sunday skipped the parity. Sunday skips only on a green `gauntlet parity` of its own; when the
-        # parity needs the authoritative run, Sunday runs both. Weekdays skip by `gauntlet (scope=all)` as in 5.2.1.
-        ws = Workspace(os.path.join(self.tmp.name, "sunday"))
-        gh_bin = os.path.join(self.tmp.name, "gh-sunday")
-        os.makedirs(gh_bin, exist_ok=True)
-        resp_file = os.path.join(self.tmp.name, "gh-sunday.json")
-        os.chmod(kit.write(os.path.join(gh_bin, "gh"), "#!/usr/bin/env bash\ncat \"$GH_RESP\"\n"), 0o755)
-        stub_path = gh_bin + os.pathsep + ws.env()["PATH"]
 
-        def check(cid, name, conclusion="success", app="github-actions"):
-            return {"id": cid, "name": name, "app": {"slug": app}, "status": "completed", "conclusion": conclusion}
-
-        full, parity = check(10, "gauntlet (scope=all)"), check(20, "gauntlet parity")
-        sunday, weekday = "17 1 * * 0", "17 1 * * 1-6"
-        cases = (
-            # label, check runs on the head, schedule, skip, parity verified
-            ("sunday: scope=all green, no parity", [full], sunday, "false", "false"),
-            ("sunday: scope=all and parity green", [full, parity], sunday, "true", "true"),
-            ("sunday: parity green, scope=all missing", [parity], sunday, "false", "true"),
-            ("sunday: the latest parity failed", [full, parity, check(21, "gauntlet parity", "failure")], sunday,
-             "false", "false"),
-            ("sunday: a skipped parity is none", [full, check(20, "gauntlet parity", "skipped")], sunday, "false",
-             "false"),
-            ("sunday: a matrix leg is not the parity", [full, check(20, "gauntlet parity (.)")], sunday, "false",
-             "false"),
-            ("sunday: another app's parity is none", [full, check(20, "gauntlet parity", app="third-party-ci")],
-             sunday, "false", "false"),
-            ("weekday: scope=all green skips as in 5.2.1", [full], weekday, "true", "false"),
-            ("weekday: nothing green", [], weekday, "false", "false"),
-        )
-        for label, runs, schedule, want_skip, want_parity in cases:
-            with self.subTest(nightly=label):
-                kit.write(resp_file, json.dumps({"check_runs": runs}))
-                if os.path.exists(ws.output):
-                    os.remove(ws.output)
-                r = ws.step(NIGHTLY_CHECK, GH_TOKEN="tok", GITHUB_REPOSITORY="owner/repo", COMMIT_SHA="deadbeef",
-                            GAUNTLET_EVENT_SCHEDULE=schedule, GH_RESP=resp_file, PATH=stub_path)
-                self.assertEqual(r.code, 0, r)
-                outs = self.output_map(ws)
-                self.assertEqual(outs.get("skip"), want_skip, outs)
-                self.assertEqual(outs.get("parity_verified"), want_parity, outs)
-        plan_cases = (
-            # label, environment of the plan step, run_builds, run_parity
-            ("sunday without the parity runs both",
-             {"GAUNTLET_EVENT_SCHEDULE": sunday, "GAUNTLET_NIGHTLY_SKIP": "false",
-              "GAUNTLET_PARITY_VERIFIED": "false"}, "true", "true"),
-            ("sunday with the parity verified runs the builds only",
-             {"GAUNTLET_EVENT_SCHEDULE": sunday, "GAUNTLET_NIGHTLY_SKIP": "false",
-              "GAUNTLET_PARITY_VERIFIED": "true"}, "true", "false"),
-            ("sunday with both green skips",
-             {"GAUNTLET_EVENT_SCHEDULE": sunday, "GAUNTLET_NIGHTLY_SKIP": "true",
-              "GAUNTLET_PARITY_VERIFIED": "true"}, "false", "false"),
-            ("weekday as in 5.2.1", {"GAUNTLET_EVENT_SCHEDULE": weekday, "GAUNTLET_NIGHTLY_SKIP": "false",
-                                     "GAUNTLET_PARITY_VERIFIED": "false"}, "true", "false"),
-        )
-        for label, extra, want_builds, want_parity in plan_cases:
-            with self.subTest(plan=label):
-                if os.path.exists(ws.output):
-                    os.remove(ws.output)
-                r = ws.step(PLAN, GAUNTLET_EVENT_NAME="schedule", **extra)
-                self.assertEqual(r.code, 0, r)
-                outs = self.output_map(ws)
-                self.assertEqual((outs.get("run_builds"), outs.get("run_parity")), (want_builds, want_parity), outs)
-
-    def test_5_2_2_r5_a_skipped_parity_is_no_verdict(self):
-        # 5.2.2, contract section 6, addendum (Codex on 58bc6ed, thread 4912970247): on weekdays the job `gauntlet
-        # parity` is skipped by its if and leaves a skipped check of that name on the head; the nightly step took the
-        # latest by id, so Saturday's skip hid last Sunday's parity and an unchanged head ran both every Sunday. The
-        # verdict is the latest check of the parity that is not skipped
-        ws = Workspace(os.path.join(self.tmp.name, "verdict"))
-        gh_bin = os.path.join(self.tmp.name, "gh-verdict")
-        os.makedirs(gh_bin, exist_ok=True)
-        resp_file = os.path.join(self.tmp.name, "gh-verdict.json")
-        os.chmod(kit.write(os.path.join(gh_bin, "gh"), "#!/usr/bin/env bash\ncat \"$GH_RESP\"\n"), 0o755)
-        stub_path = gh_bin + os.pathsep + ws.env()["PATH"]
-
-        def check(cid, name, conclusion):
-            return {"id": cid, "name": name, "app": {"slug": "github-actions"}, "status": "completed",
-                    "conclusion": conclusion}
-
-        full = check(10, "gauntlet (scope=all)", "success")
-        for label, parity, want in (
-                ("a green parity, then a skipped one: Sunday skips", ["success", "skipped"], "true"),
-                ("a skipped parity alone: the parity runs", ["skipped"], "false"),
-                ("a failed parity, then a skipped one: the parity runs", ["failure", "skipped"], "false"),
-                ("a green parity, then a failed one: the parity runs", ["success", "failure"], "false")):
-            with self.subTest(label):
-                runs = [full] + [check(20 + k, "gauntlet parity", c) for k, c in enumerate(parity)]
-                kit.write(resp_file, json.dumps({"check_runs": runs}))
-                if os.path.exists(ws.output):
-                    os.remove(ws.output)
-                r = ws.step(NIGHTLY_CHECK, GH_TOKEN="tok", GITHUB_REPOSITORY="owner/repo", COMMIT_SHA="deadbeef",
-                            GAUNTLET_EVENT_SCHEDULE="17 1 * * 0", GH_RESP=resp_file, PATH=stub_path)
-                self.assertEqual(r.code, 0, r)
-                outs = self.output_map(ws)
-                self.assertEqual((outs.get("skip"), outs.get("parity_verified")), (want, want), outs)
-                if os.path.exists(ws.output):
-                    os.remove(ws.output)
-                r = ws.step(PLAN, GAUNTLET_EVENT_NAME="schedule", GAUNTLET_EVENT_SCHEDULE="17 1 * * 0",
-                            GAUNTLET_NIGHTLY_SKIP=want, GAUNTLET_PARITY_VERIFIED=want)
-                self.assertEqual(r.code, 0, r)
-                outs = self.output_map(ws)
-                self.assertEqual(outs.get("run_parity"), "false" if want == "true" else "true", outs)
 
     def test_5_2_2_r6_the_nightly_step_reads_every_check_of_the_head(self):
-        # contract 16.8 (Astra-3 41 on PR #39): GitHub's default filter=latest gives one check per name - after a green
-        # Sunday and a skipped weekday only the skipped parity, and 53643aa ran both on an unchanged head. The stub tells
-        # the two requests apart; weekdays go by gauntlet (scope=all), as in 5.2.1
         ws = Workspace(os.path.join(self.tmp.name, "every-check"))
         gh_bin = os.path.join(self.tmp.name, "gh-every-check")
         os.makedirs(gh_bin, exist_ok=True)
@@ -1072,31 +870,15 @@ class MatrixAndAggregatorTests(unittest.TestCase):
             return {"id": cid, "name": name, "app": {"slug": "github-actions"}, "status": "completed",
                     "conclusion": conclusion}
 
-        full = check(10, "gauntlet (scope=all)", "success")
         latest, every = os.path.join(self.tmp.name, "latest.json"), os.path.join(self.tmp.name, "all.json")
-        kit.write(latest, json.dumps({"check_runs": [full, check(21, "gauntlet parity", "skipped")]}))
-        kit.write(every, json.dumps({"check_runs": [full, check(20, "gauntlet parity", "success"),
-                                                    check(21, "gauntlet parity", "skipped")]}))
-        for schedule, want in (("17 1 * * 0", ("true", "true")), ("17 1 * * 1-6", ("true", "true"))):
-            with self.subTest(schedule=schedule):
-                if os.path.exists(ws.output):
-                    os.remove(ws.output)
-                r = ws.step(NIGHTLY_CHECK, GH_TOKEN="tok", GITHUB_REPOSITORY="owner/repo", COMMIT_SHA="deadbeef",
-                            GAUNTLET_EVENT_SCHEDULE=schedule, GH_RESP=latest, GH_RESP_ALL=every, PATH=stub_path)
-                self.assertEqual(r.code, 0, r)
-                outs = self.output_map(ws)
-                self.assertEqual((outs.get("skip"), outs.get("parity_verified")), want, outs)
+        kit.write(latest, json.dumps({"check_runs": [check(10, "gauntlet (scope=all)", "failure")]}))
+        kit.write(every, json.dumps({"check_runs": [check(10, "gauntlet (scope=all)", "failure"),
+                                                    check(11, "gauntlet (scope=all)", "success")]}))
+        r = ws.step(NIGHTLY_CHECK, GH_TOKEN="tok", GITHUB_REPOSITORY="owner/repo", COMMIT_SHA="deadbeef",
+                    GH_RESP=latest, GH_RESP_ALL=every, PATH=stub_path)
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(self.output_map(ws).get("skip"), "true", ws.outputs())
         self.assertIn('check-runs?filter=all&per_page=100"', step_block(workflow(), NIGHTLY_CHECK))
-
-    def test_5_2_2_the_plan_step_reads_the_parity_of_the_nightly_check(self):
-        text = workflow()
-        self.assertIn("GAUNTLET_PARITY_VERIFIED: ${{ steps.nightly.outputs.parity_verified }}", text)
-        self.assertIn("GAUNTLET_EVENT_SCHEDULE: ${{ github.event.schedule }}", step_block(text, NIGHTLY_CHECK))
-        reference = re.sub(r"\s+", " ", kit.read(os.path.join(kit.kit(), "gauntlet", "REFERENCE.md")))
-        self.assertIn("Воскресенье пропускается, только если на голове уже есть успешная `gauntlet parity` от GitHub "
-                      "Actions; зелёный `gauntlet (scope=all)` её не заменяет", reference)
-        self.assertIn("Вердикт сверки — её последняя проверка с исходом не `skipped`", reference)
-        self.assertNotIn("с тем же пропуском без изменений основной ветки", reference)
 
     def test_dedicated_gauntlet_scope_all_status_check_succeeds_only_on_full_runs(self):
         ws = Workspace(self.tmp.name)
@@ -1156,441 +938,61 @@ class MatrixAndAggregatorTests(unittest.TestCase):
                 self.assertIn("name=gauntlet (scope=all)", args)
                 self.assertIn("conclusion=failure", args)
 
-    @staticmethod
-    def _stage_parity_artifacts(ws):
-        full_in = os.path.join(ws.root, "full-inputs")
-        par_in = os.path.join(ws.root, "parity-inputs")
-        shutil.rmtree(full_in, ignore_errors=True)
-        shutil.rmtree(par_in, ignore_errors=True)
-        if os.path.isdir(os.path.join(ws.temp, "gauntlet-full-verdict")):
-            shutil.copytree(os.path.join(ws.temp, "gauntlet-full-verdict"), full_in)
-        if os.path.isdir(os.path.join(ws.temp, "gauntlet-parity")):
-            shutil.copytree(os.path.join(ws.temp, "gauntlet-parity"), par_in)
 
-    def test_nightly_parity_check_runs_sharded_and_changed_modes_and_compares_verdicts_on_same_sha(self):
-        gate_list = " ".join(kit.stop_gate().gate_tasks("gauntlet"))
-        wrapper = JOURNALED + f"""cat >/dev/null
-echo "$(basename "$PWD")|$*" >> "$CALLS"
-if [ "$1" = gauntlet ]; then
-  mkdir -p build/reports build/gherkin-mutation/mutants build/gherkin-mutation/results
-  printf '%s' "$*" > build/reports/marker.txt
-  printf 'id\\tfeature\\tline\\tscenario\\tkey\\toriginal\\tmutated\\tuses\\n' > build/gherkin-mutation/mutants/manifest.tsv
-  printf 'm1\\tf1.feature\\t4\\tS1\\ta\\t1\\t2\\t3\\nm2\\tf2.feature\\t4\\tS2\\ta\\t1\\t2\\t3\\n' >> build/gherkin-mutation/mutants/manifest.tsv
-  if [[ "$*" == *"-Pgauntlet.gherkinShards=2"* ]]; then
-    printf 's1\\ns2\\n' > build/gherkin-mutation/mutants/shards.txt
-    : > build/gherkin-mutation/results/TEST-gherkin-shard-s1.xml
-    : > build/gherkin-mutation/results/TEST-gherkin-shard-s2.xml
-  fi
-  if [ -n "${{FAIL_MODE:-}}" ] && [[ "$*" == *"$FAIL_MODE"* ]]; then
-    echo "> Task :gauntletScope"
-    echo "> Task :gherkinMutation FAILED"
-    j_start; j_task :gauntletScope; j_task :gherkinMutation FAILED; j_end
-    exit 1
-  fi
-  j_start
-  for task in {gate_list}; do
-    echo "> Task :$task"
-    j_task ":$task"
-  done
-  j_end
-  echo 'BUILD SUCCESSFUL in 1s'
-fi
-"""
-        ws = Workspace(os.path.join(self.tmp.name, "parity-ws"), "core")
-        p = kit.write(os.path.join(ws.root, "core", "gradlew"), wrapper)
-        os.chmod(p, os.stat(p).st_mode | stat.S_IXUSR)
-        kit.write(os.path.join(ws.root, "core/src/A.java"), "class A {}\n")
-        self.git_repo(ws)
-        kit.write(os.path.join(ws.root, "core/src/A.java"), "class A { int x = 1; }\n")
-        for cmd in (["git", "-C", ws.root, "add", "."],
-                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "c2"]):
-            self.assertEqual(kit.run(cmd).code, 0, cmd)
-        head_sha = kit.run(["git", "-C", ws.root, "rev-parse", "HEAD"]).out.strip()
-        parent_sha = kit.run(["git", "-C", ws.root, "rev-parse", "HEAD^1"]).out.strip()
-        self.assertEqual(ws.step(PLAN).code, 0)
-        matrix_json = re.search(r"(?m)^matrix=(.+)$", ws.outputs()).group(1)
 
-        # 1. All green with 2 features & 2 actual shards: parity_ok=True and counts_for_14_nights=True
-        r_full = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                         GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                         GAUNTLET_MATRIX_SHARDS="", GAUNTLET_MATRIX_ARTIFACT="1-core",
-                         GAUNTLET_COMMIT_SHA=head_sha, GAUNTLET_EVENT_NAME="schedule")
-        self.assertEqual(r_full.code, 0, r_full)
-        r_par = ws.step(PARITY_RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                        GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                        GAUNTLET_MATRIX_SHARDS="", GAUNTLET_MATRIX_ARTIFACT="1-core",
-                        GAUNTLET_COMMIT_SHA=head_sha)
-        self.assertEqual(r_par.code, 0, r_par)
-        # Authoritative Layer-1 build/reports/marker.txt from RUN (-Pgauntlet.gherkinShards=1) was never touched!
-        self.assertIn("-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1",
-                      kit.read(os.path.join(ws.root, "core/build/reports/marker.txt")))
-        self._stage_parity_artifacts(ws)
-        r_agg = ws.step(PARITY_AGGREGATE, PLAN_RESULT="success", MATRIX_JSON=matrix_json,
-                        COMMIT_SHA=head_sha, EVENT_NAME="schedule")
-        self.assertEqual(r_agg.code, 0, r_agg)
-        summary = json.loads(kit.read(os.path.join(ws.root, "parity-report/parity-summary.json")))
-        self.assertTrue(summary["parity_ok"], summary)
-        self.assertTrue(summary["all_full_green"], summary)
-        self.assertTrue(summary["counts_for_14_nights"], summary)
-        self.assertEqual(summary["comparisons_exercised"], {"sharded_all": True, "changed_vs_parent": True})
-        mod = summary["modules"][0]
-        self.assertEqual(mod["parent_sha"], parent_sha)
-        self.assertEqual(mod["requested_shards"], 2)
-        self.assertEqual(mod["actual_shards"], 2)
-        self.assertEqual(mod["sharded_all"], "pass")
-        self.assertEqual(mod["changed_vs_parent"], "pass")
 
-        # 2. Sharded divergence (full=pass, sharded=fail): PARITY_AGGREGATE fails with mismatch
-        shutil.rmtree(os.path.join(ws.temp, "gauntlet-parity"), ignore_errors=True)
-        self.assertEqual(ws.step(PARITY_RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                                 GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                                 GAUNTLET_MATRIX_SHARDS="", GAUNTLET_MATRIX_ARTIFACT="1-core",
-                                 GAUNTLET_COMMIT_SHA=head_sha, FAIL_MODE="-Pgauntlet.gherkinShards=2").code, 0)
-        self._stage_parity_artifacts(ws)
-        r_div = ws.step(PARITY_AGGREGATE, PLAN_RESULT="success", MATRIX_JSON=matrix_json,
-                        COMMIT_SHA=head_sha, EVENT_NAME="schedule")
-        self.assertEqual(r_div.code, 1, r_div)
-        self.assertIn("::error::gauntlet parity failed", r_div.out)
-        summary_div = json.loads(kit.read(os.path.join(ws.root, "parity-report/parity-summary.json")))
-        self.assertFalse(summary_div["parity_ok"], summary_div)
-        self.assertFalse(summary_div["counts_for_14_nights"], summary_div)
-
-    def test_three_way_dependency_or_infra_failure_fails_parity_instead_of_matching_fail_equals_fail(self):
-        # R2-2: gauntletInfo passes, all three `gauntlet` invocations fail on dependency resolution (or before gates
-        # run); aggregator must reject `infra_error` (exit 1, parity_ok=False, counts_for_14_nights=False).
-        wrapper = JOURNALED + """cat >/dev/null
-if [ "$1" = gauntlet ]; then
-  if [ "${FAILURE_KIND:-dep}" = "dep" ]; then
-    echo "FAILURE: Build failed with an exception."
-    echo "> Could not resolve all files for configuration ':compileClasspath'."
-    exit 1
-  elif [ "${FAILURE_KIND:-}" = "gate_dep" ]; then
-    echo "> Task :gauntletScope"
-    echo "> Task :checkstyleGate FAILED"
-    echo "> Could not resolve all files for configuration ':checkstyle'."
-    j_start; j_task :gauntletScope; j_task :checkstyleGate FAILED; j_end
-    exit 1
-  elif [ "${FAILURE_KIND:-}" = "real_gate" ]; then
-    echo "> Task :gauntletScope"
-    echo "> Task :test FAILED"
-    j_start; j_task :gauntletScope; j_task :test FAILED; j_end
-    exit 1
-  fi
-fi
-"""
-        ws = Workspace(os.path.join(self.tmp.name, "infra-err-ws"), "core")
-        p = kit.write(os.path.join(ws.root, "core", "gradlew"), wrapper)
-        os.chmod(p, os.stat(p).st_mode | stat.S_IXUSR)
-        kit.write(os.path.join(ws.root, "core/src/A.java"), "class A {}\n")
-        self.git_repo(ws)
-        kit.write(os.path.join(ws.root, "core/src/A.java"), "class A { int x = 2; }\n")
-        for cmd in (["git", "-C", ws.root, "add", "."],
-                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "c2"]):
-            self.assertEqual(kit.run(cmd).code, 0, cmd)
-        head_sha = kit.run(["git", "-C", ws.root, "rev-parse", "HEAD"]).out.strip()
-        self.assertEqual(ws.step(PLAN).code, 0)
-        matrix_json = re.search(r"(?m)^matrix=(.+)$", ws.outputs()).group(1)
-
-        for kind in ("dep", "gate_dep"):
-            with self.subTest(failure_kind=kind):
-                shutil.rmtree(os.path.join(ws.temp, "gauntlet-full-verdict"), ignore_errors=True)
-                shutil.rmtree(os.path.join(ws.temp, "gauntlet-parity"), ignore_errors=True)
-                r_full = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                                 GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                                 GAUNTLET_MATRIX_SHARDS="", GAUNTLET_MATRIX_ARTIFACT="1-core",
-                                 GAUNTLET_COMMIT_SHA=head_sha, GAUNTLET_EVENT_NAME="schedule", FAILURE_KIND=kind)
-                self.assertEqual(r_full.code, 1, r_full)
-                r_par = ws.step(PARITY_RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                                GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                                GAUNTLET_MATRIX_SHARDS="", GAUNTLET_MATRIX_ARTIFACT="1-core",
-                                GAUNTLET_COMMIT_SHA=head_sha, FAILURE_KIND=kind)
-                self.assertEqual(r_par.code, 0, r_par)
-                self._stage_parity_artifacts(ws)
-                r_agg = ws.step(PARITY_AGGREGATE, PLAN_RESULT="success", MATRIX_JSON=matrix_json,
-                                COMMIT_SHA=head_sha, EVENT_NAME="schedule")
-                self.assertEqual(r_agg.code, 1, r_agg)
-                self.assertIn("infra_error", r_agg.out)
-                summary = json.loads(kit.read(os.path.join(ws.root, "parity-report/parity-summary.json")))
-                self.assertFalse(summary["parity_ok"], summary)
-                self.assertFalse(summary["counts_for_14_nights"], summary)
-                self.assertEqual(summary["modules"][0]["full_unsharded"], "infra_error")
-                self.assertEqual(summary["modules"][0]["sharded_all"], "infra_error")
-                self.assertEqual(summary["modules"][0]["changed_vs_parent"], "infra_error")
-
-        # Real 3-way gate failure: verdicts match (parity_ok=True), but red main NEVER counts_for_14_nights
-        shutil.rmtree(os.path.join(ws.temp, "gauntlet-full-verdict"), ignore_errors=True)
-        shutil.rmtree(os.path.join(ws.temp, "gauntlet-parity"), ignore_errors=True)
-        self.assertEqual(ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                                 GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                                 GAUNTLET_MATRIX_SHARDS="", GAUNTLET_MATRIX_ARTIFACT="1-core",
-                                 GAUNTLET_COMMIT_SHA=head_sha, GAUNTLET_EVENT_NAME="schedule",
-                                 FAILURE_KIND="real_gate").code, 1)
-        self.assertEqual(ws.step(PARITY_RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                                 GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                                 GAUNTLET_MATRIX_SHARDS="", GAUNTLET_MATRIX_ARTIFACT="1-core",
-                                 GAUNTLET_COMMIT_SHA=head_sha, FAILURE_KIND="real_gate").code, 0)
-        self._stage_parity_artifacts(ws)
-        r_real = ws.step(PARITY_AGGREGATE, PLAN_RESULT="success", MATRIX_JSON=matrix_json,
-                         COMMIT_SHA=head_sha, EVENT_NAME="schedule")
-        self.assertEqual(r_real.code, 0, r_real)
-        summary_real = json.loads(kit.read(os.path.join(ws.root, "parity-report/parity-summary.json")))
-        self.assertTrue(summary_real["parity_ok"], summary_real)
-        self.assertFalse(summary_real["all_full_green"], summary_real)
-        self.assertFalse(summary_real["counts_for_14_nights"], summary_real)
-
-    def test_parity_records_actual_shards_and_rejects_unexercised_changed_on_initial_commit(self):
-        # R2-3: (a) 1-feature build with requested_shards=2 runs 1 shard -> actual_shards=1, sharded_all.exercised=False,
-        # counts_for_14_nights=False; (b) initial single-commit repo without HEAD^1 leaves changed_vs_parent="not_run"
-        # and fails parity (parity_ok=False, counts_for_14_nights=False, exit 1).
-        gate_list = " ".join(kit.stop_gate().gate_tasks("gauntlet"))
-        wrapper = JOURNALED + f"""cat >/dev/null
-if [ "$1" = gauntlet ]; then
-  mkdir -p build/gherkin-mutation/mutants
-  printf 'id\\tfeature\\tline\\tscenario\\tkey\\toriginal\\tmutated\\tuses\\n' > build/gherkin-mutation/mutants/manifest.tsv
-  printf 'm1\\tonly.feature\\t4\\tS1\\ta\\t1\\t2\\t3\\n' >> build/gherkin-mutation/mutants/manifest.tsv
-  j_start
-  for task in {gate_list}; do
-    echo "> Task :$task"
-    j_task ":$task"
-  done
-  j_end
-  echo 'BUILD SUCCESSFUL in 1s'
-fi
-"""
-        ws = Workspace(os.path.join(self.tmp.name, "single-feat-ws"), "core")
-        p = kit.write(os.path.join(ws.root, "core", "gradlew"), wrapper)
-        os.chmod(p, os.stat(p).st_mode | stat.S_IXUSR)
-        kit.write(os.path.join(ws.root, "core/src/A.java"), "class A {}\n")
-        # Initial single-commit repo: HEAD^1 does NOT exist
-        self.git_repo(ws)
-        init_sha = kit.run(["git", "-C", ws.root, "rev-parse", "HEAD"]).out.strip()
-        self.assertEqual(ws.step(PLAN).code, 0)
-        matrix_json = re.search(r"(?m)^matrix=(.+)$", ws.outputs()).group(1)
-
-        self.assertEqual(ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                                 GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                                 GAUNTLET_MATRIX_SHARDS="", GAUNTLET_MATRIX_ARTIFACT="1-core",
-                                 GAUNTLET_COMMIT_SHA=init_sha, GAUNTLET_EVENT_NAME="schedule").code, 0)
-        self.assertEqual(ws.step(PARITY_RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                                 GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                                 GAUNTLET_MATRIX_SHARDS="", GAUNTLET_MATRIX_ARTIFACT="1-core",
-                                 GAUNTLET_COMMIT_SHA=init_sha).code, 0)
-        self._stage_parity_artifacts(ws)
-        r_init = ws.step(PARITY_AGGREGATE, PLAN_RESULT="success", MATRIX_JSON=matrix_json,
-                         COMMIT_SHA=init_sha, EVENT_NAME="schedule")
-        self.assertEqual(r_init.code, 1, r_init)
-        s_init = json.loads(kit.read(os.path.join(ws.root, "parity-report/parity-summary.json")))
-        self.assertFalse(s_init["parity_ok"], s_init)
-        self.assertFalse(s_init["counts_for_14_nights"], s_init)
-        self.assertEqual(s_init["comparisons_exercised"], {"sharded_all": False, "changed_vs_parent": False})
-        self.assertEqual(s_init["modules"][0]["changed_vs_parent"], "not_run")
-        self.assertEqual(s_init["modules"][0]["requested_shards"], 2)
-        self.assertEqual(s_init["modules"][0]["actual_shards"], 1)
-
-        # Add a second commit so HEAD^1 exists, still with only 1 feature: parity_ok=True, but actual_shards=1 so
-        # comparisons_exercised["sharded_all"]=False and counts_for_14_nights=False!
-        kit.write(os.path.join(ws.root, "core/src/A.java"), "class A { int y = 1; }\n")
-        for cmd in (["git", "-C", ws.root, "add", "."],
-                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "c2"]):
-            self.assertEqual(kit.run(cmd).code, 0, cmd)
-        c2_sha = kit.run(["git", "-C", ws.root, "rev-parse", "HEAD"]).out.strip()
-        shutil.rmtree(os.path.join(ws.temp, "gauntlet-full-verdict"), ignore_errors=True)
-        shutil.rmtree(os.path.join(ws.temp, "gauntlet-parity"), ignore_errors=True)
-        self.assertEqual(ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                                 GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                                 GAUNTLET_MATRIX_SHARDS="", GAUNTLET_MATRIX_ARTIFACT="1-core",
-                                 GAUNTLET_COMMIT_SHA=c2_sha, GAUNTLET_EVENT_NAME="schedule").code, 0)
-        self.assertEqual(ws.step(PARITY_RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                                 GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                                 GAUNTLET_MATRIX_SHARDS="", GAUNTLET_MATRIX_ARTIFACT="1-core",
-                                 GAUNTLET_COMMIT_SHA=c2_sha).code, 0)
-        self._stage_parity_artifacts(ws)
-        r_one = ws.step(PARITY_AGGREGATE, PLAN_RESULT="success", MATRIX_JSON=matrix_json,
-                        COMMIT_SHA=c2_sha, EVENT_NAME="schedule")
-        self.assertEqual(r_one.code, 0, r_one)
-        s_one = json.loads(kit.read(os.path.join(ws.root, "parity-report/parity-summary.json")))
-        self.assertTrue(s_one["parity_ok"], s_one)
-        self.assertFalse(s_one["counts_for_14_nights"], s_one)
-        self.assertEqual(s_one["comparisons_exercised"], {"sharded_all": False, "changed_vs_parent": True})
-        self.assertEqual(s_one["modules"][0]["requested_shards"], 2)
-        self.assertEqual(s_one["modules"][0]["actual_shards"], 1)
-
-    def test_parity_worktrees_preserve_tracked_files_under_build_and_isolate_custom_and_sibling_outputs(self):
-        # R2-5: tracked file inside `core/build/tracked-input.txt` with custom output dir `out/build` and sibling
-        # project output `../shared-lib/build/marker` must stay intact and isolated across full, sharded, and changed runs.
-        gate_list = " ".join(kit.stop_gate().gate_tasks("gauntlet"))
-        wrapper = JOURNALED + f"""cat >/dev/null
-[ -f build/tracked-input.txt ] || {{ echo "missing build/tracked-input.txt"; exit 1; }}
-if [ "$1" = gauntlet ]; then
-  [ ! -e out/build/ran ] || {{ echo "stale out/build/ran leaked into clean run"; exit 1; }}
-  [ ! -e ../shared-lib/build/ran ] || {{ echo "stale ../shared-lib/build/ran leaked into clean run"; exit 1; }}
-  mkdir -p out/build ../shared-lib/build
-  printf '%s' "$*" > out/build/ran
-  printf '%s' "$*" > ../shared-lib/build/ran
-  j_start
-  for task in {gate_list}; do
-    echo "> Task :$task"
-    j_task ":$task"
-  done
-  j_end
-  echo 'BUILD SUCCESSFUL in 1s'
-fi
-"""
-        ws = Workspace(os.path.join(self.tmp.name, "tracked-build-ws"), "core")
-        p = kit.write(os.path.join(ws.root, "core", "gradlew"), wrapper)
-        os.chmod(p, os.stat(p).st_mode | stat.S_IXUSR)
-        kit.write(os.path.join(ws.root, "core/build/tracked-input.txt"), "required fixture\n")
-        kit.write(os.path.join(ws.root, "shared-lib/src/Lib.java"), "class Lib {}\n")
-        self.git_repo(ws)
-        kit.write(os.path.join(ws.root, "shared-lib/src/Lib.java"), "class Lib { int v = 2; }\n")
-        for cmd in (["git", "-C", ws.root, "add", "-f", "."],
-                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "c2"]):
-            self.assertEqual(kit.run(cmd).code, 0, cmd)
-        head_sha = kit.run(["git", "-C", ws.root, "rev-parse", "HEAD"]).out.strip()
-        self.assertEqual(ws.step(PLAN).code, 0)
-        matrix_json = re.search(r"(?m)^matrix=(.+)$", ws.outputs()).group(1)
-
-        r_full = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                         GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                         GAUNTLET_MATRIX_SHARDS="", GAUNTLET_MATRIX_ARTIFACT="1-core",
-                         GAUNTLET_COMMIT_SHA=head_sha, GAUNTLET_EVENT_NAME="schedule")
-        self.assertEqual(r_full.code, 0, r_full)
-        r_par = ws.step(PARITY_RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                        GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                        GAUNTLET_MATRIX_SHARDS="", GAUNTLET_MATRIX_ARTIFACT="1-core",
-                        GAUNTLET_COMMIT_SHA=head_sha)
-        self.assertEqual(r_par.code, 0, r_par)
-        # Main checkout still has tracked file and authoritative Layer-1 outputs (`-Pgauntlet.gherkinShards=1`)!
-        self.assertEqual(kit.read(os.path.join(ws.root, "core/build/tracked-input.txt")), "required fixture\n")
-        self.assertIn("-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1",
-                      kit.read(os.path.join(ws.root, "core/out/build/ran")))
-        self.assertIn("-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1",
-                      kit.read(os.path.join(ws.root, "shared-lib/build/ran")))
-        self._stage_parity_artifacts(ws)
-        r_agg = ws.step(PARITY_AGGREGATE, PLAN_RESULT="success", MATRIX_JSON=matrix_json,
-                        COMMIT_SHA=head_sha, EVENT_NAME="schedule")
-        self.assertEqual(r_agg.code, 0, r_agg)
 
 
 class CheckProfileInCi(unittest.TestCase):
-    """5.4.0, contract section 5: the plan resolves the check profile of every build - a pull request from the files of
-    its base branch, other runs from their own tree; the module's key replaces the common one, an empty value is no key,
-    none is strict, a value that is no check profile stops the job (in the head of a pull request too). Every build
-    gets it as -Pgauntlet.profile and --profile; a pull request in light runs gauntletFast, every other run the whole
-    gauntlet, and the command and both judgements of the journal name one task."""
+    """5.5.0: unified daily check contour in CI - profile=light or empty/omitted passes, strict/unknown fails closed."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
-    def workspace(self, name, modules="", base=None, base_overlay=None, head=None, head_overlay=None, kit_in_base=True):
-        """A repository whose base branch origin/develop holds the `profile` lines base / base_overlay (the module core)
-        and whose working tree - the head - holds head / head_overlay; None leaves the key out."""
-        ws = Workspace(os.path.join(self.tmp.name, name), modules)
-        common = kit.read(os.path.join(ws.root, "gauntlet/config/gauntlet.properties"))
-
-        def profile_files(root_value, overlay_value):
-            ws.properties(common + (f"profile={root_value}\n" if root_value is not None else ""))
-            path = os.path.join(ws.root, "gauntlet/config/core/gauntlet.properties")
-            if overlay_value is not None:
-                ws.properties(f"profile={overlay_value}\n", "core")
-            elif os.path.exists(path):
-                os.remove(path)
-        profile_files(base, base_overlay)
-        git = ["git", "-C", ws.root]
-        commands = [["git", "init", "-q", "-b", "develop", ws.root]]
-        if not kit_in_base:
-            commands.append(git + ["commit", "-q", "--allow-empty", "-m", "base without the kit"])
-        else:
-            commands += [git + ["add", "."], git + ["commit", "-q", "-m", "base"]]
-        commands.append(git + ["update-ref", "refs/remotes/origin/develop", "HEAD"])
-        for command in commands:
-            r = kit.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *command[1:]])
-            self.assertEqual(r.code, 0, (command, r))
-        profile_files(head, head_overlay)
-        return ws
-
-    def planned(self, ws, event="pull_request"):
-        r = ws.step(PLAN, GAUNTLET_EVENT_NAME=event, GAUNTLET_BASE_REF="origin/develop")
-        return r, ({row["dir"]: row["profile"] for row in MatrixAndAggregatorTests.matrix_of(ws)} if r.code == 0 else None)
-
-    def test_a_pull_request_goes_by_the_profile_of_its_base(self):
-        for n, (base, head, expected) in enumerate((("strict", "light", "strict"), ("light", "strict", "light"),
-                                                    (None, "light", "strict"), ("", "light", "strict"))):
-            with self.subTest(base=base, head=head):
-                r, profiles = self.planned(self.workspace(str(n), base=base, head=head))
+    def test_light_and_omitted_profiles_plan_cleanly(self):
+        for n, (common, own) in enumerate(((None, None), ("", None), ("light", None), ("", "light"), ("light", ""))):
+            with self.subTest(common=common, own=own):
+                ws = Workspace(os.path.join(self.tmp.name, f"ok-{n}"), "core,adapter")
+                base = kit.read(os.path.join(ws.root, "gauntlet/config/gauntlet.properties"))
+                if common is not None:
+                    ws.properties(base + f"profile={common}\n")
+                if own is not None:
+                    ws.properties(f"profile={own}\n", "core")
+                r = ws.step(PLAN)
                 self.assertEqual(r.code, 0, r)
-                self.assertEqual(profiles, {".": expected})
-        r, profiles = self.planned(self.workspace("no-kit", head="light", kit_in_base=False))
-        self.assertEqual((r.code, profiles), (0, {".": "strict"}), r)
+                self.assertEqual([row["dir"] for row in MatrixAndAggregatorTests.matrix_of(ws)], ["core", "adapter"])
 
-    def test_other_runs_go_by_their_own_tree(self):
-        for event in ("schedule", "workflow_dispatch"):
-            with self.subTest(event=event):
-                r, profiles = self.planned(self.workspace(event, base="strict", head="light"), event)
-                self.assertEqual((r.code, profiles), (0, {".": "light"}), r)
+    def test_strict_or_unknown_profile_stops_the_plan_fail_closed(self):
+        for bad in ("strict", "lite"):
+            for module in ("", "core"):
+                with self.subTest(bad=bad, module=module or "root"):
+                    ws = Workspace(os.path.join(self.tmp.name, f"{bad}-{module or 'root'}"), "core" if module else "")
+                    if module:
+                        ws.properties(f"profile={bad}\n", "core")
+                    else:
+                        ws.properties(f"module=\nproject.java.version=17\ngate.java.version=21\nprofile={bad}\n")
+                    r = ws.step(PLAN)
+                    self.assertEqual(r.code, 1, r)
+                    self.assertIn(f"::error::Unsupported check profile '{bad}'", r.out)
 
-    def test_the_module_key_replaces_the_common_one_and_an_empty_one_leaves_it(self):
-        for n, (common, own, expected) in enumerate((("strict", "light", {"core": "light", "adapter": "strict"}),
-                                                     ("light", "strict", {"core": "strict", "adapter": "light"}),
-                                                     ("light", "", {"core": "light", "adapter": "light"}))):
-            with self.subTest(common=common, core=own):
-                ws = self.workspace(str(n), "core,adapter", base=common, base_overlay=own, head="strict",
-                                    head_overlay="strict")
-                r, profiles = self.planned(ws)
-                self.assertEqual((r.code, profiles), (0, expected), r)
-
-    def test_a_value_that_is_no_check_profile_stops_the_plan_in_the_base_and_in_the_head(self):
-        for name, base, head, where in (("base", "lite", "light", "of the base origin/develop"),
-                                        ("head", "light", "lite", "of the head")):
-            with self.subTest(name):
-                r, _ = self.planned(self.workspace(name, base=base, head=head))
-                self.assertEqual(r.code, 1, r)
-                self.assertIn(f"::error::profile 'lite' in gauntlet/config/gauntlet.properties {where} is not a check "
-                              f"profile", r.out)
-
-    def test_each_run_names_one_task_for_the_build_and_for_both_judgements_of_the_journal(self):
+    def test_pull_request_runs_gauntlet_fast_and_full_events_run_gauntlet(self):
         text = step_script(RUN)
         self.assertIn('./gradlew "$gate_task" --continue', text)
-        self.assertIn('--classify-run "$gate_task" --profile "$profile"', text)
-        self.assertIn('--verify-ran "$gate_task" --profile "$profile"', text)
-        for n, (event, profile, task) in enumerate((("pull_request", "light", "gauntletFast"),
-                                                    ("pull_request", "strict", "gauntlet"),
-                                                    ("schedule", "light", "gauntlet"),
-                                                    ("workflow_dispatch", "light", "gauntlet"),
-                                                    ("pull_request", "", "gauntlet"))):
-            with self.subTest(event=event, profile=profile):
-                ws = Workspace(os.path.join(self.tmp.name, str(n)))
-                r = ws.step(RUN, GAUNTLET_BASE_REF="origin/develop", GAUNTLET_EVENT_NAME=event, GAUNTLET_MATRIX_DIR=".",
-                            GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                            GAUNTLET_MATRIX_PROFILE=profile)
-                self.assertEqual(r.code, 0, r)              # --verify-ran judged the journal of that very task
+        self.assertIn('--classify-run "$gate_task"', text)
+        self.assertIn('--verify-ran "$gate_task"', text)
+        self.assertNotIn("-Pgauntlet.profile", text)
+        for n, (event, task) in enumerate((("pull_request", "gauntletFast"),
+                                           ("schedule", "gauntlet"),
+                                           ("workflow_dispatch", "gauntlet"))):
+            with self.subTest(event=event):
+                ws = Workspace(os.path.join(self.tmp.name, f"ev-{n}"))
+                r = ws.step(RUN, GAUNTLET_BASE_REF="origin/develop", GAUNTLET_EVENT_NAME=event,
+                            GAUNTLET_MATRIX_DIR=".", GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21")
+                self.assertEqual(r.code, 0, r)
                 gate = [c for c in ws.called() if "--continue" in c]
                 self.assertEqual(len(gate), 1, ws.called())
-                args = gate[0].split("|")[1].split()
-                self.assertEqual(args[0], task)
-                self.assertEqual(args[-1], f"-Pgauntlet.profile={profile or 'strict'}")
-                self.assertIn(f"-Pgauntlet.profile={profile or 'strict'}", ws.called()[1])     # gauntletInfo
-
-    def test_without_a_matrix_the_profile_of_the_plan_reaches_the_command(self):
-        # 5.4.0, contract section 24.5: the plan file has the five fields its reader takes (dir, project, gate, profile,
-        # shards); a run without GAUNTLET_MATRIX_DIR reads the profile from it
-        ws = self.workspace("no-matrix", base="light", head="light")
-        r = ws.step(PLAN, GAUNTLET_EVENT_NAME="pull_request", GAUNTLET_BASE_REF="origin/develop")
-        self.assertEqual(r.code, 0, r)
-        rows = [line.split("\t") for line in kit.read(os.path.join(ws.temp, "gauntlet-plan")).splitlines()]
-        self.assertEqual([row[:1] + row[3:] for row in rows], [[".", "light", ""]], rows)
-        r = ws.step(RUN, GAUNTLET_BASE_REF="origin/develop", GAUNTLET_EVENT_NAME="pull_request")
-        self.assertEqual(r.code, 0, r)
-        gate = [c for c in ws.called() if "--continue" in c]
-        self.assertEqual(len(gate), 1, ws.called())
-        args = gate[0].split("|")[1].split()
-        self.assertEqual((args[0], args[-1]), ("gauntletFast", "-Pgauntlet.profile=light"))
-
-    def test_the_parity_runs_keep_the_profile_of_the_build(self):
-        text = step_script(PARITY_RUN)
-        self.assertEqual(text.count('-Pgauntlet.profile="$profile" </dev/null'), 4)
-        self.assertEqual(text.count('--classify-run gauntlet --profile "$profile"'), 2)
+                self.assertEqual(gate[0].split("|")[1].split()[0], task)
 
 
 if __name__ == "__main__":

@@ -30,8 +30,7 @@ CODEX_HOOKS = os.path.join(ADAPTERS, "codex", "codex_hooks.py")
 GROK_HOOKS = os.path.join(ADAPTERS, "grok", "grok_hooks.py")
 REPORT_CHECK_REL = ("gauntlet", "tools", "report_check.py")
 STOP_GATE_REL = ("gauntlet", "hooks", "stop_gate.py")
-# 5.4.0: the modules stop_gate.py loads - the profile and the --diff-digest calculation (contract, edition 9)
-HOOK_MODULES_REL = (("gauntlet", "hooks", "check_profile.py"), ("gauntlet", "hooks", "diff_digest.py"))
+HOOK_MODULES_REL = (("gauntlet", "hooks", "diff_digest.py"),)
 UNCHECKED = "отчёт не проверен"
 UNCOUNTED = "возвраты считать негде"              # the note of a report let go at once: no state directory to count in
 GROK_BLOCK = "[gauntlet] Отчёт не по форме (возврат 1 из 2): "

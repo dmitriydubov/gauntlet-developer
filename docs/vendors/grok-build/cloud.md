@@ -6,7 +6,7 @@
 
 1. **Все три роли режима `Projects` идут в облаке:** в `Grok Build.app 3.36+` при работе через **`Проекты` (`Projects`)** и ведущий чат `coordinator`, и порождаемые им воркеры `executor` и `tester` исполняются **не на локальном Mac**, а в отдельных изолированных облачных Linux-ВМ `Ubuntu 24.04` (`Linux cursor 6.12.120+`, пользователь `ubuntu`, каталог `/agent/repos/<repo>`, идентификаторы сессий `bc-*`).
 2. **Дисковый снимок `Active build`:** платформа один раз собирает предпрогретый снимок диска по трём скриптам (`Base install` → `Install` → снимок; при пробуждении каждой новой ВМ исполняется `Start`). Снимок сохраняет `/var/lib/docker` и `$HOME/.gradle`, но останавливает все фоновые процессы (`dockerd`, `containerd`).
-3. **Никакого `.cursor/environment.json` в git:** вся настройка среды задаётся **только в веб-дашборде** `Cloud Agents → Environments`. Коммитить `.cursor/environment.json` в репозиторий запрещено: каталог `.cursor/` входит в `HUMAN_OWNED`, а `python3 -I -B gauntlet/adapters/grok/grok_hooks.py verify` сверяет точный список из `14` корневых файлов шаблона `gauntlet/adapters/grok/project/`.
+3. **Никакого `.cursor/environment.json` в git:** вся настройка среды задаётся **только в веб-дашборде** `Cloud Agents → Environments`. Коммитить `.cursor/environment.json` в репозиторий запрещено: каталог `.cursor/` входит в `HUMAN_OWNED`, а `python3 -I -B gauntlet/adapters/grok/grok_hooks.py verify` сверяет точный список из `12` корневых файлов шаблона `gauntlet/adapters/grok/project/`.
 
 ## 2. Три скрипта снимка облачной ВМ (`Ubuntu 24.04`)
 
@@ -99,12 +99,13 @@ if ! docker info >/dev/null 2>&1; then
 fi
 ```
 
-## 3. Параметры веб-дашборда `Cloud Agents → Environments`
+## 3. Параметры веб-дашборда `Cloud Agents → Environments` и привязка репозитория
 
-Создайте по одной среде на рабочий сервис (и отдельную админ-среду для обновления набора):
+Создайте и **явно привяжите к целевому GitHub-репозиторию** среду в `Settings → Cloud Agents → Environments` (до создания карточки проекта в `Grok Build.app`; если репозиторий не привязан к среде со снимком `Active build`, платформа поднимает дефолтный образ `/workspace` без бинарника `docker` и без переменных `Secrets`):
 
+- **`Environment target` в `Projects` (`Grok Build.app`):** выбирайте только облачную среду (**`Cloud`** без локального **`This Mac` / `Этот Mac`**), убедившись, что статус сборки снимка репозитория — **`Active build`** (`Succeed`).
 - **`Platform`:** `Not set`.
-- **`Secrets` (переменные окружения сервиса; в рабочих сервисах `GAUNTLET_GUARD` НЕ задаётся, в админ-среде добавляется `GAUNTLET_GUARD=off`):**
+- **`Secrets` (переменные окружения сервиса; в рабочих сервисах `GAUNTLET_GUARD` НЕ задаётся, в админ-среде добавляется `GAUNTLET_GUARD=off`; без хвостовых пробелов в значениях):**
   - `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64` *(для сервисов на Java 25, таких как `quorum-code`, укажите `/usr/lib/jvm/java-25-openjdk-amd64`)*;
   - `GAUNTLET_GATE_JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64` *(или `java-25-openjdk-amd64`)*;
   - `ORG_GRADLE_PROJECT_publicRepositories=true`;
@@ -113,6 +114,7 @@ fi
 - **`Clone`:** `Shallow clone: OFF` (полная история необходима для `stop_gate.py --diff-digest` и `git merge-base`), `Branches: All branches`.
 - **`Virtualization`:** `Nested virtualization: OFF`.
 - **`Build settings`:** `Update stale builds: ON`, `Staleness threshold: 0` (`0 always pulls` — каждый воркер стартует на актуальной голове репозитория, а не на коммите старого снимка).
+- **Быстрая проверка при старте первой сессии:** если агент сообщает `docker: command not found` или пустой `ORG_GRADLE_PROJECT_publicRepositories`, не продолжайте карточку — проверьте привязку именно этого репозитория в `Cloud Agents → Environments`, дождитесь `Active build` и перезапустите сессию проекта.
 
 ## 4. Модели и жизненный цикл хуков в режиме `Projects`
 

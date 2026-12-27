@@ -103,18 +103,21 @@ class ModuleSpelling(unittest.TestCase):
             with self.subTest(build=build, module=module), tempfile.TemporaryDirectory() as tmp:
                 p = Project(tmp, build, module)
                 spec = p.path(FEATURES + "/order.feature")
-                self.assertIsNotNone(p.guard("main", "Write", file_path=spec, content="x"), "main wrote the spec")
-                self.assertIsNotNone(p.guard("main", "Bash", command=f"rm -rf {p.prefix}src/acceptanceTest"))
-                self.assertIsNone(p.guard("specifier", "Write", file_path=spec, content="x"))
-                self.assertIsNone(p.guard("hardener", "Write", file_path=p.path("src/test/java/x/OrderTest.java"),
+                self.assertIsNotNone(p.guard("main", "Write", file_path=spec, content="x"), "main created a new .feature")
+                self.assertIsNone(p.guard("tester", "Write", file_path=p.path("src/test/java/x/OrderTest.java"),
                                           content="x"))
-                self.assertIsNotNone(p.guard("hardener", "Write", file_path=p.path("src/main/java/x/Order.java"),
+                self.assertIsNone(p.guard("tester", "Write", file_path=os.path.join(p.root, "docs/registry/notes.md"),
+                                          content="x"))
+                self.assertIsNotNone(p.guard("tester", "Write", file_path=p.path("src/main/java/x/Order.java"),
                                              content="x"))
+                for ro in ("reviewer", "precheck-card"):
+                    self.assertIsNotNone(p.guard(ro, "Write", file_path=p.path("src/test/java/x/OrderTest.java"),
+                                                 content="x"))
                 kit.write(spec, "Feature: order\n")
                 git(p.root, "add", "-A")
                 git(p.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "spec")
-                reason = p.guard("main", "Write", file_path=spec, content="y")
-                self.assertIn("frozen", reason or "", "main changed the approved spec")
+                self.assertIsNone(p.guard("main", "Write", file_path=spec, content="y"),
+                                  "main may edit an existing tracked .feature in daily mode")
 
     def test_a_change_belongs_to_its_module_and_not_to_the_root_build_listed_beside_it(self):
         # '.' beside modules is the build at the root: it owns what no module owns. A module of one letter is as

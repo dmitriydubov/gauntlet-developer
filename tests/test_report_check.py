@@ -3049,8 +3049,8 @@ class ReviewerSec17ChecksTest(unittest.TestCase):
         self.git("commit", "-q", "-m", "add ticks.md")
         rev = kit.run(["git", "rev-parse", "HEAD"], cwd=self.repo).out.strip()
         for cmd_span in (
-            "``rg -n 'alpha `beta`' docs/ticks.md``",
-            "`rg -n 'alpha `beta`' docs/ticks.md`",
+            "``grep -n 'alpha `beta`' docs/ticks.md``",
+            "`grep -n 'alpha `beta`' docs/ticks.md`",
         ):
             card = (
                 f"## Карточка 4.1, проба; ревизия {rev}; модель carbon, high; лимит среды: не достигнут\n"

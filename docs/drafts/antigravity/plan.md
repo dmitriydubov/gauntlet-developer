@@ -214,19 +214,26 @@
    - **Штатные fail-closed зонды `-Ppit.probeClasses=...` / `-Ppitest.targetClasses=...` / `-Ppit.changedMainOnly=true` в `gauntlet/gradle/{pit-impact,pit}.gradle`:** разрешить адресное сужение `targetClasses` только при прямом запуске `:pitest` / `:pitSummary` вне `CI` и вне `mutationGate`/`gauntlet` (а `-Ppit.changedMainOnly=true` — только вне `scope=all`), отклоняя смешанные флаги и пустое совпадение (`0` скомпилированных `.class`) с `GradleException` (`~2 мин` на шаге 10 координатора вместо `~21 мин`);
    - **Снятие 4 ложных отказов `report_check.py --reviewer`:** уникальные короткие ссылки `ClassName.java:line` среди файлов диффа, кириллические пути с пробелами в `FILE_LINE_REF_RE`, упоминание `.docx` в скобках к `Не открытые:` и отрицательные сводки без находок (`"blocker и major не обнаружено"`) при `VERDICT: APPROVED`;
    - **Усиление карточек, `tester.md` и `GEMINI.md`:** явная фиксация точки перехвата и общих валидаторов модуля на сквозных срезах в карточке `coordinator.md`, обязательные негативные пробы до пула БД (`ExhaustedPool` / дубли параметров / неканонические форматы) + `git.commitPattern` у `tester`, а также правило `waitForPreviousTools: true` при последовательных `write_to_file(Append: true)` в `GEMINI.md §2`.
-4. **Контрольный парный замер после выпуска `5.4.4` (задача `hard+` увеличенного объёма `historical-family-limit-and-trip-quote`):**
-   - `Antigravity Cloud` (`dmitriydubov/rvl-bench-544-agy`, `main` = `9c900f4fd64aaff965d0f96a63c61d14f08faf00`) — **`Neon XHigh` (`coordinator`) + `Helium XHigh` (`executor` / `tester`)**;
-   - `Grok Build → Projects` (`dmitriydubov/rvl-bench-544-grok`, `main` = `3003123adb0b860e1fa39f419752a53cd6b8b366`) — **`Grok 4.7 (500k, xhigh)` (`coordinator`) + воркеры `Inherit + fast` (`executor` / `tester`)**.
+4. **Контрольный парный замер после выпуска `5.4.4` ([`benchmarks/results-5.4.4.md`](./benchmarks/results-5.4.4.md), задача `hard+` `historical-family-limit-and-trip-quote`):**
+   - `Antigravity Cloud` (`dmitriydubov/rvl-bench-544-agy`, база `9c900f4f`, `coordinator` `2063e65b`, PR #1 `38a7d6b0 → ae48eda2`, `tester` `927f4c3d`) — **`Neon XHigh` + `Helium XHigh`**: **`96,9 / 100`** на 1-м внешнем ревью (`53м 36с`, `APPROVED` р. 1) → **`99,5 / 100`** после техчистки шага 10 (`41/41` свой + `21/21` общих `Grok`, `PIT 75,9%`, `0 RUN_ERROR`);
+   - `Grok Build → Projects` (`dmitriydubov/rvl-bench-544-grok`, база `3003123a`, `coordinator` `3e55357a`, PR #2 `27bc9e52`, `tester` `f9aa8abe`) — **`Grok 4.7 (500k, xhigh)` + воркеры `Inherit + fast`**: **`96,5 / 100`** (`+16,0` балла и в `2,6×` быстрее `Composer 2.5`, `APPROVED` р. 1, `28/28` свой + `33/33` тяжёлых `Agy Tester`, `0 RUN_ERROR`, боевой штамп `accepted-reviewer.json` в ВМ `bc-6ab2e8c2`).
 
-### 4.4. Задел ревизии `5.4.5` — усиление роли `reviewer` по форензике `Astra 6.3 Ultra` и итоги парного замера `5.4.4`
+### 4.4. Ревизия `5.4.5` — механизация барьеров `profile=light` и усиление `reviewer` / `4.14`
 
-Полный разбор приёмов ревью `Codex CLI Astra 6.3 Ultra` на PR #54, сверка краевых наблюдений раунда 1 с финальным `5.4.4` (`16c8647`) и готовые тексты вставок в пределах лимита `7 000` символов зафиксированы в [`benchmarks/astra-ultra-pr54-forensics.md`](./benchmarks/astra-ultra-pr54-forensics.md):
-1. **Точечные экспериментальные рецепты в `gauntlet/roles/reviewer-checklist.md` (`4 485 → ~5 360 / 7 000` символов):**
-   - строка `1`: инверсия пары конфликтующих полей одного события `(allow, deny)` / `(deny, allow)` через штатный вход;
+Сводная спецификация по итогам [`benchmarks/astra-ultra-pr54-forensics.md`](./benchmarks/astra-ultra-pr54-forensics.md) и парного замера [`benchmarks/results-5.4.4.md`](./benchmarks/results-5.4.4.md):
+1. **Механическое закрытие двух слепых зон `profile=light` до открытия PR (`gauntlet.gradle`, `pit.gradle`, `PitSummary.java`):**
+   - подключить `checkstyleBlackbox` и `pmdBlackbox` к `gauntletQuick` и `gauntletFast` (срабатывают по `onlyIf { !blackboxTargets().isEmpty() }`, `0 мс` вне `src/test/**/blackbox/**`, сразу ловят стилевые нарушения тестов `executor` в пакете `blackbox/`);
+   - добавить автоматический байткодовый гейт `recordMutationProbe` в `gauntletQuick` / `gauntletFast` при `checkProfile == 'light'`: сканировать скомпилированные `.class` затронутых в `gauntletScope` файлов `src/main/**/*.java` на подклассы `java.lang.Record` (включая вложенные и отредактированные существующие `record`, как `PriceLine#of`) и при наличии неканонических/статических методов или конструкторов прогонять узкий PIT + `PitSummary` строго на отсутствие неразрешённых `RUN_ERROR`/`MEMORY_ERROR`/`NON_VIABLE` (`0 мс` без `record`, `~30–90 с` с ними).
+2. **Усиление `gauntlet/roles/reviewer-checklist.md` и `reviewer.md` (в пределах лимита `≤ 7 000` символов):**
+   - строка `1`: проверка **невакуумности эффекта** (упадёт ли тест, если целевая ветка станет no-op — как чистка 1-версионной истории в `AC-22`) + инверсия конфликтующих полей события `(allow, deny)` / `(deny, allow)`;
    - строка `4`: сверка каждого записанного поля или штампа с фактическим читателем (какие ключи сверяются, а какие игнорируются);
-   - строка `8`: повтор старого ответа после коммита без смены списка путей и проверка реакции потребителя;
-   - строка `9`: поочерёдный срыв записи связанных файлов и задержка первого писателя между заменами до завершения второго;
-   - строка `19`: дифференциальная A/B-проба на базе и голове с мутацией по одному признаку (разметка тяжести, скобки, экранирование пути `core.quotePath`);
-   - строка `22`: вызов режима «только прямой запуск» через `dependsOn` и пересечение с полной областью `scope=all`.
-2. **Явная метка типа опоры в находках `gauntlet/roles/reviewer.md`:** разделение `живая проба` / `исходник зависимости (<тег>)` / `док платформы` в пределах `≤ 7 000` символов роли.
-3. **Итоги контрольного парного замера `5.4.4` (`results-5.4.4.md`):** будут добавлены после завершения прогонов `Neon XHigh + Helium XHigh` и `Grok 4.7 500k xhigh + Inherit fast`.
+   - строки `8` и `9`: повтор старого ответа после коммита без смены списка путей + поочерёдный срыв и задержка записи связанных файлов (`TOCTOU`);
+   - строки `19` и `22`: дифференциальная A/B-проба на базе и голове с однофакторной мутацией + обход режима «только прямой запуск» через `dependsOn` и `scope=all`;
+   - в `reviewer.md`: явная метка типа опоры находки (`живая проба` / `исходник зависимости (<тег>)` / `док платформы`).
+3. **Усиление ревью карточки `gauntlet/subagents.md §4.14` и дисциплины `coordinator.md` / `tester.md`:**
+   - добавить в `§4.14` три обязательные сверки: (а) точная JSON-схема `200 OK` и коды отказов для параллельного старта `executor` и `tester`; (б) совместимость сигнатур и пакетов с лимитами гейтов модуля (`ParameterNumber`, `TooManyMethods`, `architecture.properties` `allowed.*`, `OpenApiContractTest`) и обязательными документами/генераторами из `<модуль>/CLAUDE.md`; (в) повторная сквозная проверка «один вход → один исход» между всеми `AC` и таблицей рисков после каждой локальной правки карточки (защита от регрессии `G-1`);
+   - в `coordinator.md`: лимит компактности записей `docs/registry/journal.md` (`2–3` строки на событие без дампов логов, `< 46 КБ`) и обязательный повтор этапа 2 `tester` (либо самого `coordinator` в `/tmp/pr-head`) на финальном SHA головы PR.
+4. **Санитария переменных среды, двойные бэктики в `report_check.py` и облако `Grok`:**
+   - `.strip()` / `.trim()` для `JAVA_HOME` и `GAUNTLET_GATE_JAVA_HOME` в `stop_gate.py` и `gauntlet/gradle/*.gradle`;
+   - поддержка Markdown-спанов с двойными бэктиками (`` ``...`` ``) в строках `- команда:` `report_check.py`;
+   - фиксация в `docs/vendors/grok-build/cloud.md` и `tester.md` автооткрытия чернового PR платформой `Grok Cloud Agents` при `git push` ветки `test/*` на этапе 1 (не сливать до слияния основного PR задачи).

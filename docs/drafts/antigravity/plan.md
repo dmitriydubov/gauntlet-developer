@@ -214,7 +214,19 @@
    - **Штатные fail-closed зонды `-Ppit.probeClasses=...` / `-Ppitest.targetClasses=...` / `-Ppit.changedMainOnly=true` в `gauntlet/gradle/{pit-impact,pit}.gradle`:** разрешить адресное сужение `targetClasses` только при прямом запуске `:pitest` / `:pitSummary` вне `CI` и вне `mutationGate`/`gauntlet` (а `-Ppit.changedMainOnly=true` — только вне `scope=all`), отклоняя смешанные флаги и пустое совпадение (`0` скомпилированных `.class`) с `GradleException` (`~2 мин` на шаге 10 координатора вместо `~21 мин`);
    - **Снятие 4 ложных отказов `report_check.py --reviewer`:** уникальные короткие ссылки `ClassName.java:line` среди файлов диффа, кириллические пути с пробелами в `FILE_LINE_REF_RE`, упоминание `.docx` в скобках к `Не открытые:` и отрицательные сводки без находок (`"blocker и major не обнаружено"`) при `VERDICT: APPROVED`;
    - **Усиление карточек, `tester.md` и `GEMINI.md`:** явная фиксация точки перехвата и общих валидаторов модуля на сквозных срезах в карточке `coordinator.md`, обязательные негативные пробы до пула БД (`ExhaustedPool` / дубли параметров / неканонические форматы) + `git.commitPattern` у `tester`, а также правило `waitForPreviousTools: true` при последовательных `write_to_file(Append: true)` в `GEMINI.md §2`.
-4. **Контрольный парный замер после выпуска `5.4.4` (задача `hard+` увеличенного объёма):**
-   - `Antigravity Cloud` — **`Neon XHigh` (`coordinator`) + `Helium XHigh` (`executor` / `tester`)**;
-   - `Grok Build → Projects` — **`Grok 4.7 (500k, xhigh)` (`coordinator`) + воркеры `Inherit + fast` (`executor` / `tester`)**.
+4. **Контрольный парный замер после выпуска `5.4.4` (задача `hard+` увеличенного объёма `historical-family-limit-and-trip-quote`):**
+   - `Antigravity Cloud` (`dmitriydubov/rvl-bench-544-agy`, `main` = `9c900f4fd64aaff965d0f96a63c61d14f08faf00`) — **`Neon XHigh` (`coordinator`) + `Helium XHigh` (`executor` / `tester`)**;
+   - `Grok Build → Projects` (`dmitriydubov/rvl-bench-544-grok`, `main` = `3003123adb0b860e1fa39f419752a53cd6b8b366`) — **`Grok 4.7 (500k, xhigh)` (`coordinator`) + воркеры `Inherit + fast` (`executor` / `tester`)**.
 
+### 4.4. Задел ревизии `5.4.5` — усиление роли `reviewer` по форензике `Astra 6.3 Ultra` и итоги парного замера `5.4.4`
+
+Полный разбор приёмов ревью `Codex CLI Astra 6.3 Ultra` на PR #54, сверка краевых наблюдений раунда 1 с финальным `5.4.4` (`16c8647`) и готовые тексты вставок в пределах лимита `7 000` символов зафиксированы в [`benchmarks/astra-ultra-pr54-forensics.md`](./benchmarks/astra-ultra-pr54-forensics.md):
+1. **Точечные экспериментальные рецепты в `gauntlet/roles/reviewer-checklist.md` (`4 485 → ~5 360 / 7 000` символов):**
+   - строка `1`: инверсия пары конфликтующих полей одного события `(allow, deny)` / `(deny, allow)` через штатный вход;
+   - строка `4`: сверка каждого записанного поля или штампа с фактическим читателем (какие ключи сверяются, а какие игнорируются);
+   - строка `8`: повтор старого ответа после коммита без смены списка путей и проверка реакции потребителя;
+   - строка `9`: поочерёдный срыв записи связанных файлов и задержка первого писателя между заменами до завершения второго;
+   - строка `19`: дифференциальная A/B-проба на базе и голове с мутацией по одному признаку (разметка тяжести, скобки, экранирование пути `core.quotePath`);
+   - строка `22`: вызов режима «только прямой запуск» через `dependsOn` и пересечение с полной областью `scope=all`.
+2. **Явная метка типа опоры в находках `gauntlet/roles/reviewer.md`:** разделение `живая проба` / `исходник зависимости (<тег>)` / `док платформы` в пределах `≤ 7 000` символов роли.
+3. **Итоги контрольного парного замера `5.4.4` (`results-5.4.4.md`):** будут добавлены после завершения прогонов `Neon XHigh + Helium XHigh` и `Grok 4.7 500k xhigh + Inherit fast`.

@@ -4764,12 +4764,12 @@ class LiveLoggedRun(StampCase):
 
 
 class NestedDeliveryWatchedPaths(HookCase):
-    """5.5.0 (Opus F6): nested delivery artifacts under arbitrary folders (ops/k8s/app.yaml, services/x/Dockerfile,
-    Containerfile, apps/foo/deploy/pod.yaml) wake stop_gate on both uncommitted and committed changes, in single-module
-    and multi-module repositories."""
+    """5.5.0 (Opus F5/F6): nested container and YAML manifests (kubernetes/pod.yaml, deployment/pod.yaml,
+    ops/k8s/app.yaml, services/x/Dockerfile, Containerfile) wake stop_gate uncommitted and committed, whereas docs and
+    notes under ops/ or docker/ (docs/ops/runbook.md, tools/docker/README.md, web/src/deploy/notes.txt) do not."""
 
     def test_5_5_0_nested_delivery_files_wake_stop_uncommitted_committed_and_across_modules(self):
-        for rel in ("ops/k8s/app.yaml", "services/x/Dockerfile", "Containerfile", "apps/foo/deploy/pod.yaml"):
+        for rel in ("kubernetes/pod.yaml", "deployment/pod.yaml", "ops/k8s/app.yaml", "services/x/Dockerfile", "Containerfile"):
             for committed in (False, True):
                 with self.subTest(rel=rel, committed=committed):
                     self.tmp = tempfile.TemporaryDirectory()
@@ -4781,13 +4781,34 @@ class NestedDeliveryWatchedPaths(HookCase):
                         p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "delivery")
                     r = p.stop(first=True)
                     self.assertEqual(r.returncode, 2, f"{rel} committed={committed}: {r.stdout}\n{r.stderr}")
+        for doc_rel in ("docs/ops/runbook.md", "docs/example.yaml", "docs/openapi.yaml",
+                        "tools/docker/README.md", "web/src/deploy/notes.txt", ".github/workflows/ci.yml"):
+            with self.subTest(doc_rel=doc_rel):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                p = Project(self.tmp.name)
+                kit.write(os.path.join(p.root, doc_rel), "notes: 1\n")
+                r = p.stop(first=True)
+                self.assertEqual(r.returncode, 0, f"{doc_rel}: {r.stdout}\n{r.stderr}")
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        p_oa = Project(self.tmp.name)
+        kit.set_property(p_oa.root, "standards.apiLint", "on")
+        p_oa.git("add", "-A")
+        p_oa.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "enable apiLint")
+        p_oa.hook({"session_id": "s", "hook_event_name": "SessionStart"}, "--record-start")
+        kit.write(os.path.join(p_oa.root, "docs/openapi.yaml"), "openapi: 3.1.0\n")
+        self.assertEqual(p_oa.stop(first=True).returncode, 2)
         sg = kit.stop_gate()
+        for doc_rel in ("docs/ops/runbook.md", "docs/example.yaml", "tools/docker/README.md", "web/src/deploy/notes.txt"):
+            self.assertFalse(sg.is_nested_delivery_path(doc_rel), doc_rel)
         before = sg.MODULES
         try:
             sg.MODULES = ["payments", "billing"]
-            self.assertEqual(sg.affected_modules({"ops/k8s/app.yaml"}), ["payments", "billing"])
+            self.assertEqual(sg.affected_modules({"kubernetes/pod.yaml"}), ["payments", "billing"])
             self.assertEqual(sg.affected_modules({"payments/ops/k8s/app.yaml"}), ["payments"])
             self.assertEqual(sg.affected_modules({"services/unmanaged/Dockerfile"}), ["payments", "billing"])
+            self.assertEqual(sg.affected_modules({"docs/ops/runbook.md"}), [])
         finally:
             sg.MODULES = before
 

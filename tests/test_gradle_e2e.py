@@ -4103,6 +4103,16 @@ class SecurityGateAndRecordProbeOnGradle(GradleCase):
         self.assertIn("INTEGRITY B4", r_tamper.out)
         self.assertIn("SEC_JAVA_SQL_INJECTION", r_tamper.out)
 
+        # 4. Dynamic Groovy StopExecutionException bypass ('security' + 'Gate') fails journal kitDone check in --verify-ran
+        self.file("build.gradle", orig_build + "\ntasks.named('security' + 'Gate') { doFirst { throw new StopExecutionException() } }\n")
+        j_path = os.path.join(self.tmp, "stop-exc.jsonl")
+        r_dyn = self.gradle("integrityCheck", "securityGate", env={"GAUNTLET_TASK_JOURNAL": j_path})
+        self.assert_build(r_dyn, True)
+        sg_py = os.path.join(self.lab, "gauntlet/hooks/stop_gate.py")
+        r_vr = kit.run([sys.executable, "-B", sg_py, "--verify-ran", "securityGate", "--journal", j_path], cwd=self.lab)
+        self.assertEqual(r_vr.code, 1, r_vr)
+        self.assertIn("without running securityGate - the journal", r_vr.out)
+
 
 if __name__ == "__main__":
     unittest.main()

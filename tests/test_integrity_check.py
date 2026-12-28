@@ -1358,7 +1358,8 @@ class AllowlistPathsWithSpaces(IntegrityCase):
 
 
 class B4TaskAccessors550(IntegrityCase):
-    """5.5.0 (decisions 1a, R2-1a): B4 catches direct, collection, path and Kotlin task accessors without flagging gauntletHome or bare jacocoTestReport reports."""
+    """5.5.0 (decisions 1a, R2-1a, R3-1a..3a): B4 catches direct, bare Groovy command, collection, getTasks(), path and
+    Kotlin accessors while exempting gauntletHome, JavaExec args and pure reports { } blocks."""
 
     def test_b4_catches_task_accessors_and_bare_gate_blocks_without_false_positive_in_strings(self):
         for form in (
@@ -1367,14 +1368,25 @@ class B4TaskAccessors550(IntegrityCase):
             "tasks.findByName('recordMutationProbe')?.enabled = false",
             "tasks.getAt('blackboxStyleGate').actions.clear()",
             "tasks.getByPath(':core:securityGate').doFirst { }",
+            "getTasks().named('securityGate') { }",
+            "project.getTasks().getByName('securityGate').doFirst { }",
             "tasks.configureEach { if (name == 'securityGate') { args = ['--scope', 'changed'] } }",
+            "tasks.configureEach { args '--x' }",
             "tasks.matching { it.name == 'securityGate' }.configureEach { }",
             "tasks.matching { true }.configureEach { executable 'true' }",
             "tasks.withType(Exec).configureEach { executable 'true' }",
             "tasks.all { if (name == 'crapGate') { } }",
             "tasks.named { it == 'securityGate' }.configure { }",
             "securityGate { doFirst { } }",
+            "def stop = {}\nsecurityGate.doFirst stop",
+            "securityGate.setEnabled false",
+            "securityGate.configure off",
+            "securityGate.dependsOn 'x'",
             "recordMutationProbe.onlyIf { false }",
+            "jacocoTestReport { doLast { file('x').text = 'y' } }",
+            "jacocoTestReport.doLast { }",
+            "jacocoTestReport { reports { xml.required = true }\ndoLast { } }",
+            "tasks.withType(JacocoReport).configureEach { doLast { } }",
         ):
             with self.subTest(form=form):
                 self.file("build.gradle", APPLY + form + "\n")
@@ -1382,15 +1394,24 @@ class B4TaskAccessors550(IntegrityCase):
         for kts in (
             'tasks.withType<Exec>().configureEach { executable = "true" }',
             "val securityGate by tasks.getting { }",
+            "val securityGate by getTasks().getting { }",
         ):
             with self.subTest(kts=kts):
                 self.file("build.gradle.kts", kts + "\n")
                 self.assertIn("B4", self.rules())
                 os.remove(os.path.join(self.root, "build.gradle.kts"))
+        self.file("build.gradle", APPLY)
+        self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\ntasks.withType<JacocoReport> { reports { xml.required.set(true) } }\n')
+        self.assertEqual(self.rules(), [])
+        os.remove(os.path.join(self.root, "build.gradle.kts"))
         for clean in (
             "ext.note = 'tasks.securityGate { } and securityGate.onlyIf'",
             "def gauntletHome = file('gauntlet')\nprintln(gauntletHome.path)",
-            "jacocoTestReport {\n    reports {\n        xml.required = true\n    }\n}",
+            "jacocoTestReport {\n    reports {\n        xml.required = true\n        html.required.set(false)\n    }\n}",
+            "tasks.withType(JacocoReport).configureEach { reports { xml.required = true } }",
+            "tasks.withType(Checkstyle).configureEach { reports { html.required = false } }",
+            "tasks.withType(JavaExec).configureEach { args '--spring.profiles.active=dev' }",
+            "tasks.withType(JavaExec).configureEach { args = ['--x'] }",
         ):
             with self.subTest(clean=clean):
                 self.file("build.gradle", APPLY + clean + "\n")

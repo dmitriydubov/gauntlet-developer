@@ -415,6 +415,43 @@ class SecurityGateTests(unittest.TestCase):
             self.assertIn(expected, res.out, f"missing {expected} in:\n{res.out}")
         self.assertNotIn("F4Checks.java:7", res.out)
 
+    def test_5_5_0_round4_sqli_noliteral_xxe_constants_dbleak_and_configmap(self):
+        kit.write(os.path.join(self.tmp, "k8s/cm.yaml"),
+                  "apiVersion: v1\nkind: ConfigMap\ndata:\n  DB_PASSWORD: \"${DB_PASSWORD}\"\n  API_SECRET: '${API_SECRET}'\n")
+        kit.write(os.path.join(self.tmp, "src/main/java/app/CleanR4.java"),
+                  'package app;\nclass CleanR4 {\n'
+                  '    private static final String FEATURE = "http://apache.org/xml/features/disallow-doctype-decl";\n'
+                  '    static javax.xml.parsers.DocumentBuilderFactory harden(javax.xml.parsers.DocumentBuilderFactory f) throws Exception {\n'
+                  '        f.setFeature(FEATURE, true); return f;\n    }\n'
+                  '    Object ok1() throws Exception {\n'
+                  '        javax.xml.parsers.DocumentBuilderFactory dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance();\n'
+                  '        dbf.setFeature(FEATURE, true); return harden(javax.xml.parsers.DocumentBuilderFactory.newInstance());\n    }\n'
+                  '    Object okSax() throws Exception {\n'
+                  '        var spf = javax.xml.parsers.SAXParserFactory.newInstance();\n'
+                  '        spf.setFeature("http://xml.org/sax/features/external-general-entities", false); return spf;\n    }\n'
+                  '    Object requestFactory() { var f = new F(); f.setConnectTimeout(1000); return f; }\n'
+                  '    Object rt() { return new RestTemplate(requestFactory()); }\n'
+                  '    static class RestTemplate { RestTemplate(Object f) {} }\n'
+                  '    static class F { void setConnectTimeout(int m) {} }\n}\n')
+        self.assertEqual(self.run_gate().code, 0)
+
+        for name, files, expected_rule in (
+            ("sqli_nolit", {"src/main/java/app/S1.java": "package app;\nclass S1 { Object f(java.sql.Statement st, String base, String id) throws Exception { return st.executeQuery(base + id); } }\n"}, "SEC_JAVA_SQL_INJECTION"),
+            ("sqli_jdbc_nolit", {"src/main/java/app/S2.java": "package app;\nclass S2 { void f(JdbcTemplate jdbcTemplate, String p, String id) { jdbcTemplate.update(p + id); } interface JdbcTemplate { void update(String s); } }\n"}, "SEC_JAVA_SQL_INJECTION"),
+            ("xxe_textblock", {"src/main/java/app/X1.java": 'package app;\nclass X1 { String t = """\ndbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);\n"""; Object f() { var dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance(); return dbf; } }\n'}, "SEC_JAVA_DESERIALIZATION_XXE"),
+            ("xxe_second", {"src/main/java/app/X2.java": 'package app;\nclass X2 { Object f() throws Exception { var dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance(); dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance(); return dbf; } }\n'}, "SEC_JAVA_DESERIALIZATION_XXE"),
+            ("leak_cast_super", {"src/main/java/app/L1.java": "@RestControllerAdvice class L1 { @ExceptionHandler({DataIntegrityViolationException.class}) String h(Exception ex) { return ((Exception) (ex)).getLocalizedMessage(); } }\n"}, "SEC_JAVA_RAW_DB_ERROR_LEAK"),
+            ("flow_act_bang_props", {"src/main/resources/application.yml": "management:\n  endpoints:\n    web:\n      exposure: {exclude: beans, include: '*'}\n", "src/main/resources/application.properties": "spring.jpa.show-sql=1\n!---\nspring.config.activate.on-profile=test\n"}, "SEC_ASM_ACTUATOR_EXPOSURE"),
+        ):
+            with self.subTest(case=name):
+                for rel, body in files.items():
+                    kit.write(os.path.join(self.tmp, rel), body)
+                r = self.run_gate()
+                self.assertEqual(r.code, 1, (name, r))
+                self.assertIn(expected_rule, r.out)
+                for rel in files:
+                    os.remove(os.path.join(self.tmp, rel))
+
 
 if __name__ == "__main__":
     unittest.main()

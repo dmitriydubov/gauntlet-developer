@@ -1387,6 +1387,9 @@ class B4TaskAccessors550(IntegrityCase):
             "jacocoTestReport.doLast { }",
             "jacocoTestReport { reports { xml.required = true }\ndoLast { } }",
             "tasks.withType(JacocoReport).configureEach { doLast { } }",
+            "gradle.sharedServices.registrations.findByName('GauntletTaskJournal')",
+            "svc.kitDone(':securityGate')",
+            "svc.kitSkip(':securityGate', true, true, 'x')",
         ):
             with self.subTest(form=form):
                 self.file("build.gradle", APPLY + form + "\n")

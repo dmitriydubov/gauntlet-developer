@@ -442,6 +442,11 @@ class SecurityGateTests(unittest.TestCase):
             ("xxe_second", {"src/main/java/app/X2.java": 'package app;\nclass X2 { Object f() throws Exception { var dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance(); dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance(); return dbf; } }\n'}, "SEC_JAVA_DESERIALIZATION_XXE"),
             ("leak_cast_super", {"src/main/java/app/L1.java": "@RestControllerAdvice class L1 { @ExceptionHandler({DataIntegrityViolationException.class}) String h(Exception ex) { return ((Exception) (ex)).getLocalizedMessage(); } }\n"}, "SEC_JAVA_RAW_DB_ERROR_LEAK"),
             ("flow_act_bang_props", {"src/main/resources/application.yml": "management:\n  endpoints:\n    web:\n      exposure: {exclude: beans, include: '*'}\n", "src/main/resources/application.properties": "spring.jpa.show-sql=1\n!---\nspring.config.activate.on-profile=test\n"}, "SEC_ASM_ACTUATOR_EXPOSURE"),
+            ("xxe_safe_nobody", {"src/main/java/app/X3.java": "package app;\nclass X3 { void f() { SafeXml.safe(javax.xml.parsers.DocumentBuilderFactory.newInstance()); } }\n"}, "SEC_JAVA_DESERIALIZATION_XXE"),
+            ("xxe_safe_empty_cross", {"src/main/java/app/X4.java": "package app;\nclass X4 { void f() { SafeXml.safe(javax.xml.parsers.DocumentBuilderFactory.newInstance()); } }\n", "src/main/java/app/SafeXml.java": "package app;\nclass SafeXml { static Object safe(javax.xml.parsers.DocumentBuilderFactory f) { return f; } }\n"}, "SEC_JAVA_DESERIALIZATION_XXE"),
+            ("rt_factory_nobody", {"src/main/java/app/R1.java": "package app;\nclass R1 { Object f() { return new org.springframework.web.client.RestTemplate(OtherCfg.requestFactory()); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("rt_factory_empty_cross", {"src/main/java/app/R2.java": "package app;\nclass R2 { Object f() { return new org.springframework.web.client.RestTemplate(OtherCfg.requestFactory()); } }\n", "src/main/java/app/OtherCfg.java": "package app;\nclass OtherCfg { static Object requestFactory() { return new Object(); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("k8s_json_priv", {"k8s/pod.json": '{"apiVersion":"v1","kind":"Pod","spec":{"containers":[{"name":"a","image":"x:1","securityContext":{"privileged":true}}]}}\n'}, "SEC_K8S_PRIVILEGED"),
         ):
             with self.subTest(case=name):
                 for rel, body in files.items():
@@ -451,6 +456,23 @@ class SecurityGateTests(unittest.TestCase):
                 self.assertIn(expected_rule, r.out)
                 for rel in files:
                     os.remove(os.path.join(self.tmp, rel))
+
+        kit.write(os.path.join(self.tmp, "src/main/java/app/CrossHelpers.java"),
+                  'package app;\nclass CrossHelpers {\n'
+                  '    static javax.xml.parsers.DocumentBuilderFactory safe(javax.xml.parsers.DocumentBuilderFactory f) throws Exception {\n'
+                  '        f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); return f;\n    }\n'
+                  '    static CleanR4.F rf() { var f = new CleanR4.F(); f.setConnectTimeout(1000); return f; }\n}\n')
+        kit.write(os.path.join(self.tmp, "src/main/java/app/CrossCallers.java"),
+                  'package app;\nclass CrossCallers {\n'
+                  '    Object x() throws Exception { return CrossHelpers.safe(javax.xml.parsers.DocumentBuilderFactory.newInstance()); }\n'
+                  '    Object r() { return new CleanR4.RestTemplate(CrossHelpers.rf()); }\n}\n')
+        kit.write(os.path.join(self.tmp, "k8s/pod.json"),
+                  '{"apiVersion":"v1","kind":"Pod","spec":{"automountServiceAccountToken":false,'
+                  '"securityContext":{"runAsNonRoot":true,"seccompProfile":{"type":"RuntimeDefault"}},'
+                  '"containers":[{"name":"a","image":"x:1.0","securityContext":{"allowPrivilegeEscalation":false,'
+                  '"readOnlyRootFilesystem":true,"capabilities":{"drop":["ALL"]}},"resources":{"limits":{"memory":"256Mi"}}}]}}\n')
+        kit.write(os.path.join(self.tmp, "package.json"), '{"name":"demo","version":"1.0.0"}\n')
+        self.assertEqual(self.run_gate().code, 0)
 
 
 if __name__ == "__main__":

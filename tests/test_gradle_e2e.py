@@ -4103,7 +4103,8 @@ class SecurityGateAndRecordProbeOnGradle(GradleCase):
         self.assertIn("INTEGRITY B4", r_tamper.out)
         self.assertIn("SEC_JAVA_SQL_INJECTION", r_tamper.out)
 
-        # 4. Dynamic Groovy StopExecutionException bypass ('security' + 'Gate') fails journal kitDone check in --verify-ran
+        # 4. Dynamic Groovy StopExecutionException bypass ('security' + 'Gate') fails journal kitDone check in --verify-ran,
+        #    and forging kitDone dynamically from build.gradle before throwing records FORGED_KIT_DONE and still fails --verify-ran.
         self.file("build.gradle", orig_build + "\ntasks.named('security' + 'Gate') { doFirst { throw new StopExecutionException() } }\n")
         j_path = os.path.join(self.tmp, "stop-exc.jsonl")
         r_dyn = self.gradle("integrityCheck", "securityGate", env={"GAUNTLET_TASK_JOURNAL": j_path})
@@ -4112,6 +4113,21 @@ class SecurityGateAndRecordProbeOnGradle(GradleCase):
         r_vr = kit.run([sys.executable, "-B", sg_py, "--verify-ran", "securityGate", "--journal", j_path], cwd=self.lab)
         self.assertEqual(r_vr.code, 1, r_vr)
         self.assertIn("without running securityGate - the journal", r_vr.out)
+
+        forge_line = (
+            "\ntasks.named('security' + 'Gate') { doFirst {\n"
+            "    def svc = gradle.sharedServices.registrations.findByName('Gauntlet' + 'TaskJournal').service.get()\n"
+            "    svc.\"${'kit' + 'Done'}\"(':securityGate')\n"
+            "    throw new StopExecutionException()\n} }\n"
+        )
+        self.file("build.gradle", orig_build + forge_line)
+        j_forge = os.path.join(self.tmp, "forge-exc.jsonl")
+        r_forge = self.gradle("integrityCheck", "securityGate", env={"GAUNTLET_TASK_JOURNAL": j_forge})
+        self.assert_build(r_forge, True)
+        self.assertIn("FORGED_KIT_DONE", kit.read(j_forge))
+        r_vr_forge = kit.run([sys.executable, "-B", sg_py, "--verify-ran", "securityGate", "--journal", j_forge], cwd=self.lab)
+        self.assertEqual(r_vr_forge.code, 1, r_vr_forge)
+        self.assertIn("without running securityGate - the journal", r_vr_forge.out)
 
 
 if __name__ == "__main__":

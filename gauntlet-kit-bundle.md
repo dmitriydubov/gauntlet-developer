@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/security-allowlist.txt` (528 байт)
 - `gauntlet/gauntlet.gradle` (28040 байт)
 - `gauntlet/gradle/checks.gradle` (19012 байт)
-- `gauntlet/gradle/journal.gradle` (8764 байт)
+- `gauntlet/gradle/journal.gradle` (12787 байт)
 - `gauntlet/gradle/jvm.gradle` (12960 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
@@ -126,7 +126,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (296150 байт)
 - `gauntlet/hooks/session_start.sh` (7957 байт)
-- `gauntlet/hooks/stop_gate.py` (122714 байт)
+- `gauntlet/hooks/stop_gate.py` (124184 байт)
 - `gauntlet/install.sh` (44454 байт)
 - `gauntlet/prose-documents.md` (13503 байт)
 - `gauntlet/prose-rules.md` (29835 байт)
@@ -160,9 +160,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (17436 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84449 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84606 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/SecurityGate.java` (84600 байт)
+- `gauntlet/tools/SecurityGate.java` (83984 байт)
 - `gauntlet/tools/StandardsGate.java` (77342 байт)
 - `gauntlet/tools/TestCensus.java` (77280 байт)
 - `gauntlet/tools/ci_status.py` (54445 байт)
@@ -7783,6 +7783,7 @@ abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.P
     interface Params extends BuildServiceParameters {
         Property<String> getRoot()
         Property<String> getGradleVersion()
+        Property<String> getKitDir()
     }
 
     private final String run = UUID.randomUUID().toString()
@@ -7832,16 +7833,98 @@ abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.P
             'gauntletScope', 'integrityCheck', 'standardsGate', 'securityGate',
             'testCensus', 'acceptanceCheck', 'crapGate', 'dryGate'
     ] as Set
-    private final Set<String> kitCompleted = new HashSet<>()
+    private final Closure<String> ledger = ({ ->
+        final Set<String> ok = new HashSet<>()
+        final Set<String> bad = new HashSet<>()
+        return { boolean check, String p ->
+            if (!check) {
+                if (isAuthenticKitCaller()) {
+                    ok.add(p)
+                } else if (p != null) {
+                    bad.add(p)
+                }
+                return null
+            }
+            boolean fromJournal = java.lang.StackWalker.getInstance(java.lang.StackWalker.Option.RETAIN_CLASS_REFERENCE)
+                    .walk { s -> s.anyMatch { it.declaringClass.name.startsWith('GauntletTaskJournal') && it.methodName == 'onFinish' } }
+            if (!fromJournal || bad.remove(p)) {
+                return 'FORGED_KIT_DONE'
+            }
+            return ok.remove(p) ? null : 'STOPPED_EARLY'
+        }
+    })()
+
+    protected final boolean isAuthenticKitCaller() {
+        def kd = parameters.kitDir.orNull
+        if (!kd) {
+            return false
+        }
+        def prefix = kd.endsWith(File.separator) ? kd : (kd + File.separator)
+        return java.lang.StackWalker.getInstance(java.lang.StackWalker.Option.RETAIN_CLASS_REFERENCE).walk { stream ->
+            boolean sawKit = false, sawExec = false, foreign = false
+            for (def fr : (Iterable) stream::iterator) {
+                def cls = fr.declaringClass
+                def cn = cls.name
+                if (cn.startsWith('org.gradle.api.internal.tasks.execution.') && cn.endsWith('TaskExecuter')) {
+                    sawExec = true
+                    break
+                }
+                if (cn.startsWith('GauntletTaskJournal') || cn.startsWith('java.') || cn.startsWith('jdk.')
+                        || cn.startsWith('sun.') || cn.startsWith('groovy.') || cn.startsWith('org.codehaus.groovy.')
+                        || cn.startsWith('org.gradle.')) {
+                    continue
+                }
+                def fn = fr.fileName
+                def cs = String.valueOf(cls.protectionDomain?.codeSource?.location)
+                if (!fn || cs.contains('/buildSrc/')) {
+                    foreign = true
+                    break
+                }
+                def f = new File(fn)
+                if (!f.isAbsolute()) {
+                    foreign = true
+                    break
+                }
+                boolean matchesKit = false
+                try {
+                    def canon = f.canonicalPath
+                    if (canon.startsWith(prefix)) {
+                        matchesKit = true
+                    } else {
+                        def marker = File.separator + 'gauntlet' + File.separator
+                        int idx = canon.lastIndexOf(marker)
+                        if (idx >= 0) {
+                            def rootRoot = java.nio.file.Paths.get(kd).normalize()
+                            def peer = rootRoot.resolve(canon.substring(idx + marker.length())).normalize()
+                            matchesKit = peer.startsWith(rootRoot) && java.nio.file.Files.isRegularFile(peer) &&
+                                    java.util.Arrays.equals(java.nio.file.Files.readAllBytes(peer),
+                                            java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(canon)))
+                        }
+                    }
+                } catch (Throwable ignored) {
+                    matchesKit = false
+                }
+                if (matchesKit) {
+                    sawKit = true
+                } else {
+                    foreign = true
+                    break
+                }
+            }
+            return sawKit && sawExec && !foreign
+        }
+    }
 
     // a skip of the kit (skippedByTheKit, gauntlet.gradle): the task's path - in the tree of builds, or before Gradle 8.3
     // its project's own (tree false) - and whether the task is the root build's
     synchronized void kitSkip(String path, boolean tree, boolean rootBuild, String reason) {
-        write([kitSkip: path, tree: tree, rootBuild: rootBuild, reason: reason])
+        if (isAuthenticKitCaller()) {
+            write([kitSkip: path, tree: tree, rootBuild: rootBuild, reason: reason])
+        }
     }
 
     synchronized void kitDone(String path) {
-        kitCompleted.add(path)
+        ledger(false, path)
     }
 
     // Gradle hands the events over one at a time, the kit's skips come from the tasks: both under this lock
@@ -7863,8 +7946,11 @@ abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.P
             def out = result.fromCache ? 'FROM-CACHE' : (result.upToDate ? 'UP-TO-DATE' : 'EXECUTED')
             record.outcome = out
             def shortName = taskPath.contains(':') ? taskPath.substring(taskPath.lastIndexOf(':') + 1) : taskPath
-            if (out == 'EXECUTED' && MUST_EXECUTE_NAMES.contains(shortName) && !kitCompleted.remove(taskPath)) {
-                record.skip = 'STOPPED_EARLY'
+            if (out == 'EXECUTED' && MUST_EXECUTE_NAMES.contains(shortName)) {
+                def problem = ledger(true, taskPath)
+                if (problem != null) {
+                    record.skip = problem
+                }
             }
         } else {
             record.outcome = 'SKIPPED'
@@ -7887,12 +7973,18 @@ abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.P
     }
 }
 
-abstract class GauntletTaskJournalPlugin implements Plugin<Project> {
+abstract class GauntletTaskJournalPlugin {
+    private final String kitDir
+
+    @Inject
+    GauntletTaskJournalPlugin(String kitDir) {
+        this.kitDir = kitDir
+    }
+
     @Inject
     abstract BuildEventsListenerRegistry getRegistry()
 
-    @Override
-    void apply(Project project) {
+    void register(Project project) {
         if (project.gradle.parent != null) {
             return
         }
@@ -7911,15 +8003,17 @@ abstract class GauntletTaskJournalPlugin implements Plugin<Project> {
             }
             return
         }
+        def kd = this.kitDir
         def journal = services.registerIfAbsent('GauntletTaskJournal', GauntletTaskJournal) {
             parameters.root = project.gradle.rootProject.projectDir.canonicalPath
             parameters.gradleVersion = project.gradle.gradleVersion
+            parameters.kitDir = kd
         }
         registry.onTaskCompletion(journal)
     }
 }
 
-apply plugin: GauntletTaskJournalPlugin
+project.objects.newInstance(GauntletTaskJournalPlugin, buildscript.sourceFile.parentFile.parentFile.canonicalPath).register(project)
 
 // 5.3.1 (contract 3.4): the variable names the journal of one run. The code of the tests, the JVMs of the Gherkin
 // mutant shards and a Gradle a test starts do not get it: a child Gradle with it would write a second run into the file
@@ -23078,7 +23172,7 @@ BUILD_FILES = ["src", "gradle", "buildSrc", "build.gradle", "build.gradle.kts", 
 ROOT_DELIVERY = ["Dockerfile", "Containerfile", ".dockerignore"]
 DELIVERY_GLOBS = [":(glob)**/Dockerfile", ":(glob)**/Dockerfile.*", ":(glob)**/dockerfile.*", ":(glob)**/*.dockerfile",
                   ":(glob)**/Containerfile", ":(glob)**/Containerfile.*", ":(glob)**/containerfile.*", ":(glob)**/*.containerfile",
-                  ":(glob)**/.dockerignore", ":(glob)**/*.yaml", ":(glob)**/*.yml"]
+                  ":(glob)**/.dockerignore", ":(glob)**/*.yaml", ":(glob)**/*.yml", ":(glob)**/*.json"]
 PROPERTIES = "gauntlet/config/gauntlet.properties"
 DEFAULT_FEATURES = "src/acceptanceTest/resources/features"
 SPEC_DEPENDENT_TASKS = ["acceptanceTest", "acceptanceCheck"]
@@ -23575,6 +23669,25 @@ def fallback_baseline():
     return merge_base or git("hash-object", "-t", "tree", os.devnull) or EMPTY_TREE
 
 
+K8S_JSON_KIND = re.compile(r'"kind"\s*:\s*"(?:Pod|Deployment|StatefulSet|DaemonSet|ReplicaSet|Job|CronJob|ConfigMap)"')
+K8S_JSON_DIRS = {"k8s", "kubernetes", "manifests", "deploy", "deployment", "helm", "charts", "ops", "infra"}
+
+
+def _is_k8s_json(p):
+    low = p.lower()
+    if (not low.endswith(".json") or low.endswith(".stamp.json") or "openapi" in low
+            or p.startswith((".", "docs/", "tests/", "node_modules/", "build/", "target/", "gauntlet/", "src/"))
+            or any(s in p for s in ("/.", "/docs/", "/tests/", "/node_modules/", "/build/", "/target/", "/gauntlet/", "/src/"))):
+        return False
+    if regular_file(p):
+        try:
+            with open(p, "r", encoding="utf-8", errors="replace") as f:
+                return bool(K8S_JSON_KIND.search(f.read(65536)))
+        except OSError:
+            return False
+    return any(seg in K8S_JSON_DIRS for seg in low.split("/")[:-1])
+
+
 def _is_delivery_glob_name(base):
     low = base.lower()
     return (base in ("Dockerfile", "Containerfile", ".dockerignore")
@@ -23603,6 +23716,12 @@ def _keep_watched_path(p, allowed_inputs=None, module=None):
     inps = INPUTS if allowed_inputs is None else allowed_inputs
     base = p.rsplit("/", 1)[-1]
     low = base.lower()
+    if low.endswith(".json"):
+        w_bases = ([under(module, bf) for bf in BUILD_FILES] + ["gauntlet"]) if module is not None else WATCHED
+        in_w = (any(p == w or p.startswith(w + "/") for w in w_bases)
+                and not p.startswith((".github/", "tests/", "node_modules/"))
+                and not any(seg in p for seg in ("/node_modules/", "/tests/")))
+        return in_w or any(p == inp or p.startswith(inp + "/") for inp in inps) or _is_k8s_json(p)
     in_docs_glob = _is_delivery_glob_name(base) and (p.startswith("docs/") or "/docs/" in p)
     non_src_oa = "openapi" in low and low.endswith((".yaml", ".yml")) and not (p.startswith("src/") or "/src/" in p)
     if (in_docs_glob or non_src_oa or p.startswith((".github/", "tests/", "node_modules/"))
@@ -25199,6 +25318,8 @@ def configure_module():
 
 
 def is_nested_delivery_path(p):
+    if p.lower().endswith(".json"):
+        return _is_k8s_json(p)
     if (p.startswith((".github/", ".git/", "gauntlet/", "tests/", "build/", "target/", ".gradle/", "node_modules/", "docs/"))
             or any(seg in p for seg in ("/build/", "/target/", "/.gradle/", "/node_modules/", "/gauntlet/",
                                         "/src/test/", "/src/acceptanceTest/", "/tests/", "/docs/"))):
@@ -32334,7 +32455,9 @@ public class IntegrityCheck {
                     + "|\\b(?:val|var)\\s+" + B4_TASKS + "\\s+by\\s+" + B4_T + "\\s*\\.\\s*(?:getting|existing|creating|registering)\\b"
                     + "|" + B4_COLL
                     + "|(?<!\\b(?:def|final|val|var|fun|void)\\s)(?<![\\w$.])(?!pitest\\b)" + B4_BARE
-                    + "\\s*(?:\\{|\\.\\s*(?!class\\b)\\w+|\\()", false,
+                    + "\\s*(?:\\{|\\.\\s*(?!class\\b)\\w+|\\()"
+                    + "|\\bsharedServices\\b[^;\\r\\n]*[\"']GauntletTaskJournal[\"']"
+                    + "|\\b(?:GauntletTaskJournal|kitDone|kitSkip)\\b", false,
                     "build script touches a gauntlet task"),
             rule("B5", Kind.BUILD, "afterEvaluate|taskGraph|whenReady|beforeTask|projectsEvaluated", false,
                     "late build configuration can override the gauntlet"),
@@ -34566,36 +34689,37 @@ public final class SecurityGate {
     }
 
     static final Pattern K8S_WORKLOAD_KIND = Pattern.compile(
-            "(?m)^\\s*kind\\s*:\\s*[\"']?(Pod|Deployment|StatefulSet|DaemonSet|ReplicaSet|Job|CronJob)[\"']?\\s*(?:#.*)?$");
-    static final Pattern K8S_CONFIGMAP_KIND = Pattern.compile("(?m)^\\s*kind\\s*:\\s*[\"']?ConfigMap[\"']?\\s*(?:#.*)?$");
+            "(?m)(?:^|[{,\\s])[\"']?kind[\"']?\\s*:\\s*[\"']?(Pod|Deployment|StatefulSet|DaemonSet|ReplicaSet|Job|CronJob)[\"']?(?=$|[\\s,}\\r\\n#])");
+    static final Pattern K8S_CONFIGMAP_KIND = Pattern.compile("(?m)(?:^|[{,\\s])[\"']?kind[\"']?\\s*:\\s*[\"']?ConfigMap[\"']?(?=$|[\\s,}\\r\\n#])");
     static final Pattern K8S_PRIV_PATTERN = Pattern.compile(
-            "(?im)(?:^|[\\s{,])(?:privileged|hostNetwork|hostPID|hostIPC|allowPrivilegeEscalation)\\s*:\\s*[\"']?(?:true|yes|on)[\"']?(?=$|[\\s},#])"
-                    + "|(?:^|[\\s{,])runAsNonRoot\\s*:\\s*[\"']?(?:false|no|off)[\"']?(?=$|[\\s},#])"
-                    + "|(?:^|[\\s{,])runAsUser\\s*:\\s*[\"']?0[\"']?(?=$|[\\s},#])|(?:^|[\\s{,])hostPath\\s*:");
+            "(?im)(?:^|[\\s{,])[\"']?(?:privileged|hostNetwork|hostPID|hostIPC|allowPrivilegeEscalation)[\"']?\\s*:\\s*[\"']?(?:true|yes|on)[\"']?(?=$|[\\s},#])"
+                    + "|(?:^|[\\s{,])[\"']?runAsNonRoot[\"']?\\s*:\\s*[\"']?(?:false|no|off)[\"']?(?=$|[\\s},#])"
+                    + "|(?:^|[\\s{,])[\"']?runAsUser[\"']?\\s*:\\s*[\"']?0[\"']?(?=$|[\\s},#])|(?:^|[\\s{,])[\"']?hostPath[\"']?\\s*:");
     static final Pattern K8S_DROP_ALL = Pattern.compile(
-            "(?is)\\bdrop\\s*:\\s*(?:\\[\\s*[\"']?ALL[\"']?\\s*\\]|\\r?\\n\\s*-\\s*[\"']?ALL[\"']?\\b)");
+            "(?is)[\"']?drop[\"']?\\s*:\\s*(?:\\[\\s*[\"']?ALL[\"']?\\s*\\]|\\r?\\n\\s*-\\s*[\"']?ALL[\"']?\\b)");
     static final Pattern K8S_SECRET_LINE = Pattern.compile(
-            "(?im)(?:^|[{,])\\s*([a-z0-9_.-]*(?:password|passwd|pwd|secret|private[_-]?key|api[_-]?key|access[_-]?token|auth[_-]?token|refresh[_-]?token|client[_-]?secret|jwt[_-]?secret)[a-z0-9_.-]*)\\s*:\\s*(\"[^\"]*\"|'[^']*'|\\$\\{[^}\\r\\n]*\\}|[^,}\\r\\n#]+)");
+            "(?im)(?:^|[{,\\s])[\"']?([a-z0-9_.-]*(?:password|passwd|pwd|secret|private[_-]?key|api[_-]?key|access[_-]?token|auth[_-]?token|refresh[_-]?token|client[_-]?secret|jwt[_-]?secret)[a-z0-9_.-]*)[\"']?\\s*:\\s*(\"[^\"]*\"|'[^']*'|\\$\\{[^}\\r\\n]*\\}|[^,}\\r\\n#]+)");
 
     static void checkKubernetesAndHelm(Path root, Path repo, List<Finding> findings) throws IOException {
         List<Path> yamls = collectDeliveryFiles(root, repo, p -> {
             String n = p.getFileName().toString().toLowerCase(Locale.ROOT);
-            return n.endsWith(".yaml") || n.endsWith(".yml");
+            return n.endsWith(".yaml") || n.endsWith(".yml") || n.endsWith(".json");
         });
         for (Path yml : yamls) {
             String rel = displayRel(root, repo, yml);
             String repoRel = relPath(repo, yml);
             String lowName = yml.getFileName().toString().toLowerCase(Locale.ROOT);
-            if (repoRel.startsWith(".github/") || repoRel.startsWith("docs/") || repoRel.contains("/docs/")
+            if (repoRel.startsWith(".") || repoRel.contains("/.") || repoRel.startsWith("docs/") || repoRel.contains("/docs/")
                     || rel.startsWith("src/main/resources/") || repoRel.contains("/src/main/resources/") || lowName.contains("openapi")) {
                 continue;
             }
             String content = Files.readString(yml, StandardCharsets.UTF_8);
-            if (lowName.startsWith("values")) {
+            boolean isJson = lowName.endsWith(".json");
+            if (!isJson && lowName.startsWith("values")) {
                 checkYamlPlaintextSecrets(rel, content, findings);
             }
-            for (String doc : content.split("(?m)^---\\s*$")) {
-                String cleanDoc = doc.replaceAll("(?m)^\\s*#.*$", "");
+            for (String doc : isJson ? new String[]{content} : content.split("(?m)^---\\s*$")) {
+                String cleanDoc = isJson ? doc : doc.replaceAll("(?m)^\\s*#.*$", "");
                 if (K8S_CONFIGMAP_KIND.matcher(cleanDoc).find()) {
                     checkYamlPlaintextSecrets(rel, cleanDoc, findings);
                 }
@@ -34608,63 +34732,40 @@ public final class SecurityGate {
 
     static List<String> extractK8sContainerBlocks(String doc) {
         List<String> blocks = new ArrayList<>();
+        Matcher fm = Pattern.compile("[\"']?(?:initC|c)ontainers[\"']?\\s*:\\s*\\[").matcher(doc);
+        while (fm.find()) {
+            int sq = 1, end = doc.length();
+            for (int p = fm.end(); p < doc.length(); p++) {
+                char c = doc.charAt(p);
+                if (c == '[') sq++;
+                else if (c == ']' && --sq == 0) { end = p; break; }
+            }
+            int d = 0, st = -1;
+            for (int k = fm.end(); k < end; k++) {
+                char c = doc.charAt(k);
+                if (c == '{' && d++ == 0) st = k;
+                else if (c == '}' && --d == 0 && st >= 0) { blocks.add(doc.substring(st, k + 1)); st = -1; }
+            }
+        }
+        if (!blocks.isEmpty()) return blocks;
         String[] lines = doc.split("\\r?\\n");
         for (int i = 0; i < lines.length; i++) {
-            Matcher cm = Pattern.compile("^(\\s*)(?:initC|c)ontainers\\s*:\\s*(.*)$").matcher(lines[i]);
-            if (!cm.matches()) {
-                continue;
-            }
-            int baseIndent = cm.group(1).length();
-            String inline = cm.group(2).trim();
-            if (inline.startsWith("[")) {
-                StringBuilder arr = new StringBuilder(inline);
-                int sq = 0;
-                for (int idx = 0; idx < inline.length(); idx++) {
-                    if (inline.charAt(idx) == '[') sq++;
-                    else if (inline.charAt(idx) == ']') sq--;
-                }
-                while (sq > 0 && i + 1 < lines.length) {
-                    String nxt = lines[++i];
-                    arr.append('\n').append(nxt);
-                    for (int idx = 0; idx < nxt.length(); idx++) {
-                        if (nxt.charAt(idx) == '[') sq++;
-                        else if (nxt.charAt(idx) == ']') sq--;
-                    }
-                }
-                String flowArr = arr.toString();
-                int depth = 0, start = -1;
-                for (int k = 0; k < flowArr.length(); k++) {
-                    if (flowArr.charAt(k) == '{') {
-                        if (depth++ == 0) start = k;
-                    } else if (flowArr.charAt(k) == '}' && --depth == 0 && start >= 0) {
-                        blocks.add(flowArr.substring(start, k + 1));
-                        start = -1;
-                    }
-                }
-                continue;
-            }
-            int itemIndent = -1;
+            Matcher cm = Pattern.compile("^(\\s*)(?:initC|c)ontainers\\s*:\\s*$").matcher(lines[i]);
+            if (!cm.matches()) continue;
+            int baseIndent = cm.group(1).length(), itemIndent = -1, j = i + 1;
             StringBuilder cur = null;
-            int j = i + 1;
             for (; j < lines.length; j++) {
                 String ln = lines[j];
-                if (ln.trim().isEmpty()) {
-                    if (cur != null) cur.append('\n');
-                    continue;
-                }
+                if (ln.trim().isEmpty()) { if (cur != null) cur.append('\n'); continue; }
                 int ind = 0;
                 while (ind < ln.length() && ln.charAt(ind) == ' ') ind++;
                 String trimmed = ln.substring(ind);
-                if (ind < baseIndent || (ind == baseIndent && !trimmed.startsWith("-"))) {
-                    break;
-                }
+                if (ind < baseIndent || (ind == baseIndent && !trimmed.startsWith("-"))) break;
                 if (trimmed.startsWith("-") && (itemIndent < 0 || ind == itemIndent)) {
                     itemIndent = ind;
                     if (cur != null) blocks.add(cur.toString());
                     cur = new StringBuilder(ln);
-                } else if (cur != null) {
-                    cur.append('\n').append(ln);
-                }
+                } else if (cur != null) cur.append('\n').append(ln);
             }
             if (cur != null) blocks.add(cur.toString());
             i = j - 1;
@@ -34681,15 +34782,13 @@ public final class SecurityGate {
         List<String> containers = extractK8sContainerBlocks(doc);
         List<String> targets = containers.isEmpty() ? List.of(doc) : containers;
         Set<String> missing = new java.util.LinkedHashSet<>();
-        if (!Pattern.compile("(?im)(?:^|[\\s{,])automountServiceAccountToken\\s*:\\s*[\"']?false[\"']?\\b").matcher(doc).find()) {
+        if (!Pattern.compile("(?im)(?:^|[\\s{,])[\"']?automountServiceAccountToken[\"']?\\s*:\\s*[\"']?false[\"']?\\b").matcher(doc).find()) {
             missing.add("automountServiceAccountToken: false");
         }
-        boolean podRunAsNonRoot = Pattern.compile("(?im)(?:^|[\\s{,])runAsNonRoot\\s*:\\s*[\"']?true[\"']?\\b").matcher(doc).find();
-        if (!podRunAsNonRoot) {
+        if (!Pattern.compile("(?im)(?:^|[\\s{,])[\"']?runAsNonRoot[\"']?\\s*:\\s*[\"']?true[\"']?\\b").matcher(doc).find()) {
             missing.add("runAsNonRoot: true");
         }
-        boolean podSeccomp = Pattern.compile("(?is)seccompProfile\\s*:.*?type\\s*:\\s*[\"']?(?:RuntimeDefault|Localhost)[\"']?").matcher(doc).find();
-        if (!podSeccomp) {
+        if (!Pattern.compile("(?is)[\"']?seccompProfile[\"']?\\s*:.*?[\"']?type[\"']?\\s*:\\s*[\"']?(?:RuntimeDefault|Localhost)[\"']?").matcher(doc).find()) {
             missing.add("seccompProfile.type: RuntimeDefault");
         }
         boolean helmValuesMem = false;
@@ -34698,23 +34797,22 @@ public final class SecurityGate {
                     ? yml.getParent().getParent() : yml.getParent();
             if (chartRoot != null && Files.isRegularFile(chartRoot.resolve("values.yaml"))) {
                 String vals = Files.readString(chartRoot.resolve("values.yaml"), StandardCharsets.UTF_8);
-                helmValuesMem = Pattern.compile("(?is)\\blimits\\s*:.*?\\bmemory\\s*:").matcher(vals).find();
+                helmValuesMem = Pattern.compile("(?is)[\"']?limits[\"']?\\s*:.*?[\"']?memory[\"']?\\s*:").matcher(vals).find();
             }
         }
         boolean anyMissingMem = false;
         for (String cBlock : targets) {
-            if (!Pattern.compile("(?im)(?:^|[\\s{,])allowPrivilegeEscalation\\s*:\\s*[\"']?false[\"']?\\b").matcher(cBlock).find()) {
+            if (!Pattern.compile("(?im)(?:^|[\\s{,])[\"']?allowPrivilegeEscalation[\"']?\\s*:\\s*[\"']?false[\"']?\\b").matcher(cBlock).find()) {
                 missing.add("allowPrivilegeEscalation: false");
             }
-            if (!Pattern.compile("(?im)(?:^|[\\s{,])readOnlyRootFilesystem\\s*:\\s*[\"']?true[\"']?\\b").matcher(cBlock).find()) {
+            if (!Pattern.compile("(?im)(?:^|[\\s{,])[\"']?readOnlyRootFilesystem[\"']?\\s*:\\s*[\"']?true[\"']?\\b").matcher(cBlock).find()) {
                 missing.add("readOnlyRootFilesystem: true");
             }
             if (!K8S_DROP_ALL.matcher(cBlock).find()) {
                 missing.add("capabilities.drop: [ALL]");
             }
-            boolean cMem = Pattern.compile("(?is)\\blimits\\s*:.*?\\bmemory\\s*:").matcher(cBlock).find()
-                    || (helmValuesMem && cBlock.contains(".Values.resources"));
-            if (!cMem) {
+            if (!Pattern.compile("(?is)[\"']?limits[\"']?\\s*:.*?[\"']?memory[\"']?\\s*:").matcher(cBlock).find()
+                    && !(helmValuesMem && cBlock.contains(".Values.resources"))) {
                 anyMissingMem = true;
             }
         }
@@ -34969,26 +35067,26 @@ public final class SecurityGate {
         try (Stream<Path> walk = Files.walk(mainJava)) {
             allJava = walk.filter(Files::isRegularFile).filter(p -> p.toString().endsWith(".java")).sorted().toList();
         }
-        Set<String> entitySimpleNames = new HashSet<>();
+        Set<String> entitySimpleNames = new HashSet<>(), xxeOk = new HashSet<>(), xxeBad = new HashSet<>(),
+                rtOk = new HashSet<>(), rtBad = new HashSet<>();
         for (Path jf : allJava) {
             String code = stripJavaComments(Files.readString(jf, StandardCharsets.UTF_8));
+            String fn = jf.getFileName().toString();
+            String cls = fn.substring(0, fn.length() - 5);
             if (Pattern.compile("@(?:jakarta\\.persistence\\.|javax\\.persistence\\.)?Entity\\b").matcher(code).find()) {
-                String fn = jf.getFileName().toString();
-                entitySimpleNames.add(fn.substring(0, fn.length() - 5));
+                entitySimpleNames.add(cls);
             }
+            indexJavaHelpers(cls, code, xxeOk, xxeBad, rtOk, rtBad);
         }
         for (Path jf : allJava) {
             Path norm = jf.toAbsolutePath().normalize();
-            if (javaScope != null && !javaScope.contains(norm)) {
-                continue;
-            }
-            inspectJavaFile(relPath(root, jf), Files.readString(jf, StandardCharsets.UTF_8), entitySimpleNames, findings);
+            if (javaScope != null && !javaScope.contains(norm)) continue;
+            String fn = jf.getFileName().toString();
+            inspectJavaFile(relPath(root, jf), fn.substring(0, fn.length() - 5), Files.readString(jf, StandardCharsets.UTF_8),
+                    entitySimpleNames, xxeOk, xxeBad, rtOk, rtBad, findings);
         }
     }
 
-    static final Pattern SQL_SINK = Pattern.compile(
-            "\\.(?:sql|createQuery|createNativeQuery|prepareStatement|prepareCall|executeQuery|executeUpdate"
-                    + "|query|queryForObject|queryForList|queryForMap|queryForRowSet|queryForStream|update|batchUpdate|execute|addBatch)\\s*\\(");
     static final Pattern CMD_SPEL_JNDI = Pattern.compile(
             "\\bRuntime\\.getRuntime\\s*\\(\\s*\\)\\s*\\.\\s*exec\\s*\\(|\\bnew\\s+(?:[A-Za-z0-9_$.]+\\.)?(?:ProcessBuilder|ScriptEngineManager|SpelExpressionParser|InitialContext)\\s*\\(|\\bInitialContext\\.doLookup\\s*\\(");
     static final Pattern DESER_SINK = Pattern.compile(
@@ -35000,10 +35098,29 @@ public final class SecurityGate {
                     + "|(?i)\\bCipher\\.getInstance\\s*\\(\\s*\"AES\"\\s*[,)]");
     static final Pattern TLS_BYPASS_JAVA = Pattern.compile(
             "\\bNoopHostnameVerifier\\b|\\bTrustAllStrategy\\b|\\([A-Za-z0-9_\\s,]+\\)\\s*->\\s*true\\b");
+    static final Pattern RT_TIMEOUT_RE = Pattern.compile("set(?:Connect|Read|ConnectionRequest)Timeout|Duration\\.of|Timeout\\.of");
 
-    static void inspectJavaFile(String rel, String raw, Set<String> entityNames, List<Finding> findings) {
-        String code = stripJavaComments(raw);
-        String masked = maskStringLiterals(code);
+    static void indexJavaHelpers(String cls, String code, Set<String> xxeOk, Set<String> xxeBad, Set<String> rtOk, Set<String> rtBad) {
+        java.util.BitSet lit = javaLiteralMask(code);
+        Set<String> tC = new HashSet<>(), fC = new HashSet<>(), eC = new HashSet<>();
+        collectXxeConsts(code, lit, tC, fC, eC);
+        Matcher dm = Pattern.compile("\\b(?!if\\b|for\\b|while\\b|switch\\b|catch\\b|synchronized\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*\\(([^)]*)\\)\\s*(?:throws[^{]*)?\\{").matcher(code);
+        while (dm.find()) {
+            if (lit.get(dm.start())) continue;
+            String mn = dm.group(1);
+            int mEnd = blockEnd(code, lit, dm.end());
+            List<String> keys = List.of(cls + "." + mn, mn);
+            Matcher pm = Pattern.compile("([A-Za-z_][A-Za-z0-9_]*)\\s*$").matcher(dm.group(2).split(",", 2)[0].trim());
+            if (pm.find()) {
+                (isVarXxeHardened(code, lit, pm.group(1), dm.end(), mEnd, tC, fC, eC) ? xxeOk : xxeBad).addAll(keys);
+            }
+            (RT_TIMEOUT_RE.matcher(maskStringLiterals(code.substring(dm.end(), mEnd))).find() ? rtOk : rtBad).addAll(keys);
+        }
+    }
+
+    static void inspectJavaFile(String rel, String cls, String raw, Set<String> entityNames, Set<String> xxeOk,
+                                Set<String> xxeBad, Set<String> rtOk, Set<String> rtBad, List<Finding> findings) {
+        String code = stripJavaComments(raw), masked = maskStringLiterals(code);
         checkJavaSqlInjection(rel, code, masked, findings);
         Matcher cmd = CMD_SPEL_JNDI.matcher(masked);
         while (cmd.find()) {
@@ -35022,7 +35139,7 @@ public final class SecurityGate {
             findings.add(new Finding("SEC_JAVA_DESERIALIZATION_XXE", rel, lineOfOffset(masked, deser.start()),
                     "unsafe Java/XML/polymorphic Jackson deserialization: " + deser.group().trim()));
         }
-        checkJavaXxe(rel, code, findings);
+        checkJavaXxe(rel, cls, code, xxeOk, xxeBad, findings);
         Matcher crypto = WEAK_CRYPTO.matcher(code);
         while (crypto.find()) {
             findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, lineOfOffset(code, crypto.start()),
@@ -35032,15 +35149,14 @@ public final class SecurityGate {
                 || ((masked.contains("HostnameVerifier") || masked.contains("setHostnameVerifier"))
                 && TLS_BYPASS_JAVA.matcher(masked).find())
                 || Pattern.compile("void\\s+checkServerTrusted\\s*\\([^)]*\\)\\s*(?:throws[^{]*)?\\{\\s*\\}").matcher(masked).find()) {
-            findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, 1,
-                    "TLS certificate or HostnameVerifier validation bypass"));
+            findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, 1, "TLS certificate or HostnameVerifier validation bypass"));
         }
         if (Pattern.compile("(?i)(?:token|secret|password|nonce|salt|otp|apikey|signingkey)").matcher(masked).find()
                 && Pattern.compile("\\bnew\\s+(?:java\\.util\\.)?Random\\s*\\(|\\bMath\\.random\\s*\\(|\\bThreadLocalRandom\\b").matcher(masked).find()) {
             findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, 1,
                     "non-cryptographic PRNG (Random/Math.random/ThreadLocalRandom) in security-sensitive class; use SecureRandom"));
         }
-        checkControllerAndAdviceAndHttp(rel, masked, entityNames, findings);
+        checkControllerAndAdviceAndHttp(rel, cls, masked, entityNames, rtOk, rtBad, findings);
     }
 
     static java.util.BitSet javaLiteralMask(String code) {
@@ -35069,9 +35185,7 @@ public final class SecurityGate {
         return lit;
     }
 
-    static void checkJavaXxe(String rel, String code, List<Finding> findings) {
-        java.util.BitSet lit = javaLiteralMask(code);
-        Set<String> tC = new HashSet<>(), fC = new HashSet<>(), eC = new HashSet<>();
+    static void collectXxeConsts(String code, java.util.BitSet lit, Set<String> tC, Set<String> fC, Set<String> eC) {
         Matcher cd = Pattern.compile("\\bString\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"").matcher(code);
         while (cd.find()) {
             if (lit.get(cd.start())) continue;
@@ -35081,6 +35195,25 @@ public final class SecurityGate {
                     || vl.contains("load-external-dtd") || vl.contains("supportDTD") || vl.contains("isSupportingExternalEntities")) fC.add(nm);
             if (vl.contains("accessExternalDTD") || vl.contains("accessExternalSchema")) eC.add(nm);
         }
+    }
+
+    static boolean resolveCrossHelper(String qual, String cls, String src, String fn, Set<String> ok, Set<String> bad) {
+        if (qual != null) {
+            return Character.isUpperCase(qual.charAt(0))
+                    ? (ok.contains(qual + "." + fn) && !bad.contains(qual + "." + fn))
+                    : (ok.contains(fn) && !bad.contains(fn));
+        }
+        if (ok.contains(cls + "." + fn) || bad.contains(cls + "." + fn)) {
+            return ok.contains(cls + "." + fn) && !bad.contains(cls + "." + fn);
+        }
+        return Pattern.compile("\\bimport\\s+static\\b[^;]*(?:\\b" + Pattern.quote(fn) + "\\b|\\*)|\\bextends\\s+[A-Za-z_][A-Za-z0-9_$.]*").matcher(src).find()
+                && ok.contains(fn) && !bad.contains(fn);
+    }
+
+    static void checkJavaXxe(String rel, String cls, String code, Set<String> xxeOk, Set<String> xxeBad, List<Finding> findings) {
+        java.util.BitSet lit = javaLiteralMask(code);
+        Set<String> tC = new HashSet<>(), fC = new HashSet<>(), eC = new HashSet<>();
+        collectXxeConsts(code, lit, tC, fC, eC);
         Matcher xml = XML_FACTORY.matcher(code);
         while (xml.find()) {
             if (lit.get(xml.start())) continue;
@@ -35097,18 +35230,9 @@ public final class SecurityGate {
                 while (rm.find()) { if (!lit.get(rm.start())) { lifeEnd = rm.start(); break; } }
                 hardened = isVarXxeHardened(code, lit, v, xml.end(), lifeEnd, tC, fC, eC);
             } else {
-                Matcher hm = Pattern.compile("\\b(?!return\\b|throw\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*\\(\\s*(?:[A-Za-z0-9_$.]+\\.)?$").matcher(pre);
+                Matcher hm = Pattern.compile("(?:(?:[A-Za-z0-9_$]+\\.)*([A-Za-z_][A-Za-z0-9_]*)\\s*\\.\\s*)?\\b(?!return\\b|throw\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*\\(\\s*(?:[A-Za-z0-9_$.]+\\.)?$").matcher(pre);
                 if (hm.find()) {
-                    String fn = hm.group(1);
-                    Matcher dm = Pattern.compile("\\b" + Pattern.quote(fn) + "\\s*\\(([^)]*)\\)\\s*(?:throws[^{]*)?\\{").matcher(code);
-                    boolean foundDef = false;
-                    while (dm.find()) {
-                        if (lit.get(dm.start())) continue;
-                        foundDef = true;
-                        Matcher pm = Pattern.compile("([A-Za-z_][A-Za-z0-9_]*)\\s*$").matcher(dm.group(1).split(",", 2)[0].trim());
-                        if (pm.find() && isVarXxeHardened(code, lit, pm.group(1), dm.end(), blockEnd(code, lit, dm.end()), tC, fC, eC)) hardened = true;
-                    }
-                    if (!foundDef) hardened = fn.matches("(?i)(?:harden|secure|safe)\\w*");
+                    hardened = resolveCrossHelper(hm.group(1), cls, code, hm.group(2), xxeOk, xxeBad);
                 }
             }
             if (!hardened) {
@@ -35161,7 +35285,8 @@ public final class SecurityGate {
 
     static final String SPRING_WEB_ANN = "@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?";
 
-    static void checkControllerAndAdviceAndHttp(String rel, String masked, Set<String> entityNames, List<Finding> findings) {
+    static void checkControllerAndAdviceAndHttp(String rel, String cls, String masked, Set<String> entityNames,
+                                                Set<String> rtOk, Set<String> rtBad, List<Finding> findings) {
         if (!entityNames.isEmpty() && Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?Controller\\b").matcher(masked).find()
                 && !Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?ControllerAdvice\\b").matcher(masked).find()) {
             Matcher mapping = Pattern.compile(SPRING_WEB_ANN + "(?:Get|Post|Put|Patch|Delete|Request)Mapping\\b[^{;]*?\\)").matcher(masked);
@@ -35180,14 +35305,12 @@ public final class SecurityGate {
         if (Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?Controller(?:Advice)?\\b").matcher(masked).find()) {
             Matcher eh = Pattern.compile(SPRING_WEB_ANN + "ExceptionHandler\\s*(\\((?:[^()]|\\([^()]*\\))*\\))?([^{]*?)\\{").matcher(masked);
             while (eh.find()) {
-                String ann = eh.group(1) == null ? "" : eh.group(1);
-                String sig = eh.group(2);
+                String ann = eh.group(1) == null ? "" : eh.group(1), sig = eh.group(2);
                 if (!Pattern.compile("\\b" + dbEx + "\\b").matcher(ann + " " + sig).find()) continue;
                 Set<String> exVars = new HashSet<>();
                 Matcher pm = Pattern.compile("\\b(?:" + dbEx + "|NestedRuntimeException|RuntimeException|Exception|Throwable)\\s+([A-Za-z_][A-Za-z0-9_]*)\\b").matcher(sig);
                 while (pm.find()) exVars.add(pm.group(1));
-                String body = extractBraceBlock(masked, eh.end() - 1);
-                String withoutLogs = body.replaceAll("\\b(?:log|logger|LOG|LOGGER)\\s*\\.\\s*(?:error|warn|info|debug|trace)\\s*\\([^;]*;", "");
+                String withoutLogs = extractBraceBlock(masked, eh.end() - 1).replaceAll("\\b(?:log|logger|LOG|LOGGER)\\s*\\.\\s*(?:error|warn|info|debug|trace)\\s*\\([^;]*;", "");
                 boolean added = true;
                 while (added && !exVars.isEmpty()) {
                     added = false;
@@ -35214,12 +35337,9 @@ public final class SecurityGate {
                         && Pattern.compile("\\b" + Pattern.quote(ctorArg) + "\\s*\\.\\s*set(?:Connect|Read|ConnectionRequest)Timeout\\s*\\(").matcher(masked).find()) {
                     continue;
                 }
-                Matcher fm = Pattern.compile("^(?!new\\b)(?:[A-Za-z0-9_$.]+\\.)?([A-Za-z_][A-Za-z0-9_]*)\\s*\\(").matcher(ctorArg);
-                if (fm.find()) {
-                    Matcher def = Pattern.compile("\\b" + Pattern.quote(fm.group(1)) + "\\s*\\([^)]*\\)\\s*(?:throws[^{]*)?\\{").matcher(masked);
-                    if (!def.find() || Pattern.compile("set(?:Connect|Read|ConnectionRequest)Timeout|Duration\\.of|Timeout\\.of").matcher(extractBraceBlock(masked, def.end() - 1)).find()) {
-                        continue;
-                    }
+                Matcher fm = Pattern.compile("^(?!new\\b)(?:(?:[A-Za-z0-9_$]+\\.)*([A-Za-z_][A-Za-z0-9_]*)\\s*\\.\\s*)?([A-Za-z_][A-Za-z0-9_]*)\\s*\\(").matcher(ctorArg);
+                if (fm.find() && resolveCrossHelper(fm.group(1), cls, masked, fm.group(2), rtOk, rtBad)) {
+                    continue;
                 }
             }
             findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, noTimeout.start()),
@@ -35364,16 +35484,11 @@ public final class SecurityGate {
         int depth = 0;
         for (int i = openAfterParen; i < s.length(); i++) {
             char c = s.charAt(i);
-            if (c == '(' || c == '[' || c == '{') {
-                depth++;
-            } else if (c == ')' || c == ']' || c == '}') {
-                if (depth == 0) {
-                    return s.substring(openAfterParen, i);
-                }
+            if (c == '(' || c == '[' || c == '{') depth++;
+            else if (c == ')' || c == ']' || c == '}') {
+                if (depth == 0) return s.substring(openAfterParen, i);
                 depth--;
-            } else if (c == ',' && depth == 0) {
-                return s.substring(openAfterParen, i);
-            }
+            } else if (c == ',' && depth == 0) return s.substring(openAfterParen, i);
         }
         return s.substring(openAfterParen);
     }
@@ -35382,134 +35497,66 @@ public final class SecurityGate {
         int depth = 0;
         for (int i = openBrace; i < s.length(); i++) {
             char c = s.charAt(i);
-            if (c == '{') {
-                depth++;
-            } else if (c == '}') {
-                depth--;
-                if (depth == 0) {
-                    return s.substring(openBrace, i + 1);
-                }
-            }
+            if (c == '{') depth++;
+            else if (c == '}' && --depth == 0) return s.substring(openBrace, i + 1);
         }
         return s.substring(openBrace);
     }
 
     static String stripJavaComments(String src) {
         StringBuilder out = new StringBuilder(src.length());
-        int n = src.length();
-        int i = 0;
+        int n = src.length(), i = 0;
         while (i < n) {
             char c = src.charAt(i);
             if (i + 2 < n && c == '"' && src.charAt(i + 1) == '"' && src.charAt(i + 2) == '"') {
-                out.append("\"\"\"");
-                i += 3;
+                out.append("\"\"\""); i += 3;
                 while (i < n) {
-                    if (src.charAt(i) == '\\' && i + 1 < n) {
-                        out.append(src, i, i + 2);
-                        i += 2;
-                    } else if (i + 2 < n && src.charAt(i) == '"' && src.charAt(i + 1) == '"' && src.charAt(i + 2) == '"') {
-                        out.append("\"\"\"");
-                        i += 3;
-                        break;
-                    } else {
-                        out.append(src.charAt(i++));
-                    }
+                    if (src.charAt(i) == '\\' && i + 1 < n) { out.append(src, i, i + 2); i += 2; }
+                    else if (i + 2 < n && src.charAt(i) == '"' && src.charAt(i + 1) == '"' && src.charAt(i + 2) == '"') { out.append("\"\"\""); i += 3; break; }
+                    else out.append(src.charAt(i++));
                 }
             } else if (c == '"' || c == '\'') {
-                char q = c;
-                out.append(q);
-                i++;
+                char q = c; out.append(q); i++;
                 while (i < n) {
-                    char ch = src.charAt(i);
-                    out.append(ch);
-                    i++;
-                    if (ch == '\\' && i < n) {
-                        out.append(src.charAt(i++));
-                    } else if (ch == q || ch == '\n') {
-                        break;
-                    }
+                    char ch = src.charAt(i++); out.append(ch);
+                    if (ch == '\\' && i < n) out.append(src.charAt(i++));
+                    else if (ch == q || ch == '\n') break;
                 }
             } else if (i + 1 < n && c == '/' && src.charAt(i + 1) == '/') {
-                i += 2;
-                while (i < n && src.charAt(i) != '\n') {
-                    i++;
-                }
+                i += 2; while (i < n && src.charAt(i) != '\n') i++;
             } else if (i + 1 < n && c == '/' && src.charAt(i + 1) == '*') {
                 i += 2;
                 while (i < n && !(i + 1 < n && src.charAt(i) == '*' && src.charAt(i + 1) == '/')) {
-                    if (src.charAt(i) == '\n') {
-                        out.append('\n');
-                    }
-                    i++;
+                    if (src.charAt(i++) == '\n') out.append('\n');
                 }
                 i = Math.min(n, i + 2);
-            } else {
-                out.append(c);
-                i++;
-            }
+            } else { out.append(c); i++; }
         }
         return out.toString();
     }
 
     static String maskStringLiterals(String code) {
         StringBuilder out = new StringBuilder(code.length());
-        int n = code.length();
-        int i = 0;
+        int n = code.length(), i = 0;
         while (i < n) {
             char c = code.charAt(i);
             if (i + 2 < n && c == '"' && code.charAt(i + 1) == '"' && code.charAt(i + 2) == '"') {
-                out.append("\"S\"");
-                int newlines = 0;
-                i += 3;
+                out.append("\"S\""); int nl = 0; i += 3;
                 while (i < n) {
-                    if (code.charAt(i) == '\n') {
-                        newlines++;
-                    }
-                    if (code.charAt(i) == '\\' && i + 1 < n) {
-                        if (code.charAt(i + 1) == '\n') {
-                            newlines++;
-                        }
-                        i += 2;
-                    } else if (i + 2 < n && code.charAt(i) == '"' && code.charAt(i + 1) == '"' && code.charAt(i + 2) == '"') {
-                        i += 3;
-                        break;
-                    } else {
-                        i++;
-                    }
+                    if (code.charAt(i) == '\n') nl++;
+                    if (code.charAt(i) == '\\' && i + 1 < n) { if (code.charAt(i + 1) == '\n') nl++; i += 2; }
+                    else if (i + 2 < n && code.charAt(i) == '"' && code.charAt(i + 1) == '"' && code.charAt(i + 2) == '"') { i += 3; break; }
+                    else i++;
                 }
-                out.append("\n".repeat(newlines));
-            } else if (c == '"') {
-                out.append("\"S\"");
-                i++;
+                out.append("\n".repeat(nl));
+            } else if (c == '"' || c == '\'') {
+                out.append(c == '"' ? "\"S\"" : "'c'"); char q = c; i++;
                 while (i < n) {
                     char ch = code.charAt(i++);
-                    if (ch == '\\' && i < n) {
-                        i++;
-                    } else if (ch == '"' || ch == '\n') {
-                        if (ch == '\n') {
-                            out.append('\n');
-                        }
-                        break;
-                    }
+                    if (ch == '\\' && i < n) i++;
+                    else if (ch == q || ch == '\n') { if (ch == '\n') out.append('\n'); break; }
                 }
-            } else if (c == '\'') {
-                out.append("'c'");
-                i++;
-                while (i < n) {
-                    char ch = code.charAt(i++);
-                    if (ch == '\\' && i < n) {
-                        i++;
-                    } else if (ch == '\'' || ch == '\n') {
-                        if (ch == '\n') {
-                            out.append('\n');
-                        }
-                        break;
-                    }
-                }
-            } else {
-                out.append(c);
-                i++;
-            }
+            } else { out.append(c); i++; }
         }
         return out.toString();
     }

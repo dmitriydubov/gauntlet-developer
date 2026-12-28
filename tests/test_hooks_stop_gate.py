@@ -4769,19 +4769,20 @@ class NestedDeliveryWatchedPaths(HookCase):
     notes under ops/ or docker/ (docs/ops/runbook.md, tools/docker/README.md, web/src/deploy/notes.txt) do not."""
 
     def test_5_5_0_nested_delivery_files_wake_stop_uncommitted_committed_and_across_modules(self):
-        for rel in ("kubernetes/pod.yaml", "deployment/pod.yaml", "ops/k8s/app.yaml", "services/x/Dockerfile", "Containerfile"):
+        for rel in ("kubernetes/pod.yaml", "k8s/pod.json", "deployment/pod.yaml", "ops/k8s/app.yaml", "services/x/Dockerfile", "Containerfile"):
             for committed in (False, True):
                 with self.subTest(rel=rel, committed=committed):
                     self.tmp = tempfile.TemporaryDirectory()
                     self.addCleanup(self.tmp.cleanup)
                     p = Project(self.tmp.name)
-                    kit.write(os.path.join(p.root, rel), "FROM eclipse-temurin:21-jre\n" if "file" in rel else "kind: Pod\n")
+                    body = '{"kind":"Pod"}\n' if rel.endswith(".json") else ("FROM eclipse-temurin:21-jre\n" if "file" in rel else "kind: Pod\n")
+                    kit.write(os.path.join(p.root, rel), body)
                     if committed:
                         p.git("add", "-A")
                         p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "delivery")
                     r = p.stop(first=True)
                     self.assertEqual(r.returncode, 2, f"{rel} committed={committed}: {r.stdout}\n{r.stderr}")
-        for doc_rel in ("docs/ops/runbook.md", "docs/example.yaml", "docs/openapi.yaml",
+        for doc_rel in ("docs/ops/runbook.md", "docs/example.yaml", "docs/openapi.yaml", "package.json",
                         "tools/docker/README.md", "web/src/deploy/notes.txt", ".github/workflows/ci.yml"):
             with self.subTest(doc_rel=doc_rel):
                 self.tmp = tempfile.TemporaryDirectory()

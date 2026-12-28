@@ -107,7 +107,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/prose.properties` (1643 байт)
 - `gauntlet/config/risks.properties` (1215 байт)
 - `gauntlet/config/security-allowlist.txt` (528 байт)
-- `gauntlet/gauntlet.gradle` (27138 байт)
+- `gauntlet/gauntlet.gradle` (27122 байт)
 - `gauntlet/gradle/checks.gradle` (19012 байт)
 - `gauntlet/gradle/journal.gradle` (8054 байт)
 - `gauntlet/gradle/jvm.gradle` (12960 байт)
@@ -117,7 +117,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/pit.gradle` (29668 байт)
 - `gauntlet/gradle/risks.gradle` (17419 байт)
 - `gauntlet/gradle/scope.gradle` (23900 байт)
-- `gauntlet/gradle/security.gradle` (8306 байт)
+- `gauntlet/gradle/security.gradle` (9132 байт)
 - `gauntlet/gradle/standards.gradle` (20517 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/diff_digest.py` (9285 байт)
@@ -126,7 +126,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (296150 байт)
 - `gauntlet/hooks/session_start.sh` (7957 байт)
-- `gauntlet/hooks/stop_gate.py` (120018 байт)
+- `gauntlet/hooks/stop_gate.py` (121240 байт)
 - `gauntlet/install.sh` (44454 байт)
 - `gauntlet/prose-documents.md` (13503 байт)
 - `gauntlet/prose-rules.md` (29835 байт)
@@ -160,9 +160,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (17436 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84640 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84236 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/SecurityGate.java` (68879 байт)
+- `gauntlet/tools/SecurityGate.java` (77533 байт)
 - `gauntlet/tools/StandardsGate.java` (77342 байт)
 - `gauntlet/tools/TestCensus.java` (77280 байт)
 - `gauntlet/tools/ci_status.py` (54445 байт)
@@ -175,7 +175,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinParser.java` (11373 байт)
 - `gauntlet/tools/gherkin/GherkinSlowest.java` (4719 байт)
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33269 байт)
-- `gauntlet/tools/kit_update.py` (41572 байт)
+- `gauntlet/tools/kit_update.py` (42299 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/probe_scope.py` (61744 байт)
@@ -7310,7 +7310,7 @@ project.ext.__gauntlet = null
 // A gate's verdict is its tool's exit code. A build that sets ignoreExitValue on them (tasks.withType(Exec) { ... }
 // before the kit) let every finding pass; judged after the run, where no doFirst can change the setting any more.
 // checkstyleGate and pmdGate ignore the exit value themselves and judge their XML reports.
-['integrityCheck', 'standardsGate', 'securityGate', 'testCensus', 'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate',
+['integrityCheck', 'standardsGate', 'testCensus', 'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate',
  'pitSummary'].each { name ->
     tasks.named(name) { task ->
         task.doLast {
@@ -10369,6 +10369,7 @@ def changedClassProblems = g.changedClassProblems
 def requireChangedClasses = g.requireChangedClasses
 def pathList = g.pathList
 def pit = g.pit
+def compiledGauntletTools = g.compiledGauntletTools
 
 def repoRootDir = { ->
     def cur = projectDir
@@ -10378,23 +10379,39 @@ def repoRootDir = { ->
     cur ?: rootProject.projectDir
 }.memoize()
 
-tasks.register('securityGate', Exec) {
+tasks.register('securityGate') {
     group = 'gauntlet'
     description = 'Application, Dockerfile, Kubernetes/Helm and Spring Boot ASM security gate (gauntlet/tools/SecurityGate.java).'
     dependsOn 'gauntletScope'
     mustRunAfter 'integrityCheck', 'standardsGate'
-    executable javaBin
-    args sourceUtf8, "${tools}/SecurityGate.java",
-            '--root', projectDir.absolutePath,
-            '--repo', repoRootDir().absolutePath,
-            '--allowlist', configFile('security-allowlist.txt').absolutePath,
-            '--scope', scope
-    doFirst {
+    outputs.upToDateWhen { false }
+    doLast {
+        def gateBin = gateJavaBin()
+        def classesDir = compiledGauntletTools(gateBin)
         def apiLintOn = (setting('standards.apiLint', '') == 'on').toString()
-        args '--api-lint', apiLintOn
+        def cmd = classesDir != null
+                ? [gateBin, sourceUtf8, '-cp', classesDir.absolutePath, 'SecurityGate']
+                : [gateBin, sourceUtf8, "${tools}/SecurityGate.java".toString()]
+        cmd.addAll([
+                '--root', projectDir.absolutePath,
+                '--repo', repoRootDir().absolutePath,
+                '--allowlist', configFile('security-allowlist.txt').absolutePath,
+                '--scope', scope,
+                '--api-lint', apiLintOn
+        ])
         if (scope != 'all') {
             def changedJava = changedMainJava() ?: []
-            args '--scope-file', pathList('security-changed-java', changedJava)
+            cmd.addAll(['--scope-file', pathList('security-changed-java', changedJava)])
+        }
+        def proc = new ProcessBuilder(cmd*.toString()).directory(projectDir).redirectErrorStream(true).start()
+        proc.outputStream.close()
+        def outText = proc.inputStream.getText('UTF-8')
+        int code = proc.waitFor()
+        if (outText.trim()) {
+            logger.lifecycle(outText.trim())
+        }
+        if (code != 0) {
+            throw new GradleException("Process 'SecurityGate' finished with non-zero exit value ${code}")
         }
     }
 }
@@ -23016,9 +23033,14 @@ DD = HookModule("diff_digest")
 
 # buildSrc is build logic too: IntegrityCheck scans it, so a change there must reach the gate, not only CI
 BUILD_FILES = ["src", "gradle", "buildSrc", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
-               "gradle.properties", "Dockerfile", ".dockerignore", "docker", "deploy", "devops", "helm", "k8s",
-               "charts", "manifests", "infra"]
-ROOT_DELIVERY = ["Dockerfile", ".dockerignore", "docker", "deploy", "devops", "helm", "k8s", "charts", "manifests", "infra"]
+               "gradle.properties", "Dockerfile", "Containerfile", ".dockerignore", "docker", "deploy", "devops", "ops",
+               "helm", "k8s", "charts", "manifests", "infra"]
+ROOT_DELIVERY = ["Dockerfile", "Containerfile", ".dockerignore", "docker", "deploy", "devops", "ops", "helm", "k8s",
+                 "charts", "manifests", "infra"]
+DELIVERY_GLOBS = [":(glob)**/Dockerfile", ":(glob)**/Dockerfile.*", ":(glob)**/*.dockerfile",
+                  ":(glob)**/Containerfile", ":(glob)**/Containerfile.*", ":(glob)**/*.containerfile", ":(glob)**/.dockerignore",
+                  ":(glob)**/k8s/**", ":(glob)**/helm/**", ":(glob)**/charts/**", ":(glob)**/manifests/**",
+                  ":(glob)**/deploy/**", ":(glob)**/devops/**", ":(glob)**/ops/**", ":(glob)**/infra/**", ":(glob)**/docker/**"]
 PROPERTIES = "gauntlet/config/gauntlet.properties"
 DEFAULT_FEATURES = "src/acceptanceTest/resources/features"
 SPEC_DEPENDENT_TASKS = ["acceptanceTest", "acceptanceCheck"]
@@ -23567,7 +23589,8 @@ def changed_paths(start_head):
         # touches BOTH ends, so the source module's build must run too, not only the destination's.
         # Pass WATCHED + INPUTS unfiltered - a committed deletion is gone from disk/index/HEAD, and dropping it
         # from the pathspec would hide the deletion and skip the module's build.
-        tokens = git_bytes("diff", "--name-status", "-M", "-z", start_head, "HEAD", "--", *(WATCHED + INPUTS)).split(b"\0")
+        tokens = git_bytes("diff", "--name-status", "-M", "-z", start_head, "HEAD", "--",
+                           *(WATCHED + INPUTS + DELIVERY_GLOBS)).split(b"\0")
         i = 0
         while i < len(tokens):
             status = tokens[i].decode("ascii", "replace")
@@ -24122,7 +24145,8 @@ def resolve_cli_context(module_arg=None):
 def module_watched(module):
     props = module_properties(module) if MODULES else properties()
     paths = [under(module, p) for p in BUILD_FILES] + ["gauntlet"]
-    return existing(paths) + build_inputs(module, props)
+    other_excl = [f":(exclude){om}" for om in MODULES if om != module and om != "." and not module.startswith(om + "/")]
+    return existing(paths) + build_inputs(module, props) + DELIVERY_GLOBS + other_excl
 
 
 def module_files(module):
@@ -25102,10 +25126,21 @@ def configure_module():
         INPUTS = build_inputs(".", properties())
 
 
+def is_nested_delivery_path(p):
+    base = p.rsplit("/", 1)[-1]
+    low = base.lower()
+    if (base in ("Dockerfile", "Containerfile", ".dockerignore")
+            or low.startswith(("dockerfile.", "containerfile."))
+            or low.endswith((".dockerfile", ".containerfile"))):
+        return True
+    segs = set(p.split("/")[:-1])
+    return bool(segs & {"k8s", "helm", "charts", "manifests", "deploy", "devops", "ops", "infra", "docker"})
+
+
 def watched():
     """Pathspecs of what the gate checks: build paths that do not exist are left out, test inputs never are -
     deleting one must count as a change."""
-    return existing(WATCHED) + INPUTS
+    return existing(WATCHED) + INPUTS + DELIVERY_GLOBS
 
 
 def affected_modules(changed):
@@ -25128,8 +25163,8 @@ def affected_modules(changed):
                 touched.add(overlay)
             else:
                 shared = True   # a common config file: every module reads it
-        elif p.startswith("gauntlet/") or any(p == rd or p.startswith(rd + "/") for rd in ROOT_DELIVERY):
-            shared = True       # shared tooling, gradle script, hooks or root container/K8s delivery artifacts
+        elif p.startswith("gauntlet/") or any(p == rd or p.startswith(rd + "/") for rd in ROOT_DELIVERY) or is_nested_delivery_path(p):
+            shared = True       # shared tooling, gradle script, hooks or root/nested container/K8s delivery artifacts
     return list(MODULES) if shared else [m for m in MODULES if m in touched]
 
 
@@ -32199,10 +32234,19 @@ public class IntegrityCheck {
 
     /** An annotation as javac reads it: '@' and a simple or qualified name, with white space between. */
     static final String AT = "@\\s*(?:[\\w$]+\\s*\\.\\s*)*";
-    static final String B4_TASKS = "(?:gauntlet\\w*|crapGate|dryGate|integrityCheck|standardsGate|securityGate"
-            + "|recordMutationProbe|testCensus|archTest|acceptance(?:Test|Check)|mutationGate|pitest|pitSummary"
-            + "|jacocoTestReport|checkstyle(?:Gate|Blackbox)|pmd(?:Gate|Blackbox)|blackboxStyleGate|cpdReport"
-            + "|risk(?:ProbeClasses|Probes))";
+    static final String B4_CORE = "crapGate|dryGate|integrityCheck|standardsGate|securityGate|recordMutationProbe"
+            + "|testCensus|archTest|acceptanceCheck|mutationGate|pitest|pitSummary|checkstyle(?:Gate|Blackbox)"
+            + "|pmd(?:Gate|Blackbox)|blackboxStyleGate|cpdReport|risk(?:ProbeClasses|Probes)";
+    static final String B4_TASKS = "(?:gauntlet\\w*|acceptanceTest|jacocoTestReport|" + B4_CORE + ")";
+    static final String B4_BARE = "(?:gauntlet(?:Quick|Fast|Scope)?|acceptanceTest|" + B4_CORE + ")";
+    static final String B4_COLL = "tasks\\s*\\??\\.\\s*(?:configureEach|matching|all|each|forEach|whenTaskAdded"
+            + "|named\\s*\\{|(?:<[^>]*>\\s*)?withType\\b)";
+    static final Pattern B4_COLL_HEAD = Pattern.compile("^" + B4_COLL);
+    static final Pattern B4_COLL_TARGET = Pattern.compile(
+            "([\"'])(?::[\\w-]+)*:?(?:gauntlet\\w*|jacocoTestReport|" + B4_CORE + "|gauntlet)\\1"
+                    + "|withType\\s*(?:<\\s*|\\(\\s*)(?:[\\w$.]+\\.)?(?:Exec|AbstractExecTask|Checkstyle|Pmd|JacocoReport)\\b");
+    static final Pattern B4_COLL_EXEC = Pattern.compile(
+            "(?<![.\\w$])(?:executable|commandLine|setArgs|ignoreExitValue)\\b|(?<![.\\w$])args\\s*(?:[=(\\[]|[\"'])");
 
     static final List<Rule> RULES = List.of(
             rule("T1", Kind.TEST, AT + "Disabled\\w*", false, "disabled test"),
@@ -32221,20 +32265,23 @@ public class IntegrityCheck {
             rule("F1", Kind.FEATURE,
                     "^\\s*(?:@\\S+\\s+)*@(ignore|ignored|disabled|skip|skipped|wip|pending|manual)(?![\\w-])", true,
                     "tag commonly used to exclude a scenario"),
-            rule("B1", Kind.BUILD, "ignoreFailures|" + OFF + "|onlyIf\\s*[({]",
+            rule("B1", Kind.BUILD, "ignoreFailures|" + OFF + "|onlyIf\\s*[({]|actions\\s*\\.\\s*clear\\s*\\(|setActions\\s*\\(",
                     false, "build script switches a check off"),
             rule("B2", Kind.BUILD, TEST_FILTERS + "|" + TEST_PATTERNS, false, "build script filters which tests run"),
             rule("B3", Kind.BUILD, "maxSurviving|mutationThreshold|coverageThreshold|testStrengthThreshold"
                     + "|excludedClasses|excludedMethods|excludedTestClasses|excludedGroups|avoidCallsTo|targetClasses"
                     + "|targetTests|classDirectories|cucumber\\.(filter|features|glue)|junit\\.platform\\.execution\\.dryRun",
                     false, "build script reconfigures a gate (gates live in gauntlet/gauntlet.gradle)"),
-            rule("B4", Kind.BUILD, "tasks\\s*(?:\\.\\s*(?:(?:named|getByName|findByName|register|create|maybeCreate|replace|getAt)"
-                    + "\\s*(?:<[^>]*>)?\\s*\\(\\s*[\"']" + B4_TASKS + "[\"']|" + B4_TASKS + "\\b)|\\[\\s*[\"']" + B4_TASKS
-                    + "[\"']\\s*\\])|(?<![\\w$.])(?!pitest\\b)" + B4_TASKS + "\\s*(?:\\{|\\.\\s*\\w|\\()", false,
+            rule("B4", Kind.BUILD, "tasks\\s*(?:\\??\\.\\s*(?:(?:named|getByName|findByName|getByPath|findByPath"
+                    + "|register|create|maybeCreate|replace|getAt)\\s*(?:<[^>]*>)?\\s*\\(\\s*([\"'])(?::[\\w-]+)*:?"
+                    + B4_TASKS + "\\1|" + B4_TASKS + "\\b)|\\[\\s*([\"'])" + B4_TASKS + "\\2\\s*\\])"
+                    + "|\\b(?:val|var)\\s+" + B4_TASKS + "\\s+by\\s+tasks\\s*\\.\\s*(?:getting|existing|creating|registering)\\b"
+                    + "|" + B4_COLL
+                    + "|(?<!\\b(?:def|final|val|var|fun|void)\\s)(?<![\\w$.])(?!pitest\\b)" + B4_BARE
+                    + "\\s*(?:\\{|\\.\\s*(?!class\\b)\\w+\\s*[=({]|\\()", false,
                     "build script touches a gauntlet task"),
             rule("B5", Kind.BUILD, "afterEvaluate|taskGraph|whenReady|beforeTask|projectsEvaluated", false,
                     "late build configuration can override the gauntlet"),
-            // a dry run of the JUnit Platform runs no test, and the census counts a skipped test as run
             rule("P1", Kind.PROPS, "cucumber\\.(filter|features)|junit\\.platform\\.execution\\.dryRun", false,
                     "test properties filter scenarios or run no test (dry run)"));
 
@@ -32558,27 +32605,55 @@ public class IntegrityCheck {
                 return r.includeComments() || !literal.get(m.start()); // "@Disabled" in a string is no annotation
             }
             if (r.id().equals("B4")) {
-                return !literal.get(m.start());
+                if (literal.get(m.start())) {
+                    return false;
+                }
+                return !B4_COLL_HEAD.matcher(m.group()).matches() || touchesGateCollection(m.start());
             }
             if (r.id().equals("B2") && TEST_PATTERN.matcher(m.group()).matches()) {
                 return filtersGateTests(m.start(), m.end());
             }
             if (r.id().equals("B2") && !SELECTION_ANYWHERE.matcher(m.group()).matches()) {
-                return !selectsOtherTests(m.start()); // includeEngines in tasks.register('smokeTest', Test) { }
+                return !selectsOtherTests(m.start());
             }
-            // only enabled = false of a packaging/doc task is exempt, never ignoreFailures or onlyIf
             return !(r.id().equals("B1") && DISABLED.matcher(m.group()).matches() && switchesOffOwnTask(m.start()));
         }
 
-        /**
-         * True when the exclude or include at {@code at} narrows the classes of a gate Test task: bare in a block
-         * configuring such tasks or on one (test.exclude, it.exclude, test."exclude"(...)), written, not only read; not
-         * jar { exclude }, a named argument, exclude group:, sourceSets.main.java.exclude, jacoco excludes, a string.
-         */
+        boolean touchesGateCollection(int at) {
+            int braces = 0, parens = 0, k = at;
+            for (; k < code.length(); k++) {
+                if (literal.get(k)) continue;
+                char ch = code.charAt(k);
+                if (ch == '(') parens++;
+                else if (ch == ')' && parens > 0) parens--;
+                else if (ch == '{') braces++;
+                else if (ch == '}' && braces > 0) braces--;
+                else if (braces == 0 && parens == 0) {
+                    if (ch == ';') { k++; break; }
+                    if (ch == '\n') {
+                        int nx = k + 1;
+                        while (nx < code.length() && (code.charAt(nx) == ' ' || code.charAt(nx) == '\t')) nx++;
+                        if (nx >= code.length() || (code.charAt(nx) != '.' && code.charAt(nx) != '?' && code.charAt(nx) != '{')) break;
+                    }
+                }
+            }
+            String slice = code.substring(at, k);
+            Matcher tm = B4_COLL_TARGET.matcher(slice);
+            while (tm.find()) {
+                char c0 = tm.group().charAt(0);
+                if (c0 == '"' || c0 == '\'' || !literal.get(at + tm.start())) return true;
+            }
+            Matcher em = B4_COLL_EXEC.matcher(slice);
+            while (em.find()) {
+                if (!literal.get(at + em.start())) return true;
+            }
+            return false;
+        }
+
         boolean filtersGateTests(int at, int end) {
             boolean property = code.startsWith("excludes", at) || code.startsWith("includes", at);
             boolean quoted = literal.get(at);
-            if (quoted) { // Groovy calls a method by a string: test."exclude"('x')
+            if (quoted) {
                 char quote = at > 0 ? code.charAt(at - 1) : ' ';
                 if ("\"'`".indexOf(quote) < 0 || end >= code.length() || code.charAt(end) != quote
                         || at > 1 && literal.get(at - 2)) {
@@ -32592,21 +32667,20 @@ public class IntegrityCheck {
                 after++;
             }
             if (after < code.length() && code.charAt(after) == ':' && !code.startsWith("::", after) && !literal.get(after)) {
-                return false; // a named argument: fileTree(dir: d, include: '*.jar')
+                return false;
             }
             Block block = testBlock(enclosingBrace(at));
             int dot = back(at, true);
             char before = dot == 0 || literal.get(dot - 1) ? ' ' : code.charAt(dot - 1);
             if (property && !written(before == '[' && quoted ? behindBracket(end) : end) && !inWith(at)) {
-                return false; // read for a log line or a copy: no filter
+                return false;
             }
             if (before != '.' && !(before == '[' && quoted)) {
-                // a bare call configures the block's task; test.&exclude and Test::exclude only name the method
                 return "@&:".indexOf(before) < 0 && block != null && !block.each() && !quoted;
             }
             int receiverEnd = back(dot - 1, true);
             if (before == '.' && receiverEnd > 0 && "?*".indexOf(code.charAt(receiverEnd - 1)) >= 0) {
-                receiverEnd--; // tasks.findByName("test")?.exclude, tasks.withType(Test)*.exclude
+                receiverEnd--;
             } else if (before == '.' && receiverEnd > 1 && code.startsWith("!!", receiverEnd - 2)) {
                 receiverEnd -= 2;
             }
@@ -32615,7 +32689,7 @@ public class IntegrityCheck {
                 if (receiver.equals(block.parameter())) {
                     return true;
                 }
-                if (receiver.equals("it")) { // as for B1: in Kotlin "it" there is an outer lambda's
+                if (receiver.equals("it")) {
                     return !block.ownParameters() && (lang != Lang.KOTLIN || block.each());
                 }
                 if (receiver.equals("this") || receiver.equals("delegate") && lang != Lang.KOTLIN) {
@@ -32625,20 +32699,12 @@ public class IntegrityCheck {
             return namesGateTest(receiver, LAST_ID) && !otherSuiteTask(receiver, enclosingBrace(receiverEnd));
         }
 
-        /**
-         * True when the property that ends at {@code k} is written, not only read: assigned, added to ({@code <<}) or
-         * changed by a call (ASSIGNED, MUTATED); Groovy also from the next line.
-         */
         boolean written(int k) {
             k = skipBlanks(k);
             return k < code.length() && !literal.get(k) && (ASSIGNED.matcher(code).region(k, code.length()).lookingAt()
                     || MUTATED.matcher(code).region(k, code.length()).lookingAt());
         }
 
-        /**
-         * The first offset from {@code k} on that is no white space (a blanked comment is, and a Groovy backslash
-         * ending a line).
-         */
         int skipBlanks(int k) {
             while (k < code.length() && !literal.get(k) && (Character.isWhitespace(code.charAt(k))
                     || code.charAt(k) == '\\' && k + 1 < code.length() && code.charAt(k + 1) == '\n')) {
@@ -32647,28 +32713,22 @@ public class IntegrityCheck {
             return k;
         }
 
-        /** True when the patterns at {@code at} are the argument of Kotlin's with: with(test.excludes) { }. */
         boolean inWith(int at) {
             int start = at;
             int dot = back(at, true);
             if (dot > 0 && code.charAt(dot - 1) == '.' && !literal.get(dot - 1)) {
-                start = chainStart(back(dot - 1, true)); // with(test.excludes): the receiver starts the argument
+                start = chainStart(back(dot - 1, true));
             }
             int open = back(start, true);
             return open > 0 && code.charAt(open - 1) == '(' && !literal.get(open - 1)
                     && WITH_CALL.matcher(code.substring(Math.max(0, open - 41), open - 1)).find();
         }
 
-        /** The offset behind the ']' that closes a subscript whose key ends at {@code k}: test['excludes']. */
         int behindBracket(int k) {
-            k = skipBlanks(k); // a line break inside [ ] is no token: test['excludes'\n]
+            k = skipBlanks(k);
             return k < code.length() && code.charAt(k) == ']' && !literal.get(k) ? k + 1 : k;
         }
 
-        /**
-         * The block a brace opens, when it configures Test tasks the gauntlet runs; -1 is no brace. Inner blocks whose
-         * bare calls reach the task (filter, doFirst) are looked through, no others.
-         */
         Block testBlock(int brace) {
             Chosen chosen = chosen(brace);
             if (chosen != null) {
@@ -32679,16 +32739,11 @@ public class IntegrityCheck {
                     || innerOfGateTest(chain, owner));
         }
 
-        /** True when the chain is an inner block behind a receiver that names a gate task: test.doFirst. */
         boolean innerOfGateTest(String chain, int brace) {
             Matcher inner = TEST_INNER_OF.matcher(chain);
             return inner.matches() && namesGateTest(inner.group(1), LAST_ID) && !otherSuiteTask(inner.group(1), brace);
         }
 
-        /**
-         * True when the test selection at {@code at} (includeEngines, a filter pattern) is in a Test task the gauntlet
-         * does not run, as namesOtherTest names it; anything else is a finding.
-         */
         boolean selectsOtherTests(int at) {
             int name = at;
             if (literal.get(at) && at > 0 && !literal.get(at - 1) && "\"'`".indexOf(code.charAt(at - 1)) >= 0) {
@@ -32709,10 +32764,6 @@ public class IntegrityCheck {
             return owner >= 0 && block(owner, chain -> namesOtherTest(chain, owner)) != null;
         }
 
-        /**
-         * The block a call in the block at {@code brace} configures: inner blocks (filter) and control blocks
-         * (if (ci) { }, else) are looked through, up to a condition that selectsTask, which is not.
-         */
         int ownBrace(int brace) {
             List<Integer> controls = new ArrayList<>();
             int owner = outward(brace, controls);
@@ -32725,14 +32776,8 @@ public class IntegrityCheck {
             return owner;
         }
 
-        /**
-         * True when the condition at {@code control} names the testTask of suites' block {@code several} a statement
-         * configures: bare, behind the parameter, delegate, Groovy's it, Kotlin's this; not Groovy's this,
-         * project.name, a string, a loop/catch name.
-         */
         boolean selectsTask(int control, Block several) {
             int start = chainStart(control);
-            // as written: chain() drops the blanks of "name in [...]"
             if (NAME_DECLARED.matcher(code).region(start, control).lookingAt()) {
                 return false;
             }
@@ -32748,10 +32793,6 @@ public class IntegrityCheck {
             return false;
         }
 
-        /**
-         * 15.3: a block of SEVERAL_TASKS names a task only by a whole matching { } predicate or, not in Kotlin, a body
-         * of one if without else (CANONICAL), or DIRECT; else all, Test ones unless NOT_TEST.
-         */
         Chosen chosen(int brace) {
             List<Integer> controls = new ArrayList<>();
             int owner = outward(brace, controls);
@@ -34030,14 +34071,20 @@ public final class SecurityGate {
             return List.of();
         }
         Path p = Path.of(pathOpt).toAbsolutePath().normalize();
+        Path repoNorm = repo.toAbsolutePath().normalize();
+        Path rootNorm = root.toAbsolutePath().normalize();
         Set<Path> allowedPaths = new HashSet<>();
-        allowedPaths.add(repo.resolve("gauntlet/config/security-allowlist.txt").toAbsolutePath().normalize());
-        allowedPaths.add(root.resolve("gauntlet/config/security-allowlist.txt").toAbsolutePath().normalize());
-        if (root.startsWith(repo) && !root.equals(repo)) {
-            allowedPaths.add(repo.resolve("gauntlet/config").resolve(repo.relativize(root))
-                    .resolve("security-allowlist.txt").toAbsolutePath().normalize());
+        allowedPaths.add(repoNorm.resolve("gauntlet/config/security-allowlist.txt").normalize());
+        if (rootNorm.startsWith(repoNorm) && !rootNorm.equals(repoNorm)) {
+            allowedPaths.add(repoNorm.resolve("gauntlet/config").resolve(repoNorm.relativize(rootNorm))
+                    .resolve("security-allowlist.txt").normalize());
         }
-        if (!allowedPaths.contains(p) || Files.isSymbolicLink(p)) {
+        for (Path cur = p; cur != null && !cur.equals(repoNorm); cur = cur.getParent()) {
+            if (Files.isSymbolicLink(cur)) {
+                throw new IllegalArgumentException("--allowlist must not traverse symbolic links: " + pathOpt);
+            }
+        }
+        if (!allowedPaths.contains(p)) {
             throw new IllegalArgumentException("--allowlist must point to gauntlet/config/[<module>/]security-allowlist.txt");
         }
         if (!Files.isRegularFile(p)) {
@@ -34072,7 +34119,7 @@ public final class SecurityGate {
             }
             if (isBlanketGlob(glob)) {
                 errors.add("SEC_ALLOWLIST " + p.getFileName() + ":" + (i + 1)
-                        + " - blanket glob '" + glob + "' is forbidden; specify a file or directory path");
+                        + " - blanket glob '" + glob + "' is forbidden; specify a concrete file or leading directory path");
                 continue;
             }
             rules.add(new AllowRule(parts[0], glob, FileSystems.getDefault().getPathMatcher("glob:" + glob)));
@@ -34081,16 +34128,13 @@ public final class SecurityGate {
     }
 
     static boolean isBlanketGlob(String glob) {
-        String trimmed = glob.trim();
+        String trimmed = glob.trim().replaceAll("^/+", "");
         if (trimmed.isEmpty()) {
             return true;
         }
-        for (String seg : trimmed.split("/")) {
-            if (!seg.isEmpty() && !seg.chars().allMatch(c -> c == '*')) {
-                return false;
-            }
-        }
-        return true;
+        String first = trimmed.split("/", 2)[0];
+        return first.isEmpty() || first.indexOf('*') >= 0 || first.indexOf('?') >= 0
+                || first.indexOf('[') >= 0 || first.indexOf('{') >= 0 || first.indexOf('}') >= 0;
     }
 
     static boolean isAllowed(Finding f, Path root, Path repo, List<AllowRule> allowlist) {
@@ -34193,24 +34237,59 @@ public final class SecurityGate {
     static final Pattern PIPE_TO_SHELL = Pattern.compile(
             "(?i)\\b(?:curl|wget)\\b[^|;&\\n]*\\|\\s*(?:(?:/usr)?/bin/env\\s+)?(?:(?:/usr)?/bin/sudo\\s+|sudo\\s+)?(?:(?:/usr)?/bin/)?(?:ba|a|da|z|k)?sh\\b");
     static final Pattern PRIVILEGED_RUN = Pattern.compile(
-            "(?:^|[;\\n&|\\s(])(?:/usr/bin/|/bin/)?sudo\\b|\\bchmod\\s+(?:-[A-Za-z]+\\s+)*(?:0?777|a\\+[rwx]*w[rwx]*|o\\+[rwx]*w[rwx]*|[ugoa]*\\+s|[2467][0-7]{3})\\b");
+            "(?:^|[;\\n&|\\s(])(?:/usr/bin/|/bin/)?sudo\\b|\\bchmod\\s+(?:-[A-Za-z]+\\s+)*(?:0?777|[ug]*[ao][ug]*\\+[rwx]*w[rwx]*|\\+[rwx]*w[rwx]*|[ugoa]*\\+s|[2467][0-7]{3})\\b");
     static final Pattern LOGIN_SHELL_USERADD = Pattern.compile(
             "\\b(?:useradd|adduser)\\b[^;&|\\n]*(?:-s|--shell)(?:=|\\s+)?(?:/usr)?/bin/(?:ba|a|da|z|k|c|tc)?sh\\b");
 
-    static List<Path> collectDeliveryFiles(Path root, Path repo, java.util.function.Predicate<Path> filter) throws IOException {
-        Set<Path> siblingModules = new HashSet<>();
-        if (!root.equals(repo) && Files.isDirectory(repo)) {
-            try (Stream<Path> walk = Files.walk(repo)) {
-                walk.filter(Files::isRegularFile)
-                        .filter(p -> {
-                            String n = p.getFileName().toString();
-                            return n.equals("build.gradle") || n.equals("build.gradle.kts");
-                        })
-                        .map(p -> p.getParent().toAbsolutePath().normalize())
-                        .filter(dir -> !dir.equals(repo) && !dir.equals(root) && !root.startsWith(dir))
-                        .forEach(siblingModules::add);
+    static Set<Path> loadGuardedSiblingModules(Path root, Path repo) throws IOException {
+        Set<Path> siblings = new HashSet<>();
+        Path rootNorm = root.toAbsolutePath().normalize();
+        Path repoNorm = repo.toAbsolutePath().normalize();
+        if (rootNorm.equals(repoNorm) || !Files.isDirectory(repoNorm)) {
+            return siblings;
+        }
+        Path cfg = repoNorm.resolve("gauntlet/config/gauntlet.properties");
+        List<String> declared = new ArrayList<>();
+        if (Files.isRegularFile(cfg)) {
+            for (String raw : Files.readAllLines(cfg, StandardCharsets.UTF_8)) {
+                String ln = raw.startsWith("\uFEFF") ? raw.substring(1).trim() : raw.trim();
+                if (!ln.startsWith("#") && !ln.startsWith("!") && ln.matches("module\\s*[:=].*")) {
+                    String val = ln.split("[:=]", 2)[1].trim();
+                    for (String part : val.split(",")) {
+                        if (!part.trim().isEmpty()) declared.add(part.trim());
+                    }
+                }
             }
         }
+        if (!declared.isEmpty()) {
+            for (String m : declared) {
+                Path dir = repoNorm.resolve(m).toAbsolutePath().normalize();
+                if (!dir.equals(repoNorm) && !dir.equals(rootNorm) && !rootNorm.startsWith(dir)) {
+                    siblings.add(dir);
+                }
+            }
+            return siblings;
+        }
+        try (Stream<Path> walk = Files.walk(repoNorm)) {
+            walk.filter(Files::isRegularFile)
+                    .filter(p -> {
+                        String n = p.getFileName().toString();
+                        if (!n.equals("build.gradle") && !n.equals("build.gradle.kts")) return false;
+                        try {
+                            return Files.readString(p, StandardCharsets.UTF_8).contains("gauntlet.gradle");
+                        } catch (IOException e) {
+                            return false;
+                        }
+                    })
+                    .map(p -> p.getParent().toAbsolutePath().normalize())
+                    .filter(dir -> !dir.equals(repoNorm) && !dir.equals(rootNorm) && !rootNorm.startsWith(dir))
+                    .forEach(siblings::add);
+        }
+        return siblings;
+    }
+
+    static List<Path> collectDeliveryFiles(Path root, Path repo, java.util.function.Predicate<Path> filter) throws IOException {
+        Set<Path> siblingModules = loadGuardedSiblingModules(root, repo);
         Set<Path> seen = new HashSet<>();
         List<Path> out = new ArrayList<>();
         for (Path base : root.equals(repo) ? List.of(root) : List.of(root, repo)) {
@@ -34251,7 +34330,8 @@ public final class SecurityGate {
     static boolean isDockerfileName(Path p) {
         String n = p.getFileName().toString();
         String low = n.toLowerCase(Locale.ROOT);
-        return n.equals("Dockerfile") || low.startsWith("dockerfile.") || low.endsWith(".dockerfile");
+        return n.equals("Dockerfile") || low.startsWith("dockerfile.") || low.endsWith(".dockerfile")
+                || n.equals("Containerfile") || low.startsWith("containerfile.") || low.endsWith(".containerfile");
     }
 
     static void checkSingleDockerfile(Path root, Path repo, Path df, List<Finding> findings) throws IOException {
@@ -34453,13 +34533,13 @@ public final class SecurityGate {
             "(?m)^\\s*kind\\s*:\\s*[\"']?(Pod|Deployment|StatefulSet|DaemonSet|ReplicaSet|Job|CronJob)[\"']?\\s*(?:#.*)?$");
     static final Pattern K8S_CONFIGMAP_KIND = Pattern.compile("(?m)^\\s*kind\\s*:\\s*[\"']?ConfigMap[\"']?\\s*(?:#.*)?$");
     static final Pattern K8S_PRIV_PATTERN = Pattern.compile(
-            "(?im)(?:^|[\\s{,])(?:privileged|hostNetwork|hostPID|hostIPC|allowPrivilegeEscalation)\\s*:\\s*[\"']?(?:true|yes)[\"']?(?=$|[\\s},#])"
-                    + "|(?:^|[\\s{,])runAsNonRoot\\s*:\\s*[\"']?(?:false|no)[\"']?(?=$|[\\s},#])"
+            "(?im)(?:^|[\\s{,])(?:privileged|hostNetwork|hostPID|hostIPC|allowPrivilegeEscalation)\\s*:\\s*[\"']?(?:true|yes|on)[\"']?(?=$|[\\s},#])"
+                    + "|(?:^|[\\s{,])runAsNonRoot\\s*:\\s*[\"']?(?:false|no|off)[\"']?(?=$|[\\s},#])"
                     + "|(?:^|[\\s{,])runAsUser\\s*:\\s*[\"']?0[\"']?(?=$|[\\s},#])|(?:^|[\\s{,])hostPath\\s*:");
     static final Pattern K8S_DROP_ALL = Pattern.compile(
             "(?is)\\bdrop\\s*:\\s*(?:\\[\\s*[\"']?ALL[\"']?\\s*\\]|\\r?\\n\\s*-\\s*[\"']?ALL[\"']?\\b)");
     static final Pattern K8S_SECRET_LINE = Pattern.compile(
-            "(?im)^\\s*([a-z0-9_.-]*(?:password|passwd|pwd|secret|private[_-]?key|api[_-]?key|access[_-]?token|auth[_-]?token|refresh[_-]?token|client[_-]?secret|jwt[_-]?secret)[a-z0-9_.-]*)\\s*:\\s*(.+?)(?:\\s+#.*)?$");
+            "(?im)(?:^|[{,])\\s*([a-z0-9_.-]*(?:password|passwd|pwd|secret|private[_-]?key|api[_-]?key|access[_-]?token|auth[_-]?token|refresh[_-]?token|client[_-]?secret|jwt[_-]?secret)[a-z0-9_.-]*)\\s*:\\s*([^,}\\r\\n#]+)");
 
     static void checkKubernetesAndHelm(Path root, Path repo, List<Finding> findings) throws IOException {
         List<Path> yamls = collectDeliveryFiles(root, repo, p -> {
@@ -34501,12 +34581,27 @@ public final class SecurityGate {
             int baseIndent = cm.group(1).length();
             String inline = cm.group(2).trim();
             if (inline.startsWith("[")) {
+                StringBuilder arr = new StringBuilder(inline);
+                int sq = 0;
+                for (int idx = 0; idx < inline.length(); idx++) {
+                    if (inline.charAt(idx) == '[') sq++;
+                    else if (inline.charAt(idx) == ']') sq--;
+                }
+                while (sq > 0 && i + 1 < lines.length) {
+                    String nxt = lines[++i];
+                    arr.append('\n').append(nxt);
+                    for (int idx = 0; idx < nxt.length(); idx++) {
+                        if (nxt.charAt(idx) == '[') sq++;
+                        else if (nxt.charAt(idx) == ']') sq--;
+                    }
+                }
+                String flowArr = arr.toString();
                 int depth = 0, start = -1;
-                for (int k = 0; k < inline.length(); k++) {
-                    if (inline.charAt(k) == '{') {
+                for (int k = 0; k < flowArr.length(); k++) {
+                    if (flowArr.charAt(k) == '{') {
                         if (depth++ == 0) start = k;
-                    } else if (inline.charAt(k) == '}' && --depth == 0 && start >= 0) {
-                        blocks.add(inline.substring(start, k + 1));
+                    } else if (flowArr.charAt(k) == '}' && --depth == 0 && start >= 0) {
+                        blocks.add(flowArr.substring(start, k + 1));
                         start = -1;
                     }
                 }
@@ -34705,12 +34800,14 @@ public final class SecurityGate {
     }
 
     static void checkSpringConfigFile(String rel, String raw, List<Finding> findings) {
-        String stripped = raw.replaceAll("(?m)^\\s*#.*$", "").replaceAll("(?m)\\s+#.*$", "");
-        for (String doc : stripped.split("(?m)^---\\s*$")) {
+        boolean isProps = rel.toLowerCase(Locale.ROOT).endsWith(".properties");
+        String[] rawDocs = isProps ? raw.split("(?m)^[ \t]*#---[ \t]*$") : raw.split("(?m)^---[ \t]*$");
+        for (String rawDoc : rawDocs) {
+            String doc = rawDoc.replaceAll("(?m)^\\s*#.*$", "").replaceAll("(?m)\\s+#.*$", "");
             if (isExemptProfileDoc(doc)) {
                 continue;
             }
-            Matcher exp = Pattern.compile("(?is)(?:management\\.endpoints\\.web\\.exposure\\.include|MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE|exposure[ \t]*:[ \t]*(?:\\r?\\n[ \t]*)+include)[ \t]*[:=][ \t]*([^\\r\\n]*)").matcher(doc);
+            Matcher exp = Pattern.compile("(?is)(?:management\\.endpoints\\.web\\.exposure\\.include(?:\\[\\d+\\])?|MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE|exposure[ \t]*:[ \t]*\\{[ \t]*include|exposure[ \t]*:[ \t]*(?:\\r?\\n[ \t]*)+include)[ \t]*[:=][ \t]*([^}\\r\\n]*)").matcher(doc);
             while (exp.find()) {
                 String val = stripQuotes(exp.group(1).trim());
                 if (!val.isEmpty()) {
@@ -34739,13 +34836,13 @@ public final class SecurityGate {
                 findings.add(new Finding("SEC_ASM_ACTUATOR_EXPOSURE", rel, 1,
                         "management.endpoint.health.show-details=always exposes internal topology"));
             }
-            if (Pattern.compile("(?i)(?:include-stacktrace|includeStacktrace)\\s*[:=]\\s*[\"']?always[\"']?\\b|(?i)(?:include-exception|includeException|show-sql|showSql)\\s*[:=]\\s*[\"']?true[\"']?\\b").matcher(doc).find()
-                    || Pattern.compile("(?is)h2(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)console(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)enabled\\s*[:=]\\s*[\"']?true[\"']?\\b").matcher(doc).find()
-                    || Pattern.compile("(?is)(?:swagger-ui|swaggerUi)(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)enabled\\s*[:=]\\s*[\"']?true[\"']?\\b").matcher(doc).find()) {
+            if (Pattern.compile("(?i)(?:include-stacktrace|includeStacktrace)\\s*[:=]\\s*[\"']?always[\"']?\\b|(?i)(?:include-exception|includeException|show-sql|showSql)\\s*[:=]\\s*[\"']?(?:true|yes|on)[\"']?\\b").matcher(doc).find()
+                    || Pattern.compile("(?is)h2(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)console(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)enabled\\s*[:=]\\s*[\"']?(?:true|yes|on)[\"']?\\b").matcher(doc).find()
+                    || Pattern.compile("(?is)(?:swagger-ui|swaggerUi)(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)enabled\\s*[:=]\\s*[\"']?(?:true|yes|on)[\"']?\\b").matcher(doc).find()) {
                 findings.add(new Finding("SEC_ASM_DEBUG_SURFACE", rel, 1,
                         "debug/error surface enabled in non-test config (stacktrace=always, include-exception, show-sql, h2-console or swagger-ui=true)"));
             }
-            if (Pattern.compile("(?i)(?:validate-certificate|validateCertificate|verify-hostname|verifyHostname)\\s*[:=]\\s*[\"']?false[\"']?\\b|(?i)(?:insecure-trust-manager|insecureTrustManager|trust-all|trustAll)\\s*[:=]\\s*[\"']?true[\"']?\\b").matcher(doc).find()) {
+            if (Pattern.compile("(?i)(?:validate-certificate|validateCertificate|verify-hostname|verifyHostname)\\s*[:=]\\s*[\"']?(?:false|no|off)[\"']?\\b|(?i)(?:insecure-trust-manager|insecureTrustManager|trust-all|trustAll)\\s*[:=]\\s*[\"']?(?:true|yes|on)[\"']?\\b").matcher(doc).find()) {
                 findings.add(new Finding("SEC_ASM_TLS_BYPASS", rel, 1,
                         "TLS certificate or hostname verification disabled in non-test config"));
             }
@@ -34806,20 +34903,20 @@ public final class SecurityGate {
     }
 
     static void inspectOpenApiParamBlock(String rel, int line, String block, List<Finding> findings) {
-        if (!Pattern.compile("(?m)^\\s*(?:-\\s+)?in\\s*:\\s*[\"']?query[\"']?\\b").matcher(block).find()) {
+        if (!Pattern.compile("(?m)(?:^|[\\s{,-])in\\s*:\\s*[\"']?query[\"']?\\b").matcher(block).find()) {
             return;
         }
-        Matcher nm = Pattern.compile("(?m)^\\s*(?:-\\s+)?name\\s*:\\s*[\"']?([A-Za-z0-9_.-]+)[\"']?\\s*$").matcher(block);
+        Matcher nm = Pattern.compile("(?m)(?:^|[\\s{,-])name\\s*:\\s*[\"']?([A-Za-z0-9_.-]+)[\"']?(?=$|[\\s},])").matcher(block);
         String name = nm.find() ? nm.group(1) : "<query-param>";
-        if (Pattern.compile("(?m)^\\s*type\\s*:\\s*[\"']?array[\"']?\\b").matcher(block).find()
-                && !Pattern.compile("(?m)^\\s*maxItems\\s*:").matcher(block).find()) {
+        if (Pattern.compile("(?m)(?:^|[\\s{,])type\\s*:\\s*[\"']?array[\"']?\\b").matcher(block).find()
+                && !Pattern.compile("(?m)(?:^|[\\s{,])maxItems\\s*:").matcher(block).find()) {
             findings.add(new Finding("SEC_ASM_OPENAPI_UNBOUNDED", rel, line,
                     "OpenAPI query array parameter '" + name + "' lacks maxItems bound"));
         }
-        if (Pattern.compile("(?m)^\\s*type\\s*:\\s*[\"']?string[\"']?\\b").matcher(block).find()
-                && !Pattern.compile("(?m)^\\s*type\\s*:\\s*[\"']?array[\"']?\\b").matcher(block).find()
-                && !Pattern.compile("(?m)^\\s*(?:maxLength|enum|pattern|const)\\s*:").matcher(block).find()
-                && !Pattern.compile("(?im)^\\s*format\\s*:\\s*[\"']?(?:uuid|date|date-time|time|duration|int32|int64|float|double|boolean|ipv4|ipv6)[\"']?\\b").matcher(block).find()) {
+        if (Pattern.compile("(?m)(?:^|[\\s{,])type\\s*:\\s*[\"']?string[\"']?\\b").matcher(block).find()
+                && !Pattern.compile("(?m)(?:^|[\\s{,])type\\s*:\\s*[\"']?array[\"']?\\b").matcher(block).find()
+                && !Pattern.compile("(?m)(?:^|[\\s{,])(?:maxLength|enum|pattern|const)\\s*:").matcher(block).find()
+                && !Pattern.compile("(?im)(?:^|[\\s{,])format\\s*:\\s*[\"']?(?:uuid|date|date-time|time|duration|int32|int64|float|double|boolean|ipv4|ipv6)[\"']?\\b").matcher(block).find()) {
             findings.add(new Finding("SEC_ASM_OPENAPI_UNBOUNDED", rel, line,
                     "OpenAPI query string parameter '" + name + "' lacks maxLength, enum, pattern or fixed format bound"));
         }
@@ -34861,7 +34958,7 @@ public final class SecurityGate {
     static final Pattern XML_FACTORY = Pattern.compile(
             "\\b(?:DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|TransformerFactory)\\.(?:newInstance|newDefaultInstance)\\s*\\(");
     static final Pattern WEAK_CRYPTO = Pattern.compile(
-            "(?i)\\b(?:MessageDigest|Cipher|KeyGenerator|SecretKeyFactory|Mac|Signature)\\.getInstance\\s*\\(\\s*\"(?:MD5|SHA-1|SHA1|DES|DESede|TripleDES|RC4|ARCFOUR|AES/ECB[^\"]*)\""
+            "(?i)\\b(?:MessageDigest|Cipher|KeyGenerator|SecretKeyFactory|Mac|Signature)\\.getInstance\\s*\\(\\s*\"(?:MD5|SHA-1|SHA1|SHA1with[A-Za-z0-9]+|MD5with[A-Za-z0-9]+|DES|DESede|TripleDES|RC4|ARCFOUR|AES/ECB[^\"]*)\""
                     + "|(?i)\\bCipher\\.getInstance\\s*\\(\\s*\"AES\"\\s*[,)]");
     static final Pattern TLS_BYPASS_JAVA = Pattern.compile(
             "\\bNoopHostnameVerifier\\b|\\bTrustAllStrategy\\b|\\([A-Za-z0-9_\\s,]+\\)\\s*->\\s*true\\b");
@@ -34869,33 +34966,41 @@ public final class SecurityGate {
     static void inspectJavaFile(String rel, String raw, Set<String> entityNames, List<Finding> findings) {
         String code = stripJavaComments(raw);
         String masked = maskStringLiterals(code);
-        checkJavaSqlInjection(rel, raw, masked, findings);
+        checkJavaSqlInjection(rel, code, masked, findings);
         Matcher cmd = CMD_SPEL_JNDI.matcher(masked);
         while (cmd.find()) {
-            findings.add(new Finding("SEC_JAVA_CMD_SPEL_JNDI", rel, lineOfOffset(raw, cmd.start()),
+            findings.add(new Finding("SEC_JAVA_CMD_SPEL_JNDI", rel, lineOfOffset(masked, cmd.start()),
                     "dangerous OS command, script, SpEL or JNDI execution sink: " + cmd.group().trim()));
         }
         if (Pattern.compile("\\bRuntime\\b").matcher(masked).find()) {
             Matcher rtExec = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*\\.\\s*exec\\s*\\(").matcher(masked);
             while (rtExec.find()) {
-                findings.add(new Finding("SEC_JAVA_CMD_SPEL_JNDI", rel, lineOfOffset(raw, rtExec.start()),
+                findings.add(new Finding("SEC_JAVA_CMD_SPEL_JNDI", rel, lineOfOffset(masked, rtExec.start()),
                         "dangerous OS command execution via Runtime.exec: " + rtExec.group().trim()));
             }
         }
         Matcher deser = DESER_SINK.matcher(masked);
         while (deser.find()) {
-            findings.add(new Finding("SEC_JAVA_DESERIALIZATION_XXE", rel, lineOfOffset(raw, deser.start()),
+            findings.add(new Finding("SEC_JAVA_DESERIALIZATION_XXE", rel, lineOfOffset(masked, deser.start()),
                     "unsafe Java/XML/polymorphic Jackson deserialization: " + deser.group().trim()));
         }
         Matcher xml = XML_FACTORY.matcher(masked);
-        if (xml.find() && !code.contains("disallow-doctype-decl") && !code.contains("FEATURE_SECURE_PROCESSING")
-                && !code.contains("SUPPORT_DTD") && !code.contains("ACCESS_EXTERNAL_DTD")) {
-            findings.add(new Finding("SEC_JAVA_DESERIALIZATION_XXE", rel, lineOfOffset(raw, xml.start()),
-                    "XML parser/transformer factory instantiated without XXE hardening"));
+        while (xml.find()) {
+            String prefix = masked.substring(Math.max(0, xml.start() - 120), xml.start());
+            Matcher vm = Pattern.compile("([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*$").matcher(prefix);
+            boolean hardened = false;
+            if (vm.find()) {
+                String v = Pattern.quote(vm.group(1));
+                hardened = Pattern.compile("(?s)\\b" + v + "\\s*\\.\\s*set(?:Feature|Attribute|Property)\\s*\\([^;]*(?:disallow-doctype-decl[\"']\\s*,\\s*true|FEATURE_SECURE_PROCESSING\\s*,\\s*true|SUPPORT_DTD\\s*,\\s*false|IS_SUPPORTING_EXTERNAL_ENTITIES\\s*,\\s*false|ACCESS_EXTERNAL_DTD\\s*,\\s*\"\"|ACCESS_EXTERNAL_SCHEMA\\s*,\\s*\"\")").matcher(code).find();
+            }
+            if (!hardened) {
+                findings.add(new Finding("SEC_JAVA_DESERIALIZATION_XXE", rel, lineOfOffset(masked, xml.start()),
+                        "XML parser/transformer factory instantiated without XXE hardening"));
+            }
         }
         Matcher crypto = WEAK_CRYPTO.matcher(code);
         while (crypto.find()) {
-            findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, lineOfOffset(raw, crypto.start()),
+            findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, lineOfOffset(code, crypto.start()),
                     "weak cryptographic hash or cipher algorithm: " + crypto.group().trim()));
         }
         if (masked.contains("NoopHostnameVerifier") || masked.contains("TrustAllStrategy")
@@ -34910,80 +35015,118 @@ public final class SecurityGate {
             findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, 1,
                     "non-cryptographic PRNG (Random/Math.random/ThreadLocalRandom) in security-sensitive class; use SecureRandom"));
         }
-        checkControllerAndAdviceAndHttp(rel, raw, masked, entityNames, findings);
+        checkControllerAndAdviceAndHttp(rel, masked, entityNames, findings);
     }
 
-    static void checkControllerAndAdviceAndHttp(String rel, String raw, String masked, Set<String> entityNames, List<Finding> findings) {
-        if (!entityNames.isEmpty() && Pattern.compile("@(?:Rest)?Controller\\b").matcher(masked).find()
-                && !Pattern.compile("@(?:Rest)?ControllerAdvice\\b").matcher(masked).find()) {
-            Matcher mapping = Pattern.compile("@(?:Get|Post|Put|Patch|Delete|Request)Mapping\\b[^{;]*?\\)").matcher(masked);
+    static final String SPRING_WEB_ANN = "@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?";
+
+    static void checkControllerAndAdviceAndHttp(String rel, String masked, Set<String> entityNames, List<Finding> findings) {
+        if (!entityNames.isEmpty() && Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?Controller\\b").matcher(masked).find()
+                && !Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?ControllerAdvice\\b").matcher(masked).find()) {
+            Matcher mapping = Pattern.compile(SPRING_WEB_ANN + "(?:Get|Post|Put|Patch|Delete|Request)Mapping\\b[^{;]*?\\)").matcher(masked);
             while (mapping.find()) {
                 int endSig = masked.indexOf('{', mapping.end());
                 String sig = endSig > mapping.start() ? masked.substring(mapping.start(), endSig) : "";
                 for (String ent : entityNames) {
                     if (Pattern.compile("\\b" + Pattern.quote(ent) + "\\b").matcher(sig).find()) {
-                        findings.add(new Finding("SEC_JAVA_ENTITY_EXPOSURE", rel, lineOfOffset(raw, mapping.start()),
+                        findings.add(new Finding("SEC_JAVA_ENTITY_EXPOSURE", rel, lineOfOffset(masked, mapping.start()),
                                 "controller handler exposes JPA @Entity '" + ent + "' directly; use a dedicated DTO"));
                     }
                 }
             }
         }
-        if (Pattern.compile("@(?:Rest)?Controller(?:Advice)?\\b").matcher(masked).find()) {
-            Matcher eh = Pattern.compile("@ExceptionHandler\\b[^{]*?(?:SQLException|DataAccessException|DataIntegrityViolationException|BadSqlGrammarException|UncategorizedSQLException|PersistenceException|JdbcException|HibernateException|TransactionException)[^{]*\\{").matcher(masked);
+        if (Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?Controller(?:Advice)?\\b").matcher(masked).find()) {
+            Matcher eh = Pattern.compile(SPRING_WEB_ANN + "ExceptionHandler\\b([^{]*?(?:SQLException|DataAccessException|DataIntegrityViolationException|BadSqlGrammarException|UncategorizedSQLException|PersistenceException|JdbcException|HibernateException|TransactionException)[^{]*)\\{").matcher(masked);
             while (eh.find()) {
+                String sig = eh.group(1);
+                Matcher pm = Pattern.compile("(?:SQLException|DataAccessException|DataIntegrityViolationException|BadSqlGrammarException|UncategorizedSQLException|PersistenceException|JdbcException|HibernateException|TransactionException)\\s+([A-Za-z_][A-Za-z0-9_]*)\\b").matcher(sig);
+                String exVar = pm.find() ? pm.group(1) : null;
                 String body = extractBraceBlock(masked, eh.end() - 1);
                 String withoutLogs = body.replaceAll("\\b(?:log|logger|LOG|LOGGER)\\s*\\.\\s*(?:error|warn|info|debug|trace)\\s*\\([^;]*;", "");
-                if (withoutLogs.contains(".getMessage(") || withoutLogs.contains(".getLocalizedMessage(")
-                        || withoutLogs.contains(".getMostSpecificCause(") || withoutLogs.contains(".getRootCause(")
-                        || withoutLogs.contains(".getCause(")) {
-                    findings.add(new Finding("SEC_JAVA_RAW_DB_ERROR_LEAK", rel, lineOfOffset(raw, eh.start()),
+                Pattern leak = exVar != null
+                        ? Pattern.compile("\\b" + Pattern.quote(exVar) + "\\s*\\.\\s*get(?:Message|LocalizedMessage|MostSpecificCause|RootCause|Cause)\\s*\\(")
+                        : Pattern.compile("\\.get(?:MostSpecificCause|RootCause)\\s*\\(");
+                if (leak.matcher(withoutLogs).find()) {
+                    findings.add(new Finding("SEC_JAVA_RAW_DB_ERROR_LEAK", rel, lineOfOffset(masked, eh.start()),
                             "exception handler leaks raw database exception message to HTTP response"));
                 }
             }
         }
-        Matcher noTimeout = Pattern.compile("\\bnew\\s+(?:[A-Za-z0-9_$.]+\\.)?RestTemplate\\s*\\([^)]*\\)|\\bHttpClient\\.newHttpClient\\s*\\(\\s*\\)|\\b(?:RestClient|WebClient)\\.create\\s*\\(").matcher(masked);
+        Matcher noTimeout = Pattern.compile("\\bnew\\s+(?:[A-Za-z0-9_$.]+\\.)?RestTemplate\\s*\\(([^)]*)\\)|\\bHttpClient\\.newHttpClient\\s*\\(\\s*\\)|\\b(?:RestClient|WebClient)\\.create\\s*\\(").matcher(masked);
         while (noTimeout.find()) {
             String hit = noTimeout.group().trim();
-            if (hit.contains("RestTemplate") && (masked.contains("setConnectTimeout(") || masked.contains("setReadTimeout(")
-                    || masked.contains("setConnectionRequestTimeout(") || masked.contains("RestTemplateBuilder"))) {
-                Matcher emptyCtor = Pattern.compile("\\bnew\\s+(?:[A-Za-z0-9_$.]+\\.)?RestTemplate\\s*\\(\\s*\\)").matcher(hit);
-                if (!emptyCtor.find()) {
+            if (noTimeout.group(1) != null) {
+                String ctorArg = noTimeout.group(1).trim();
+                if (ctorArg.matches("[A-Za-z_][A-Za-z0-9_]*")
+                        && Pattern.compile("\\b" + Pattern.quote(ctorArg) + "\\s*\\.\\s*set(?:Connect|Read|ConnectionRequest)Timeout\\s*\\(").matcher(masked).find()) {
                     continue;
                 }
             }
-            findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(raw, noTimeout.start()),
+            findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, noTimeout.start()),
                     "outbound HTTP client created without explicit connect/read timeout: " + hit));
         }
         Matcher hcBuilder = Pattern.compile("\\bHttpClient\\.newBuilder\\s*\\(\\s*\\)[^;{}]*").matcher(masked);
         while (hcBuilder.find()) {
             if (!hcBuilder.group().contains(".connectTimeout(")) {
-                findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(raw, hcBuilder.start()),
+                findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, hcBuilder.start()),
                         "HttpClient.newBuilder() used without .connectTimeout(...)"));
             }
         }
         Matcher wcBuilder = Pattern.compile("\\bWebClient\\.builder\\s*\\(\\s*\\)[^;{}]*\\.build\\s*\\(\\s*\\)").matcher(masked);
         while (wcBuilder.find()) {
             if (!wcBuilder.group().contains(".clientConnector(")) {
-                findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(raw, wcBuilder.start()),
+                findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, wcBuilder.start()),
                         "WebClient.builder().build() used without timeout-configured .clientConnector(...)"));
             }
         }
         Matcher rcBuilder = Pattern.compile("\\bRestClient\\.builder\\s*\\(\\s*\\)[^;{}]*\\.build\\s*\\(\\s*\\)").matcher(masked);
         while (rcBuilder.find()) {
             if (!rcBuilder.group().contains(".requestFactory(")) {
-                findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(raw, rcBuilder.start()),
+                findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, rcBuilder.start()),
                         "RestClient.builder().build() used without timeout-configured .requestFactory(...)"));
             }
         }
     }
 
-    static boolean isDynamicSqlExpr(String expr) {
-        return expr.contains("+") || expr.contains("String.format(") || expr.contains(".formatted(")
-                || expr.contains("MessageFormat.format(") || expr.contains(".concat(")
-                || expr.contains("StringBuilder") || expr.contains("StringBuffer");
+    static final Set<String> SQL_UNAMBIGUOUS_METHODS = Set.of(
+            "createQuery", "createNativeQuery", "nativeQuery", "prepareStatement", "prepareCall",
+            "executeQuery", "executeUpdate", "executeLargeUpdate", "batchUpdate",
+            "queryForObject", "queryForList", "queryForMap", "queryForRowSet", "queryForStream");
+    static final Pattern SQL_CALL_RE = Pattern.compile(
+            "(?:([A-Za-z_][A-Za-z0-9_]*)\\s*)?\\.\\s*(sql|createQuery|createNativeQuery|nativeQuery|prepareStatement|prepareCall|executeQuery|executeUpdate|executeLargeUpdate|query|queryForObject|queryForList|queryForMap|queryForRowSet|queryForStream|update|batchUpdate|execute|addBatch)\\s*\\(");
+    static final Pattern DB_TYPE_VAR_RE = Pattern.compile(
+            "\\b(?:[A-Za-z0-9_$.]+\\.)?(?:JdbcTemplate|NamedParameterJdbcTemplate|JdbcOperations|NamedParameterJdbcOperations|JdbcClient|DatabaseClient|R2dbcEntityOperations|DSLContext|Connection|Statement|PreparedStatement|CallableStatement|EntityManager|Session|SqlRunner)\\s+([A-Za-z_][A-Za-z0-9_]*)\\b");
+    static final Pattern DB_RECV_NAME_RE = Pattern.compile(
+            "(?i)^(?:jdbc\\w*|namedJdbc\\w*|dbClient\\w*|databaseClient\\w*|stmt\\w*|statement\\w*|conn|connection|dsl\\w*|jooq\\w*|em|entityManager|sqlTemplate\\w*)$");
+    static final Pattern SQL_LITERAL_HINT_RE = Pattern.compile(
+            "(?is)\"[^\"]*\\b(?:select\\b[^\"]*\\bfrom|select\\s+|insert\\s+into|update\\s+[A-Za-z0-9_.]+\\s+set|delete\\s+from|merge\\s+into|alter\\s+table|drop\\s+table|truncate\\s+table|create\\s+table|where\\s+[A-Za-z0-9_.]+\\s*=)\\b");
+
+    static boolean isDynamicStringSqlExpr(String foldedExpr, Set<String> taintedVars) {
+        String tr = foldedExpr.trim();
+        if (tr.isEmpty() || "\"S\"".equals(tr) || tr.contains("->") || tr.contains(".getBytes(")) {
+            return false;
+        }
+        if (tr.contains("String.format(") || tr.contains(".formatted(") || tr.contains("MessageFormat.format(")
+                || tr.contains(".concat(") || tr.contains("StringBuilder") || tr.contains("StringBuffer")) {
+            return true;
+        }
+        boolean refsTainted = taintedVars.stream().anyMatch(v -> Pattern.compile("\\b" + Pattern.quote(v) + "\\b").matcher(tr).find());
+        if (refsTainted) {
+            return true;
+        }
+        return tr.contains("+") && tr.contains("\"S\"");
     }
 
-    static void checkJavaSqlInjection(String rel, String raw, String masked, List<Finding> findings) {
+    static void checkJavaSqlInjection(String rel, String code, String masked, List<Finding> findings) {
+        Set<String> dbVars = new HashSet<>();
+        Matcher dbDecl = DB_TYPE_VAR_RE.matcher(masked);
+        while (dbDecl.find()) {
+            dbVars.add(dbDecl.group(1));
+        }
+        Matcher jcCreate = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(?:JdbcClient|DatabaseClient)\\.create\\s*\\(").matcher(masked);
+        while (jcCreate.find()) {
+            dbVars.add(jcCreate.group(1));
+        }
         Set<String> safeConsts = new HashSet<>();
         Matcher constDecl = Pattern.compile("\\b(?:static\\s+final|final\\s+static)\\s+String\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*=([^;]+);").matcher(masked);
         while (constDecl.find()) {
@@ -34992,32 +35135,66 @@ public final class SecurityGate {
             }
         }
         Set<String> taintedSqlVars = new HashSet<>();
-        Matcher localSql = Pattern.compile("\\b(?:final\\s+)?(?:String|var)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*=([^;]+);").matcher(masked);
-        while (localSql.find()) {
-            String expr = foldConstantsAndLiterals(localSql.group(2), safeConsts);
-            if (isDynamicSqlExpr(expr) && !expr.trim().equals("\"S\"")) {
-                taintedSqlVars.add(localSql.group(1));
-            }
+        java.util.Map<String, StringBuilder> rawByVar = new java.util.HashMap<>();
+        Matcher codeAssign = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\+=|(?<![=!<>])=(?!=))\\s*([^;]+);").matcher(code);
+        while (codeAssign.find()) {
+            rawByVar.computeIfAbsent(codeAssign.group(1), k -> new StringBuilder()).append(' ').append(codeAssign.group(2));
         }
         Matcher sbDecl = Pattern.compile("\\b(?:final\\s+)?(?:StringBuilder|StringBuffer|var)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*new\\s+(?:java\\.lang\\.)?(?:StringBuilder|StringBuffer)\\b").matcher(masked);
         while (sbDecl.find()) {
             taintedSqlVars.add(sbDecl.group(1));
         }
-        Matcher plusEq = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*\\+=\\s*([^;]+);").matcher(masked);
-        while (plusEq.find()) {
-            String expr = foldConstantsAndLiterals(plusEq.group(2), safeConsts).trim();
-            if (!"\"S\"".equals(expr)) {
-                taintedSqlVars.add(plusEq.group(1));
+        List<String[]> assigns = new ArrayList<>();
+        Matcher anyAssign = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(\\+=|(?<![=!<>])=(?!=))\\s*([^;]+);").matcher(masked);
+        while (anyAssign.find()) {
+            assigns.add(new String[]{anyAssign.group(1), anyAssign.group(2), anyAssign.group(3)});
+        }
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (String[] a : assigns) {
+                if (safeConsts.contains(a[0]) || taintedSqlVars.contains(a[0])) {
+                    continue;
+                }
+                String expr = foldConstantsAndLiterals(a[2], safeConsts).trim();
+                boolean taint = "+=".equals(a[1])
+                        ? (!"\"S\"".equals(expr) && (expr.contains("\"S\"") || rawByVar.getOrDefault(a[0], new StringBuilder()).indexOf("\"") >= 0
+                        || isDynamicStringSqlExpr(expr, taintedSqlVars)))
+                        : isDynamicStringSqlExpr(expr, taintedSqlVars);
+                if (taint) {
+                    taintedSqlVars.add(a[0]);
+                    changed = true;
+                }
             }
         }
-        Matcher m = SQL_SINK.matcher(masked);
+        String[] codeLines = code.split("\\r?\\n", -1);
+        Matcher m = SQL_CALL_RE.matcher(masked);
         while (m.find()) {
+            String recv = m.group(1);
+            String method = m.group(2);
             String firstArg = extractFirstArg(masked, m.end());
             String folded = foldConstantsAndLiterals(firstArg, safeConsts).trim();
-            boolean taintedRef = taintedSqlVars.contains(folded)
-                    || taintedSqlVars.stream().anyMatch(v -> folded.equals(v + ".toString()") || folded.startsWith(v + "."));
-            if (isDynamicSqlExpr(folded) || taintedRef) {
-                findings.add(new Finding("SEC_JAVA_SQL_INJECTION", rel, lineOfOffset(raw, m.start()),
+            if (!isDynamicStringSqlExpr(folded, taintedSqlVars)) {
+                continue;
+            }
+            int callLine = lineOfOffset(masked, m.start());
+            boolean isSqlSink = SQL_UNAMBIGUOUS_METHODS.contains(method)
+                    || (recv != null && (dbVars.contains(recv) || DB_RECV_NAME_RE.matcher(recv).matches()))
+                    || ("sql".equals(method) && (code.contains("JdbcClient") || code.contains("DatabaseClient")));
+            if (!isSqlSink) {
+                StringBuilder rawPool = new StringBuilder();
+                for (int li = Math.max(0, callLine - 1); li < Math.min(codeLines.length, callLine + 3); li++) {
+                    rawPool.append(' ').append(codeLines[li]);
+                }
+                for (String tv : taintedSqlVars) {
+                    if (Pattern.compile("\\b" + Pattern.quote(tv) + "\\b").matcher(folded).find() && rawByVar.containsKey(tv)) {
+                        rawPool.append(' ').append(rawByVar.get(tv));
+                    }
+                }
+                isSqlSink = SQL_LITERAL_HINT_RE.matcher(rawPool.toString()).find();
+            }
+            if (isSqlSink) {
+                findings.add(new Finding("SEC_JAVA_SQL_INJECTION", rel, callLine,
                         "non-constant SQL/JPQL string construction in database call; use parameterized bindings"));
             }
         }
@@ -42515,10 +42692,11 @@ new bundle:
   template no longer has (5.4.0: «Готово» and «Классы риска» moved to gauntlet/roles/executor.md). When all three
   versions of gauntlet/RULES.md exist and the project's file differs from the new template, --stage also writes a
   three-way merge proposal to <stage_dir>/RULES.md.proposed (outside files/ and plan.json) for manual review.
-- 5.5.0: check profile `strict` is removed; if the project still sets `profile=strict` in gauntlet.properties, --stage
-  flags it for removal (`profile=light` or omitted is accepted).
+- 5.5.0: check profile `strict` is removed; --stage flags `profile=strict` in common and module overlay
+  gauntlet.properties for removal, notes implicit/empty `profile=` moving to unified daily checks, and notes retired
+  non-empty `gauntlet/config/risk-baseline.txt`.
 --apply refuses while a marker is left or a project file changed since --stage, and otherwise moves the stage into the
-project. Files of the old bundle that the new one no longer has are listed for the owner, not deleted.
+project. Files of the old bundle that the new one no longer has are listed with a `git rm --` command, not deleted.
 Needs Python 3 and git (git merge-file).
 """
 import argparse
@@ -42797,6 +42975,14 @@ def properties_notes(project, old, new, stage_dir):
     elif old_had_profiles and not new_has_profiles and not ours_keys.get("profile", ""):
         notes.append(f"{COMMON_PROPERTIES}: omitted/empty profile= now runs the unified 5.5.0 daily check contour "
                      f"(the legacy strict contour was retired)")
+    cfg_root = os.path.join(project, "gauntlet", "config")
+    if os.path.isdir(cfg_root):
+        for dirpath, _, filenames in sorted(os.walk(cfg_root)):
+            if "gauntlet.properties" in filenames and os.path.abspath(dirpath) != os.path.abspath(cfg_root):
+                rel_ov = os.path.relpath(os.path.join(dirpath, "gauntlet.properties"), project).replace("\\", "/")
+                if keys(read(project, rel_ov)).get("profile") == "strict":
+                    notes.append(f"{rel_ov}: profile=strict is removed in 5.5.0 - remove profile=strict (or set "
+                                 f"profile=light) by hand")
     rb_raw = read(project, "gauntlet/config/risk-baseline.txt")
     if rb_raw and not os.path.exists(os.path.join(new, "gauntlet", "config", "risk-baseline.txt")):
         has_entries = any(ln.strip() and not ln.strip().startswith("#")

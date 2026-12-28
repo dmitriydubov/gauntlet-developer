@@ -6880,26 +6880,29 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   модульного оверлея к общему `gauntlet.properties` и снятием UTF-8 BOM), а устаревший `profile=strict` и неизвестные
   значения отклоняются fail-closed в `stop_gate.py`, `gauntlet.gradle` и `gauntlet.yml`. `kit_update.py` сохраняет
   безопасный контракт перечисления выведенных файлов (`Not in the new kit, left in place` + готовая подсказка
-  `git rm -- ...`, без автоудаления) и печатает уведомления миграции для `profile=strict` (включая конфликт слияния),
+  `git rm -- ...`, без автоудаления) и печатает уведомления миграции для `profile=strict` (включая модульные оверлеи и конфликт слияния),
   перехода с неявного `profile=` старых наборов и вывода `risk-baseline.txt`. Отвергнуто: тихо игнорировать
   `profile=strict` или удалять `acceptanceTest`/`acceptanceCheck` для живых `.feature`.
 - **5.5.0.2. Встроенный безусловный контур безопасности кода и артефактов `securityGate` + 3 класса AppSec.**
   Проверки `standards.sast=on` и `standards.supplyChain=on` подтверждают наличие внешних CI-воркфлоу, но не блокируют
   прикладные и конфигурационные уязвимости локально на `Stop` и в `gauntletQuick` до открытия PR. В `5.5.0` добавлены
-  `gauntlet/tools/SecurityGate.java`, `gauntlet/gradle/security.gradle` и файл человека
-  `gauntlet/config/security-allowlist.txt` (`<RULE_ID> <path-or-glob> # <причина>`, fail-closed, без вырожденных
-  тотальных глобов `*`/`**`/`**/*`, с проверкой канонического пути `gauntlet/config/[<модуль>/]security-allowlist.txt`,
-  запретом повторных CLI-опций и расширенным правилом `B4` `IntegrityCheck.java` на Groovy/Kotlin-аксессоры задач).
-  Безусловная задача `securityGate` в `gauntletQuick`, `gauntletFast` и `gauntlet` сканирует полный срез
-  `Dockerfile`/`.dockerignore` (включая heredoc BuildKit, многопарные/пробельные `ENV` и числовой `USER <uid>:<gid>`),
-  манифестов K8s/Helm (`Pod`, `Deployment`, `StatefulSet`, `DaemonSet`, `ReplicaSet`, `Job`, `CronJob`, flow-стиль YAML
-  и поконтейнерный `securityContext`/`limits.memory` в модуле и корне репозитория), `src/main/resources` Spring Boot и
-  всех `openapi*.y*ml` при `standards.apiLint=on` (`maxItems` у массивов и `maxLength`/`enum`/`pattern`/фиксированный
-  `format` у строковых query-параметров), а также SAST-инварианты `src/main/java` (`SEC_JAVA_*`). Семантические классы
-  добавлены в `gauntlet/risks.md`, `task-card.md`, `reviewer-checklist.md` и `tester.md` (`risk-authz`,
-  `risk-injection-io`, `risk-secrets-pii`; итого `15` классов), а расчёт области HTTP-проб `riskProbes` выделен в
-  `gauntlet/tools/probe_scope.py`. Отвергнуто: тянуть внешние сканеры с сетевыми базами внутрь локального `Stop` или
-  разрешать агенту пополнять `security-allowlist.txt`.
+  `gauntlet/tools/SecurityGate.java`, `gauntlet/gradle/security.gradle` (`DefaultTask` с прямым `ProcessBuilder`, не
+  подпадающая под `tasks.withType(Exec)`) и корневой файл человека `<repo>/gauntlet/config/[<модуль>/]security-allowlist.txt`
+  (`<RULE_ID> <path-or-glob> # <причина>`, fail-closed, без симлинков и без масок с подстановочным первым сегментом вроде
+  `*`/`**`/`**/*`/`**/*.yaml`/`{**}`, с отклонением локального `<модуль>/gauntlet/config/…`, запретом повторных CLI-опций
+  и расширенным правилом `B4` `IntegrityCheck.java` на прямые, коллекционные `configureEach`/`matching`/`withType`/`all`,
+  путевые `getByPath` и Kotlin `by tasks.getting` аксессоры при сохранении голого `jacocoTestReport { reports { … } }` для
+  существующих отчётов покрытия). Безусловная задача `securityGate` в `gauntletQuick`, `gauntletFast` и `gauntlet`
+  сканирует полный срез `Dockerfile`/`Containerfile`/`.dockerignore` (включая heredoc BuildKit, многопарные/пробельные `ENV`
+  и числовой `USER <uid>:<gid>`), манифестов K8s/Helm (`Pod`, `Deployment`, `StatefulSet`, `DaemonSet`, `ReplicaSet`, `Job`,
+  `CronJob`, flow-стиль YAML и поконтейнерный `securityContext`/`limits.memory` в модуле, корне репозитория и неохраняемых
+  подпроектах вне `module=`), `src/main/resources` Spring Boot (включая flow-Actuator и `#---` в `.properties`) и всех
+  `openapi*.y*ml` при `standards.apiLint=on` (`maxItems` у массивов и `maxLength`/`enum`/`pattern`/фиксированный `format` у
+  строковых query-параметров), а также SAST-инварианты `src/main/java` (`SEC_JAVA_*` с приёмник-зависимым отсечением не-SQL
+  `.update`/`.execute`/`.query`). Семантические классы добавлены в `gauntlet/risks.md`, `task-card.md`,
+  `reviewer-checklist.md` и `tester.md` (`risk-authz`, `risk-injection-io`, `risk-secrets-pii`; итого `15` классов), а
+  расчёт области HTTP-проб `riskProbes` выделен в `gauntlet/tools/probe_scope.py`. Отвергнуто: тянуть внешние сканеры с
+  сетевыми базами внутрь локального `Stop` или разрешать агенту пополнять `security-allowlist.txt`.
 - **5.5.0.3. Автоматизация `recordMutationProbe` и `checkstyleBlackbox`/`pmdBlackbox` в `gauntletQuick` и `gauntletFast`.**
   В замере `5.4.4` ручной шаг `executor.md` по запуску `:pitest -Ppit.changedMainOnly=true` на Java `record` с новым
   методом (`PriceLine#of`) и проверка стиля `blackbox/` в основной ветке зависели от дисциплины исполнителя (оба

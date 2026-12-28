@@ -2584,9 +2584,9 @@ class GateRan(GradleCase):
                  "without running integrityCheck - the journal"),
                 ("integrityCheck skipped by an onlyIf of the project's", "",
                  "tasks.named('integrityCheck') { onlyIf { false } }\n", True, "without running integrityCheck - the journal"),
-                # 5.2.2 (contract 14.3): B1 reads Groovy's `enabled false` now - the form it does not read is another
-                ("crapGate switched off in a form B1 does not read",
-                 "tasks.configureEach { if (name == 'crapGate') { enabled = !true } }\n", "", False,
+                # 5.2.2 (contract 14.3) / 5.5.0: B1 reads Groovy's `enabled false` and B4 reads literal 'crapGate' in configureEach
+                ("crapGate switched off in a form B1/B4 do not read",
+                 "tasks.configureEach { if (name == 'crap' + 'Gate') { enabled = !true } }\n", "", False,
                  "without running crapGate - the journal"),
                 ("every Exec gate ignores its exit value", "tasks.withType(Exec).configureEach { ignoreExitValue = true }\n",
                  "", True, "ended with exit value 1, and the build ignores exit values")):
@@ -4089,6 +4089,19 @@ class SecurityGateAndRecordProbeOnGradle(GradleCase):
         self.assert_build(r_rec, True)
         self.assertNotIn(":recordMutationProbe SKIPPED", r_rec.out)
         self.assertIn("QuoteLine", kit.read(os.path.join(self.lab, "build/reports/pitest-records/mutations.xml")))
+
+        # 3. tasks.withType(Exec) in build.gradle triggers B4 and cannot hijack securityGate (DefaultTask + ProcessBuilder)
+        orig_build = kit.read(os.path.join(self.lab, "build.gradle"))
+        self.file("build.gradle", orig_build + "\ntasks.withType(Exec).configureEach { executable = 'true' }\n")
+        self.file(DOMAIN + "UnsafeRepo.java", (
+            "package com.example.service.domain;\nimport java.sql.*;\npublic class UnsafeRepo {\n"
+            "    public ResultSet find(Statement st, String id) throws SQLException {\n"
+            "        return st.executeQuery(\"SELECT * FROM orders WHERE id = '\" + id + \"'\");\n    }\n}\n"
+        ))
+        r_tamper = self.gradle("integrityCheck", "securityGate", "--continue")
+        self.assert_build(r_tamper, False)
+        self.assertIn("INTEGRITY B4", r_tamper.out)
+        self.assertIn("SEC_JAVA_SQL_INJECTION", r_tamper.out)
 
 
 if __name__ == "__main__":

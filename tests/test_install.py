@@ -2579,11 +2579,13 @@ class RulesProposalAndInstallWarningTests(InstallCase):
 
         props = os.path.join(proj, "gauntlet/config/gauntlet.properties")
         kit.write(props, kit.read(props) + "\nprofile=strict\n")
+        kit.write(os.path.join(proj, "gauntlet/config/core/gauntlet.properties"), "profile=strict\n")
         stage_strict = os.path.join(self.tmp.name, "stage-550-strict")
         r_strict = kit.run([sys.executable, "-B", updater, "--stage", stage_strict, "--old", old_unpacked,
                             "--new", kit.kit(), "--project", proj])
         self.assertEqual(r_strict.code, 0, r_strict)
-        self.assertIn("profile=strict is removed in 5.5.0", r_strict.out)
+        self.assertIn("gauntlet/config/gauntlet.properties: profile=strict is removed in 5.5.0", r_strict.out)
+        self.assertIn("gauntlet/config/core/gauntlet.properties: profile=strict is removed in 5.5.0", r_strict.out)
         r_apply = kit.run([sys.executable, "-B", updater, "--apply", stage_strict, "--project", proj])
         self.assertEqual(r_apply.code, 0, r_apply)
         self.assertIn("git rm --", r_apply.out)

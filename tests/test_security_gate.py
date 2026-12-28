@@ -308,6 +308,113 @@ class SecurityGateTests(unittest.TestCase):
             self.assertIn(rule, res.out, f"missing {rule} in:\n{res.out}")
         self.assertIn("docs/api/openapi.yaml", res.out)
 
+    def test_5_5_0_round3_sqli_precision_xxe_literal_and_resttemplate_timeout(self):
+        kit.write(os.path.join(self.tmp, "src/main/java/app/ReassignSql.java"),
+                  'package app;\nclass ReassignSql { void f(java.sql.Connection c, String id) throws Exception {\n'
+                  '    String sql = "SELECT 1"; sql = "SELECT " + id; c.prepareStatement(sql);\n} }\n')
+        r_sql = self.run_gate()
+        self.assertEqual(r_sql.code, 1, r_sql)
+        self.assertIn("SEC_JAVA_SQL_INJECTION", r_sql.out)
+        os.remove(os.path.join(self.tmp, "src/main/java/app/ReassignSql.java"))
+
+        kit.write(os.path.join(self.tmp, "src/main/java/app/NonSqlClean.java"),
+                  "package app;\nclass NonSqlClean {\n"
+                  "    void ok(java.security.MessageDigest md, String salt, String pw, java.util.concurrent.Executor ex, int i) {\n"
+                  "        md.update((salt + pw).getBytes());\n"
+                  "        ex.execute(() -> System.out.println(i + 1));\n"
+                  '        new Order().update(salt + " " + pw);\n'
+                  '        new UriB().query("page=" + i);\n'
+                  "        var total = i + 1; new Counter().update(total);\n    }\n"
+                  "    static class Order { void update(String s) {} }\n"
+                  "    static class UriB { void query(String s) {} }\n"
+                  "    static class Counter { void update(int n) {} }\n}\n")
+        self.assertEqual(self.run_gate().code, 0)
+
+        kit.write(os.path.join(self.tmp, "src/main/java/app/XxeLit.java"),
+                  'package app;\nclass XxeLit { String note = "disallow-doctype-decl";\n'
+                  "    Object f() { return javax.xml.parsers.DocumentBuilderFactory.newInstance(); } }\n")
+        r_xxe = self.run_gate()
+        self.assertEqual(r_xxe.code, 1, r_xxe)
+        self.assertIn("SEC_JAVA_DESERIALIZATION_XXE", r_xxe.out)
+        os.remove(os.path.join(self.tmp, "src/main/java/app/XxeLit.java"))
+
+        kit.write(os.path.join(self.tmp, "src/main/java/app/HttpPair.java"),
+                  "package app;\nclass HttpPair {\n"
+                  "    Object ok(RestTemplateBuilder b) { return b.setConnectTimeout(null).build(); }\n"
+                  "    Object bad() { return new RestTemplate(new SimpleClientHttpRequestFactory()); }\n"
+                  "    interface RestTemplateBuilder { RestTemplateBuilder setConnectTimeout(Object d); Object build(); }\n"
+                  "    static class RestTemplate { RestTemplate(Object f) {} }\n"
+                  "    static class SimpleClientHttpRequestFactory {}\n}\n")
+        r_http = self.run_gate()
+        self.assertEqual(r_http.code, 1, r_http)
+        self.assertIn("SEC_JAVA_HTTP_NO_TIMEOUT", r_http.out)
+
+    def test_5_5_0_round3_flow_yaml_allowlist_and_unguarded_monorepo_subproject(self):
+        kit.write(os.path.join(self.tmp, "src/main/resources/application.yml"),
+                  "management:\n  endpoints:\n    web:\n      exposure: {include: env,heapdump}\n")
+        r_act = self.run_gate()
+        self.assertEqual(r_act.code, 1, r_act)
+        self.assertIn("SEC_ASM_ACTUATOR_EXPOSURE", r_act.out)
+        os.remove(os.path.join(self.tmp, "src/main/resources/application.yml"))
+
+        kit.write(os.path.join(self.tmp, "k8s/cm.yaml"),
+                  "apiVersion: v1\nkind: ConfigMap\ndata: {dbpassword: hunter2}\n")
+        r_cm = self.run_gate()
+        self.assertEqual(r_cm.code, 1, r_cm)
+        self.assertIn("SEC_K8S_PLAINTEXT_SECRET", r_cm.out)
+
+        allow = os.path.join(self.tmp, "gauntlet/config/security-allowlist.txt")
+        for bad_glob in ("**/*.yaml", "**/*.*", "{**}", "?*/**", "*.yaml"):
+            kit.write(allow, f"SEC_K8S_PLAINTEXT_SECRET {bad_glob} # too broad\n")
+            r_bg = self.run_gate("--allowlist", allow)
+            self.assertEqual(r_bg.code, 1, (bad_glob, r_bg))
+            self.assertIn("blanket glob", r_bg.out)
+        os.remove(allow)
+
+        mod_allow = kit.write(os.path.join(self.tmp, "core/gauntlet/config/security-allowlist.txt"), "")
+        os.makedirs(os.path.join(self.tmp, "core"), exist_ok=True)
+        r_mod_allow = kit.tool("SecurityGate", "--root", os.path.join(self.tmp, "core"),
+                               "--repo", self.tmp, "--scope", "all", "--allowlist", mod_allow)
+        self.assertEqual(r_mod_allow.code, 2, r_mod_allow)
+
+        kit.write(os.path.join(self.tmp, "gauntlet/config/gauntlet.properties"), "module=core\n")
+        kit.write(os.path.join(self.tmp, "lib/build.gradle"), "plugins { id 'java' }\n")
+        kit.write(os.path.join(self.tmp, "lib/Dockerfile"), 'FROM ubuntu:latest\nUSER root\nENTRYPOINT ["/app"]\n')
+        r_lib = kit.tool("SecurityGate", "--root", os.path.join(self.tmp, "core"), "--repo", self.tmp, "--scope", "all")
+        self.assertEqual(r_lib.code, 1, r_lib)
+        self.assertIn("lib/Dockerfile", r_lib.out)
+
+    def test_5_5_0_round3_opus_f4_and_yaml_booleans(self):
+        kit.write(os.path.join(self.tmp, "Containerfile"),
+                  'FROM eclipse-temurin:21-jre@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n'
+                  'RUN chmod ugo+rwx /tmp/app\nUSER 1000:1000\nENTRYPOINT ["/app"]\n')
+        kit.write(os.path.join(self.tmp, ".dockerignore"), ".git\n.env*\n")
+        kit.write(os.path.join(self.tmp, "k8s/pod.yaml"),
+                  "apiVersion: v1\nkind: Pod\nspec:\n  hostNetwork: on\n  containers: [\n    {name: app, image: x:1}\n  ]\n")
+        kit.write(os.path.join(self.tmp, "src/main/resources/application.yml"), "spring:\n  jpa:\n    show-sql: yes\n")
+        kit.write(os.path.join(self.tmp, "src/main/resources/application.properties"),
+                  "management.endpoints.web.exposure.include=*\n#---\nmanagement.endpoints.web.exposure.include=health\n")
+        kit.write(os.path.join(self.tmp, "openapi.yaml"),
+                  "openapi: 3.0.3\npaths:\n  /items:\n    get:\n      parameters:\n        - name: q\n          in: query\n          schema: {type: string}\n")
+        kit.write(os.path.join(self.tmp, "src/main/java/app/F4Checks.java"),
+                  "package app;\n/* line 2\n   line 3 */\n"
+                  "@org.springframework.web.bind.annotation.RestControllerAdvice\nclass F4Checks {\n"
+                  "    Object sig() throws Exception { return java.security.Signature.getInstance(\"SHA1withRSA\"); }\n"
+                  "    @org.springframework.web.bind.annotation.ExceptionHandler(java.sql.SQLException.class)\n"
+                  "    String ok(java.sql.SQLException ex, Msg msg) { return msg.getMessage(\"db.err\"); }\n"
+                  "    @org.springframework.web.bind.annotation.ExceptionHandler(java.sql.SQLException.class)\n"
+                  "    String bad(java.sql.SQLException ex, Msg msg) { return msg.getMessage(\"k\") + ex.getMessage(); }\n"
+                  "    interface Msg { String getMessage(String k); }\n}\n")
+        res = self.run_gate("--api-lint", "true")
+        self.assertEqual(res.code, 1, res)
+        for expected in ("SEC_DOCKER_PRIVILEGED_CMD Containerfile:2", "SEC_K8S_PRIVILEGED k8s/pod.yaml:1",
+                         "SEC_K8S_SECURITY_CONTEXT k8s/pod.yaml:1", "SEC_K8S_MEMORY_LIMIT k8s/pod.yaml:1",
+                         "SEC_ASM_DEBUG_SURFACE", "SEC_ASM_ACTUATOR_EXPOSURE", "SEC_ASM_OPENAPI_UNBOUNDED",
+                         "SEC_JAVA_WEAK_CRYPTO_TLS src/main/java/app/F4Checks.java:6",
+                         "SEC_JAVA_RAW_DB_ERROR_LEAK src/main/java/app/F4Checks.java:9"):
+            self.assertIn(expected, res.out, f"missing {expected} in:\n{res.out}")
+        self.assertNotIn("F4Checks.java:7", res.out)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3069,10 +3069,14 @@ class ReviewerSec17ChecksTest(unittest.TestCase):
     def test_5_5_0_duplicate_checklist_row_rejected_and_refutation_backticks_parsed(self):
         rep_ok = self.make_report()
         self.assertEqual(self.run_rev(rep_ok, "--checklist").code, 0)
-        rep_dup = self.make_report(rows_override={30: "| 1 | Проверка 1 дубль | не применимо | не затронуто |"})
-        r_dup = self.run_rev(rep_dup, "--checklist")
+        dup_text = rep_ok.replace(
+            "\n\n## Находки\n",
+            "\n| 1 | Проверка 1 дубль | да | повтор строки 1 при полном наборе 1..30 |\n\n## Находки\n",
+            1,
+        )
+        r_dup = self.run_rev(dup_text, "--checklist")
         self.assertNotEqual(r_dup.code, 0, r_dup.out)
-        self.assertTrue("повторяются" in r_dup.out or "30" in r_dup.out, r_dup.out)
+        self.assertIn("повторяются номера строк: 1", r_dup.out)
 
         rev = kit.run(["git", "rev-parse", "HEAD"], cwd=self.repo).out.strip()
         card = (

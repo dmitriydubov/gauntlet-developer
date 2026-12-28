@@ -4763,5 +4763,34 @@ class LiveLoggedRun(StampCase):
         self.assertNotIn("Traceback", err)
 
 
+class NestedDeliveryWatchedPaths(HookCase):
+    """5.5.0 (Opus F6): nested delivery artifacts under arbitrary folders (ops/k8s/app.yaml, services/x/Dockerfile,
+    Containerfile, apps/foo/deploy/pod.yaml) wake stop_gate on both uncommitted and committed changes, in single-module
+    and multi-module repositories."""
+
+    def test_5_5_0_nested_delivery_files_wake_stop_uncommitted_committed_and_across_modules(self):
+        for rel in ("ops/k8s/app.yaml", "services/x/Dockerfile", "Containerfile", "apps/foo/deploy/pod.yaml"):
+            for committed in (False, True):
+                with self.subTest(rel=rel, committed=committed):
+                    self.tmp = tempfile.TemporaryDirectory()
+                    self.addCleanup(self.tmp.cleanup)
+                    p = Project(self.tmp.name)
+                    kit.write(os.path.join(p.root, rel), "FROM eclipse-temurin:21-jre\n" if "file" in rel else "kind: Pod\n")
+                    if committed:
+                        p.git("add", "-A")
+                        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "delivery")
+                    r = p.stop(first=True)
+                    self.assertEqual(r.returncode, 2, f"{rel} committed={committed}: {r.stdout}\n{r.stderr}")
+        sg = kit.stop_gate()
+        before = sg.MODULES
+        try:
+            sg.MODULES = ["payments", "billing"]
+            self.assertEqual(sg.affected_modules({"ops/k8s/app.yaml"}), ["payments", "billing"])
+            self.assertEqual(sg.affected_modules({"payments/ops/k8s/app.yaml"}), ["payments"])
+            self.assertEqual(sg.affected_modules({"services/unmanaged/Dockerfile"}), ["payments", "billing"])
+        finally:
+            sg.MODULES = before
+
+
 if __name__ == "__main__":
     unittest.main()

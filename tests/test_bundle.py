@@ -490,6 +490,21 @@ class BundleContainer(unittest.TestCase):
         self.assertEqual(gradle_oversized, {})
         # 5.3.1 (contract section 8): the hook lost the console's verdict and gained the journal's - no larger than this
         self.assertLessEqual(self.manifest["gauntlet/hooks/stop_gate.py"], 125_000)
+        gradle_src = kit.read(self.files["gauntlet/gauntlet.gradle"])
+        m_tools = re.search(r"def activeTools = \[(.*?)\] as Set", gradle_src, re.S)
+        self.assertIsNotNone(m_tools)
+        listed_tools = set(re.findall(r"'([^']+\.java)'", m_tools.group(1)))
+        packed_tools = {p[len("gauntlet/tools/"):] for p in self.manifest
+                        if p.startswith("gauntlet/tools/") and p.endswith(".java")
+                        and not p.endswith("GauntletPitImpactInterceptorFactory.java")}
+        self.assertEqual(listed_tools, packed_tools)
+        gm_src = kit.read(self.files["gauntlet/tools/GherkinMutator.java"])
+        m_gh = re.search(r"List<String> activeGherkin = List\.of\((.*?)\);", gm_src, re.S)
+        self.assertIsNotNone(m_gh)
+        listed_gh = set(re.findall(r'"([^"]+\.java)"', m_gh.group(1)))
+        packed_gh = {p[len("gauntlet/tools/gherkin/"):] for p in self.manifest
+                     if p.startswith("gauntlet/tools/gherkin/") and p.endswith(".java")}
+        self.assertEqual(listed_gh, packed_gh)
 
     def test_run_py_strips_gauntlet_guard_and_stop_hook_from_environ(self):
         self.assertNotIn("GAUNTLET_GUARD", os.environ)

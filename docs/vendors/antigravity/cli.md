@@ -53,11 +53,14 @@ python3 -I -B gauntlet/adapters/antigravity/agy_hooks.py settings --repo "$PWD" 
 
 ### Матрица моделей и команды запуска
 
-| Роль | Модель и уровень | Режим `daily` |
+| Роль | Модель и уровень | Запуск TUI в режиме `daily` (выбор модели — `/model` внутри TUI) |
 |---|---|---|
-| Координатор (`coordinator`) | `Gemini 4 Neon` (`XHigh`) или `Gemini 4 Carbon` (`High`) | `agy --settings "$SETTINGS" --model "<Gemini 4 Neon / Carbon>" --effort high` |
-| Исполнитель (`executor`) | `Gemini 4 Helium` (`XHigh`) или `Gemini 4 Neon` (`XHigh`) | `agy --settings "$SETTINGS" --model "<Gemini 4 Helium / Neon>" --effort xhigh` |
-| Тестировщик (`tester`) | `Gemini 4 Neon` (`XHigh`) | `agy --settings "$SETTINGS" --model "<Gemini 4 Neon>" --effort xhigh` |
+| Координатор (`coordinator`) | `Gemini 4 Neon` (`XHigh`) или `Gemini 4 Carbon` (`High`) | `agy --settings "$SETTINGS" --effort high` |
+| Исполнитель (`executor`) | `Gemini 4 Helium` (`XHigh`) или `Gemini 4 Neon` (`XHigh`) | `agy --settings "$SETTINGS" --effort xhigh` |
+| Тестировщик (`tester`) | `Gemini 4 Neon` (`XHigh`) | `agy --settings "$SETTINGS" --effort xhigh` |
+| Внешний ревьюер (`reviewer`) | `Claude Opus 5.5` (`Max`) или `Gemini 4 Carbon` (`High`) | `agy --settings "$SETTINGS" --mode auto --effort max` |
+
+В `agy 1.5.29` флаг `--model` не определён (`flags provided but not defined: -model`): уровень рассуждений передаётся при старте через `--effort` (`high` / `xhigh` / `max`), а сама модель переключается командой `/model` внутри TUI (либо задаётся в пользовательском профиле до запуска `-p`).
 
 Жёсткие ограничения запуска:
 
@@ -102,15 +105,20 @@ export AGY_CLI_AUTO_COMPACT_OVERRIDE=80%
 
 ### 4.3. Протокол сеанса `transcript_full.jsonl`
 
-`agy` сохраняет полную историю вызовов инструментов беседы в `transcript_full.jsonl` внутри каталога данных сессии (`~/.gemini/antigravity-cli/...`). Передайте путь к этому файлу в `report_check.py --reviewer --transcript`, чтобы механически сверить список открытых файлов и покрытый дифф:
+`agy` сохраняет полную историю вызовов инструментов беседы в `transcript_full.jsonl` внутри каталога данных сессии (`~/.gemini/antigravity-cli/brain/<session_id>/.system_generated/logs/`). Передайте путь к этому файлу в `report_check.py --reviewer --transcript`, чтобы механически сверить список открытых файлов и покрытый дифф:
 
 ```bash
 python3 -B gauntlet/tools/report_check.py --reviewer --checklist --repo "$PWD" --base <base_sha> --card-repo <coord_wt> --transcript <путь>/transcript_full.jsonl /tmp/review.report.md
 ```
 
+### 4.4. Внешнее AppSec-ревью и изоляция песочницы
+
+- **Новая сессия на каждый раунд AppSec-ревью и форензики (без `-c`):** шлюз безопасности Antigravity на каждом новом ходе целиком перепроверяет накопленный контекст беседы. При ревью правил безопасности с плотной серией эксплойт-проб (`SQLi`, `XXE`, `Runtime.exec`, K8s `privileged`) продолжение того же треда через `-c` / `--conversation` может упереться в `blocked by content safety filters`. Запускайте раунд 2 и техническую самодиагностику новой сессией `agy`, читая прошлый отчёт и логи с диска.
+- **Трёхступенчатая фильтрация сбоев Seatbelt:** если прогон тестов внутри песочницы `agy` даёт ошибки окружения (`Operation not permitted` на системных временных путях), перепроверьте упавшие модули вне песочницы, а остаточные падения сверьте на чистом архиве базы (`git archive <base_sha>`).
+
 ## 5. Пакетный read-only запуск карточек разведки и `4.14`
 
-В едином режиме `daily` карточки разведки (`4.1`–`4.4`, `4.9`–`4.14`) запускаются координатором как read-only сабагенты сессии либо отдельным read-only вызовом `agy -p` в чистом detached `git worktree` под `--sandbox`. Маршрутизация моделей:
+В едином режиме `daily` карточки разведки (`4.1`–`4.4`, `4.9`–`4.14`) запускаются координатором как read-only сабагенты сессии либо отдельным read-only вызовом `agy -p` в чистом detached `git worktree` под `--sandbox`. Маршрутизация моделей (выбирается через `/model` в профиле перед запуском `-p`):
 
 - `Gemini 4 Carbon` (`High`) или `Gemini 4 Neon` (`XHigh`) — карточки `4.3` и `4.14`;
 - `Gemini 4 Neon` (`XHigh`) — карточки `4.2` и `4.4`;
@@ -121,7 +129,7 @@ python3 -B gauntlet/tools/report_check.py --reviewer --checklist --repo "$PWD" -
 ```bash
 agy -p "$(cat /tmp/card-4.1.md)" \
   --sandbox --agent precheck-mapper --mode accept-edits \
-  --model "<модель>" --effort xhigh \
+  --effort xhigh \
   --print-timeout 60m \
   --settings "$SETTINGS" > /tmp/card-4.1.report.md 2> /tmp/card-4.1.err
 ```

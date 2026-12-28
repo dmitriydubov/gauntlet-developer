@@ -1088,7 +1088,7 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
      манифесты, `Dockerfile` и манифесты деплоя. Вызов `./gradlew` — на `run.sh` по контракту п. 2; `REPORT_DIRS` и
      `INTERESTING` — под отчёты стека; `log_file` — от `paths.build`, а не от `build`.
    - `guard.py`: `TEST_CODE`, `src/main`, `build/`, `.gradle/` — из `paths.*` в `gauntlet.properties`.
-     Роль `tester` пишет только файлы под масками `paths.test` и отчёты в `registry.dir`, продакшен-код (`paths.main`)
+     Роль `tester` пишет только файлы под масками `paths.test` и отчёты `<registry.dir>/tasks/*-tester.md` и `<registry.dir>/release-*.md`, продакшен-код (`paths.main`)
      и создание новых `.feature` закрыты и в Edit/Write, и в shell; роли `reviewer`, `precheck-*` и `review-repro` —
      только чтение. `HUMAN_OWNED`: вместо `.github/workflows/gauntlet.yml` и `gauntlet-kit.yml` — файлы CI платформы
      человека (`.gitlab-ci.yml`, `Jenkinsfile` и т. п.); в `selftest.py` проверить, что их правка отклоняется.

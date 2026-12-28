@@ -106,8 +106,18 @@ class ModuleSpelling(unittest.TestCase):
                 self.assertIsNotNone(p.guard("main", "Write", file_path=spec, content="x"), "main created a new .feature")
                 self.assertIsNone(p.guard("tester", "Write", file_path=p.path("src/test/java/x/OrderTest.java"),
                                           content="x"))
-                self.assertIsNone(p.guard("tester", "Write", file_path=os.path.join(p.root, "docs/registry/notes.md"),
+                self.assertIsNone(p.guard("tester", "Write",
+                                          file_path=os.path.join(p.root, "docs/registry/tasks/order-tester.md"),
                                           content="x"))
+                self.assertIsNone(p.guard("tester", "Write",
+                                          file_path=os.path.join(p.root, "docs/registry/release-ae48eda2.md"),
+                                          content="x"))
+                self.assertIsNotNone(p.guard("tester", "Write",
+                                             file_path=os.path.join(p.root, "docs/registry/notes.md"),
+                                             content="x"))
+                self.assertIsNotNone(p.guard("tester", "Write",
+                                             file_path=os.path.join(p.root, "docs/registry/journal.md"),
+                                             content="x"))
                 self.assertIsNotNone(p.guard("tester", "Write", file_path=p.path("src/main/java/x/Order.java"),
                                              content="x"))
                 for ro in ("reviewer", "precheck-card"):

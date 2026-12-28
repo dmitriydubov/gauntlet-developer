@@ -83,12 +83,12 @@
      `allowPrivilegeEscalation`/`runAsNonRoot`, опасные `capabilities`, открытые секреты в `ConfigMap`/`values*.yaml`) и
      конфигурация/артефакты Spring Boot в `src/main/resources` (`SEC_ASM_*`: открытый Actuator `*`,
      `show-details`/`show-values: always`, H2 console / CORS `*` с `allowCredentials`, отключённый TLS, зашитые пароли и
-     токены, файлы закрытых ключей/keystore и массивы OpenAPI без `maxItems` при `standards.apiLint=on`);
+     токены, файлы закрытых ключей/keystore и query-параметры OpenAPI без `maxItems`/`maxLength` при `standards.apiLint=on`);
    - изменённые (`scope=changed`) или все (`scope=all`) файлы `src/main/java`: SAST-инварианты `SEC_JAVA_SQL_INJECTION`,
      `SEC_JAVA_CMD_SPEL_JNDI`, `SEC_JAVA_DESERIALIZATION_XXE`, `SEC_JAVA_WEAK_CRYPTO_TLS`, `SEC_JAVA_ENTITY_EXPOSURE`,
      `SEC_JAVA_RAW_DB_ERROR_LEAK` и `SEC_JAVA_HTTP_NO_TIMEOUT`.
    Исключения допускаются только в файле человека `gauntlet/config/security-allowlist.txt` строго по формату
-   `<RULE_ID> <path-or-glob> # <непустая причина>` (строка без причины, неизвестное правило или `..` роняют гейт).
+   `<RULE_ID> <path-or-glob> # <непустая причина>` (строка без причины, неизвестное правило, репозиторный `**`/`*` или `..` роняют гейт).
 2. **Каталог 15 классов риска (`gauntlet/risks.md`) и динамические пробы `riskProbes`.** Каталог охватывает 12 классов
    надёжности, данных, конкурентности и контракта (`risk-storage` … `risk-contract`) и 3 класса прикладной безопасности:
    `risk-authz` (BOLA/IDOR и границы доступа между субъектами), `risk-injection-io` (SSRF, Path Traversal, инъекции и

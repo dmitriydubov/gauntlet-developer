@@ -1414,10 +1414,15 @@ class CheckProfile(StampCase):
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 self.assertTrue(self.calls(p), "Gradle did not run")
 
-    def test_module_overlay_light_or_empty_overrides_common_strict_and_strict_overlay_fails_closed(self):
-        for n, (common, own, ok) in enumerate((("strict", "light", True), ("strict", "", True),
-                                               ("light", "", True), ("", "", True), (None, "light", True),
-                                               ("light", "strict", False))):
+    def test_module_overlay_light_overrides_common_strict_while_empty_falls_back_to_common(self):
+        for n, (common, own, ok, where) in enumerate((
+            ("strict", "light", True, ""),
+            ("strict", "", False, "gauntlet/config/gauntlet.properties"),
+            ("light", "", True, ""),
+            ("", "", True, ""),
+            (None, "light", True, ""),
+            ("light", "strict", False, "gauntlet/config/core/gauntlet.properties"),
+        )):
             with self.subTest(common=common, module=own):
                 p = Project(self.subdir(f"ov-{n}"), module="core")
                 if common is not None:
@@ -1431,8 +1436,7 @@ class CheckProfile(StampCase):
                     self.assertTrue(self.calls(p))
                 else:
                     self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
-                    self.assertIn("profile 'strict' in gauntlet/config/core/gauntlet.properties was removed in Gauntlet 5.5.0",
-                                  r.stderr)
+                    self.assertIn(f"profile 'strict' in {where} was removed in Gauntlet 5.5.0", r.stderr)
                     self.assertEqual(self.calls(p), [])
 
     def test_strict_or_unknown_profile_is_red_with_the_key_and_file_before_gradle(self):
@@ -1900,7 +1904,7 @@ class SecurityAllowlistIsAnInput(StampCase):
     """5.5.0: security-allowlist.txt under gauntlet/config/ is watched by the Stop hook fingerprint. Editing or creating
     a module overlay security-allowlist.txt invalidates the previous green stamp and re-runs the gate on Stop."""
 
-    ENTRY = "SEC_JAVA_REST_NO_TIMEOUT src/main/java/x/Order.java # legacy internal client\n"
+    ENTRY = "SEC_JAVA_HTTP_NO_TIMEOUT src/main/java/x/Order.java # legacy internal client\n"
 
     def verify(self, p, module):
         log = os.path.join(self.tmp.name, f"gauntletFast-{module or 'root'}.log")
@@ -1938,6 +1942,24 @@ class SecurityAllowlistIsAnInput(StampCase):
         pm.change()
         self.assert_each_change_runs_the_gate(pm, os.path.join(pm.root, "gauntlet/config/core/security-allowlist.txt"),
                                               module="core")
+
+    def test_utf8_bom_profile_overlay_fallback_and_root_delivery_watch(self):
+        pm = Project(self.subdir("bom"), module="core")
+        kit.write(os.path.join(pm.root, "gauntlet/config/gauntlet.properties"), "\ufeffmodule=core\nprofile=strict\n")
+        kit.write(os.path.join(pm.root, "gauntlet/config/core/gauntlet.properties"), "\ufeffprofile=\n")
+        pm.gradlew(green_gradlew(":"))
+        pm.change()
+        r = pm.stop(first=True)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("profile 'strict' in gauntlet/config/gauntlet.properties was removed in Gauntlet 5.5.0", r.stderr)
+
+        p = self.project()
+        deploy = os.path.join(p.root, "deploy/k8s/app.yaml")
+        kit.write(deploy, "apiVersion: v1\nkind: Pod\n")
+        self.assertEqual(self.logged(p, "gauntletFast").returncode, 0)
+        self.assertEqual(self.verify(p, None).returncode, 0)
+        kit.write(deploy, "apiVersion: v1\nkind: Pod\nmetadata:\n  name: x\n")
+        self.assertEqual(self.verify(p, None).returncode, 1)
 
 
 def project_gradlew():

@@ -6874,43 +6874,50 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `refactor` со `specifier`/`hardener`/`checker` и `agy_card_check.py`, `turbo.py` и `gherkinMutation` с
   `parity-run`/`parity`) увеличивали бандл на `~630 КБ` и создавали раздвоение правил в ролях и хуках. В `5.5.0` удалён
   `31` файл; регрессионные `acceptanceTest` и `acceptanceCheck` (`GherkinMutator.java no-skipped`) сохранены для
-  проектов с существующими `.feature`; `profile=light` или пустой/опущенный `profile=` оставлен совместимым no-op, а
-  устаревший `profile=strict` и неизвестные значения отклоняются fail-closed в `stop_gate.py` (до старта Gradle) и в
-  `gauntlet.gradle`, при этом `kit_update.py` автоматически удаляет выведенные файлы при обновлении. Отвергнуто:
-  тихо игнорировать `profile=strict` (скрытое ослабление ожиданий проекта без ведома человека) или удалять
-  `acceptanceTest`/`acceptanceCheck` для живых `.feature`.
+  проектов с существующими `.feature` (при этом `GherkinMutator.java` и `gauntlet.gradle` компилируют явный белый список
+  из `17` активных `.java`-инструментов `5.5.0`, чтобы оставшиеся на диске старые файлы до `git rm` не ломали
+  компиляцию); `profile=light` или пустой/опущенный `profile=` оставлен совместимым no-op (с единым откатом пустого
+  модульного оверлея к общему `gauntlet.properties` и снятием UTF-8 BOM), а устаревший `profile=strict` и неизвестные
+  значения отклоняются fail-closed в `stop_gate.py`, `gauntlet.gradle` и `gauntlet.yml`. `kit_update.py` сохраняет
+  безопасный контракт перечисления выведенных файлов (`Not in the new kit, left in place` + готовая подсказка
+  `git rm -- ...`, без автоудаления) и печатает уведомления миграции для `profile=strict` (включая конфликт слияния),
+  перехода с неявного `profile=` старых наборов и вывода `risk-baseline.txt`. Отвергнуто: тихо игнорировать
+  `profile=strict` или удалять `acceptanceTest`/`acceptanceCheck` для живых `.feature`.
 - **5.5.0.2. Встроенный безусловный контур безопасности кода и артефактов `securityGate` + 3 класса AppSec.**
   Проверки `standards.sast=on` и `standards.supplyChain=on` подтверждают наличие внешних CI-воркфлоу, но не блокируют
   прикладные и конфигурационные уязвимости локально на `Stop` и в `gauntletQuick` до открытия PR. В `5.5.0` добавлены
   `gauntlet/tools/SecurityGate.java`, `gauntlet/gradle/security.gradle` и файл человека
-  `gauntlet/config/security-allowlist.txt` (`<RULE_ID> <path-or-glob> # <причина>`, fail-closed, правило `B4`
-  `IntegrityCheck.java`). Безусловная задача `securityGate` (без `later` и `off`) в `gauntletQuick`, `gauntletFast` и
-  `gauntlet` сканирует полный срез `Dockerfile`/`.dockerignore` (`SEC_DOCKER_*`), манифестов K8s/Helm (`SEC_K8S_*`) и
-  `src/main/resources` Spring Boot (`SEC_ASM_*`, включая `maxItems` массивов OpenAPI при `standards.apiLint=on`) даже
-  при `scope=changed`, а также SAST-инварианты `src/main/java` (`SEC_JAVA_SQL_INJECTION`, `SEC_JAVA_CMD_SPEL_JNDI`,
-  `SEC_JAVA_DESERIALIZATION_XXE`, `SEC_JAVA_WEAK_CRYPTO_TLS`, `SEC_JAVA_ENTITY_EXPOSURE`, `SEC_JAVA_RAW_DB_ERROR_LEAK`,
-  `SEC_JAVA_HTTP_NO_TIMEOUT`). Семантические классы безопасности, не сводимые к локальному AST, добавлены в
-  `gauntlet/risks.md`, `task-card.md`, `reviewer-checklist.md` и `tester.md` (`risk-authz`, `risk-injection-io`,
-  `risk-secrets-pii`; итого `15` классов), а расчёт области HTTP-проб `riskProbes` выделен в компактный
-  `gauntlet/tools/probe_scope.py`. Отвергнуто: тянуть внешние бинарные сканеры с сетевыми базами внутрь локального
-  `Stop` или разрешать агенту пополнять `security-allowlist.txt`.
+  `gauntlet/config/security-allowlist.txt` (`<RULE_ID> <path-or-glob> # <причина>`, fail-closed, без вырожденных
+  тотальных глобов `*`/`**`/`**/*`, с проверкой канонического пути `gauntlet/config/[<модуль>/]security-allowlist.txt`,
+  запретом повторных CLI-опций и расширенным правилом `B4` `IntegrityCheck.java` на Groovy/Kotlin-аксессоры задач).
+  Безусловная задача `securityGate` в `gauntletQuick`, `gauntletFast` и `gauntlet` сканирует полный срез
+  `Dockerfile`/`.dockerignore` (включая heredoc BuildKit, многопарные/пробельные `ENV` и числовой `USER <uid>:<gid>`),
+  манифестов K8s/Helm (`Pod`, `Deployment`, `StatefulSet`, `DaemonSet`, `ReplicaSet`, `Job`, `CronJob`, flow-стиль YAML
+  и поконтейнерный `securityContext`/`limits.memory` в модуле и корне репозитория), `src/main/resources` Spring Boot и
+  всех `openapi*.y*ml` при `standards.apiLint=on` (`maxItems` у массивов и `maxLength`/`enum`/`pattern`/фиксированный
+  `format` у строковых query-параметров), а также SAST-инварианты `src/main/java` (`SEC_JAVA_*`). Семантические классы
+  добавлены в `gauntlet/risks.md`, `task-card.md`, `reviewer-checklist.md` и `tester.md` (`risk-authz`,
+  `risk-injection-io`, `risk-secrets-pii`; итого `15` классов), а расчёт области HTTP-проб `riskProbes` выделен в
+  `gauntlet/tools/probe_scope.py`. Отвергнуто: тянуть внешние сканеры с сетевыми базами внутрь локального `Stop` или
+  разрешать агенту пополнять `security-allowlist.txt`.
 - **5.5.0.3. Автоматизация `recordMutationProbe` и `checkstyleBlackbox`/`pmdBlackbox` в `gauntletQuick` и `gauntletFast`.**
   В замере `5.4.4` ручной шаг `executor.md` по запуску `:pitest -Ppit.changedMainOnly=true` на Java `record` с новым
   методом (`PriceLine#of`) и проверка стиля `blackbox/` в основной ветке зависели от дисциплины исполнителя (оба
   пропуска всплыли только на шаге `10` координатора / в ревью). В `5.5.0` `checkstyleBlackbox`, `pmdBlackbox` и задача
-  `recordMutationProbe` (байткодовое обнаружение изменённых подклассов `java/lang/Record` и адресный прогон PIT с
-  проверкой `0` неразрешённых `RUN_ERROR` через `PitSummary.java`) встроены прямо в граф `gauntletQuick` и
-  `gauntletFast`. Отвергнуто: гонять полный `mutationGate` по всем тестам на каждый локальный `gauntletQuick`.
+  `recordMutationProbe` (байткодовое обнаружение изменённых подклассов `java/lang/Record` с бэкстопом
+  `requireChangedClasses()` и проверкой `0` неразрешённых `RUN_ERROR` через `PitSummary.java`) встроены прямо в граф
+  `gauntletQuick` и `gauntletFast`. Отвергнуто: гонять полный `mutationGate` на каждый локальный `gauntletQuick`.
 - **5.5.0.4. Усиление оракулов `reviewer`, `§4.14`, `coordinator`, `guard.py` и `report_check.py` по итогам `5.4.4` и `Astra 6.3 Ultra`.**
-  Самодиагностика `Astra 6.3 Ultra` (`docs/drafts/antigravity/benchmarks/astra-ultra-forensics-pr54.md`) и парный замер
+  Самодиагностика `Astra 6.3 Ultra` (`docs/drafts/antigravity/benchmarks/astra-ultra-pr54-forensics.md`) и парный замер
   `5.4.4` выявили пять точечных зазоров: смешение живых проб и чтения документации под единой формулировкой уверенности,
   vacuous-тесты (`AC-22` чистки на одной строке истории), расхождение имён метрик и схемы ответа между параллельными
-  `executor` и `tester`, локальные правки карточки после `4.14` без сквозной перепроверки остальных `AC` и блокировка
-  записи отчётов `tester` в `<registry.dir>/` ролевым `guard.py`. В `5.5.0`: `reviewer.md` требует явную метку опоры
+  `executor` и `tester`, локальные правки карточки после `4.14` без сквозной перепроверки остальных `AC` и отсутствие
+  узкого разрешения на запись отчётов `tester` в `<registry.dir>/`. В `5.5.0`: `reviewer.md` требует явную метку опоры
   доказательства (`живая проба` / `исходник зависимости (<тег>)` / `док платформы`), а `reviewer-checklist.md` —
   проверку непустого эффекта каждого теста и пробы `Astra 6.3 Ultra`; `subagents.md §4.14` дополнен 3 проверками (схема
   `200 OK` + имена/теги метрик, лимиты модуля/`<модуль>/CLAUDE.md` и сквозная перепроверка «один вход → один исход»
   после локальной правки); `coordinator.md` ограничивает `journal.md < 46 КБ` и требует Этап 2 `tester` на финальном SHA
-  головы PR; `guard.py` включает `<registry.dir>/` в область записи `tester` (оставляя `src/main` закрытым);
-  `stop_gate.py` и `jvm.gradle` делают `.strip()`/`.trim()` на `JAVA_HOME` и `GAUNTLET_GATE_JAVA_HOME`; `report_check.py`
-  поддерживает закавыченные внутренние и двойные бэктики в `- команда:`.
+  головы PR; `guard.py` разрешает `tester` запись строго в `<registry.dir>/tasks/*-tester.md` и
+  `<registry.dir>/release-*.md` (безусловно закрывая `src/main` даже при `registry.dir` под `src`); `stop_gate.py` и
+  `jvm.gradle` делают `.strip()`/`.trim()` на `JAVA_HOME` и `GAUNTLET_GATE_JAVA_HOME`; `report_check.py` отклоняет дубли
+  номеров строк чек-листа и поддерживает закавыченные внутренние и двойные бэктики в `- команда:` и `опровергло бы:`.

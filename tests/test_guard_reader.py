@@ -748,8 +748,9 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
         # 9.4.2, the owner's decision: as with a path from a variable, the role is refused whatever follows the
         # substitution - the text match knows the protected paths, not the role's scope.
         scope = {"tester": ("build.gradle", "README.md", "docs/x.md", "/tmp/out", "build/tmp/x", "src/test/java/T.java",
-                            "docs/registry/reports/r.md")}
-        said = {"tester": "The tester may only change files under src/test/, src/acceptanceTest/java/, docs/registry/ "
+                            "docs/registry/tasks/r-tester.md")}
+        said = {"tester": "The tester may only change files under src/test/, src/acceptanceTest/java/, "
+                          "docs/registry/tasks/*-tester.md, docs/registry/release-*.md "
                           "(the words of this command go on into a substitution, and the guard does not know what it writes). "
                           + self.VAR_HINT}
         for agent, targets in scope.items():
@@ -765,7 +766,8 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
                     self.assertEqual(self.judge(agent, command), said[agent])
         # the words before the substitution are judged as they were: here they name a directory outside the scope
         self.assertEqual(self.judge("tester", "touch docs/notes/$(date +%s).md"),
-                         "The tester may only change files under src/test/, src/acceptanceTest/java/, docs/registry/ "
+                         "The tester may only change files under src/test/, src/acceptanceTest/java/, "
+                         "docs/registry/tasks/*-tester.md, docs/registry/release-*.md "
                          "(this command touches docs/notes).")
         self.assertEqual(self.judge("tester", "touch src/test/java/$(date +%s).java"), said["tester"])
         # ... as the same targets are, written out or through a variable, where they are outside the scope
@@ -774,7 +776,7 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
                 with self.subTest(agent=agent, refused=command):
                     self.assertIn(f"The {agent} may only change files under ", self.judge(agent, command) or "")
         # ... and the scope itself stays open to a path that is written out, and a substitution to a command that reads
-        for agent, command in (("tester", "cp SRC src/test/java/T.java"), ("tester", "cp SRC docs/registry/reports/r.md"),
+        for agent, command in (("tester", "cp SRC src/test/java/T.java"), ("tester", "cp SRC docs/registry/tasks/r-tester.md"),
                                ("tester", "cat $(ls src/test/java | head -1)"),
                                ("tester", "grep -c x $(find src -name '*.java') > /dev/null"),
                                ("tester", "./gradlew test --tests $(cat /tmp/list.txt)")):
@@ -930,7 +932,8 @@ class InstallDirectoryMode(unittest.TestCase):
             ("main", "docs/a gauntlet/a docs/b", kept.format("gauntlet", "main")),
             ("tester", "src/main/java/newdir src/test/java/newdir", kept.format("src/main", "tester")),
             ("tester", "docs/newdir src/test/java/newdir",
-             "The tester may only change files under src/test/, src/acceptanceTest/java/, docs/registry/ "
+             "The tester may only change files under src/test/, src/acceptanceTest/java/, "
+             "docs/registry/tasks/*-tester.md, docs/registry/release-*.md "
              "(this command touches docs/newdir)."),
             ("reviewer", "docs/newdir /tmp/out", read_only.format("reviewer")),
             ("precheck-card", "src/test/java/newdir /tmp/out", read_only.format("precheck-card")),
@@ -943,7 +946,7 @@ class InstallDirectoryMode(unittest.TestCase):
         # every operand where the role may write: no refusal
         for mode in self.MODES:
             for agent, operands in (("main", "docs/a build/b /tmp/out"), ("main", "src/main/java/a src/test/java/b"),
-                                    ("tester", "src/test/java/a src/acceptanceTest/java/b docs/registry/c"),
+                                    ("tester", "src/test/java/a src/acceptanceTest/java/b docs/registry/tasks"),
                                     ("reviewer", "/tmp/out/a /tmp/out/b")):
                 command = f"install {mode} {operands}"
                 with self.subTest(agent=agent, allowed=command):
@@ -972,7 +975,8 @@ class InstallDirectoryMode(unittest.TestCase):
                 ("main", "gauntlet/newdir$(echo x)", kept.format("gauntlet", "main")),
                 ("tester", "src/main/java/newdir $(echo x)", kept.format("src/main", "tester")),
                 ("tester", "docs/newdir $(echo x)",
-                 "The tester may only change files under src/test/, src/acceptanceTest/java/, docs/registry/ "
+                 "The tester may only change files under src/test/, src/acceptanceTest/java/, "
+                 "docs/registry/tasks/*-tester.md, docs/registry/release-*.md "
                  "(this command touches docs/newdir)."),
             ):
                 command = f"install {mode} {rest}"
@@ -1007,7 +1011,8 @@ class InstallDirectoryMode(unittest.TestCase):
             ("main", ".claude/newdir /tmp/out", kept.format(".claude", "main")),
             ("tester", "src/main/java/newdir", kept.format("src/main", "tester")),
             ("tester", "docs/newdir",
-             "The tester may only change files under src/test/, src/acceptanceTest/java/, docs/registry/ "
+             "The tester may only change files under src/test/, src/acceptanceTest/java/, "
+             "docs/registry/tasks/*-tester.md, docs/registry/release-*.md "
              "(this command touches docs/newdir)."),
             ("tester", "gauntlet/newdir", kept.format("gauntlet", "tester")),
         )
@@ -1937,7 +1942,8 @@ class WrappedCommand(GuardedProject):
             command = form.replace("CMD", "cp SRC docs/x.md")
             with self.subTest(agent="tester", refused=command):
                 self.assertEqual(self.judge("tester", command),
-                                 "The tester may only change files under src/test/, src/acceptanceTest/java/, docs/registry/ "
+                                 "The tester may only change files under src/test/, src/acceptanceTest/java/, "
+                                 "docs/registry/tasks/*-tester.md, docs/registry/release-*.md "
                                  "(this command touches docs/x.md).")
             for agent in ("reviewer", "precheck-card"):
                 for write in ("cp SRC docs/x.md", "rm docs/x.md", "touch gauntlet/CLAUDE.md"):
@@ -2089,7 +2095,8 @@ class FunctionBody(GuardedProject):
             command = form.replace("CMD", "cp SRC docs/x.md")
             with self.subTest(agent="tester", refused=command):
                 self.assertEqual(self.judge("tester", command),
-                                 "The tester may only change files under src/test/, src/acceptanceTest/java/, docs/registry/ "
+                                 "The tester may only change files under src/test/, src/acceptanceTest/java/, "
+                                 "docs/registry/tasks/*-tester.md, docs/registry/release-*.md "
                                  "(this command touches docs/x.md).")
             for agent in ("reviewer", "precheck-card"):
                 for write in ("touch docs/x.md", "rm docs/x.md", "cp SRC gauntlet/CLAUDE.md"):

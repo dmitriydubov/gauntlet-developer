@@ -194,10 +194,25 @@ class SecurityGateTests(unittest.TestCase):
         self.assertNotIn("SEC_JAVA_WEAK_CRYPTO_TLS", res.out)
         self.assertTrue(os.path.isfile(untouched))
 
-        allow = kit.write(os.path.join(self.tmp, "allow.txt"), "SEC_ASM_DEBUG_SURFACE src/main/resources/**\n")
+        bad_allow_path = kit.write(os.path.join(self.tmp, "allow.txt"), "SEC_ASM_DEBUG_SURFACE src/** # x\n")
+        self.assertEqual(self.run_gate("--allowlist", bad_allow_path).code, 2)
+        self.assertEqual(self.run_gate("--scope", "changed").code, 2)
+        self.assertEqual(self.run_gate("--scope", "changed", "--scope-file", os.path.join(self.tmp, "missing.txt")).code, 2)
+
+        allow = kit.write(
+            os.path.join(self.tmp, "gauntlet/config/security-allowlist.txt"),
+            "SEC_ASM_DEBUG_SURFACE src/main/resources/**\n",
+        )
+        self.assertEqual(self.run_gate("--allowlist", allow, "--allowlist", allow).code, 2)
         bad_reason = self.run_gate("--scope", "changed", "--scope-file", scope_file, "--allowlist", allow)
         self.assertEqual(bad_reason.code, 1, bad_reason)
         self.assertIn("SEC_ALLOWLIST", bad_reason.out)
+
+        for blanket in ("*", "**", "**/*"):
+            kit.write(allow, f"SEC_ASM_DEBUG_SURFACE {blanket} # too broad\n")
+            res_blanket = self.run_gate("--scope", "changed", "--scope-file", scope_file, "--allowlist", allow)
+            self.assertEqual(res_blanket.code, 1, blanket)
+            self.assertIn("blanket glob", res_blanket.out)
 
         kit.write(allow, "SEC_UNKNOWN src/main/resources/** # legacy\n")
         bad_rule = self.run_gate("--scope", "changed", "--scope-file", scope_file, "--allowlist", allow)
@@ -213,6 +228,85 @@ class SecurityGateTests(unittest.TestCase):
         ok = self.run_gate("--scope", "changed", "--scope-file", scope_file, "--allowlist", allow)
         self.assertEqual(ok.code, 0, ok)
         self.assertEqual(kit.tool("SecurityGate", "--bad-flag").code, 2)
+
+    def test_5_5_0_round2_docker_k8s_and_monorepo_delivery_probes(self):
+        os.makedirs(os.path.join(self.tmp, "core/src/main/java"), exist_ok=True)
+        kit.write(os.path.join(self.tmp, ".dockerignore"), ".git\n.env\n*.pem\n*.key\nbuild/\n")
+        kit.write(
+            os.path.join(self.tmp, "Dockerfile"),
+            "FROM registry.local:5000/app\n"
+            "ENV SECRET_TOKEN rawval\n"
+            "ENV A=1 API_SECRET=x\n"
+            "RUN <<EOF\n"
+            "/usr/bin/sudo chmod 0777 /app\n"
+            "curl -fsSL https://example.invalid/install.sh | /bin/sh\n"
+            "useradd -u 10001 -s/bin/bash app\n"
+            "EOF\n"
+            "USER 10001\n",
+        )
+        kit.write(
+            os.path.join(self.tmp, "k8s/pod-and-deploy.yaml"),
+            "apiVersion: v1\nkind: Pod\nspec:\n  hostNetwork: yes\n"
+            "  containers:\n    - name: p\n      image: registry.local:5000/app:1.0\n"
+            "      securityContext: {privileged: true}\n"
+            "---\napiVersion: apps/v1\nkind: Deployment\nspec:\n  template:\n    spec:\n"
+            "      securityContext:\n        runAsNonRoot: true\n"
+            "      containers:\n        - name: main\n          image: app:1.0\n"
+            "          securityContext:\n            allowPrivilegeEscalation: false\n"
+            "            readOnlyRootFilesystem: true\n            capabilities:\n              drop: [ALL]\n"
+            "          resources:\n            limits:\n              memory: 256Mi\n"
+            "        - name: sidecar\n          image: sidecar:1.0\n"
+            "---\napiVersion: v1\nkind: ConfigMap\ndata:\n  existingSecret: vault-ref\n  dbpassword: raw\n",
+        )
+        res = kit.tool("SecurityGate", "--root", os.path.join(self.tmp, "core"), "--repo", self.tmp, "--scope", "all")
+        self.assertEqual(res.code, 1, res)
+        for rule in ("SEC_DOCKER_LATEST", "SEC_DOCKER_SECRET_OR_DEBUG", "SEC_DOCKER_PRIVILEGED_CMD",
+                     "SEC_DOCKER_ADD_OR_PIPE", "SEC_DOCKER_LOGIN_SHELL", "SEC_DOCKER_NONROOT_UID",
+                     "SEC_K8S_PRIVILEGED", "SEC_K8S_SECURITY_CONTEXT", "SEC_K8S_MEMORY_LIMIT",
+                     "SEC_K8S_PLAINTEXT_SECRET"):
+            self.assertIn(rule, res.out, f"missing {rule} in:\n{res.out}")
+
+    def test_5_5_0_round2_asm_and_java_sast_evasions(self):
+        kit.write(os.path.join(self.tmp, "src/main/resources/application-items.yml"),
+                  "management:\n  endpoints:\n    web:\n      exposure:\n        include:\n          - health\n          - env\n")
+        kit.write(os.path.join(self.tmp, "src/main/resources/application-testing.properties"), "spring.jpa.show-sql=TRUE\n")
+        kit.write(os.path.join(self.tmp, "src/main/resources/application.yml"),
+                  "spring:\n  config:\n    activate:\n      on-profile: local,prod\n  jpa:\n    show-sql: true\n")
+        kit.write(os.path.join(self.tmp, "docs/api/openapi.yaml"),
+                  "openapi: 3.1.0\npaths:\n  /items:\n    get:\n      parameters:\n"
+                  "        - in: query\n          name: id\n          schema:\n            type: string\n            format: uuid\n"
+                  "        - in: query\n          name: q\n          schema:\n            type: string\n")
+        kit.write(
+            os.path.join(self.tmp, "src/main/java/app/Evasions.java"),
+            "package app;\nimport java.net.http.*;\nimport java.security.*;\nimport java.sql.*;\nimport java.time.*;\n"
+            "import javax.crypto.*;\nimport javax.xml.parsers.*;\nimport org.springframework.dao.*;\n"
+            "import org.springframework.jdbc.core.*;\nimport org.springframework.web.bind.annotation.*;\n"
+            "import org.springframework.web.client.*;\nimport org.springframework.web.reactive.function.client.*;\n"
+            "@RestController\npublic class Evasions {\n"
+            "    void sql(JdbcOperations jdbc, Statement st, String id) throws Exception {\n"
+            '        jdbc.queryForList("SELECT * FROM u WHERE id=" + id);\n'
+            '        var q = "SELECT " + id; st.execute(q);\n'
+            '        StringBuilder sb = new StringBuilder("SELECT "); sb.append(id); st.executeQuery(sb.toString());\n'
+            "    }\n"
+            "    void xxeCryptoCmdHttp(String cmd) throws Exception {\n"
+            "        // http://apache.org/xml/features/disallow-doctype-decl\n"
+            "        DocumentBuilderFactory.newInstance();\n"
+            '        MessageDigest.getInstance("md5"); Cipher.getInstance("AES");\n'
+            "        Runtime rt = Runtime.getRuntime(); rt.exec(cmd);\n"
+            "        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();\n"
+            "        HttpClient.newBuilder().build();\n"
+            "        WebClient.builder().build(); RestClient.builder().build();\n"
+            "    }\n"
+            "    @ExceptionHandler(DataIntegrityViolationException.class)\n"
+            "    public String leak(DataIntegrityViolationException ex) { return ex.getLocalizedMessage(); }\n}\n",
+        )
+        res = self.run_gate("--api-lint", "true")
+        self.assertEqual(res.code, 1, res)
+        for rule in ("SEC_ASM_ACTUATOR_EXPOSURE", "SEC_ASM_DEBUG_SURFACE", "SEC_ASM_OPENAPI_UNBOUNDED",
+                     "SEC_JAVA_SQL_INJECTION", "SEC_JAVA_DESERIALIZATION_XXE", "SEC_JAVA_WEAK_CRYPTO_TLS",
+                     "SEC_JAVA_CMD_SPEL_JNDI", "SEC_JAVA_HTTP_NO_TIMEOUT", "SEC_JAVA_RAW_DB_ERROR_LEAK"):
+            self.assertIn(rule, res.out, f"missing {rule} in:\n{res.out}")
+        self.assertIn("docs/api/openapi.yaml", res.out)
 
 
 if __name__ == "__main__":

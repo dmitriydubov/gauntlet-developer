@@ -2556,6 +2556,43 @@ class RulesProposalAndInstallWarningTests(InstallCase):
         self.assertEqual(manifest["kit"]["bundle_sha256"], hashlib.sha256(cur_raw).hexdigest())
         self.assertFalse(os.path.exists(os.path.join(proj, "gauntlet/claude/bundle.json")))
 
+    def test_5_5_0_kit_update_notices_and_leftover_gherkin_java_tolerance(self):
+        old_sha = "16c86478ccc8125fd101a55b4ecf2392dec8cc14"
+        old_bundle = os.path.join(self.tmp.name, "old-544-bundle.md")
+        r_show = subprocess.run(["git", "-C", kit.REPO, "show", f"{old_sha}:gauntlet-kit-bundle.md"],
+                                stdout=subprocess.PIPE, check=True)
+        with open(old_bundle, "wb") as f:
+            f.write(r_show.stdout)
+        old_unpacked = kit.unpack(old_bundle, os.path.join(self.tmp.name, "old-544-kit"))
+        proj = os.path.join(self.tmp.name, "proj-544")
+        shutil.copytree(old_unpacked, proj)
+        kit.write(os.path.join(proj, "gauntlet/config/risk-baseline.txt"), "risk-tx src/main/java/A.java # debt\n")
+        updater = os.path.join(kit.kit(), "gauntlet/tools/kit_update.py")
+
+        stage_imp = os.path.join(self.tmp.name, "stage-550-implicit")
+        r_imp = kit.run([sys.executable, "-B", updater, "--stage", stage_imp, "--old", old_unpacked,
+                         "--new", kit.kit(), "--project", proj])
+        self.assertEqual(r_imp.code, 0, r_imp)
+        self.assertIn("risk-baseline.txt", r_imp.out)
+        self.assertIn("Not in the new kit, left in place", r_imp.out)
+        self.assertNotIn("profile=strict is removed", r_imp.out)
+
+        props = os.path.join(proj, "gauntlet/config/gauntlet.properties")
+        kit.write(props, kit.read(props) + "\nprofile=strict\n")
+        stage_strict = os.path.join(self.tmp.name, "stage-550-strict")
+        r_strict = kit.run([sys.executable, "-B", updater, "--stage", stage_strict, "--old", old_unpacked,
+                            "--new", kit.kit(), "--project", proj])
+        self.assertEqual(r_strict.code, 0, r_strict)
+        self.assertIn("profile=strict is removed in 5.5.0", r_strict.out)
+        r_apply = kit.run([sys.executable, "-B", updater, "--apply", stage_strict, "--project", proj])
+        self.assertEqual(r_apply.code, 0, r_apply)
+        self.assertIn("git rm --", r_apply.out)
+        self.assertTrue(os.path.isfile(os.path.join(proj, "gauntlet/tools/gherkin/GherkinVerdict.java")))
+        feats = os.path.join(proj, "features")
+        os.makedirs(feats, exist_ok=True)
+        r_gm = kit.run(["java", os.path.join(proj, "gauntlet/tools/GherkinMutator.java"), "no-skipped", feats])
+        self.assertEqual(r_gm.code, 0, r_gm)
+
 
 if __name__ == "__main__":
     unittest.main()

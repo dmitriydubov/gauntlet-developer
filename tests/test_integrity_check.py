@@ -122,10 +122,10 @@ class Rules(IntegrityCase):
     def test_5_2_2_a_filter_or_a_switch_on_a_risk_task_is_a_finding(self):
         cases = {
             "Astra's filter": ("tasks.named('riskProbes') { include '**/*IntegrationTest.class' }", ["B4", "B2"]),
-            "a filter by the accessor": ("riskProbes { include '**/*IntegrationTest.class' }", ["B2"]),
+            "a filter by the accessor": ("riskProbes { include '**/*IntegrationTest.class' }", ["B4", "B2"]),
             "securityGate switched off": ("tasks.named('securityGate') { onlyIf { false } }", ["B4", "B1"]),
             "recordMutationProbe switched off": ("tasks.named('recordMutationProbe') { enabled = false }", ["B4", "B1"]),
-            "the probes switched off": ("riskProbes { enabled = false }", ["B1"]),
+            "the probes switched off": ("riskProbes { enabled = false }", ["B4", "B1"]),
         }
         for what, (line, rules) in cases.items():
             with self.subTest(what):
@@ -1237,7 +1237,7 @@ class TestSelection(IntegrityCase):
         for name, script in self.B2.items():
             with self.subTest(name):
                 self.file("build.gradle", APPLY + script + "\n")
-                self.assertEqual(self.rules(), ["B2"])
+                self.assertEqual(self.rules(), ["B2", "B4"] if "acceptanceTest" in script else ["B2"])
 
     def test_the_patterns_of_anything_else_are_free(self):
         for name, script in self.FREE.items():
@@ -1354,6 +1354,25 @@ class AllowlistPathsWithSpaces(IntegrityCase):
         self.assertIn("INTEGRITY F1 features/два слова.feature:4", r.out)
         self.assertNotIn("INTEGRITY T1 ", r.out)
         self.assertNotIn("INTEGRITY M1 ", r.out)
+
+
+class B4TaskAccessors550(IntegrityCase):
+    """5.5.0 (decision 1a): B4 catches Groovy/Kotlin task accessors, findByName/getAt/replace, and bare gate blocks."""
+
+    def test_b4_catches_task_accessors_and_bare_gate_blocks_without_false_positive_in_strings(self):
+        for form in (
+            "tasks.securityGate { actions.clear() }",
+            "tasks['securityGate'].onlyIf { false }",
+            "tasks.findByName('recordMutationProbe')?.enabled = false",
+            "tasks.getAt('blackboxStyleGate').actions.clear()",
+            "securityGate { doFirst { } }",
+            "recordMutationProbe.onlyIf { false }",
+        ):
+            with self.subTest(form=form):
+                self.file("build.gradle", APPLY + form + "\n")
+                self.assertIn("B4", self.rules())
+        self.file("build.gradle", APPLY + "ext.note = 'tasks.securityGate { } and securityGate.onlyIf'\n")
+        self.assertEqual(self.rules(), [])
 
 
 if __name__ == "__main__":

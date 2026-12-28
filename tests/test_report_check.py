@@ -3066,6 +3066,28 @@ class ReviewerSec17ChecksTest(unittest.TestCase):
             r = kit.run([sys.executable, "-B", tool(), "--repo", self.repo, "--run", path])
             self.assertEqual(r.code, 0, f"{cmd_span}: {r.out}")
 
+    def test_5_5_0_duplicate_checklist_row_rejected_and_refutation_backticks_parsed(self):
+        rep_ok = self.make_report()
+        self.assertEqual(self.run_rev(rep_ok, "--checklist").code, 0)
+        rep_dup = self.make_report(rows_override={30: "| 1 | Проверка 1 дубль | не применимо | не затронуто |"})
+        r_dup = self.run_rev(rep_dup, "--checklist")
+        self.assertNotEqual(r_dup.code, 0, r_dup.out)
+        self.assertTrue("повторяются" in r_dup.out or "30" in r_dup.out, r_dup.out)
+
+        rev = kit.run(["git", "rev-parse", "HEAD"], cwd=self.repo).out.strip()
+        card = (
+            f"## Карточка 4.4, проба; ревизия {rev}; модель carbon, high; лимит среды: не достигнут\n"
+            "## Итог\nПроверено.\n"
+            "## Проверено (покрытие: 1 из 1 по чек-листу; сверх карточки: 0)\n"
+            "1. Несущий факт. [гарантия, несущее]\n"
+            f"   - команда: `grep -n 'class' {self.foo}` (код 0) → «2:class Foo {{»\n"
+            f"   - опровергло бы: строка с бэктиком; проверено: `grep -c 'alpha `beta`' {self.foo}` (код 1) → «0»\n"
+            "## Найдено сверх карточки\n- нет\n## Не проверено\n- нет\n## Вопросы и риски для координатора\n- нет\n"
+        )
+        p = kit.write(os.path.join(self.tmp.name, "card-refut.md"), card)
+        r = kit.run([sys.executable, "-B", tool(), "--repo", self.repo, "--run", p])
+        self.assertEqual(r.code, 0, r.out)
+
 
 if __name__ == "__main__":
     unittest.main()

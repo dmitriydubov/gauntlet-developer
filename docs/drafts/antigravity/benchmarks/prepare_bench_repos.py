@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import pathlib
 import re
 import shutil
@@ -14,8 +15,23 @@ STRIP_RAW_PATHS = (
     "gauntlet",
     ".agents",
     ".claude",
+    ".cursor",
+    ".cursorignore",
+    ".cursorindexingignore",
+    ".grok",
+    ".codex",
+    ".gemini",
+    ".kimi-code",
+    ".qwen",
+    ".qwenignore",
+    ".agentignore",
+    ".aiignore",
+    ".mcp.json",
+    "AGENTS.md",
+    "AGENTS.override.md",
     "GEMINI.md",
     "CLAUDE.md",
+    "QWEN.md",
     "data-reference/CLAUDE.md",
     "contract-service/CLAUDE.md",
     "data-reference/src/acceptanceTest",
@@ -115,6 +131,20 @@ def build_raw(src: pathlib.Path, dest: pathlib.Path) -> str:
     return init_single_commit(dest, "Initial service snapshot")
 
 
+def _detect_kit_label(dest: pathlib.Path) -> str:
+    manifest_path = dest / ".claude/.gauntlet-manifest.json"
+    rev = "5.5.1"
+    if manifest_path.is_file():
+        try:
+            doc = json.loads(manifest_path.read_text(encoding="utf-8"))
+            rev = str(doc.get("revision") or rev).strip()
+        except (OSError, ValueError):
+            pass
+    parts = [int(x) for x in re.findall(r"\d+", rev)[:2]]
+    mode = "daily" if len(parts) >= 2 and (parts[0], parts[1]) >= (5, 5) else "profile=light"
+    return f"Gauntlet {rev} ({mode})"
+
+
 def build_card(
     src: pathlib.Path,
     dest: pathlib.Path,
@@ -136,7 +166,7 @@ def build_card(
     tasks_dir = dest / "docs/registry/tasks"
     tasks_dir.mkdir(parents=True, exist_ok=True)
     (tasks_dir / ".gitkeep").write_text("", encoding="utf-8")
-    main_sha = init_single_commit(dest, "Initial service snapshot with Gauntlet 5.4.1 (profile=light)")
+    main_sha = init_single_commit(dest, f"Initial service snapshot with {_detect_kit_label(dest)}")
     if card_file is not None:
         coord_branch = f"coordinator/{task_slug}"
         subprocess.run(["git", "checkout", "-q", "-b", coord_branch], cwd=dest, check=True)

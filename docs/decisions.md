@@ -1,4 +1,4 @@
-# Решения по правкам ревизий 4.2–5.5.0
+# Решения по правкам ревизий 4.2–5.5.1
 
 Почему каждая правка сделана именно так. Сами файлы набора и инструкции намеренно кратки и нейтральны к
 проекту (это дистрибутив эталона); мотивация и разбор альтернатив живут здесь, чтобы будущий сопровождающий
@@ -6938,3 +6938,27 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `<registry.dir>/release-*.md` (безусловно закрывая `src/main` даже при `registry.dir` под `src`); `stop_gate.py` и
   `jvm.gradle` делают `.strip()`/`.trim()` на `JAVA_HOME` и `GAUNTLET_GATE_JAVA_HOME`; `report_check.py` отклоняет дубли
   номеров строк чек-листа и поддерживает закавыченные внутренние и двойные бэктики в `- команда:` и `опровергло бы:`.
+
+## Ревизия 5.5.1: разбиение крупных модулей, бесконфликтная раскатка и закрытие технических хвостов
+
+- **5.5.1.1. Модульное разбиение `SecurityGate.java`, `IntegrityCheck.java` и `stop_gate.py`.**
+  После закрытия находок ревью `5.5.0` три файла вплотную подошли к жёстким лимитам `tests/test_bundle.py`:
+  `SecurityGate.java` (`84 614 / 85 000` Б), `IntegrityCheck.java` (`84 613 / 85 000` Б) и `stop_gate.py`
+  (`124 324 / 125 000` Б). По проверенному в `GherkinMutator.java` образцу `SecurityGate.java` разделён на входную
+  обёртку с in-memory JEP-330 компиляцией и пакет `gauntlet.tools.security` (`SecurityCli`, package-private
+  `SecurityArtifacts` и `SecurityJavaSast`), `IntegrityCheck.java` — на входную обёртку и пакет
+  `gauntlet.tools.integrity` (`IntegrityCli`, package-private `IntegritySource` и `IntegrityLexer`), а журнально-штамповое
+  ядро `stop_gate.py` вынесено в `gauntlet/hooks/stop_journal.py`, загружаемый через `HookModule` с
+  `sys.dont_write_bytecode = True`. Изменены существующие тесты `test_manifest_lists_exactly_the_unpacked_files`,
+  `test_code_and_gradle_modules_stay_bounded`, `test_changelog_5_5_0_size_table_covers_every_changed_and_added_file_since_5_4_4`
+  (`tests/test_bundle.py` — учёт `+7` новых модулей `124 -> 131`, сверка `activeSecurity`/`activeIntegrity` и фиксация
+  SHA релиза `5.5.0`) и `test_changed_only_when_the_bundle_s_integrity_check_changed` (`tests/test_diff.py` — отслеживание
+  `gauntlet/tools/integrity/*.java` в `trees.py`).
+- **5.5.1.2. Бесконфликтная раскатка `kit_update.py` и `install.sh`.**
+  Раскатка `5.5.0` на `medius`, `medsi-integration` и `rvl-online` показала четыре повторяющихся источника ручных
+  правок: локальный форк `agy_hooks.py` (`sys.dont_write_bytecode`, откат `REPO_ROOT` в `selftest`, монорепо-префикс
+  `pfx` и проброс `remote.publicRepositories=true`), 4-файловый форк ради `.gitlab-ci.yml` в `HUMAN_OWNED`, остаточные
+  правила `Bash(...risk_map.py...)` в `.claude/settings.json` после `install.sh` и упоминания снятых ролей/файлов в
+  проектных `role-policy.md` и модульных оверлеях. Все четыре закрыты штатными механизмами набора (`human.owned=` в
+  `gauntlet.properties`, фильтрация выбывших скриптов набора при объединении `permissions.allow`, проброс
+  `remote.publicRepositories=true` и `pfx` в `agy_hooks.py`/`grok_hooks.py`, `role_policy_notes` в `kit_update.py --stage`).

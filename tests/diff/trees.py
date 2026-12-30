@@ -42,13 +42,20 @@ def tree(revision, out):
     return files
 
 
+WATCHED_PREFIX = "gauntlet/tools/integrity/"
+
+
+def watched_files(files):
+    return {k: v for k, v in files.items() if k == WATCHED or k.startswith(WATCHED_PREFIX)}
+
+
 def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__)
     base, head, out = sys.argv[1:4]
     old = tree(base, os.path.join(out, "base"))
     new = tree(head, os.path.join(out, "head"))
-    print(f"changed={'true' if old[WATCHED] != new[WATCHED] else 'false'}")
+    print(f"changed={'true' if watched_files(old) != watched_files(new) else 'false'}")
 
 
 if __name__ == "__main__":

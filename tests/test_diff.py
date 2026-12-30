@@ -59,6 +59,11 @@ class Trees(unittest.TestCase):
         for tree in ("base", "head"):
             self.assertTrue(os.path.isfile(os.path.join(out, tree, "tests", "kit.py")))
             self.assertTrue(os.path.isfile(os.path.join(out, tree, "gauntlet-kit-bundle.md")))
+        helper = "gauntlet/tools/integrity/IntegritySource.java"
+        helper_changed = self.commit({check: "class IntegrityCheck { int b2; }", helper: "class IntegritySource { }",
+                                      "gauntlet/README.md": "two"})
+        r_helper, _ = self.trees(changed, helper_changed)
+        self.assertEqual((r_helper.code, r_helper.out.strip()), (0, "changed=true"))
 
     def test_a_bundle_without_the_check_is_refused(self):
         base = self.commit({"gauntlet/README.md": "one"})

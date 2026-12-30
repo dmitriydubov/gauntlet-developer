@@ -2865,6 +2865,19 @@ class EveryRole(GuardedProject):
                 with self.subTest(agent=agent, allowed=command):
                     self.assertIsNone(self.judge(agent, command), command)
 
+    def test_5_5_1_human_owned_property_protects_project_ci_and_prefixes(self):
+        props = os.path.join(self.project, "gauntlet/config/gauntlet.properties")
+        kit.write(props, kit.read(props) + "\nhuman.owned = ./.gitlab-ci.yml, deploy/prod/, /abs/ignored, ../bad\n")
+        ctx = self.guard.Context(self.project)
+        self.assertIn(".gitlab-ci.yml", ctx.human_owned)
+        self.assertIn("deploy/prod/", ctx.human_owned)
+        self.assertNotIn("/abs/ignored", ctx.human_owned)
+        self.assertNotIn("../bad", ctx.human_owned)
+        for rel in (".gitlab-ci.yml", "deploy/prod/app.yaml"):
+            self.assertIn("human-owned", self.guard.path_violation("main", rel, ctx) or "")
+            self.assertIsNotNone(self.guard.command_violation("main", f"echo x > {rel}", ctx, self.project))
+        self.assertIsNone(self.guard.path_violation("main", "deploy/staging/app.yaml", ctx))
+
 
 if __name__ == "__main__":
     unittest.main()

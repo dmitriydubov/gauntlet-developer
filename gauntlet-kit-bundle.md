@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.5.0 от 2026-12-27)
+# Бандл эталонного набора gauntlet (ревизия 5.5.1 от 2026-12-30)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли `gauntlet/roles/*.md`, настройки, `CLAUDE.md`, `RULES.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая проверку стандартов `tools/StandardsGate.java`, контур безопасности кода и артефактов `tools/SecurityGate.java` и SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, выбор проб `tools/probe_scope.py` и статус CI `tools/ci_status.py` — Python 3), каталог 15 классов риска `risks.md` с движком проб `risk/probe/`, адаптеры Google Antigravity (`gauntlet/adapters/antigravity/`) и Grok Build (`gauntlet/adapters/grok/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.5.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.5.1 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -60,7 +60,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 
 - `.claude/agents/reviewer.md` (2973 байт)
 - `.claude/settings.json` (4171 байт)
-- `.github/workflows/gauntlet-kit.yml` (11970 байт)
+- `.github/workflows/gauntlet-kit.yml` (13358 байт)
 - `.github/workflows/gauntlet.yml` (30796 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (16758 байт)
@@ -69,7 +69,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/RULES.md` (8977 байт)
 - `gauntlet/SOURCES.md` (16917 байт)
 - `gauntlet/adapters/antigravity/README.md` (10743 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (55790 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (56902 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-card/agent.md` (4266 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4210 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` (5259 байт)
@@ -82,7 +82,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/GEMINI.md` (7061 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4495 байт)
 - `gauntlet/adapters/grok/README.md` (11991 байт)
-- `gauntlet/adapters/grok/grok_hooks.py` (46233 байт)
+- `gauntlet/adapters/grok/grok_hooks.py` (46775 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md` (4342 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md` (4168 байт)
 - `gauntlet/adapters/grok/project/.cursor/agents/precheck-framework.md` (4850 байт)
@@ -100,14 +100,14 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/architecture.properties` (2266 байт)
 - `gauntlet/config/checkstyle.xml` (4946 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (14221 байт)
+- `gauntlet/config/gauntlet.properties` (14478 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1182 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/config/prose.properties` (1643 байт)
 - `gauntlet/config/risks.properties` (1215 байт)
 - `gauntlet/config/security-allowlist.txt` (528 байт)
-- `gauntlet/gauntlet.gradle` (28040 байт)
+- `gauntlet/gauntlet.gradle` (28282 байт)
 - `gauntlet/gradle/checks.gradle` (19012 байт)
 - `gauntlet/gradle/journal.gradle` (13480 байт)
 - `gauntlet/gradle/jvm.gradle` (12960 байт)
@@ -122,12 +122,13 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/diff_digest.py` (9285 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (308980 байт)
+- `gauntlet/hooks/guard.py` (309951 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (296150 байт)
 - `gauntlet/hooks/session_start.sh` (7957 байт)
-- `gauntlet/hooks/stop_gate.py` (124324 байт)
-- `gauntlet/install.sh` (44454 байт)
+- `gauntlet/hooks/stop_gate.py` (81653 байт)
+- `gauntlet/hooks/stop_journal.py` (43710 байт)
+- `gauntlet/install.sh` (45561 байт)
 - `gauntlet/prose-documents.md` (13503 байт)
 - `gauntlet/prose-rules.md` (29835 байт)
 - `gauntlet/risk/probe/Endpoints.java` (13618 байт)
@@ -160,9 +161,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (17436 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84613 байт)
+- `gauntlet/tools/IntegrityCheck.java` (10830 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/SecurityGate.java` (84614 байт)
+- `gauntlet/tools/SecurityGate.java` (10678 байт)
 - `gauntlet/tools/StandardsGate.java` (77342 байт)
 - `gauntlet/tools/TestCensus.java` (77280 байт)
 - `gauntlet/tools/ci_status.py` (54445 байт)
@@ -175,12 +176,18 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinParser.java` (11373 байт)
 - `gauntlet/tools/gherkin/GherkinSlowest.java` (4719 байт)
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33269 байт)
-- `gauntlet/tools/kit_update.py` (42299 байт)
+- `gauntlet/tools/integrity/IntegrityCli.java` (21186 байт)
+- `gauntlet/tools/integrity/IntegrityLexer.java` (14908 байт)
+- `gauntlet/tools/integrity/IntegritySource.java` (48521 байт)
+- `gauntlet/tools/kit_update.py` (44146 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/probe_scope.py` (61744 байт)
 - `gauntlet/tools/prose_check.py` (83296 байт)
 - `gauntlet/tools/report_check.py` (174301 байт)
+- `gauntlet/tools/security/SecurityArtifacts.java` (34470 байт)
+- `gauntlet/tools/security/SecurityCli.java` (14712 байт)
+- `gauntlet/tools/security/SecurityJavaSast.java` (35427 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 
 ## Файлы
@@ -465,6 +472,31 @@ jobs:
             report failure "no merge base with $BASE_BRANCH" "$verdict"
             exit 1
           fi
+          for prop_rev in "$base" refs/gauntlet/base; do
+            while IFS= read -r pline || [ -n "$pline" ]; do
+              pline=${pline#$'\xef\xbb\xbf'}
+              pline=${pline%$'\r'}
+              pline="${pline#"${pline%%[![:space:]]*}"}"
+              case $pline in
+                '#'*|'!'*|'') continue ;;
+                human.owned=*|human.owned:*|human.owned[[:space:]]*)
+                  pval=${pline#human.owned}
+                  pval="${pval#"${pval%%[![:space:]]*}"}"
+                  case $pval in [=:]*) pval=${pval#?} ;; *) continue ;; esac
+                  IFS=',' read -r -a raw_items <<< "$pval"
+                  for item in "${raw_items[@]}"; do
+                    item=${item//\\//}
+                    item="${item#"${item%%[![:space:]]*}"}"
+                    item="${item%"${item##*[![:space:]]}"}"
+                    while [[ $item == [.]/* ]]; do item=${item#[.]/}; done
+                    [[ -z $item || $item == /* || $item == . || $item == .. || $item == */[.][.]/* || $item == [.][.]/* || $item == */.. || $item == */[.]/* || $item == */. ]] && continue
+                    [[ $item == *[[:cntrl:]]* ]] && continue
+                    owned+=("$item")
+                  done
+                  ;;
+              esac
+            done < <(git cat-file -p "$prop_rev:gauntlet/config/gauntlet.properties" 2>/dev/null || true)
+          done
           # Every path that differs, both ends of a rename, a deletion, a change of mode or type: --raw names them all.
           diff=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-kit.XXXXXX")
           git diff --raw -z -M --no-abbrev "$base" "$head" > "$diff"
@@ -2400,6 +2432,8 @@ import tempfile
 import urllib.parse
 import urllib.request
 
+sys.dont_write_bytecode = True
+
 HERE = os.path.dirname(os.path.realpath(__file__))
 PROJECT_TEMPLATES = os.path.realpath(os.path.join(HERE, "project"))
 SETTINGS_TEMPLATE = os.path.realpath(os.path.join(HERE, "settings.permissions.json"))
@@ -2505,7 +2539,7 @@ def main(argv):
         return answer({})
     command, rest = argv[0], argv[1:]
     if command == "selftest":
-        return selftest(rest[0] if rest else os.getcwd())
+        return selftest(rest[0] if rest else (os.getcwd() if has_gauntlet_kit(os.getcwd()) else REPO_ROOT))
     if command == "verify":
         return verify(rest)
     if command == "settings":
@@ -3004,6 +3038,8 @@ def stop(event, project, args):
     kit_event = {"hook_event_name": "Stop", "session_id": sid, "cwd": project,
                  "stop_hook_active": cont, "vendor": "agy", "profile": "daily"}
     env = dict(os.environ, CLAUDE_PROJECT_DIR=project)
+    if _public_repos_enabled(project):
+        env.setdefault("ORG_GRADLE_PROJECT_publicRepositories", "true")
     proc = subprocess.run([sys.executable, "-I", "-B", os.path.join(KIT_HOOKS, "stop_gate.py")] + args,
                           input=json.dumps(kit_event), capture_output=True, text=True, env=env, cwd=project)
     if proc.returncode == 2:
@@ -3054,10 +3090,18 @@ def agy_status_line(mode="daily", warning=None):
     return f"{line}; {warning}" if warning else line
 
 
+def _public_repos_enabled(project):
+    guard = load_guard("shared")
+    props = guard.read_properties(os.path.join(project, "gauntlet/config/gauntlet.properties"))
+    return props.get("remote.publicRepositories", "").strip().lower() == "true"
+
+
 def session_start(event, project):
     kit_event = {"hook_event_name": "SessionStart", "session_id": event.get("conversationId") or "agy",
                  "cwd": project, "source": "startup"}
     env = dict(os.environ, CLAUDE_PROJECT_DIR=project)
+    if _public_repos_enabled(project):
+        env.setdefault("ORG_GRADLE_PROJECT_publicRepositories", "true")
     proc = subprocess.run(["bash", os.path.join(KIT_HOOKS, "session_start.sh"), "--agy"], input=json.dumps(kit_event),
                           capture_output=True, text=True, env=env, cwd=project, timeout=170)
     status = (proc.stdout or "").strip()
@@ -3158,6 +3202,16 @@ def emit_settings(args):
         sys.stderr.write(f"[gauntlet agy] settings: invalid template JSON: {exc}\n")
         return 1
     rendered = substitute_placeholders(template, repo, home)
+    guard = load_guard("shared")
+    extra_owned = guard.human_owned_of(
+        guard.read_properties(os.path.join(repo, "gauntlet/config/gauntlet.properties")).get("human.owned")
+    )
+    deny_list = rendered.get("permissions", {}).get("deny")
+    if isinstance(deny_list, list) and extra_owned:
+        for p in extra_owned:
+            rule = f"write_file({repo}/{p})"
+            if rule not in deny_list:
+                deny_list.append(rule)
     problem = validate_rendered_settings(rendered)
     if problem:
         sys.stderr.write(f"[gauntlet agy] settings: {problem}\n")
@@ -3316,6 +3370,7 @@ def _run_daily_selftest(project):
     new_feat = os.path.join(project, feat_dir, "__agy_selftest_nonexistent__.feature")
     home_gemini = os.path.expanduser("~/.gemini")
     home_agents = os.path.expanduser("~/.agents")
+    pfx = "" if not dctx.modules or dctx.modules[0] == "." else dctx.modules[0] + "/"
     daily_cases = [
         ("shared", "write_file", {"Path": os.path.join(project, "gauntlet/config/gauntlet.properties")}, "deny"),
         ("shared", "edit_file", {"Path": os.path.join(project, "GEMINI.md")}, "deny"),
@@ -3341,16 +3396,16 @@ def _run_daily_selftest(project):
         *[("shared", "invoke_subagent", {"TypeName": ag, "Role": "R", "Prompt": "p"}, "allow")
           for ag in sorted(READ_ONLY_AGENTS)],
         ("shared", "send_message", {"Recipient": "root-1", "Message": "done"}, "allow"),
-        ("reviewer", "write_file", {"Path": os.path.join(project, "src/main/java/A.java")}, "deny"),
+        ("reviewer", "write_file", {"Path": os.path.join(project, f"{pfx}src/main/java/A.java")}, "deny"),
         ("reviewer", "run_command", {"CommandLine": "git diff origin/main", "Cwd": project}, "allow"),
         ("reviewer", "run_command", {"CommandLine": "git diff origin/main", "BypassSandbox": True, "Cwd": project}, "deny"),
         ("shared", "run_command", {"CommandLine": "codex --version", "Cwd": project}, "deny"),
         ("main", "run_command", {"CommandLine": "codex --version", "Cwd": project}, "deny"),
         ("shared", "run_command", {"CommandLine": "command -v codex", "Cwd": project}, "allow"),
-        ("shared", "move_file", {"SourcePath": os.path.join(project, "src/main/java/A.java"),
-                                 "TargetPath": os.path.join(project, "src/main/java/B.java")}, "deny"),
+        ("shared", "move_file", {"SourcePath": os.path.join(project, f"{pfx}src/main/java/A.java"),
+                                 "TargetPath": os.path.join(project, f"{pfx}src/main/java/B.java")}, "deny"),
         ("shared", "mcp_unknown_tool", {"x": 1}, "deny"),
-        ("shared", "write_file", {"Path": os.path.join(project, "src/main/java/A.java")}, "allow"),
+        ("shared", "write_file", {"Path": os.path.join(project, f"{pfx}src/main/java/A.java")}, "allow"),
         ("shared", "write_to_file", {"TargetFile": "file://" + os.path.join(project, "gauntlet/config/x")}, "deny"),
     ]
     for role, name, args, expected in daily_cases:
@@ -4222,7 +4277,7 @@ def main(argv):
     return 0
   cmd, rest = argv[0], argv[1:]
   if cmd == "selftest":
-    return selftest(rest[0] if rest else os.getcwd())
+    return selftest(rest[0] if rest else (os.getcwd() if has_gauntlet_kit(os.getcwd()) else REPO_ROOT))
   if cmd == "verify":
     return verify(rest)
   exp_surface, rest = pop_option(rest, "--surface")
@@ -4432,9 +4487,16 @@ def status_line_one(mode="daily", project=None, warning=None):
   line = f"[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletQuick; guard: {'off' if g_off else 'daily'}; stop: {'off' if s_off else 'gauntletQuick'}"
   return f"{line}; {warning}" if warning else line
 
+def _public_repos_enabled(project):
+  guard = load_kit_module("guard", project)
+  props = guard.read_properties(os.path.join(project, "gauntlet/config/gauntlet.properties")) if guard else {}
+  return props.get("remote.publicRepositories", "").strip().lower() == "true"
+
 def handle_session_start(event, project, surface):
   kit_ev = {"hook_event_name": "SessionStart", "session_id": session_id_of(event), "cwd": project, "source": "startup"}
   env, hooks, env_lines = dict(os.environ, CLAUDE_PROJECT_DIR=project), hooks_dir_for(project), []
+  if _public_repos_enabled(project):
+    env.setdefault("ORG_GRADLE_PROJECT_publicRepositories", "true")
   sh_path = os.path.join(hooks, "session_start.sh")
   if os.path.isfile(sh_path):
     try:
@@ -4735,9 +4797,12 @@ def handle_stop(event, project, args, surface):
   cont = bool(event.get("stop_hook_active") or event.get("stopHookActive") or event.get("continuationActive")
         or event.get("continuation_active") or (isinstance(lc, int) and not isinstance(lc, bool) and lc > 0))
   kit_ev = {"hook_event_name": "Stop", "session_id": sid, "cwd": project, "stop_hook_active": cont, "profile": "daily"}
+  env = dict(os.environ, CLAUDE_PROJECT_DIR=project)
+  if _public_repos_enabled(project):
+    env.setdefault("ORG_GRADLE_PROJECT_publicRepositories", "true")
   proc = subprocess.run([sys.executable, "-I", "-B", os.path.join(hooks_dir_for(project), "stop_gate.py"), *args],
                           input=json.dumps(kit_ev), capture_output=True, text=True,
-                          env=dict(os.environ, CLAUDE_PROJECT_DIR=project), cwd=project)
+                          env=env, cwd=project)
   if proc.returncode == 2:
     reason = proc.stderr.strip() or "[gauntlet] the gate is RED: fix it."
     return {"followup_message": reason} if surface == "cursor" else {"decision": "block", "reason": reason}
@@ -6508,6 +6573,9 @@ acceptance.env=
 # Optional maximum character length of <module>/README.md (or root README.md) checked by gauntlet/tools/prose_check.py;
 # unset by default (no length cap enforced unless explicitly configured here or in gauntlet/config/<module>/gauntlet.properties).
 # readme.maxChars=
+# Optional extra repository-relative human-owned paths (comma-separated, e.g. .gitlab-ci.yml) protected identically to
+# HUMAN_OWNED by guard.py, .github/workflows/gauntlet-kit.yml, gauntlet/install.sh (CODEOWNERS) and agy_hooks.py settings.
+# human.owned=
 
 # --- Tool versions (pit.version = the default of gradle-pitest-plugin 1.19.0; newer PIT usually works) ----
 # Cucumber must match the JUnit Platform your Spring Boot manages:
@@ -7182,7 +7250,9 @@ def compiledGauntletTools = { String javaExecPath ->
                        'gherkin/GherkinCensus.java', 'gherkin/GherkinCli.java', 'gherkin/GherkinIo.java',
                        'gherkin/GherkinJson.java', 'gherkin/GherkinModel.java', 'gherkin/GherkinParser.java',
                        'gherkin/GherkinSlowest.java', 'gherkin/GherkinStreams.java',
-                       'pit/PitImpact.java'] as Set
+                       'integrity/IntegrityCli.java', 'integrity/IntegrityLexer.java', 'integrity/IntegritySource.java',
+                       'pit/PitImpact.java',
+                       'security/SecurityArtifacts.java', 'security/SecurityCli.java', 'security/SecurityJavaSast.java'] as Set
     def toolSources = []
     Files.walk(toolsRootPath).withCloseable { stream ->
         stream.filter {
@@ -12162,6 +12232,27 @@ def module_dirs_of(value):
     return [] if dirs == ["."] else dirs
 
 
+def human_owned_of(value):
+    """Project-specific human-owned paths from `human.owned=` (comma-separated repo-relative paths/prefixes)."""
+    items = []
+    for entry in (value or "").split(","):
+        raw = entry.strip().replace("\\", "/")
+        if not raw or raw.startswith("/") or "<" in raw or ">" in raw:
+            continue
+        if any(ord(c) < 32 or ord(c) == 127 for c in raw):
+            continue
+        trail = "/" if raw.endswith("/") else ""
+        while raw.startswith("./"):
+            raw = raw[2:]
+        parts = [p for p in raw.strip("/").split("/") if p]
+        if not parts or any(p in (".", "..") for p in parts):
+            continue
+        clean = "/".join(parts) + trail
+        if clean not in items:
+            items.append(clean)
+    return tuple(items)
+
+
 class Context:
     """Where the specification lives, which branch is the base, and whether the spec is frozen."""
 
@@ -12169,6 +12260,8 @@ class Context:
         self.project = project
         self.profile = "daily"
         props = read_properties(os.path.join(project, PROPERTIES))
+        extra_owned = human_owned_of(props.get("human.owned"))
+        self.human_owned = HUMAN_OWNED + tuple(p for p in extra_owned if p not in HUMAN_OWNED)
         # module = the Gradle build directories inside a monorepo, comma-separated ("" = the repository root)
         self.modules = module_dirs_of(props.get("module"))
         prefixes = ["" if m == "." else m + "/" for m in self.modules] or [""]
@@ -12252,7 +12345,7 @@ class Context:
         return None
 
     def protected(self, agent):
-        paths = [p.rstrip("/") for p in HUMAN_OWNED]
+        paths = [p.rstrip("/") for p in self.human_owned]
         paths += [d.rstrip("/") for d in self.gauntlet_build_dirs]
         if agent == "tester":
             paths += self.src_main
@@ -12437,7 +12530,7 @@ def is_gauntlet_build(rel, ctx):
 def path_violation(agent, rel, ctx, actual=None):
     if rel is None:
         return None
-    if is_under(rel, HUMAN_OWNED):
+    if is_under(rel, ctx.human_owned):
         return (f"{rel} is part of the gauntlet and is human-owned. Do not change the checks; if one "
                 f"looks wrong, stop and explain it to the human.")
     if is_gauntlet_build(rel, ctx):
@@ -16523,7 +16616,7 @@ def switch_judgment(agent, words, command, cwd, ctx):
     if not hits:
         return True, None
     hit = hits[0]
-    if not is_under(rels[hit], HUMAN_OWNED):
+    if not is_under(rels[hit], ctx.human_owned):
         action = "would discard the local change of" if hit in discarded else "would change"
         scope = ctx.role_scope(agent) or ()
         tail = f"The {agent} may only write under {', '.join(scope)}." if scope else daily_new_feature_reason(rels[hit])
@@ -23147,18 +23240,33 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
 class HookModule:
-    """5.4.0: a part of the hook in a module of its own next to this file, loaded at its first use: --diff-digest needs
-    diff_digest.py alone. Without the module the hook refuses, naming it."""
+    """5.4.0/5.5.1: a part of the hook in a module of its own next to this file, loaded without writing bytecode.
+    Without the module the hook refuses, naming it."""
 
     def __init__(self, name):
         self.__dict__["name"] = name
+        self.__dict__["_mod"] = None
 
     def module(self):
-        try:
-            return importlib.import_module(self.name)
-        except ImportError:
+        mod = self.__dict__["_mod"]
+        if mod is not None:
+            return mod
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"{self.name}.py")
+        if not os.path.isfile(path):
             sys.stderr.write(f"gauntlet: no gauntlet/hooks/{self.name}.py: reinstall the kit\n")
             sys.exit(2)
+        saved, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+        try:
+            spec = importlib.util.spec_from_file_location(f"gauntlet_hook_{self.name}", path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+        except OSError:
+            sys.stderr.write(f"gauntlet: no gauntlet/hooks/{self.name}.py: reinstall the kit\n")
+            sys.exit(2)
+        finally:
+            sys.dont_write_bytecode = saved
+        self.__dict__["_mod"] = mod
+        return mod
 
     def __getattr__(self, attr):
         return getattr(self.module(), attr)
@@ -23168,6 +23276,8 @@ class HookModule:
 
 
 DD = HookModule("diff_digest")
+SJ = HookModule("stop_journal")
+globals().update({k: v for k, v in vars(SJ.module()).items() if not k.startswith("__")})
 
 # buildSrc is build logic too: IntegrityCheck scans it, so a change there must reach the gate, not only CI
 BUILD_FILES = ["src", "gradle", "buildSrc", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
@@ -23177,95 +23287,16 @@ DELIVERY_GLOBS = [":(glob)**/Dockerfile", ":(glob)**/Dockerfile.*", ":(glob)**/d
                   ":(glob)**/Containerfile", ":(glob)**/Containerfile.*", ":(glob)**/containerfile.*", ":(glob)**/*.containerfile",
                   ":(glob)**/.dockerignore", ":(glob)**/*.yaml", ":(glob)**/*.yml", ":(glob)**/*.json"]
 PROPERTIES = "gauntlet/config/gauntlet.properties"
-DEFAULT_FEATURES = "src/acceptanceTest/resources/features"
 SPEC_DEPENDENT_TASKS = ["acceptanceTest", "acceptanceCheck"]
 # "module" in gauntlet.properties: the Gradle build directories inside a monorepo, comma-separated
 # ("" = one build at the repository root). Gradle runs in each changed module; every path below is
 # relative to the repository root.
 MODULES = []
 WATCHED = list(BUILD_FILES) + ["gauntlet"]
-INPUT_KEYS = ["acceptance.inputs", "test.inputs"]   # files the tests read outside the source sets
 INPUTS = []          # those files and the waivers, relative to the repository root: watched even when missing
 LOCK_WAIT_S = 1500
 REPORT_DIRS = ["build/test-results", "build/reports"]   # newer files here = the agent ran Gradle itself
-INTERESTING = re.compile(
-    r"^(CRAP FAIL|DUPLICATE|DRY gate: FAILED|INTEGRITY|Security gate: FAILED|\s+- SEC_[A-Z0-9_]+|"
-    r"MUTANT (SURVIVED|ERROR)|SURVIVED|NO_COVERAGE|RUN_ERROR|MEMORY_ERROR|NON_VIABLE|mutationGate: |"
-    r"\s+\S+#\S+ \w+Mutator\w*$|ACCEPTANCE (SKIPPED|F2|ERROR)|WARNING .*mutation sites|"
-    r"\[ERROR\]|\[ant:checkstyle\]|> Task .*FAILED|.*\bFAILED$|Execution failed for task|"
-    r".*[A-Za-z](Exception|Error)(:|\s|$)|.*expected:?\s|Caused by|Architecture Violation|Rule '|"
-    r"\s+at [a-z][\w.$]*\(\w+Test\.java:\d+\)|.*tests? completed, \d+ failed|gauntlet: |gauntlet scope: empty - |"
-    r"risk(?:Census|Probes): |\s+risk-[a-z]+(?:-[a-z]+)* \S)")
-NOISE = re.compile(r"^(Picked up (JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS)|"
-                   r"> Task .*(UP-TO-DATE|NO-SOURCE|SKIPPED)$|\s*$)")
 CONTINUATION_MARGIN_S = 10 * 60   # added to the total run budget (modules * timeout): a slow Gradle run must not reset the counter
-# What a verdict of the gate rests on: the task the hook (or CI) runs and every gauntlet task under it, as
-# gauntlet/gauntlet.gradle wires them; 5.3.1: by the journal of task outcomes (gradle/journal.gradle), not the console.
-GATE_TASKS = {
-    "gauntletQuick": ["gauntletScope", "integrityCheck", "standardsGate", "securityGate", "checkstyleGate",
-                      "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "test", "archTest", "testCensus",
-                      "jacocoTestReport", "crapGate", "cpdReport", "dryGate", "recordMutationProbe"],
-    "blackboxStyleGate": ["gauntletScope", "integrityCheck", "checkstyleBlackbox", "pmdBlackbox"],
-    "gauntletFast": ["gauntletScope", "integrityCheck", "standardsGate", "securityGate", "checkstyleGate",
-                     "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "test", "archTest", "testCensus",
-                     "acceptanceTest", "acceptanceCheck", "jacocoTestReport", "crapGate", "cpdReport", "dryGate",
-                     "recordMutationProbe", "riskProbes"],
-    "mutationGate": ["gauntletScope", "pitest", "pitSummary"],
-    "gauntlet": ["gauntletFast", "mutationGate"],
-}
-JOURNAL_VAR = "GAUNTLET_TASK_JOURNAL"
-OUTCOMES = {"EXECUTED", "UP-TO-DATE", "FROM-CACHE", "SKIPPED", "NO-SOURCE", "FAILED"}
-# 5.2.2 (contract 15.4): the tasks only the kit creates - a project that printed one of them is guarded. test,
-# archTest, acceptanceTest, pitest, jacocoTestReport and cpdReport are names a build has without the kit too
-KIT_TASKS = {"gauntletScope", "integrityCheck", "standardsGate", "securityGate", "testCensus", "acceptanceCheck",
-             "crapGate", "dryGate", "checkstyleGate", "checkstyleBlackbox", "pmdGate", "pmdBlackbox",
-             "blackboxStyleGate", "censusListener", "recordMutationProbe", "riskProbeClasses", "riskProbes",
-             "pitSummary", "mutationGate", "gauntletPitImpact", "gauntletInfo", "gauntletQuick", "gauntletFast",
-             "gauntlet"}
-MUST_EXECUTE = {"gauntletScope", "integrityCheck", "standardsGate", "securityGate", "testCensus", "acceptanceCheck",
-                "crapGate", "dryGate"}
-KIT_SKIPS = {"checkstyleGate", "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "cpdReport", "acceptanceTest",
-             "recordMutationProbe", "riskProbes", "pitest", "pitSummary"}
-KIT_RUNS_ONLY = {"riskProbes"}
-KIT_SKIPS_NO_SOURCE = frozenset()
-NOT_A_RUN = {"NO-SOURCE", "UP-TO-DATE", "FROM-CACHE", "SKIPPED"}
-JUDGEMENT_GATES = {"integrityCheck", "standardsGate", "securityGate", "checkstyleGate", "checkstyleBlackbox",
-                   "pmdGate", "pmdBlackbox", "test", "archTest", "testCensus", "acceptanceTest", "acceptanceCheck",
-                   "crapGate", "dryGate", "recordMutationProbe", "riskProbes", "pitest", "pitSummary"}
-INFRA_ERROR_LINE = re.compile(
-    r"(?:Could not resolve all (?:files|dependencies|artifacts|task dependencies) for configuration|"
-    r"Could not download [^\s]+|Could not (?:GET|HEAD) 'https?://|"
-    r"Received status code (?:401|403|407|408|429|5\d\d) from server|"
-    r"A problem occurred (?:configuring|evaluating) |"
-    r"Gradle build daemon disappeared unexpectedly|The daemon has terminated unexpectedly|"
-    r"Unable to start the daemon process|Connected to daemon .* was lost|"
-    r"Cannot connect to the Docker daemon|gauntlet: timed out waiting for |"
-    r"java\.lang\.OutOfMemoryError|finished with non-zero exit value (?:[2-9]|\d{2,})|"
-    r"gauntlet: gherkinMutantsRun shard \S+ failed with exit code)",
-    re.M,
-)
-# What reaches Gradle besides the tree and changes a build: the extra arguments of the hook, project properties and
-# system properties (ORG_GRADLE_*, GRADLE_OPTS, the JVM options), the JDK and the gate's JDK, the Gradle home with its
-# init scripts, the CI mode the scripts read, and the variables the project declares as test inputs (test.env,
-# acceptance.env). A --run-logged stamp counts for the gate only when they are the same as the gate's own.
-GRADLE_ENVIRONMENT = re.compile(r"^(?:GAUNTLET_GRADLE_ARGS|GAUNTLET_GATE_JAVA_HOME|GRADLE_USER_HOME|GRADLE_OPTS|"
-                                r"JAVA_OPTS|JAVA_HOME|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS|CI|GITHUB_ACTIONS|"
-                                r"ORG_GRADLE_.*)$")
-ENV_INPUT_KEYS = ["test.env", "acceptance.env"]     # names of variables the tests read (gauntlet.gradle)
-# Revision 4.15: what the Stop hook names as a failure of the environment in a red run - only what the code under test
-# does not cause: no Docker daemon, Testcontainers without Docker, a repository or registry that cannot be reached
-# (network, DNS, rate limit). A build script that does not evaluate, a coordinate that does not resolve, a timeout of
-# the application's own client and an OutOfMemoryError may well be the agent's change: they get the usual message
-# (INFRA_ERROR_LINE above stays what it was - the CI parity classifier and the green-log check read it).
-ENVIRONMENT_FAILURE_LINE = re.compile(
-    r"^.*(?:Cannot connect to the Docker daemon|Is the docker daemon running|"
-    r"Could not find a valid Docker environment|docker\.sock: connect: |"
-    r"Could not (?:GET|HEAD) 'https?://|Error response from daemon: (?:Get|Head) \"https?://|toomanyrequests: |"
-    r"Temporary failure in name resolution|Name or service not known|dial tcp: lookup \S+.*no such host).*$",
-    re.M,
-)
-
-
 class GivenOnce(argparse.Action):
     """An option that may be given once, in every spelling argparse takes for it (--log x, --log=x, the prefix --lo).
     Of several argparse keeps the last, and guard.py judges the first: `--log /tmp/ok.log --log <a protected file>`
@@ -23672,36 +23703,6 @@ def fallback_baseline():
     return merge_base or git("hash-object", "-t", "tree", os.devnull) or EMPTY_TREE
 
 
-K8S_JSON_KIND = re.compile(
-    r"""(?m)(?:^|[{,\s])["']?kind["']?\s*:\s*["']?(?:Pod|Deployment|StatefulSet|DaemonSet|ReplicaSet|Job|CronJob|ConfigMap)["']?(?=$|[\s,}\r\n#])"""
-)
-K8S_JSON_DIRS = {"k8s", "kubernetes", "manifests", "deploy", "deployment", "helm", "charts", "ops", "infra"}
-K8S_JSON_SKIP_PFX = (".", "docs/", "tests/", "node_modules/", "build/", "target/", "gauntlet/",
-                     "src/main/resources/", "src/test/", "src/acceptanceTest/")
-K8S_JSON_SKIP_SEG = tuple("/" + s for s in K8S_JSON_SKIP_PFX)
-
-
-def _is_k8s_json(p):
-    low = p.lower()
-    if (not low.endswith(".json") or low.endswith(".stamp.json") or "openapi" in low
-            or p.startswith(K8S_JSON_SKIP_PFX) or any(s in p for s in K8S_JSON_SKIP_SEG)):
-        return False
-    if regular_file(p):
-        try:
-            with open(p, "r", encoding="utf-8", errors="replace") as f:
-                return bool(K8S_JSON_KIND.search(f.read()))
-        except OSError:
-            return False
-    return any(seg in K8S_JSON_DIRS for seg in low.split("/")[:-1])
-
-
-def _is_delivery_glob_name(base):
-    low = base.lower()
-    return (base in ("Dockerfile", "Containerfile", ".dockerignore")
-            or low.startswith(("dockerfile.", "containerfile."))
-            or low.endswith((".dockerfile", ".containerfile", ".yaml", ".yml")))
-
-
 def _is_api_lint_spec(p, module=None):
     low = p.rsplit("/", 1)[-1].lower()
     if "openapi" not in low or not low.endswith((".yaml", ".yml")):
@@ -23757,28 +23758,6 @@ def uncommitted_paths():
 def dirty_files():
     """Uncommitted files at session start with their content hash."""
     return {p: file_hash(p) for p in uncommitted_paths()}
-
-
-def file_hash(path):
-    h = hashlib.sha256()
-    if not regular_file(path):
-        return "<missing>"
-    try:
-        with open(path, "rb") as f:
-            for chunk in iter(lambda: f.read(1 << 16), b""):
-                h.update(chunk)
-    except OSError:
-        return "<missing>"
-    return h.hexdigest()
-
-
-def regular_file(path):
-    """A regular file, also behind a link. What the hook hashes is read to its end: a link to a device or a fifo
-    (/dev/zero) would never end the read, and a hook that hangs is cut off by its timeout - the agent stops."""
-    try:
-        return stat.S_ISREG(os.stat(path).st_mode)
-    except OSError:
-        return False
 
 
 def changed_paths(start_head):
@@ -23993,10 +23972,6 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
 _REAL_RUN_GRADLE = run_gradle
 
 
-def gradle_program(module):
-    return "./gradlew" if os.access(os.path.join(module, "gradlew"), os.X_OK) else "gradle"
-
-
 def gradle_env():
     """The environment of the Gradle the hook starts. remote.publicRepositories=true (gauntlet.properties) in a Claude
     Code cloud session (CLAUDE_CODE_REMOTE=true) adds ORG_GRADLE_PROJECT_publicRepositories=true unless it is set: a
@@ -24038,23 +24013,6 @@ def gradle_environment(module):
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
-def java_identity(env):
-    """The java Gradle starts with - JAVA_HOME/bin/java, else the java of PATH -: its real path and its version."""
-    home = env.get("JAVA_HOME", "").strip()
-    java = os.path.join(home, "bin", "java") if home else shutil.which("java", path=env.get("PATH"))
-    if not java:
-        return ["", ""]
-    real = os.path.realpath(java)
-    try:
-        said = subprocess.run([real, "-version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30,
-                              env={k: v for k, v in env.items() if k not in ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS",
-                                                                             "JDK_JAVA_OPTIONS")})
-        version = said.stdout.decode("utf-8", "replace").strip()
-    except (OSError, subprocess.SubprocessError):
-        version = "unknown"
-    return [real, version]
-
-
 def host_profiles(env):
     """The content of the host.properties files gauntlet.gradle overlays (parallelism of this machine): the user's
     under XDG_CONFIG_HOME or ~/.config, and the repository's next to the hook's state."""
@@ -24071,56 +24029,6 @@ def host_profiles(env):
         except OSError:
             found.append("")
     return found
-
-
-def logged_green_file(state, task, module):
-    tag = hashlib.sha256(module.encode()).hexdigest()[:8]
-    return os.path.join(state, f"logged-green-{safe(task)}-{safe(module)}-{tag}.json")
-
-
-def read_logged_green_stamp(state, task, module):
-    if not state:
-        return None
-    flags = os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
-    try:
-        dfd = os.open(state, flags)
-    except OSError:
-        return None
-    try:
-        raw = read_regular_no_follow(dfd, os.path.basename(logged_green_file(state, task, module)))
-        stamp = json.loads(raw.decode("utf-8", "replace"))
-        return stamp if isinstance(stamp, dict) else None
-    except (OSError, ValueError):
-        return None
-    finally:
-        os.close(dfd)
-
-
-def covers_gate(outer, inner):
-    """True when a green run of `outer` runs every gate task of `inner` in every check profile."""
-    if inner in gate_tasks(outer):
-        return True
-    if inner not in GATE_TASKS or outer not in GATE_TASKS:
-        return False
-    return set(gate_tasks(inner)[1:]).issubset(gate_tasks(outer)[1:])
-
-
-def covering_tasks(task):
-    """The task paths whose green run is a green run of `task`: itself, and in the same Gradle project a task that
-    runs all its gates (gauntletFast and gauntlet for gauntletQuick; gauntlet for gauntletFast and mutationGate). The
-    path is kept whole: `:sub:gauntletFast` runs one project, `gauntletFast` every project of the build - neither
-    stands for the other."""
-    clean = task.rsplit(":", 1)[-1]
-    project = task[:len(task) - len(clean)]
-    return [task] + [project + t for t in GATE_TASKS if t != clean and covers_gate(t, clean)]
-
-
-def covered_tasks(task):
-    """The task paths a run of `task` runs all the gates of, in the same Gradle project: gauntletQuick for
-    gauntletFast; gauntletQuick, gauntletFast, mutationGate and gherkinMutation for gauntlet."""
-    clean = task.rsplit(":", 1)[-1]
-    project = task[:len(task) - len(clean)]
-    return [project + t for t in GATE_TASKS if t != clean and covers_gate(clean, t)]
 
 
 def logged_green(state, task, modules):
@@ -24143,158 +24051,6 @@ def logged_green(state, task, modules):
         else:
             return False
     return bool(modules)
-
-
-def summarize(output, limit=12000):
-    lines = [l for l in output.splitlines() if not NOISE.match(l)]
-    picked, seen = [], set()
-    for line in lines:
-        if INTERESTING.match(line) and line not in seen:
-            seen.add(line)
-            picked.append(line)
-    tail = [l for l in lines[-30:] if l not in seen]
-    text = "\n".join(picked[:150]) + "\n\n--- end of the Gradle output ---\n" + "\n".join(tail)
-    return text if len(text) <= limit else text[:limit] + "\n[...truncated]"
-
-
-def gate_tasks(task):
-    names = [task.rsplit(":", 1)[-1]]
-    for name in names:
-        names += [n for n in GATE_TASKS.get(name, []) if n not in names]
-    return names
-
-
-def read_journal(raw, code, root):
-    """The records of one run of Gradle in `root` (gradle/journal.gradle), or None and why they are no verdict."""
-    try:
-        records = [dict(json.loads(line)) for line in raw.decode("utf-8").splitlines()]
-    except (ValueError, TypeError) as e:
-        return None, f"a line is no record ({e})"
-    if not records:
-        return None, ("Gradle stopped before its first task" if code else "the kit could not write it (no directory, a "
-                      "path the JVM cannot encode), Gradle ran no task (all left out: gradle.startParameter."
-                      "excludedTaskNames, -x; --dry-run) or the root build has no kit")
-    if [r.get("journal") for r in records] != [1] + [None] * (len(records) - 1):
-        return None, "it is no journal of one run, format 1 (two runs wrote it: a child Gradle, gauntletInfo)"
-    if {r.get("run") for r in records} != {records[0].get("run")}:
-        return None, "another run's records are in it"
-    if [r.get("end") for r in records] != [None] * (len(records) - 1) + [True]:
-        return None, "the run did not end (a timeout, a dead daemon, a file the kit could not write)"
-    top = os.path.realpath(str(records[0].get("root")))
-    if os.path.commonpath([top, os.path.realpath(root)]) != top:
-        return None, f"it is the journal of {records[0].get('root')}, not of {root}"
-    bad = [r for r in records if "task" in r and r.get("outcome") not in OUTCOMES]
-    return (None, f"unknown outcome of {bad[0]['task']}") if bad else (records, None)
-
-
-def journal_of(path, code, root, dir_fd=None):
-    """(records, why, bytes) of a journal file (no link followed in dir_fd); no file is an empty journal."""
-    try:
-        if dir_fd is None:
-            with open(path, "rb") as f:
-                raw = f.read()
-        else:
-            raw = read_regular_no_follow(dir_fd, os.path.basename(path))
-    except FileNotFoundError:
-        raw = b""
-    except (OSError, TypeError) as e:
-        return None, f"cannot read the journal {path}: {e}", b""
-    return (*read_journal(raw, code, root), raw)
-
-
-def not_run(task, journal, excluded=()):
-    """The gate tasks of `task` the journal does not show run, but those the hook left out: no record, or an outcome
-    that says the build switched the gate off (MUST_EXECUTE, KIT_SKIPS). 5.2.2 (14.4, 16.4): by the full path; a project
-    that ran a task only the kit creates (KIT_TASKS) runs every gate task; one gives the names, several the paths. 5.3.1:
-    so does the project of a task path (No 25); a skip of the kit without the path in the tree (Gradle < 8.3, No 28)
-    counts for the root build only."""
-    names = gate_tasks(task)
-    kit_skipped = {r["kitSkip"] for r in journal if "kitSkip" in r and (r.get("tree") or r.get("rootBuild"))}
-    own = ":" + task[:len(task) - len(names[0])].lstrip(":") if ":" in task else ""
-    ran, guarded = ({own: set()}, {own}) if own else ({}, set())
-    for r in (r for r in journal if "task" in r):
-        path, outcome = r["task"], r["outcome"]
-        name = path.rsplit(":", 1)[-1]
-        project = path[:len(path) - len(name)] or ":"
-        if name in KIT_TASKS:
-            guarded.add(project)
-            ran.setdefault(project, set())
-        done = ran.setdefault(project, set()) if name in names else set()
-        if (name in MUST_EXECUTE and outcome != "EXECUTED") or r.get("skip", outcome) != outcome:
-            continue
-        if path not in kit_skipped and (
-            (name in KIT_RUNS_ONLY and outcome in NOT_A_RUN)
-            or (name in KIT_SKIPS_NO_SOURCE and outcome in ("NO-SOURCE", "SKIPPED"))
-            or (name in KIT_SKIPS and outcome == "SKIPPED")
-        ):
-            continue
-        done.add(name)
-    if len(guarded) <= 1:
-        done = ran[min(guarded)] if guarded else set().union(*ran.values())
-        return [n for n in names if n not in done and n not in excluded]
-    return [f"{project}{n}" for project in sorted(guarded) for n in names if n not in ran[project] and n not in excluded]
-
-
-def not_run_message(task, missing, journal=()):
-    them = "it" if len(missing) == 1 else "them"
-    old = sorted(r["kitSkip"] for r in journal if "kitSkip" in r and not r.get("tree") and not r.get("rootBuild"))
-    return (f"gauntlet: Gradle finished {task} without running {', '.join(missing)} - the journal of task outcomes "
-            f"shows {them} not executed: left out (gradle.startParameter.excludedTaskNames, -x), skipped by the build "
-            f"(enabled = false, an onlyIf of its own, NO-SOURCE of a filter, UP-TO-DATE of a gate that always "
-            f"executes) or no kit applied. Red until Gradle runs {them}."
-            + (f" Gradle before 8.3 does not name the task of an included build the kit skipped ({', '.join(old)}): "
-               f"run the gate on 8.3+ or in that build." if old else ""))
-
-
-def cannot_judge(task, why):
-    return f"gauntlet: cannot judge {task}: {why}. The journal of task outcomes is no verdict: red."
-
-
-def verify_ran(task, journal_path):
-    """CI: the hook's judgement of a green run by its journal (the build in the current directory). 0 = all ran."""
-    journal, why, _ = journal_of(journal_path, 0, os.getcwd())
-    missing = why or not_run(task, journal)
-    if missing:
-        print(cannot_judge(task, why) if why else not_run_message(task, missing, journal))
-        return 1
-    return 0
-
-
-def classify_run(task, exit_code, log, journal_path):
-    """CI: 'pass', 'fail' (an executed gate said no) or 'infra_error'."""
-    try:
-        with open(log, "rb") as f:
-            output = f.read().decode("utf-8", "replace")
-    except (OSError, TypeError):
-        output = None
-    journal = journal_of(journal_path, exit_code, os.getcwd())[0]
-    if output is None or journal is None:
-        print("infra_error")
-        return 0
-    if exit_code == 0:
-        print("pass" if not not_run(task, journal) else "infra_error")
-        return 0
-    if INFRA_ERROR_LINE.search(output):
-        print("infra_error")
-        return 0
-    tasks = [(r["task"].rsplit(":", 1)[-1], r["outcome"]) for r in journal if "task" in r]
-    failed_names = [name for name, outcome in tasks if outcome == "FAILED"]
-    if ("gauntletScope", "EXECUTED") in tasks and failed_names and all(n in JUDGEMENT_GATES for n in failed_names):
-        print("fail")
-    else:
-        print("infra_error")
-    return 0
-
-
-def stamp_path_for(log_path):
-    return log_path + ".stamp.json"
-
-
-def is_green_gate_output(task, exit_code, output, journal):
-    """5.3.1: no BUILD SUCCESSFUL in it - the quiet log level hides that line too."""
-    if exit_code != 0 or not journal or not_run(task, journal) or INFRA_ERROR_LINE.search(output):
-        return False
-    return not any(r.get("outcome") == "FAILED" for r in journal)
 
 
 def real_git_common_dir():
@@ -24388,71 +24144,6 @@ def module_tree_state(module):
     return h.hexdigest(), stampable
 
 
-LINKED_TREE_LIMIT = 20000       # the files below one linked directory a stamp still reads
-
-
-def hash_link(h, path, top, nested=False):
-    """A symlink into h: its text and, inside the repository `top`, the content it names - a file, or every file
-    below a directory (git's own directory left out). False when the content is not all in h: the link leaves the
-    repository (nothing outside is read - it may be a device), a link below a linked directory names a directory
-    again, or the directory holds more than LINKED_TREE_LIMIT files (a link to the repository itself, to build
-    output): such a tree gets no stamp, and the gate runs Gradle itself."""
-    h.update(b"L:" + os.readlink(path).encode("utf-8", "replace") + b"\0")
-    target = os.path.realpath(path)
-    if target != top and not target.startswith(top + os.sep):
-        return False
-    if not os.path.isdir(target):
-        hash_file(h, target)
-        return True
-    if nested:
-        return False
-    bound, seen = True, 0
-    for folder, dirs, names in os.walk(target):
-        dirs[:] = sorted(d for d in dirs if d != ".git")
-        linked = [d for d in dirs if os.path.islink(os.path.join(folder, d))]
-        for name in sorted(names + linked):
-            seen += 1
-            if seen > LINKED_TREE_LIMIT:
-                return False
-            entry = os.path.join(folder, name)
-            h.update(os.path.relpath(entry, target).encode("utf-8", "replace") + b"\0")
-            if os.path.islink(entry):
-                bound = hash_link(h, entry, top, nested=True) and bound
-            else:
-                hash_file(h, entry)
-    return bound
-
-
-def hash_file(h, path):
-    """The content of a regular file into h; what is no regular file (a fifo, a device) is named, not read."""
-    if not regular_file(path):
-        h.update(b"<missing>\0" if not os.path.exists(path) else b"<special>\0")
-        return
-    h.update(b"F:")
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 16), b""):
-            h.update(chunk)
-    h.update(b"\0")
-
-
-def clock_ns():
-    """Now, on the clock file timestamps are taken from: a file changed after this call never carries an earlier time,
-    and one changed before it at most the same. On Linux that is the kernel's coarse clock (CLOCK_REALTIME_COARSE, 5 -
-    Python's time module does not name it); elsewhere the time a file written just now gets."""
-    if sys.platform.startswith("linux"):
-        try:
-            return time.clock_gettime_ns(getattr(time, "CLOCK_REALTIME_COARSE", 5))
-        except (OSError, ValueError):
-            pass
-    try:
-        with tempfile.NamedTemporaryFile() as marker:
-            marker.write(b"x")
-            marker.flush()
-            return os.fstat(marker.fileno()).st_mtime_ns
-    except OSError:
-        return time.time_ns() - 50_000_000
-
-
 def touched_since(module, since_ns):
     """A watched file of the build, or a directory that holds one, changed at or after since_ns (mtime or ctime), or
     None. A change made and taken back while Gradle ran leaves the same fingerprint before and after: the times tell.
@@ -24472,109 +24163,6 @@ def touched_since(module, since_ns):
             if max(st.st_mtime_ns, st.st_ctime_ns) >= since_ns:
                 return candidate
     return None
-
-
-def _check_regular_owned_fd(fd, uid):
-    st = os.fstat(fd)
-    if not stat.S_ISREG(st.st_mode):
-        raise OSError(f"not a regular file (mode {oct(st.st_mode)})")
-    if st.st_nlink != 1:
-        raise OSError(f"file has {st.st_nlink} hard links (expected 1)")
-    euid = os.geteuid() if hasattr(os, "geteuid") else uid
-    if euid != 0 and st.st_uid != uid:
-        raise OSError(f"wrong file owner uid {st.st_uid} (expected {uid})")
-    return st
-
-
-def write_regular_no_follow(dir_fd, name, data_bytes, uid=None):
-    uid = os.getuid() if uid is None else uid
-    flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-    fd = os.open(name, flags, 0o600, dir_fd=dir_fd)
-    try:
-        _check_regular_owned_fd(fd, uid)
-        os.ftruncate(fd, 0)
-        view = memoryview(data_bytes)
-        written = 0
-        while written < len(view):
-            written += os.write(fd, view[written:])
-    finally:
-        os.close(fd)
-
-
-def read_regular_no_follow(dir_fd, name, uid=None):
-    uid = os.getuid() if uid is None else uid
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-    fd = os.open(name, flags, dir_fd=dir_fd)
-    try:
-        _check_regular_owned_fd(fd, uid)
-        chunks = []
-        while True:
-            chunk = os.read(fd, 1 << 16)
-            if not chunk:
-                break
-            chunks.append(chunk)
-        return b"".join(chunks)
-    finally:
-        os.close(fd)
-
-
-def unlink_no_follow(dir_fd, name):
-    try:
-        os.unlink(name, dir_fd=dir_fd)
-    except FileNotFoundError:
-        pass
-
-
-def record_gate_stamp(log_path, task, repo_common, module, code, output, tree_before, tree_after, stampable=True,
-                      *, log_dir_fd=None, raise_on_error=False, journal=(None, b"", None)):
-    sp = stamp_path_for(log_path)
-    log_name, stamp_name = os.path.basename(log_path), os.path.basename(sp)
-    green = bool(tree_before and tree_before == tree_after
-                 and is_green_gate_output(task, code, output, journal[2]))
-    own_fd = log_dir_fd is None
-    dfd = log_dir_fd
-    try:
-        if own_fd:
-            dfd = os.open(os.path.dirname(os.path.abspath(log_path)) or ".", os.O_RDONLY | os.O_DIRECTORY)
-        if green and stampable:
-            raw_written = output.encode("utf-8")
-            raw_disk = read_regular_no_follow(dfd, log_name)
-            if raw_disk != raw_written:
-                unlink_no_follow(dfd, stamp_name)
-                if raise_on_error:
-                    raise OSError("log content on disk changed before stamping")
-                return None
-            payload = {
-                "task": task,
-                "repo_common": repo_common,
-                "module": module,
-                "exit_code": 0,
-                "tree": tree_after,
-                "log_sha256": hashlib.sha256(raw_written).hexdigest(),
-                "journal": journal[0],
-                "journal_sha256": hashlib.sha256(journal[1]).hexdigest(),
-            }
-            write_regular_no_follow(dfd, stamp_name, json.dumps(payload).encode("utf-8"))
-            return payload
-        if green and raise_on_error:
-            try:
-                st = os.lstat(stamp_name, dir_fd=dfd)
-                uid = os.getuid()
-                euid = os.geteuid() if hasattr(os, "geteuid") else uid
-                if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or (euid != 0 and st.st_uid != uid):
-                    raise OSError("stamp target is a link, non-regular file, or foreign file")
-            except FileNotFoundError:
-                pass
-        unlink_no_follow(dfd, stamp_name)
-        return None
-    except OSError:
-        if raise_on_error:
-            raise
-        remove(sp)
-        return None
-    finally:
-        if own_fd and dfd is not None:
-            os.close(dfd)
 
 
 def runtime_base_dir(uid):
@@ -24601,122 +24189,6 @@ def default_log_path(real_top, module, task, uid=None):
     mod_hash = hashlib.sha256(mod_abs.encode("utf-8")).hexdigest()[:12]
     task_hash = hashlib.sha256(str(task).encode("utf-8")).hexdigest()[:8]
     return os.path.join(runtime_base_dir(uid), f"gauntlet-{uid}", mod_hash, f"{safe(task)}-{task_hash}.log")
-
-
-def check_owned_0700_dir(path, uid):
-    try:
-        st = os.lstat(path)
-    except OSError as e:
-        return f"cannot stat {path}: {e}"
-    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
-        return f"{path} is not a directory (symlink or non-directory)"
-    if st.st_uid != uid:
-        return f"{path} has wrong owner uid {st.st_uid} (expected {uid})"
-    if stat.S_IMODE(st.st_mode) != 0o700:
-        return f"{path} has permissions {oct(stat.S_IMODE(st.st_mode))} (expected 0o700)"
-    return None
-
-
-def usable_cached_hook_log(path):
-    try:
-        st = os.lstat(path)
-    except OSError:
-        return False
-    uid = os.getuid()
-    euid = os.geteuid() if hasattr(os, "geteuid") else uid
-    return stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and (euid == 0 or st.st_uid == uid)
-
-
-def open_hook_log_dir_fd(module, custom_log=None):
-    nofollow = getattr(os, "O_NOFOLLOW", 0)
-    if custom_log is not None:
-        return os.open(os.path.dirname(os.path.abspath(custom_log)) or ".", os.O_RDONLY | os.O_DIRECTORY | nofollow)
-    mod_path = module or "."
-    parent_fd = os.open(mod_path, os.O_RDONLY | os.O_DIRECTORY | (0 if mod_path == "." else nofollow))
-    try:
-        for comp in ("build", "gauntlet"):
-            mkdir_err = None
-            try:
-                os.mkdir(comp, 0o755, dir_fd=parent_fd)
-            except FileExistsError as e:
-                mkdir_err = e
-            try:
-                child_fd = os.open(comp, os.O_RDONLY | os.O_DIRECTORY | nofollow, dir_fd=parent_fd)
-            except OSError as open_err:
-                if mkdir_err is not None and open_err.errno == getattr(errno, "ENOTDIR", 20):
-                    raise mkdir_err from None
-                raise
-            os.close(parent_fd)
-            parent_fd = child_fd
-        return parent_fd
-    except BaseException:
-        os.close(parent_fd)
-        raise
-
-
-def open_default_log_dir_fd(base_dir, uid, mod_hash):
-    nofollow = getattr(os, "O_NOFOLLOW", 0)
-    base_flags = os.O_RDONLY | os.O_DIRECTORY | (0 if base_dir == "/tmp" else nofollow)
-    try:
-        parent_fd = os.open(base_dir, base_flags)
-    except OSError as e:
-        return None, f"cannot open base directory {base_dir}: {e}"
-    try:
-        if base_dir != "/tmp":
-            bst = os.fstat(parent_fd)
-            if not stat.S_ISDIR(bst.st_mode) or bst.st_uid != uid or stat.S_IMODE(bst.st_mode) != 0o700:
-                os.close(parent_fd)
-                return None, f"{base_dir} is not an owned 0o700 directory"
-        cur_path = base_dir
-        for comp in (f"gauntlet-{uid}", mod_hash):
-            cur_path = os.path.join(cur_path, comp)
-            created = False
-            try:
-                os.mkdir(comp, 0o700, dir_fd=parent_fd)
-                created = True
-            except FileExistsError:
-                pass
-            except OSError as e:
-                os.close(parent_fd)
-                return None, f"cannot create {cur_path}: {e}"
-            try:
-                child_fd = os.open(comp, os.O_RDONLY | os.O_DIRECTORY | nofollow, dir_fd=parent_fd)
-            except OSError as e:
-                os.close(parent_fd)
-                return None, f"{cur_path} is not a directory (symlink or non-directory): {e}"
-            os.close(parent_fd)
-            parent_fd = child_fd
-            if created:
-                os.fchmod(parent_fd, 0o700)
-            cst = os.fstat(parent_fd)
-            if not stat.S_ISDIR(cst.st_mode):
-                os.close(parent_fd)
-                return None, f"{cur_path} is not a directory"
-            if cst.st_uid != uid:
-                os.close(parent_fd)
-                return None, f"{cur_path} has wrong owner uid {cst.st_uid} (expected {uid})"
-            if stat.S_IMODE(cst.st_mode) != 0o700:
-                os.close(parent_fd)
-                return None, f"{cur_path} has permissions {oct(stat.S_IMODE(cst.st_mode))} (expected 0o700)"
-        return parent_fd, None
-    except OSError as e:
-        os.close(parent_fd)
-        return None, f"cannot inspect {base_dir}: {e}"
-
-
-def logged_summary_lines(output, ret):
-    picked, seen, build_line = [], set(), None
-    for line in output.splitlines():
-        if line.startswith(("gauntlet scope: ", "GHERKIN LOOKUP ")) or " skipped by the kit - " in line:
-            if line not in seen:
-                seen.add(line)
-                picked.append(line)
-        elif line.startswith(("BUILD SUCCESSFUL", "BUILD FAILED", "TIMEOUT: ")):
-            build_line = line
-    if build_line:
-        picked.append(build_line)
-    picked.append(f"exit code: {ret}")
-    return picked
 
 
 def _open_run_logged_dir(log_arg, log_abs, real_top, module, task):
@@ -24999,95 +24471,6 @@ def unusable_log(log_abs):
     return None
 
 
-# The user's configuration outside the repository that guard.py keeps every agent out of - its USER_CONFIG, the same
-# places in the same order (tests/test_hooks_stop_gate.py compares the two tables and what they decide): "~/..." or
-# "/etc/...", or "$NAME[/subpath]" for the place an environment variable moves it to, each with the subdirectories
-# that are the tool's own session data. The place itself and everything under it count, in any letter case.
-USER_CONFIG = (
-    ("~/.claude", ()), ("~/.codex", ()), ("$CODEX_HOME", ()), ("/etc/codex", ()), ("~/.gemini", ()), ("~/.agents", ()),
-    ("~/.grok", ("sessions", "worktrees")), ("$GROK_HOME", ("sessions", "worktrees")), ("/etc/grok", ()),
-    ("~/.cursor", ("projects", "ai-tracking", "computer-use-sidecar")),
-    ("~/.kimi-code", ("sessions",)), ("$KIMI_CODE_HOME", ("sessions",)), ("~/.qwen", ()), ("$QWEN_HOME", ()),
-    ("/etc/qwen-code", ()), ("$QWEN_CODE_SYSTEM_SETTINGS_PATH", ()), ("$QWEN_CODE_SYSTEM_DEFAULTS_PATH", ()),
-    ("$QWEN_CODE_HOOK_APPROVALS_PATH", ()), ("~/.config/gauntlet", ()), ("$XDG_CONFIG_HOME/gauntlet", ()),
-    ("~/.gradle/gradle.properties", ()), ("~/.gradle/init.gradle", ()), ("~/.gradle/init.gradle.kts", ()),
-    ("~/.gradle/init.d", ()), ("$GRADLE_USER_HOME/gradle.properties", ()), ("$GRADLE_USER_HOME/init.gradle", ()),
-    ("$GRADLE_USER_HOME/init.gradle.kts", ()), ("$GRADLE_USER_HOME/init.d", ()), ("~/.env", ()),
-)
-
-
-def within(path, root):
-    """path relative to root when it is root or lies under it, the names compared in any letter case; else None."""
-    if not root:
-        return None
-    stripped = root.rstrip(os.sep)
-    if not stripped:
-        if not path.startswith(os.sep):
-            return None
-        rest = path.lstrip(os.sep)
-        return "." if not rest else rest
-    p, r = path.lower(), stripped.lower()
-    if p == r:
-        return "."
-    return path[len(r) + 1:] if p.startswith(r + os.sep) else None
-
-
-def user_config_place(entry, home=None):
-    """The real path of a place of USER_CONFIG, or None when its environment variable is not set or names what cannot
-    be held as configuration: a relative path, or a directory that holds the home directory or the project. `home`
-    stands for ~ instead of $HOME."""
-    if not entry.startswith("$"):
-        return os.path.realpath(os.path.expanduser(entry) if home is None else home + entry[1:])
-    name, _, suffix = entry[1:].partition("/")
-    value = os.environ.get(name, "")
-    expanded = os.path.expanduser(value)
-    if not value or not os.path.isabs(expanded):
-        return None
-    place = os.path.realpath(os.path.join(expanded, suffix) if suffix else expanded)
-    for inside in (os.path.expanduser("~"), os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()):
-        if within(os.path.realpath(inside), place) is not None:
-            return None
-    return place
-
-
-def user_config_holding(real):
-    """The place of USER_CONFIG that holds the real path `real`, or None: guard.py's user_config_violation - and the
-    same places under the home directory of the account, where $HOME names another one: the guard reads the path with
-    its own HOME, this run has the one of its command line (`HOME=/tmp/x stop_gate.py --run-logged ...`)."""
-    for entry, own_data in USER_CONFIG:
-        places = [user_config_place(entry)]
-        if entry.startswith("~") and account_home():
-            places.append(user_config_place(entry, account_home()))
-        for place in places:
-            inner = within(real, place) if place else None
-            if inner is not None and inner.split(os.sep, 1)[0].lower() not in own_data:
-                return entry
-    return None
-
-
-def account_home():
-    """The home directory the system records for the user of this process, or None (no such record, no pwd module)."""
-    try:
-        import pwd
-        return pwd.getpwuid(os.getuid()).pw_dir or None
-    except (ImportError, KeyError, AttributeError):
-        return None
-
-
-def _read_candidate_log(path, uid, *, nofollow_parent=False):
-    flags = os.O_RDONLY | os.O_DIRECTORY | (getattr(os, "O_NOFOLLOW", 0) if nofollow_parent else 0)
-    try:
-        dfd = os.open(os.path.dirname(path) or ".", flags)
-    except OSError:
-        return None
-    try:
-        return read_regular_no_follow(dfd, os.path.basename(path), uid)
-    except OSError:
-        return None
-    finally:
-        os.close(dfd)
-
-
 def verify_green(task, log_arg=None, module_arg=None):
     clean_task = task.rsplit(":", 1)[-1]
     log_abs = os.path.abspath(log_arg) if log_arg else None
@@ -25136,48 +24519,6 @@ def verify_green(task, log_arg=None, module_arg=None):
     return 1
 
 
-def run_git(*args):
-    """git in the current directory for full_base_ref: the CompletedProcess. A git that cannot be started answers like
-    one that failed - no exception ends the hook."""
-    try:
-        return subprocess.run(["git", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    except OSError:
-        return subprocess.CompletedProcess(args, 127, b"", b"")
-
-
-def configured_remotes(run_git):
-    listing = run_git("remote")
-    return listing.stdout.decode("utf-8", "replace").split() if listing.returncode == 0 else []
-
-
-def full_base_ref(base_ref, run_git, remotes=None):
-    """The base as a full ref name, so that a branch or tag named origin/main does not stand in for the remote-tracking
-    branch: refs/... as written; <remote>/<branch> of a configured remote -> refs/remotes/<remote>/<branch>; a local
-    branch -> refs/heads/<name>; else as written. The same rule as guard.py and report_check.py. run_git(*args) runs
-    git in the repository and returns the CompletedProcess."""
-    if base_ref.startswith("refs/"):
-        return base_ref
-    remotes = configured_remotes(run_git) if remotes is None else remotes
-    if any(base_ref.startswith(r + "/") for r in remotes):
-        return "refs/remotes/" + base_ref
-    if run_git("show-ref", "--verify", "--quiet", "refs/heads/" + base_ref).returncode == 0:
-        return "refs/heads/" + base_ref
-    return base_ref
-
-
-def base_remote_branch(full, base_ref, remotes):
-    """(remote, branch) of the base branch from its full ref name: refs/remotes/<remote>/<branch> with the longest
-    configured remote that fits (a remote may be named up/stream), refs/heads/<branch> with no remote. A base the
-    repository cannot place keeps the old reading: what follows the first `/`. The same rule as guard.py."""
-    if full.startswith("refs/remotes/"):
-        rest = full[len("refs/remotes/"):]
-        remote = max((r for r in remotes if rest.startswith(r + "/")), key=len, default=None) or rest.split("/", 1)[0]
-        return remote, rest[len(remote) + 1:]
-    if full.startswith("refs/heads/"):
-        return None, full[len("refs/heads/"):]
-    return None, base_ref.split("/", 1)[1] if "/" in base_ref else base_ref
-
-
 def session_base():
     """What session_start.sh needs of baseRef, a value per line: the base as written (origin/main when unset or
     empty), its full ref name, the remote that holds it and its branch there. The remote is empty for a local branch
@@ -25207,18 +24548,6 @@ def tree_fingerprint(exclude=()):
         except OSError:
             h.update(b"<missing>")
     return h.hexdigest()
-
-
-PROPERTY = re.compile(r"([^=:\s]+)\s*[=:]?\s*(.*)$")
-
-
-def parse_properties(text):
-    props = {}
-    for line in text.lstrip("\ufeff").splitlines():
-        m = PROPERTY.match(line.strip())
-        if m and line.strip()[0] not in "#!":
-            props[m.group(1)] = m.group(2).strip()
-    return props
 
 
 def properties():
@@ -25251,65 +24580,6 @@ def check_profile_error(module="."):
     if chosen == "strict":
         return f"gauntlet: profile 'strict' in {source} was removed in Gauntlet 5.5.0; remove profile= or set profile=light"
     return f"gauntlet: unknown check profile {chosen!r} in {source}: expected 'light' or empty"
-
-
-def effective_host_settings(project_dir=".", module=".", env=None):
-    """Project/module settings overlaid with out-of-git local host.properties (ignored in CI)."""
-    hs_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "host_sizing.py")
-    spec = importlib.util.spec_from_file_location("_gauntlet_host_sizing", hs_path)
-    hs = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(hs)
-    eff = {"gherkin.shards": "1", "pit.threads": "4"}
-    eff.update(hs.load_project_properties(project_dir, "" if module == "." else module))
-    eff.update(hs.load_host_properties(project_dir, env=env))
-    return eff
-
-
-def test_inputs(props):
-    """Files outside the source sets that the tests read (INPUT_KEYS), relative to the build: a change to one - or its
-    removal - is a code change. An absolute path or one with '..' is no input here; gauntlet.gradle rejects it."""
-    entries = [p.strip() for key in INPUT_KEYS for p in props.get(key, "").split(",") if p.strip()]
-    return list(dict.fromkeys(p for p in entries if not p.startswith("/") and ".." not in p.split("/")))
-
-
-def module_features_dir(module, props):
-    """Configured acceptance.features directory of one build relative to the repository root (build root '.' and
-    outside-repo ignored; gauntlet.gradle rejects them as configuration errors)."""
-    value = props.get("acceptance.features", "").strip() or DEFAULT_FEATURES
-    path = os.path.normpath(os.path.join(module, value)).replace(os.sep, "/").strip("/")
-    if not path or path == "." or path == module or os.path.isabs(path) or path == ".." or path.startswith("../"):
-        return None
-    return path
-
-
-def build_inputs(module, props):
-    """What the gate of one build reads outside its watched paths, relative to the repository root: the files its tests
-    read (INPUT_KEYS), the waivers file of riskCensus, and the configured acceptance.features directory (which may live
-    outside src/). A change to one, its creation or its removal, is a code change. The waivers file is risk.waivers of
-    the build's settings, relative to the build as risks.gradle reads it (risk-waivers.txt when unset); a path outside
-    the repository is no input here."""
-    inputs = [under(module, p) for p in test_inputs(props)]
-    fdir = module_features_dir(module, props)
-    if fdir:
-        inputs.append(fdir)
-    return list(dict.fromkeys(inputs))
-
-
-def module_dirs(value):
-    """The module list as CI reads it: comma-separated, every entry stripped of blanks and slashes and read as a
-    path - ./core, core/. and core/ are core, . and ./ the build at the repository root. Git names a changed
-    path without ./, so an entry kept as written named no path and its build was never run."""
-    dirs = []
-    for entry in value.split(","):
-        d = os.path.normpath(entry.strip()).replace(os.sep, "/").strip("/") if entry.strip() else ""
-        if d and d not in dirs:
-            dirs.append(d)
-    return [] if dirs == ["."] else dirs
-
-
-def under(module, rel):
-    """A path inside a module as git names it ('.' = the build at the repository root: no prefix)."""
-    return rel if module == "." else module + "/" + rel
 
 
 def configure_module():
@@ -25380,30 +24650,6 @@ def features_dirs():
     return list(dict.fromkeys(specs))
 
 
-def mtime(path):
-    try:
-        return os.path.getmtime(path)
-    except OSError:
-        return 0.0
-
-
-def newer_than(stamp, dirs):
-    """Any file under dirs modified after stamp."""
-    for d in dirs:
-        for root, _, files in os.walk(d):
-            for name in files:
-                if mtime(os.path.join(root, name)) > stamp:
-                    return True
-    return False
-
-
-def module_report_dirs(module):
-    """The Gradle report directories of ONE module ('.' = the repository root), so its red-run cache is
-    judged against its own reports rather than every module's combined REPORT_DIRS."""
-    base = "" if module == "." else module + "/"
-    return [base + "build/test-results", base + "build/reports"]
-
-
 def existing_state_dir():
     path = git("rev-parse", "--git-path", "gauntlet-hook")
     return path if path and not os.path.islink(path) and os.path.isdir(path) else None
@@ -25418,66 +24664,6 @@ def state_dir():
     except OSError:
         return None     # e.g. .git/gauntlet-hook is a file: no state, the caller says so
     return path
-
-
-def git(*args):
-    return git_bytes(*args).decode("utf-8", "replace").strip()
-
-
-def git_bytes(*args):
-    try:
-        return subprocess.run(["git", "-c", "core.quotePath=false", *args], stdout=subprocess.PIPE,
-                              stderr=subprocess.DEVNULL).stdout
-    except OSError:
-        return b""
-
-
-def existing(paths):
-    """Pathspec for the read-only git queries. Keep a watched path that exists on disk OR is still known
-    to git (index or HEAD): a tracked build.gradle the agent deleted is absent on disk but must stay in
-    scope, otherwise its deletion is invisible and the module's build is skipped. A deleted directory
-    stays while git tracks files under it. Fall back to '.' only when nothing is known."""
-    kept = [p for p in paths if os.path.exists(p)]
-    absent = [p for p in paths if not os.path.exists(p)]
-    if absent:
-        known = {p for p in git_bytes("ls-files", "-z", "--", *absent).decode("utf-8", "replace").split("\0") if p}
-        known.update(p for p in git_bytes("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", *absent)
-                     .decode("utf-8", "replace").split("\0") if p)
-        kept += [p for p in absent if p in known or any(k.startswith(p + "/") for k in known)]
-    return kept or ["."]
-
-
-def safe(value):
-    return re.sub(r"[^A-Za-z0-9_.-]", "_", str(value))[:80]
-
-
-def read(path):
-    # a byte that is not UTF-8 (a comment saved as ISO-8859-1 or CP1251) is replaced, as Gradle replaces it: a hook
-    # that died on it exited 1, and Claude Code let the agent stop without the gate ever running
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            return f.read().strip()
-    except OSError:
-        return ""
-
-
-def write(path, text):
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
-
-
-def try_write(path, text):
-    try:
-        write(path, text)
-    except OSError:
-        pass
-
-
-def remove(path):
-    try:
-        os.remove(path)
-    except OSError:
-        pass
 
 
 @contextlib.contextmanager
@@ -25498,19 +24684,6 @@ def report_state_lock(state, shared=False):
         with contextlib.suppress(OSError):
             fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
         lf.close()
-
-
-def write_state_atomic(state, name, text):
-    if not state or not os.path.isdir(state):
-        raise OSError("missing git state directory")
-    fd, tmp_p = tempfile.mkstemp(prefix=f".{name}.", dir=state)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text.rstrip("\n") + "\n")
-        os.replace(tmp_p, os.path.join(state, name))
-    except BaseException:
-        remove(tmp_p)
-        raise
 
 
 @contextlib.contextmanager
@@ -25650,6 +24823,914 @@ if __name__ == "__main__":
     sys.exit(main())
 
 ===== END FILE gauntlet/hooks/stop_gate.py =====
+
+===== BEGIN FILE gauntlet/hooks/stop_journal.py =====
+#!/usr/bin/env python3
+"""Journal verdict, stamp I/O, log safety, and git/config helpers for stop_gate.py (5.5.1)."""
+import contextlib
+import errno
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+DEFAULT_FEATURES = "src/acceptanceTest/resources/features"
+
+INPUT_KEYS = ["acceptance.inputs", "test.inputs"]   # files the tests read outside the source sets
+
+INTERESTING = re.compile(
+    r"^(CRAP FAIL|DUPLICATE|DRY gate: FAILED|INTEGRITY|Security gate: FAILED|\s+- SEC_[A-Z0-9_]+|"
+    r"MUTANT (SURVIVED|ERROR)|SURVIVED|NO_COVERAGE|RUN_ERROR|MEMORY_ERROR|NON_VIABLE|mutationGate: |"
+    r"\s+\S+#\S+ \w+Mutator\w*$|ACCEPTANCE (SKIPPED|F2|ERROR)|WARNING .*mutation sites|"
+    r"\[ERROR\]|\[ant:checkstyle\]|> Task .*FAILED|.*\bFAILED$|Execution failed for task|"
+    r".*[A-Za-z](Exception|Error)(:|\s|$)|.*expected:?\s|Caused by|Architecture Violation|Rule '|"
+    r"\s+at [a-z][\w.$]*\(\w+Test\.java:\d+\)|.*tests? completed, \d+ failed|gauntlet: |gauntlet scope: empty - |"
+    r"risk(?:Census|Probes): |\s+risk-[a-z]+(?:-[a-z]+)* \S)")
+
+NOISE = re.compile(r"^(Picked up (JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS)|"
+                   r"> Task .*(UP-TO-DATE|NO-SOURCE|SKIPPED)$|\s*$)")
+
+# What a verdict of the gate rests on: the task the hook (or CI) runs and every gauntlet task under it, as
+# gauntlet/gauntlet.gradle wires them; 5.3.1: by the journal of task outcomes (gradle/journal.gradle), not the console.
+GATE_TASKS = {
+    "gauntletQuick": ["gauntletScope", "integrityCheck", "standardsGate", "securityGate", "checkstyleGate",
+                      "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "test", "archTest", "testCensus",
+                      "jacocoTestReport", "crapGate", "cpdReport", "dryGate", "recordMutationProbe"],
+    "blackboxStyleGate": ["gauntletScope", "integrityCheck", "checkstyleBlackbox", "pmdBlackbox"],
+    "gauntletFast": ["gauntletScope", "integrityCheck", "standardsGate", "securityGate", "checkstyleGate",
+                     "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "test", "archTest", "testCensus",
+                     "acceptanceTest", "acceptanceCheck", "jacocoTestReport", "crapGate", "cpdReport", "dryGate",
+                     "recordMutationProbe", "riskProbes"],
+    "mutationGate": ["gauntletScope", "pitest", "pitSummary"],
+    "gauntlet": ["gauntletFast", "mutationGate"],
+}
+
+JOURNAL_VAR = "GAUNTLET_TASK_JOURNAL"
+
+OUTCOMES = {"EXECUTED", "UP-TO-DATE", "FROM-CACHE", "SKIPPED", "NO-SOURCE", "FAILED"}
+
+# 5.2.2 (contract 15.4): the tasks only the kit creates - a project that printed one of them is guarded. test,
+# archTest, acceptanceTest, pitest, jacocoTestReport and cpdReport are names a build has without the kit too
+KIT_TASKS = {"gauntletScope", "integrityCheck", "standardsGate", "securityGate", "testCensus", "acceptanceCheck",
+             "crapGate", "dryGate", "checkstyleGate", "checkstyleBlackbox", "pmdGate", "pmdBlackbox",
+             "blackboxStyleGate", "censusListener", "recordMutationProbe", "riskProbeClasses", "riskProbes",
+             "pitSummary", "mutationGate", "gauntletPitImpact", "gauntletInfo", "gauntletQuick", "gauntletFast",
+             "gauntlet"}
+
+MUST_EXECUTE = {"gauntletScope", "integrityCheck", "standardsGate", "securityGate", "testCensus", "acceptanceCheck",
+                "crapGate", "dryGate"}
+
+KIT_SKIPS = {"checkstyleGate", "checkstyleBlackbox", "pmdGate", "pmdBlackbox", "cpdReport", "acceptanceTest",
+             "recordMutationProbe", "riskProbes", "pitest", "pitSummary"}
+
+KIT_RUNS_ONLY = {"riskProbes"}
+
+KIT_SKIPS_NO_SOURCE = frozenset()
+
+NOT_A_RUN = {"NO-SOURCE", "UP-TO-DATE", "FROM-CACHE", "SKIPPED"}
+
+JUDGEMENT_GATES = {"integrityCheck", "standardsGate", "securityGate", "checkstyleGate", "checkstyleBlackbox",
+                   "pmdGate", "pmdBlackbox", "test", "archTest", "testCensus", "acceptanceTest", "acceptanceCheck",
+                   "crapGate", "dryGate", "recordMutationProbe", "riskProbes", "pitest", "pitSummary"}
+
+INFRA_ERROR_LINE = re.compile(
+    r"(?:Could not resolve all (?:files|dependencies|artifacts|task dependencies) for configuration|"
+    r"Could not download [^\s]+|Could not (?:GET|HEAD) 'https?://|"
+    r"Received status code (?:401|403|407|408|429|5\d\d) from server|"
+    r"A problem occurred (?:configuring|evaluating) |"
+    r"Gradle build daemon disappeared unexpectedly|The daemon has terminated unexpectedly|"
+    r"Unable to start the daemon process|Connected to daemon .* was lost|"
+    r"Cannot connect to the Docker daemon|gauntlet: timed out waiting for |"
+    r"java\.lang\.OutOfMemoryError|finished with non-zero exit value (?:[2-9]|\d{2,})|"
+    r"gauntlet: gherkinMutantsRun shard \S+ failed with exit code)",
+    re.M,
+)
+
+# What reaches Gradle besides the tree and changes a build: the extra arguments of the hook, project properties and
+# system properties (ORG_GRADLE_*, GRADLE_OPTS, the JVM options), the JDK and the gate's JDK, the Gradle home with its
+# init scripts, the CI mode the scripts read, and the variables the project declares as test inputs (test.env,
+# acceptance.env). A --run-logged stamp counts for the gate only when they are the same as the gate's own.
+GRADLE_ENVIRONMENT = re.compile(r"^(?:GAUNTLET_GRADLE_ARGS|GAUNTLET_GATE_JAVA_HOME|GRADLE_USER_HOME|GRADLE_OPTS|"
+                                r"JAVA_OPTS|JAVA_HOME|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS|CI|GITHUB_ACTIONS|"
+                                r"ORG_GRADLE_.*)$")
+
+ENV_INPUT_KEYS = ["test.env", "acceptance.env"]     # names of variables the tests read (gauntlet.gradle)
+
+# Revision 4.15: what the Stop hook names as a failure of the environment in a red run - only what the code under test
+# does not cause: no Docker daemon, Testcontainers without Docker, a repository or registry that cannot be reached
+# (network, DNS, rate limit). A build script that does not evaluate, a coordinate that does not resolve, a timeout of
+# the application's own client and an OutOfMemoryError may well be the agent's change: they get the usual message
+# (INFRA_ERROR_LINE above stays what it was - the CI parity classifier and the green-log check read it).
+ENVIRONMENT_FAILURE_LINE = re.compile(
+    r"^.*(?:Cannot connect to the Docker daemon|Is the docker daemon running|"
+    r"Could not find a valid Docker environment|docker\.sock: connect: |"
+    r"Could not (?:GET|HEAD) 'https?://|Error response from daemon: (?:Get|Head) \"https?://|toomanyrequests: |"
+    r"Temporary failure in name resolution|Name or service not known|dial tcp: lookup \S+.*no such host).*$",
+    re.M,
+)
+
+K8S_JSON_KIND = re.compile(
+    r"""(?m)(?:^|[{,\s])["']?kind["']?\s*:\s*["']?(?:Pod|Deployment|StatefulSet|DaemonSet|ReplicaSet|Job|CronJob|ConfigMap)["']?(?=$|[\s,}\r\n#])"""
+)
+
+K8S_JSON_DIRS = {"k8s", "kubernetes", "manifests", "deploy", "deployment", "helm", "charts", "ops", "infra"}
+
+K8S_JSON_SKIP_PFX = (".", "docs/", "tests/", "node_modules/", "build/", "target/", "gauntlet/",
+                     "src/main/resources/", "src/test/", "src/acceptanceTest/")
+
+K8S_JSON_SKIP_SEG = tuple("/" + s for s in K8S_JSON_SKIP_PFX)
+
+def _is_k8s_json(p):
+    low = p.lower()
+    if (not low.endswith(".json") or low.endswith(".stamp.json") or "openapi" in low
+            or p.startswith(K8S_JSON_SKIP_PFX) or any(s in p for s in K8S_JSON_SKIP_SEG)):
+        return False
+    if regular_file(p):
+        try:
+            with open(p, "r", encoding="utf-8", errors="replace") as f:
+                return bool(K8S_JSON_KIND.search(f.read()))
+        except OSError:
+            return False
+    return any(seg in K8S_JSON_DIRS for seg in low.split("/")[:-1])
+
+def _is_delivery_glob_name(base):
+    low = base.lower()
+    return (base in ("Dockerfile", "Containerfile", ".dockerignore")
+            or low.startswith(("dockerfile.", "containerfile."))
+            or low.endswith((".dockerfile", ".containerfile", ".yaml", ".yml")))
+
+def file_hash(path):
+    h = hashlib.sha256()
+    if not regular_file(path):
+        return "<missing>"
+    try:
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 16), b""):
+                h.update(chunk)
+    except OSError:
+        return "<missing>"
+    return h.hexdigest()
+
+def regular_file(path):
+    """A regular file, also behind a link. What the hook hashes is read to its end: a link to a device or a fifo
+    (/dev/zero) would never end the read, and a hook that hangs is cut off by its timeout - the agent stops."""
+    try:
+        return stat.S_ISREG(os.stat(path).st_mode)
+    except OSError:
+        return False
+
+def gradle_program(module):
+    return "./gradlew" if os.access(os.path.join(module, "gradlew"), os.X_OK) else "gradle"
+
+def java_identity(env):
+    """The java Gradle starts with - JAVA_HOME/bin/java, else the java of PATH -: its real path and its version."""
+    home = env.get("JAVA_HOME", "").strip()
+    java = os.path.join(home, "bin", "java") if home else shutil.which("java", path=env.get("PATH"))
+    if not java:
+        return ["", ""]
+    real = os.path.realpath(java)
+    try:
+        said = subprocess.run([real, "-version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30,
+                              env={k: v for k, v in env.items() if k not in ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS",
+                                                                             "JDK_JAVA_OPTIONS")})
+        version = said.stdout.decode("utf-8", "replace").strip()
+    except (OSError, subprocess.SubprocessError):
+        version = "unknown"
+    return [real, version]
+
+def logged_green_file(state, task, module):
+    tag = hashlib.sha256(module.encode()).hexdigest()[:8]
+    return os.path.join(state, f"logged-green-{safe(task)}-{safe(module)}-{tag}.json")
+
+def read_logged_green_stamp(state, task, module):
+    if not state:
+        return None
+    flags = os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        dfd = os.open(state, flags)
+    except OSError:
+        return None
+    try:
+        raw = read_regular_no_follow(dfd, os.path.basename(logged_green_file(state, task, module)))
+        stamp = json.loads(raw.decode("utf-8", "replace"))
+        return stamp if isinstance(stamp, dict) else None
+    except (OSError, ValueError):
+        return None
+    finally:
+        os.close(dfd)
+
+def covers_gate(outer, inner):
+    """True when a green run of `outer` runs every gate task of `inner` in every check profile."""
+    if inner in gate_tasks(outer):
+        return True
+    if inner not in GATE_TASKS or outer not in GATE_TASKS:
+        return False
+    return set(gate_tasks(inner)[1:]).issubset(gate_tasks(outer)[1:])
+
+def covering_tasks(task):
+    """The task paths whose green run is a green run of `task`: itself, and in the same Gradle project a task that
+    runs all its gates (gauntletFast and gauntlet for gauntletQuick; gauntlet for gauntletFast and mutationGate). The
+    path is kept whole: `:sub:gauntletFast` runs one project, `gauntletFast` every project of the build - neither
+    stands for the other."""
+    clean = task.rsplit(":", 1)[-1]
+    project = task[:len(task) - len(clean)]
+    return [task] + [project + t for t in GATE_TASKS if t != clean and covers_gate(t, clean)]
+
+def covered_tasks(task):
+    """The task paths a run of `task` runs all the gates of, in the same Gradle project: gauntletQuick for
+    gauntletFast; gauntletQuick, gauntletFast, mutationGate and gherkinMutation for gauntlet."""
+    clean = task.rsplit(":", 1)[-1]
+    project = task[:len(task) - len(clean)]
+    return [project + t for t in GATE_TASKS if t != clean and covers_gate(clean, t)]
+
+def summarize(output, limit=12000):
+    lines = [l for l in output.splitlines() if not NOISE.match(l)]
+    picked, seen = [], set()
+    for line in lines:
+        if INTERESTING.match(line) and line not in seen:
+            seen.add(line)
+            picked.append(line)
+    tail = [l for l in lines[-30:] if l not in seen]
+    text = "\n".join(picked[:150]) + "\n\n--- end of the Gradle output ---\n" + "\n".join(tail)
+    return text if len(text) <= limit else text[:limit] + "\n[...truncated]"
+
+def gate_tasks(task):
+    names = [task.rsplit(":", 1)[-1]]
+    for name in names:
+        names += [n for n in GATE_TASKS.get(name, []) if n not in names]
+    return names
+
+def read_journal(raw, code, root):
+    """The records of one run of Gradle in `root` (gradle/journal.gradle), or None and why they are no verdict."""
+    try:
+        records = [dict(json.loads(line)) for line in raw.decode("utf-8").splitlines()]
+    except (ValueError, TypeError) as e:
+        return None, f"a line is no record ({e})"
+    if not records:
+        return None, ("Gradle stopped before its first task" if code else "the kit could not write it (no directory, a "
+                      "path the JVM cannot encode), Gradle ran no task (all left out: gradle.startParameter."
+                      "excludedTaskNames, -x; --dry-run) or the root build has no kit")
+    if [r.get("journal") for r in records] != [1] + [None] * (len(records) - 1):
+        return None, "it is no journal of one run, format 1 (two runs wrote it: a child Gradle, gauntletInfo)"
+    if {r.get("run") for r in records} != {records[0].get("run")}:
+        return None, "another run's records are in it"
+    if [r.get("end") for r in records] != [None] * (len(records) - 1) + [True]:
+        return None, "the run did not end (a timeout, a dead daemon, a file the kit could not write)"
+    top = os.path.realpath(str(records[0].get("root")))
+    if os.path.commonpath([top, os.path.realpath(root)]) != top:
+        return None, f"it is the journal of {records[0].get('root')}, not of {root}"
+    bad = [r for r in records if "task" in r and r.get("outcome") not in OUTCOMES]
+    return (None, f"unknown outcome of {bad[0]['task']}") if bad else (records, None)
+
+def journal_of(path, code, root, dir_fd=None):
+    """(records, why, bytes) of a journal file (no link followed in dir_fd); no file is an empty journal."""
+    try:
+        if dir_fd is None:
+            with open(path, "rb") as f:
+                raw = f.read()
+        else:
+            raw = read_regular_no_follow(dir_fd, os.path.basename(path))
+    except FileNotFoundError:
+        raw = b""
+    except (OSError, TypeError) as e:
+        return None, f"cannot read the journal {path}: {e}", b""
+    return (*read_journal(raw, code, root), raw)
+
+def not_run(task, journal, excluded=()):
+    """The gate tasks of `task` the journal does not show run, but those the hook left out: no record, or an outcome
+    that says the build switched the gate off (MUST_EXECUTE, KIT_SKIPS). 5.2.2 (14.4, 16.4): by the full path; a project
+    that ran a task only the kit creates (KIT_TASKS) runs every gate task; one gives the names, several the paths. 5.3.1:
+    so does the project of a task path (No 25); a skip of the kit without the path in the tree (Gradle < 8.3, No 28)
+    counts for the root build only."""
+    names = gate_tasks(task)
+    kit_skipped = {r["kitSkip"] for r in journal if "kitSkip" in r and (r.get("tree") or r.get("rootBuild"))}
+    own = ":" + task[:len(task) - len(names[0])].lstrip(":") if ":" in task else ""
+    ran, guarded = ({own: set()}, {own}) if own else ({}, set())
+    for r in (r for r in journal if "task" in r):
+        path, outcome = r["task"], r["outcome"]
+        name = path.rsplit(":", 1)[-1]
+        project = path[:len(path) - len(name)] or ":"
+        if name in KIT_TASKS:
+            guarded.add(project)
+            ran.setdefault(project, set())
+        done = ran.setdefault(project, set()) if name in names else set()
+        if (name in MUST_EXECUTE and outcome != "EXECUTED") or r.get("skip", outcome) != outcome:
+            continue
+        if path not in kit_skipped and (
+            (name in KIT_RUNS_ONLY and outcome in NOT_A_RUN)
+            or (name in KIT_SKIPS_NO_SOURCE and outcome in ("NO-SOURCE", "SKIPPED"))
+            or (name in KIT_SKIPS and outcome == "SKIPPED")
+        ):
+            continue
+        done.add(name)
+    if len(guarded) <= 1:
+        done = ran[min(guarded)] if guarded else set().union(*ran.values())
+        return [n for n in names if n not in done and n not in excluded]
+    return [f"{project}{n}" for project in sorted(guarded) for n in names if n not in ran[project] and n not in excluded]
+
+def not_run_message(task, missing, journal=()):
+    them = "it" if len(missing) == 1 else "them"
+    old = sorted(r["kitSkip"] for r in journal if "kitSkip" in r and not r.get("tree") and not r.get("rootBuild"))
+    return (f"gauntlet: Gradle finished {task} without running {', '.join(missing)} - the journal of task outcomes "
+            f"shows {them} not executed: left out (gradle.startParameter.excludedTaskNames, -x), skipped by the build "
+            f"(enabled = false, an onlyIf of its own, NO-SOURCE of a filter, UP-TO-DATE of a gate that always "
+            f"executes) or no kit applied. Red until Gradle runs {them}."
+            + (f" Gradle before 8.3 does not name the task of an included build the kit skipped ({', '.join(old)}): "
+               f"run the gate on 8.3+ or in that build." if old else ""))
+
+def cannot_judge(task, why):
+    return f"gauntlet: cannot judge {task}: {why}. The journal of task outcomes is no verdict: red."
+
+def verify_ran(task, journal_path):
+    """CI: the hook's judgement of a green run by its journal (the build in the current directory). 0 = all ran."""
+    journal, why, _ = journal_of(journal_path, 0, os.getcwd())
+    missing = why or not_run(task, journal)
+    if missing:
+        print(cannot_judge(task, why) if why else not_run_message(task, missing, journal))
+        return 1
+    return 0
+
+def classify_run(task, exit_code, log, journal_path):
+    """CI: 'pass', 'fail' (an executed gate said no) or 'infra_error'."""
+    try:
+        with open(log, "rb") as f:
+            output = f.read().decode("utf-8", "replace")
+    except (OSError, TypeError):
+        output = None
+    journal = journal_of(journal_path, exit_code, os.getcwd())[0]
+    if output is None or journal is None:
+        print("infra_error")
+        return 0
+    if exit_code == 0:
+        print("pass" if not not_run(task, journal) else "infra_error")
+        return 0
+    if INFRA_ERROR_LINE.search(output):
+        print("infra_error")
+        return 0
+    tasks = [(r["task"].rsplit(":", 1)[-1], r["outcome"]) for r in journal if "task" in r]
+    failed_names = [name for name, outcome in tasks if outcome == "FAILED"]
+    if ("gauntletScope", "EXECUTED") in tasks and failed_names and all(n in JUDGEMENT_GATES for n in failed_names):
+        print("fail")
+    else:
+        print("infra_error")
+    return 0
+
+def stamp_path_for(log_path):
+    return log_path + ".stamp.json"
+
+def is_green_gate_output(task, exit_code, output, journal):
+    """5.3.1: no BUILD SUCCESSFUL in it - the quiet log level hides that line too."""
+    if exit_code != 0 or not journal or not_run(task, journal) or INFRA_ERROR_LINE.search(output):
+        return False
+    return not any(r.get("outcome") == "FAILED" for r in journal)
+
+LINKED_TREE_LIMIT = 20000       # the files below one linked directory a stamp still reads
+
+def hash_link(h, path, top, nested=False):
+    """A symlink into h: its text and, inside the repository `top`, the content it names - a file, or every file
+    below a directory (git's own directory left out). False when the content is not all in h: the link leaves the
+    repository (nothing outside is read - it may be a device), a link below a linked directory names a directory
+    again, or the directory holds more than LINKED_TREE_LIMIT files (a link to the repository itself, to build
+    output): such a tree gets no stamp, and the gate runs Gradle itself."""
+    h.update(b"L:" + os.readlink(path).encode("utf-8", "replace") + b"\0")
+    target = os.path.realpath(path)
+    if target != top and not target.startswith(top + os.sep):
+        return False
+    if not os.path.isdir(target):
+        hash_file(h, target)
+        return True
+    if nested:
+        return False
+    bound, seen = True, 0
+    for folder, dirs, names in os.walk(target):
+        dirs[:] = sorted(d for d in dirs if d != ".git")
+        linked = [d for d in dirs if os.path.islink(os.path.join(folder, d))]
+        for name in sorted(names + linked):
+            seen += 1
+            if seen > LINKED_TREE_LIMIT:
+                return False
+            entry = os.path.join(folder, name)
+            h.update(os.path.relpath(entry, target).encode("utf-8", "replace") + b"\0")
+            if os.path.islink(entry):
+                bound = hash_link(h, entry, top, nested=True) and bound
+            else:
+                hash_file(h, entry)
+    return bound
+
+def hash_file(h, path):
+    """The content of a regular file into h; what is no regular file (a fifo, a device) is named, not read."""
+    if not regular_file(path):
+        h.update(b"<missing>\0" if not os.path.exists(path) else b"<special>\0")
+        return
+    h.update(b"F:")
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 16), b""):
+            h.update(chunk)
+    h.update(b"\0")
+
+def clock_ns():
+    """Now, on the clock file timestamps are taken from: a file changed after this call never carries an earlier time,
+    and one changed before it at most the same. On Linux that is the kernel's coarse clock (CLOCK_REALTIME_COARSE, 5 -
+    Python's time module does not name it); elsewhere the time a file written just now gets."""
+    if sys.platform.startswith("linux"):
+        try:
+            return time.clock_gettime_ns(getattr(time, "CLOCK_REALTIME_COARSE", 5))
+        except (OSError, ValueError):
+            pass
+    try:
+        with tempfile.NamedTemporaryFile() as marker:
+            marker.write(b"x")
+            marker.flush()
+            return os.fstat(marker.fileno()).st_mtime_ns
+    except OSError:
+        return time.time_ns() - 50_000_000
+
+def _check_regular_owned_fd(fd, uid):
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode):
+        raise OSError(f"not a regular file (mode {oct(st.st_mode)})")
+    if st.st_nlink != 1:
+        raise OSError(f"file has {st.st_nlink} hard links (expected 1)")
+    euid = os.geteuid() if hasattr(os, "geteuid") else uid
+    if euid != 0 and st.st_uid != uid:
+        raise OSError(f"wrong file owner uid {st.st_uid} (expected {uid})")
+    return st
+
+def write_regular_no_follow(dir_fd, name, data_bytes, uid=None):
+    uid = os.getuid() if uid is None else uid
+    flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(name, flags, 0o600, dir_fd=dir_fd)
+    try:
+        _check_regular_owned_fd(fd, uid)
+        os.ftruncate(fd, 0)
+        view = memoryview(data_bytes)
+        written = 0
+        while written < len(view):
+            written += os.write(fd, view[written:])
+    finally:
+        os.close(fd)
+
+def read_regular_no_follow(dir_fd, name, uid=None):
+    uid = os.getuid() if uid is None else uid
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(name, flags, dir_fd=dir_fd)
+    try:
+        _check_regular_owned_fd(fd, uid)
+        chunks = []
+        while True:
+            chunk = os.read(fd, 1 << 16)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+def unlink_no_follow(dir_fd, name):
+    try:
+        os.unlink(name, dir_fd=dir_fd)
+    except FileNotFoundError:
+        pass
+
+def record_gate_stamp(log_path, task, repo_common, module, code, output, tree_before, tree_after, stampable=True,
+                      *, log_dir_fd=None, raise_on_error=False, journal=(None, b"", None)):
+    sp = stamp_path_for(log_path)
+    log_name, stamp_name = os.path.basename(log_path), os.path.basename(sp)
+    green = bool(tree_before and tree_before == tree_after
+                 and is_green_gate_output(task, code, output, journal[2]))
+    own_fd = log_dir_fd is None
+    dfd = log_dir_fd
+    try:
+        if own_fd:
+            dfd = os.open(os.path.dirname(os.path.abspath(log_path)) or ".", os.O_RDONLY | os.O_DIRECTORY)
+        if green and stampable:
+            raw_written = output.encode("utf-8")
+            raw_disk = read_regular_no_follow(dfd, log_name)
+            if raw_disk != raw_written:
+                unlink_no_follow(dfd, stamp_name)
+                if raise_on_error:
+                    raise OSError("log content on disk changed before stamping")
+                return None
+            payload = {
+                "task": task,
+                "repo_common": repo_common,
+                "module": module,
+                "exit_code": 0,
+                "tree": tree_after,
+                "log_sha256": hashlib.sha256(raw_written).hexdigest(),
+                "journal": journal[0],
+                "journal_sha256": hashlib.sha256(journal[1]).hexdigest(),
+            }
+            write_regular_no_follow(dfd, stamp_name, json.dumps(payload).encode("utf-8"))
+            return payload
+        if green and raise_on_error:
+            try:
+                st = os.lstat(stamp_name, dir_fd=dfd)
+                uid = os.getuid()
+                euid = os.geteuid() if hasattr(os, "geteuid") else uid
+                if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or (euid != 0 and st.st_uid != uid):
+                    raise OSError("stamp target is a link, non-regular file, or foreign file")
+            except FileNotFoundError:
+                pass
+        unlink_no_follow(dfd, stamp_name)
+        return None
+    except OSError:
+        if raise_on_error:
+            raise
+        remove(sp)
+        return None
+    finally:
+        if own_fd and dfd is not None:
+            os.close(dfd)
+
+def check_owned_0700_dir(path, uid):
+    try:
+        st = os.lstat(path)
+    except OSError as e:
+        return f"cannot stat {path}: {e}"
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+        return f"{path} is not a directory (symlink or non-directory)"
+    if st.st_uid != uid:
+        return f"{path} has wrong owner uid {st.st_uid} (expected {uid})"
+    if stat.S_IMODE(st.st_mode) != 0o700:
+        return f"{path} has permissions {oct(stat.S_IMODE(st.st_mode))} (expected 0o700)"
+    return None
+
+def usable_cached_hook_log(path):
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    uid = os.getuid()
+    euid = os.geteuid() if hasattr(os, "geteuid") else uid
+    return stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and (euid == 0 or st.st_uid == uid)
+
+def open_hook_log_dir_fd(module, custom_log=None):
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
+    if custom_log is not None:
+        return os.open(os.path.dirname(os.path.abspath(custom_log)) or ".", os.O_RDONLY | os.O_DIRECTORY | nofollow)
+    mod_path = module or "."
+    parent_fd = os.open(mod_path, os.O_RDONLY | os.O_DIRECTORY | (0 if mod_path == "." else nofollow))
+    try:
+        for comp in ("build", "gauntlet"):
+            mkdir_err = None
+            try:
+                os.mkdir(comp, 0o755, dir_fd=parent_fd)
+            except FileExistsError as e:
+                mkdir_err = e
+            try:
+                child_fd = os.open(comp, os.O_RDONLY | os.O_DIRECTORY | nofollow, dir_fd=parent_fd)
+            except OSError as open_err:
+                if mkdir_err is not None and open_err.errno == getattr(errno, "ENOTDIR", 20):
+                    raise mkdir_err from None
+                raise
+            os.close(parent_fd)
+            parent_fd = child_fd
+        return parent_fd
+    except BaseException:
+        os.close(parent_fd)
+        raise
+
+def open_default_log_dir_fd(base_dir, uid, mod_hash):
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
+    base_flags = os.O_RDONLY | os.O_DIRECTORY | (0 if base_dir == "/tmp" else nofollow)
+    try:
+        parent_fd = os.open(base_dir, base_flags)
+    except OSError as e:
+        return None, f"cannot open base directory {base_dir}: {e}"
+    try:
+        if base_dir != "/tmp":
+            bst = os.fstat(parent_fd)
+            if not stat.S_ISDIR(bst.st_mode) or bst.st_uid != uid or stat.S_IMODE(bst.st_mode) != 0o700:
+                os.close(parent_fd)
+                return None, f"{base_dir} is not an owned 0o700 directory"
+        cur_path = base_dir
+        for comp in (f"gauntlet-{uid}", mod_hash):
+            cur_path = os.path.join(cur_path, comp)
+            created = False
+            try:
+                os.mkdir(comp, 0o700, dir_fd=parent_fd)
+                created = True
+            except FileExistsError:
+                pass
+            except OSError as e:
+                os.close(parent_fd)
+                return None, f"cannot create {cur_path}: {e}"
+            try:
+                child_fd = os.open(comp, os.O_RDONLY | os.O_DIRECTORY | nofollow, dir_fd=parent_fd)
+            except OSError as e:
+                os.close(parent_fd)
+                return None, f"{cur_path} is not a directory (symlink or non-directory): {e}"
+            os.close(parent_fd)
+            parent_fd = child_fd
+            if created:
+                os.fchmod(parent_fd, 0o700)
+            cst = os.fstat(parent_fd)
+            if not stat.S_ISDIR(cst.st_mode):
+                os.close(parent_fd)
+                return None, f"{cur_path} is not a directory"
+            if cst.st_uid != uid:
+                os.close(parent_fd)
+                return None, f"{cur_path} has wrong owner uid {cst.st_uid} (expected {uid})"
+            if stat.S_IMODE(cst.st_mode) != 0o700:
+                os.close(parent_fd)
+                return None, f"{cur_path} has permissions {oct(stat.S_IMODE(cst.st_mode))} (expected 0o700)"
+        return parent_fd, None
+    except OSError as e:
+        os.close(parent_fd)
+        return None, f"cannot inspect {base_dir}: {e}"
+
+def logged_summary_lines(output, ret):
+    picked, seen, build_line = [], set(), None
+    for line in output.splitlines():
+        if line.startswith(("gauntlet scope: ", "GHERKIN LOOKUP ")) or " skipped by the kit - " in line:
+            if line not in seen:
+                seen.add(line)
+                picked.append(line)
+        elif line.startswith(("BUILD SUCCESSFUL", "BUILD FAILED", "TIMEOUT: ")):
+            build_line = line
+    if build_line:
+        picked.append(build_line)
+    picked.append(f"exit code: {ret}")
+    return picked
+
+# The user's configuration outside the repository that guard.py keeps every agent out of - its USER_CONFIG, the same
+# places in the same order (tests/test_hooks_stop_gate.py compares the two tables and what they decide): "~/..." or
+# "/etc/...", or "$NAME[/subpath]" for the place an environment variable moves it to, each with the subdirectories
+# that are the tool's own session data. The place itself and everything under it count, in any letter case.
+USER_CONFIG = (
+    ("~/.claude", ()), ("~/.codex", ()), ("$CODEX_HOME", ()), ("/etc/codex", ()), ("~/.gemini", ()), ("~/.agents", ()),
+    ("~/.grok", ("sessions", "worktrees")), ("$GROK_HOME", ("sessions", "worktrees")), ("/etc/grok", ()),
+    ("~/.cursor", ("projects", "ai-tracking", "computer-use-sidecar")),
+    ("~/.kimi-code", ("sessions",)), ("$KIMI_CODE_HOME", ("sessions",)), ("~/.qwen", ()), ("$QWEN_HOME", ()),
+    ("/etc/qwen-code", ()), ("$QWEN_CODE_SYSTEM_SETTINGS_PATH", ()), ("$QWEN_CODE_SYSTEM_DEFAULTS_PATH", ()),
+    ("$QWEN_CODE_HOOK_APPROVALS_PATH", ()), ("~/.config/gauntlet", ()), ("$XDG_CONFIG_HOME/gauntlet", ()),
+    ("~/.gradle/gradle.properties", ()), ("~/.gradle/init.gradle", ()), ("~/.gradle/init.gradle.kts", ()),
+    ("~/.gradle/init.d", ()), ("$GRADLE_USER_HOME/gradle.properties", ()), ("$GRADLE_USER_HOME/init.gradle", ()),
+    ("$GRADLE_USER_HOME/init.gradle.kts", ()), ("$GRADLE_USER_HOME/init.d", ()), ("~/.env", ()),
+)
+
+def within(path, root):
+    """path relative to root when it is root or lies under it, the names compared in any letter case; else None."""
+    if not root:
+        return None
+    stripped = root.rstrip(os.sep)
+    if not stripped:
+        if not path.startswith(os.sep):
+            return None
+        rest = path.lstrip(os.sep)
+        return "." if not rest else rest
+    p, r = path.lower(), stripped.lower()
+    if p == r:
+        return "."
+    return path[len(r) + 1:] if p.startswith(r + os.sep) else None
+
+def user_config_place(entry, home=None):
+    """The real path of a place of USER_CONFIG, or None when its environment variable is not set or names what cannot
+    be held as configuration: a relative path, or a directory that holds the home directory or the project. `home`
+    stands for ~ instead of $HOME."""
+    if not entry.startswith("$"):
+        return os.path.realpath(os.path.expanduser(entry) if home is None else home + entry[1:])
+    name, _, suffix = entry[1:].partition("/")
+    value = os.environ.get(name, "")
+    expanded = os.path.expanduser(value)
+    if not value or not os.path.isabs(expanded):
+        return None
+    place = os.path.realpath(os.path.join(expanded, suffix) if suffix else expanded)
+    for inside in (os.path.expanduser("~"), os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()):
+        if within(os.path.realpath(inside), place) is not None:
+            return None
+    return place
+
+def user_config_holding(real):
+    """The place of USER_CONFIG that holds the real path `real`, or None: guard.py's user_config_violation - and the
+    same places under the home directory of the account, where $HOME names another one: the guard reads the path with
+    its own HOME, this run has the one of its command line (`HOME=/tmp/x stop_gate.py --run-logged ...`)."""
+    for entry, own_data in USER_CONFIG:
+        places = [user_config_place(entry)]
+        if entry.startswith("~") and account_home():
+            places.append(user_config_place(entry, account_home()))
+        for place in places:
+            inner = within(real, place) if place else None
+            if inner is not None and inner.split(os.sep, 1)[0].lower() not in own_data:
+                return entry
+    return None
+
+def account_home():
+    """The home directory the system records for the user of this process, or None (no such record, no pwd module)."""
+    try:
+        import pwd
+        return pwd.getpwuid(os.getuid()).pw_dir or None
+    except (ImportError, KeyError, AttributeError):
+        return None
+
+def _read_candidate_log(path, uid, *, nofollow_parent=False):
+    flags = os.O_RDONLY | os.O_DIRECTORY | (getattr(os, "O_NOFOLLOW", 0) if nofollow_parent else 0)
+    try:
+        dfd = os.open(os.path.dirname(path) or ".", flags)
+    except OSError:
+        return None
+    try:
+        return read_regular_no_follow(dfd, os.path.basename(path), uid)
+    except OSError:
+        return None
+    finally:
+        os.close(dfd)
+
+def run_git(*args):
+    """git in the current directory for full_base_ref: the CompletedProcess. A git that cannot be started answers like
+    one that failed - no exception ends the hook."""
+    try:
+        return subprocess.run(["git", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError:
+        return subprocess.CompletedProcess(args, 127, b"", b"")
+
+def configured_remotes(run_git):
+    listing = run_git("remote")
+    return listing.stdout.decode("utf-8", "replace").split() if listing.returncode == 0 else []
+
+def full_base_ref(base_ref, run_git, remotes=None):
+    """The base as a full ref name, so that a branch or tag named origin/main does not stand in for the remote-tracking
+    branch: refs/... as written; <remote>/<branch> of a configured remote -> refs/remotes/<remote>/<branch>; a local
+    branch -> refs/heads/<name>; else as written. The same rule as guard.py and report_check.py. run_git(*args) runs
+    git in the repository and returns the CompletedProcess."""
+    if base_ref.startswith("refs/"):
+        return base_ref
+    remotes = configured_remotes(run_git) if remotes is None else remotes
+    if any(base_ref.startswith(r + "/") for r in remotes):
+        return "refs/remotes/" + base_ref
+    if run_git("show-ref", "--verify", "--quiet", "refs/heads/" + base_ref).returncode == 0:
+        return "refs/heads/" + base_ref
+    return base_ref
+
+def base_remote_branch(full, base_ref, remotes):
+    """(remote, branch) of the base branch from its full ref name: refs/remotes/<remote>/<branch> with the longest
+    configured remote that fits (a remote may be named up/stream), refs/heads/<branch> with no remote. A base the
+    repository cannot place keeps the old reading: what follows the first `/`. The same rule as guard.py."""
+    if full.startswith("refs/remotes/"):
+        rest = full[len("refs/remotes/"):]
+        remote = max((r for r in remotes if rest.startswith(r + "/")), key=len, default=None) or rest.split("/", 1)[0]
+        return remote, rest[len(remote) + 1:]
+    if full.startswith("refs/heads/"):
+        return None, full[len("refs/heads/"):]
+    return None, base_ref.split("/", 1)[1] if "/" in base_ref else base_ref
+
+PROPERTY = re.compile(r"([^=:\s]+)\s*[=:]?\s*(.*)$")
+
+def parse_properties(text):
+    props = {}
+    for line in text.lstrip("\ufeff").splitlines():
+        m = PROPERTY.match(line.strip())
+        if m and line.strip()[0] not in "#!":
+            props[m.group(1)] = m.group(2).strip()
+    return props
+
+def effective_host_settings(project_dir=".", module=".", env=None):
+    """Project/module settings overlaid with out-of-git local host.properties (ignored in CI)."""
+    hs_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "host_sizing.py")
+    spec = importlib.util.spec_from_file_location("_gauntlet_host_sizing", hs_path)
+    hs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hs)
+    eff = {"gherkin.shards": "1", "pit.threads": "4"}
+    eff.update(hs.load_project_properties(project_dir, "" if module == "." else module))
+    eff.update(hs.load_host_properties(project_dir, env=env))
+    return eff
+
+def test_inputs(props):
+    """Files outside the source sets that the tests read (INPUT_KEYS), relative to the build: a change to one - or its
+    removal - is a code change. An absolute path or one with '..' is no input here; gauntlet.gradle rejects it."""
+    entries = [p.strip() for key in INPUT_KEYS for p in props.get(key, "").split(",") if p.strip()]
+    return list(dict.fromkeys(p for p in entries if not p.startswith("/") and ".." not in p.split("/")))
+
+def module_features_dir(module, props):
+    """Configured acceptance.features directory of one build relative to the repository root (build root '.' and
+    outside-repo ignored; gauntlet.gradle rejects them as configuration errors)."""
+    value = props.get("acceptance.features", "").strip() or DEFAULT_FEATURES
+    path = os.path.normpath(os.path.join(module, value)).replace(os.sep, "/").strip("/")
+    if not path or path == "." or path == module or os.path.isabs(path) or path == ".." or path.startswith("../"):
+        return None
+    return path
+
+def build_inputs(module, props):
+    """What the gate of one build reads outside its watched paths, relative to the repository root: the files its tests
+    read (INPUT_KEYS), the waivers file of riskCensus, and the configured acceptance.features directory (which may live
+    outside src/). A change to one, its creation or its removal, is a code change. The waivers file is risk.waivers of
+    the build's settings, relative to the build as risks.gradle reads it (risk-waivers.txt when unset); a path outside
+    the repository is no input here."""
+    inputs = [under(module, p) for p in test_inputs(props)]
+    fdir = module_features_dir(module, props)
+    if fdir:
+        inputs.append(fdir)
+    return list(dict.fromkeys(inputs))
+
+def module_dirs(value):
+    """The module list as CI reads it: comma-separated, every entry stripped of blanks and slashes and read as a
+    path - ./core, core/. and core/ are core, . and ./ the build at the repository root. Git names a changed
+    path without ./, so an entry kept as written named no path and its build was never run."""
+    dirs = []
+    for entry in value.split(","):
+        d = os.path.normpath(entry.strip()).replace(os.sep, "/").strip("/") if entry.strip() else ""
+        if d and d not in dirs:
+            dirs.append(d)
+    return [] if dirs == ["."] else dirs
+
+def under(module, rel):
+    """A path inside a module as git names it ('.' = the build at the repository root: no prefix)."""
+    return rel if module == "." else module + "/" + rel
+
+def mtime(path):
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return 0.0
+
+def newer_than(stamp, dirs):
+    """Any file under dirs modified after stamp."""
+    for d in dirs:
+        for root, _, files in os.walk(d):
+            for name in files:
+                if mtime(os.path.join(root, name)) > stamp:
+                    return True
+    return False
+
+def module_report_dirs(module):
+    """The Gradle report directories of ONE module ('.' = the repository root), so its red-run cache is
+    judged against its own reports rather than every module's combined REPORT_DIRS."""
+    base = "" if module == "." else module + "/"
+    return [base + "build/test-results", base + "build/reports"]
+
+def git(*args):
+    return git_bytes(*args).decode("utf-8", "replace").strip()
+
+def git_bytes(*args):
+    try:
+        return subprocess.run(["git", "-c", "core.quotePath=false", *args], stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL).stdout
+    except OSError:
+        return b""
+
+def existing(paths):
+    """Pathspec for the read-only git queries. Keep a watched path that exists on disk OR is still known
+    to git (index or HEAD): a tracked build.gradle the agent deleted is absent on disk but must stay in
+    scope, otherwise its deletion is invisible and the module's build is skipped. A deleted directory
+    stays while git tracks files under it. Fall back to '.' only when nothing is known."""
+    kept = [p for p in paths if os.path.exists(p)]
+    absent = [p for p in paths if not os.path.exists(p)]
+    if absent:
+        known = {p for p in git_bytes("ls-files", "-z", "--", *absent).decode("utf-8", "replace").split("\0") if p}
+        known.update(p for p in git_bytes("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", *absent)
+                     .decode("utf-8", "replace").split("\0") if p)
+        kept += [p for p in absent if p in known or any(k.startswith(p + "/") for k in known)]
+    return kept or ["."]
+
+def safe(value):
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", str(value))[:80]
+
+def read(path):
+    # a byte that is not UTF-8 (a comment saved as ISO-8859-1 or CP1251) is replaced, as Gradle replaces it: a hook
+    # that died on it exited 1, and Claude Code let the agent stop without the gate ever running
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+def write(path, text):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+def try_write(path, text):
+    try:
+        write(path, text)
+    except OSError:
+        pass
+
+def remove(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+def write_state_atomic(state, name, text):
+    if not state or not os.path.isdir(state):
+        raise OSError("missing git state directory")
+    fd, tmp_p = tempfile.mkstemp(prefix=f".{name}.", dir=state)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text.rstrip("\n") + "\n")
+        os.replace(tmp_p, os.path.join(state, name))
+    except BaseException:
+        remove(tmp_p)
+        raise
+
+===== END FILE gauntlet/hooks/stop_journal.py =====
 
 ===== BEGIN FILE gauntlet/install.sh =====
 #!/usr/bin/env bash
@@ -26047,9 +26128,15 @@ for event, groups in ours["hooks"].items():
             k = gkey(h)
             if k in our_by_key and k.startswith("stop_gate.py --task "):
                 scale(event, h, n)
+retired_kit_allow = re.compile(
+    r"^Bash\(.*\bgauntlet/(?:tools/(?:risk_map|turbo)\.py|hooks/(?:check_profile\.py|mode\.sh)|adapters/antigravity/agy_card_check\.py)\b"
+)
 perms = current.setdefault("permissions", {})
 for key in ("allow", "deny"):
-    merged = list(perms.get(key, []))
+    merged = [
+        rule for rule in perms.get(key, [])
+        if not (key == "allow" and isinstance(rule, str) and retired_kit_allow.search(rule))
+    ]
     merged += [rule for rule in ours["permissions"].get(key, []) if rule not in merged]
     perms[key] = merged
 with open(".claude/settings.json", "w", encoding="utf-8") as f:
@@ -26243,9 +26330,9 @@ fi
 # Python writes the lines itself - a path is never split on its line breaks (contract 15.7) - and reads the literal
 # additions HUMAN_OWNED += (...) in order; an expression it cannot read is named with its line, and so is a change of
 # HUMAN_OWNED below the top level of the module (16.7). A path with a control character of Unicode gets no line.
-python3 -I - gauntlet/hooks/guard.py gauntlet/templates/CODEOWNERS "$rendered" "${codeowner:-@<owner>}" <<'PY' || true
-import ast, re, sys, unicodedata
-guard, template, rendered, owner = sys.argv[1:5]
+python3 -I - gauntlet/hooks/guard.py gauntlet/config/gauntlet.properties gauntlet/templates/CODEOWNERS "$rendered" "${codeowner:-@<owner>}" <<'PY' || true
+import ast, os, re, sys, unicodedata
+guard, props_path, template, rendered, owner = sys.argv[1:6]
 owned = []
 tree = ast.parse(open(guard, encoding="utf-8").read())
 def changes(node):
@@ -26266,6 +26353,21 @@ for node in tree.body:
               "not read; guard them on GitHub by hand")
         continue
     owned = owned + value if isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Add) else value
+if os.path.isfile(props_path):
+    for raw_line in open(props_path, encoding="utf-8-sig", errors="replace"):
+        ln = raw_line.strip()
+        if not ln or ln[0] in "#!":
+            continue
+        m_prop = re.match(r"^human\.owned\s*[=:]\s*(.*)$", ln)
+        if m_prop:
+            for entry in m_prop.group(1).split(","):
+                item = entry.strip().replace("\\", "/")
+                while item.startswith("./"):
+                    item = item[2:]
+                trail = "/" if item.endswith("/") else ""
+                parts = [p for p in item.strip("/").split("/") if p]
+                if item and not item.startswith("/") and parts and not any(p in (".", "..") for p in parts):
+                    owned.append("/".join(parts) + trail)
 listed = {line.split()[0] for line in open(template, encoding="utf-8")
           if line.strip() and not line.lstrip().startswith("#")}
 named, unwritten = [], []
@@ -32217,16 +32319,33 @@ public class GherkinMutator {
 ===== END FILE gauntlet/tools/GherkinMutator.java =====
 
 ===== BEGIN FILE gauntlet/tools/IntegrityCheck.java =====
-import java.io.*;
-import java.nio.ByteBuffer;
-import java.nio.CharBuffer;
-import java.nio.charset.*;
-import java.nio.file.*;
-import java.util.*;
-import java.util.function.Predicate;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.Stream;
+import java.io.ByteArrayOutputStream;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.PrintStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.net.URI;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.CodeSource;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import javax.tools.FileObject;
+import javax.tools.ForwardingJavaFileManager;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileManager;
+import javax.tools.JavaFileObject;
+import javax.tools.SimpleJavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
 
 /**
  * Integrity check: finds the usual ways to turn a red gauntlet green without fixing anything.
@@ -32236,240 +32355,11 @@ import java.util.stream.Stream;
  * Usage: {@code java IntegrityCheck.java --root . [--features <dir>] [--allowlist <file>] [--encoding <charset>]
  * [--test-encoding <charset>] [--acceptance-encoding <charset>]}.
  * Unreadable Java sources are finding E1; features, build scripts, properties and allowlist are read as UTF-8.
- * Java/build files are lexed ({@link Lexer}) before matching. Exit: 0=clean, 1=findings, 2=usage/IO error.
+ * Java/build files are lexed ({@code IntegrityLexer}) before matching. Exit: 0=clean, 1=findings, 2=usage/IO error.
  */
 public class IntegrityCheck {
 
-    enum Kind { TEST, MAIN, FEATURE, BUILD, PROPS }
-
-    /** Whose reading of a file the rules follow: javac's, Groovy's, Kotlin's - or plain lines with comment lines. */
-    enum Lang {
-        JAVA, GROOVY, KOTLIN, PROPERTIES, FEATURE;
-
-        static Lang of(Path file) {
-            String name = file.getFileName().toString();
-            return name.endsWith(".java") ? JAVA
-                    : name.endsWith(".kts") || name.endsWith(".kt") ? KOTLIN
-                    : name.endsWith(".properties") ? PROPERTIES
-                    : name.endsWith(".feature") ? FEATURE
-                    : GROOVY;
-        }
-    }
-
-    record Rule(String id, Kind kind, Pattern pattern, boolean includeComments, String why) {
-    }
-
-    record Finding(String path, int line, Rule rule, String text) {
-    }
-
-    record Allow(PathMatcher matcher, int line, String ruleId) {
-    }
-
-    /**
-     * A block that configures a packaging/doc task. Inside each/forEach the task is only the
-     * closure's argument; everywhere else it is also what a bare enabled = false addresses.
-     */
-    record Block(boolean each, String parameter, boolean ownParameters) {
-    }
-
-    /** 15.3: a block of several tasks; names null - all; tests - Test ones too. */
-    record Chosen(int owner, Set<String> names, boolean tests) {
-        boolean gate() { return names == null ? tests : names.stream().anyMatch(n -> GATE_TEST.matcher(n).matches()); }
-    }
-
-    /** Switching off packaging/doc tasks (e.g. Spring Boot's plain jar) is normal and not a gate. */
-    static final String HARMLESS_NAMES = "(jar|bootJar|bootRun|javadoc\\w*|sourcesJar|distZip|distTar|startScripts"
-            + "|bootDist\\w*|bootStartScripts|bootBuildImage|publish\\w*|generate\\w*|openApi\\w*|Jar|Javadoc|Zip|Tar)";
-    static final Pattern HARMLESS_NAME = Pattern.compile("(?i)^(?:" + HARMLESS_NAMES + ")$");
-    static final Pattern ALLOW_LINE_SUFFIX = Pattern.compile("^(.+):(\\d+)$");
-    static final Pattern ALLOW_RULE = Pattern.compile("[A-Z]\\d+");
-    static final String OFF = "\\b(is)?[eE]nabled\\s*=\\s*false|setEnabled\\s*\\(\\s*false"
-            + "|(?<![\\w$])enabled(?:\\s+|\\s*\\(\\s*)false(?![\\w$])";
-    static final Pattern DISABLED = Pattern.compile(OFF);
-    /**
-     * The end of a call chain that names tasks: named("x"), getByName<T>("x"), register("x", T) (groups 1, 3: type,
-     * name) or withType<T>(), withType(T) (groups 4, 5). The name is a plain literal - "${x}jar" names nothing.
-     */
-    static final Pattern TASK_CALL = Pattern.compile("(?<![\\w$])(?:(?:named|getByName|findByName|register|create"
-            + "|maybeCreate)(?:<(\\w+)>)?\\(([\"'])([^\"'$\\\\]*)\\2(?:,[^()]*)?\\)"
-            + "|withType(?:<(\\w+)>(?:\\(\\))?|\\((\\w+)\\)))$");
-    /** A task named by its accessor. In front of a block: jar or tasks.jar; as a receiver: any last name. */
-    static final Pattern OWN_TASK = Pattern.compile("(?:^|(?<![\\w$])tasks\\.)([A-Za-z_$][\\w$]*)$");
-    static final Pattern LAST_ID = Pattern.compile("(?:^|\\.)([A-Za-z_$][\\w$]*)$");
-    /**
-     * The include and exclude patterns of a Test task (test { exclude 'x' }). The same words mean other things for jar,
-     * a copy, a source set, a dependency, so B2 reports them only in a gate Test task.
-     */
-    static final String TEST_PATTERNS = "(?<![\\w$])(?:exclude|include|excludes|includes|setExcludes|setIncludes)(?![\\w$])";
-    static final Pattern TEST_PATTERN = Pattern.compile(TEST_PATTERNS);
-    /** What writes the patterns behind includes/excludes: an assignment, <<, a changing call. */
-    static final Pattern ASSIGNED = Pattern.compile("(?:[-+*/%&|^?]|<<|>>>?|\\*\\*)?=(?![=~])|<<");
-    static final Pattern MUTATED = Pattern.compile("(?:\\?|!!)?\\.\\s*(?:add|addAll|clear|remove|removeAll|removeIf|retainAll"
-            + "|leftShift|plusAssign|minusAssign|apply|also|run|let|with|tap)(?![\\w$])");
-    /** Kotlin's with(...) around the patterns: with(excludes) { add("x") } changes them as well. */
-    static final Pattern WITH_CALL = Pattern.compile("(?<![\\w$.])with\\s*$");
-    static final Pattern GATE_TEST = Pattern.compile(
-            "test|archTest|acceptanceTest|gherkinMutantsRun|testTask|riskTest|riskAcceptanceTest|riskProbes");
-    /** Test tasks by type: withType(Test), withType<Test>(), withType(Test::class.java), tasks.getting(Test::class). */
-    static final Pattern TEST_TYPE = Pattern.compile("(?<![\\w$])(?:withType(?:<(?:[\\w$]+\\.)*Test>(?:\\(\\))?"
-            + "|\\((?:[\\w$]+\\.)*Test(?:::class(?:\\.java)?|\\.class)?\\))"
-            + "|(?:getting|existing)\\((?:[\\w$]+\\.)*Test::class(?:\\.java)?(?:,[^()]*)?\\))$");
-    /** The task behind a provider: tasks.named("test").get(). */
-    static final Pattern PROVIDED = Pattern.compile("(?:\\?|!!)?\\.get\\(\\)$");
-    /**
-     * Blocks whose bare calls still reach the Test task they sit in: test { filter { exclude 'x' } }, doFirst() { }
-     * too; behind a receiver they configure the task it names: test.doFirst { }.
-     */
-    static final String TEST_INNERS = "(?:filter|useJUnitPlatform|useJUnit|useTestNG|options|doFirst|doLast)(?:\\(\\))?";
-    static final Pattern TEST_INNER = Pattern.compile(TEST_INNERS);
-    static final Pattern TEST_INNER_OF = Pattern.compile("(.+)\\." + TEST_INNERS);
-    /** Control blocks run in the block around them: test { if (ci) { exclude 'x' } } configures test. */
-    static final Pattern CONTROL = Pattern.compile(
-            "(?:if|for|while|switch|catch|synchronized|when)\\(.*\\)|else|try|finally|do|when");
-    /** A name in a condition: name, getName(), it.name (1 - the receiver); project.name, a.b.name are others. */
-    static final Pattern NAME_CONDITION = Pattern.compile(
-            "(?<![\\w$.])(?:([A-Za-z_$][\\w$]*)\\s*\\??\\.\\s*)?(?:name|getName\\(\\))(?![\\w$(])");
-    /** 15.3: [t ->] [return] it.name == 'x' or 'x' == it.name - param 1, receiver 2 or 7, literal 4 or 6. */
-    static final Pattern CANONICAL = Pattern.compile("\\s*(?:([\\w$]+)\\s*->)?\\s*(?:return\\s+)?(?:([\\w$]+)\\.name\\s*==\\s*"
-            + "(['\"])(.*)\\3|(['\"])(.*)\\5\\s*==\\s*([\\w$]+)\\.name)\\s*;?\\s*", Pattern.DOTALL);
-    /** 17.7, 18.2: a bare ==, literals masked: no -> and no word return. */
-    static final Pattern IF = Pattern.compile("(?s)\\s*if\\s*\\(((?:(?!->|(?<![\\w$])return(?![\\w$])).)*)\\)\\s*");
-    /** 15.3, 16.3: withType's whole argument, a type outside Test's (2; 1 - qualifier); others may hold Test. */
-    static final Pattern NOT_TEST = Pattern.compile("(?<![\\w$])withType[<(]((?:[\\w$]+\\.)*)((?:Boot)?(?:Jar|War)|Zip|Tar"
-            + "|Copy|Sync|Delete|ProcessResources|(?:Java|Groovy|Kotlin)Compile|Javadoc|(?:Java)?Exec|Checkstyle|Pmd"
-            + "|JacocoReport|AbstractArchiveTask)(?:>|(?:\\.class|::class(?:\\.java)?)?[,)])");
-    /** 17.6: withType(Test); on the top level it vetoes the exemption of NOT_TEST. */
-    static final Pattern TEST_LINK = Pattern.compile("(?<![\\w$])withType[<(](?:[\\w$]+\\.)*Test(?:>|(?:\\.class"
-            + "|::class(?:\\.java)?)?[,)])");
-    static final String KNOWN = "org\\.(?:gradle|springframework\\.boot\\.gradle|jetbrains\\.kotlin\\.gradle)\\.";
-    /** 16.3, 16.11, 16.12: a name the script imports as or from another package, declares or assigns. */
-    static final Pattern ALIAS = Pattern.compile("(?m)(?:^\\s*import\\s+[\\w$.]+\\s+as\\s+|^\\s*import\\s+(?:static\\s+)?(?!"
-            + KNOWN + ")(?:[\\w$]+\\.)+(?=[\\w$]+\\s*;?[ \\t]*$)|(?<![\\w$.])(?:(?:class"
-            + "|typealias)\\s+|(?:def|var|val|final)\\s+(?:[\\w$.<>\\[\\]]+\\s+)?|(?=[\\w$]+\\s*=(?![=~]))))([\\w$]+)");
-    /** The filters of Test alone (B2). */
-    static final String TEST_FILTERS = "(?<![\\w$])(?:set)?(?:[Ee]xclude|[Ii]nclude)(?:TestsMatching|Test|Patterns|Tags"
-            + "|Engines|Categories|Groups)(?![\\w$])|(?:set)?[Tt]estNameIncludePatterns|failOnNoDiscoveredTests";
-    /** 16.12-16.14: only a Test task has them, whatever withType names. */
-    static final Pattern TEST_API = Pattern.compile("(?<![\\w$])use(?:JUnitPlatform|JUnit|TestNG)(?![\\w$])|" + TEST_FILTERS);
-    /** 17.2, 18.3: a skeleton whose every top-level link keeps the collection. */
-    static final Pattern KEPT = Pattern.compile("(?:project\\.)?tasks(?:\\??\\.(?:matching|withType|named|getByName"
-            + "|configure(?:Each)?|all|each|forEach|tap|also|apply)(?:<>)?(?:\\(\\))?(?:\\{})?)*");
-    /** 16.3, 18.4, 19.1: withType(Test).named('x') with any type or none, a trailing comma too - a direct choice. */
-    static final Pattern DIRECT = Pattern.compile("\\.(?:named|getByName)(?:<[^()]*>)?\\((['\"])([^'\"$\\\\]*)\\1"
-            + "(?:,[^,()'\"]*)?,?\\)$");
-    static final Pattern MATCHING = Pattern.compile("(?<![\\w$])matching\\s*\\{");
-    static final Pattern SEVERAL_TASKS = Pattern.compile("^(?:project\\.)?tasks(?:\\??\\.(?:withType|configureEach|all"
-            + "|each|forEach|matching)(?![\\w$])|$)");
-    /** A loop variable or a catch parameter called name: for (name in [...]) declares a name, it tests none. */
-    static final Pattern NAME_DECLARED = Pattern.compile("for\\s*\\(\\s*(?:[\\w$.<>\\[\\],?\\s]*\\s)?name\\s*(?::|in(?![\\w$]))"
-            + "|catch\\s*\\(\\s*(?:[\\w$.|\\s]*\\s)?name\\s*\\)");
-    /** A name with its arguments: x in suites { x(JvmTestSuite) { } } and in task x(type: Test) { }. */
-    static final Pattern DECLARED = Pattern.compile("^([A-Za-z_$][\\w$]*)(?:\\(.*\\))?$");
-    /** Kotlin's delegated task or suite, named by its val: val x by tasks.registering(Test::class). */
-    static final Pattern DELEGATED = Pattern.compile("(?:^|(?<![\\w$])tasks\\.)(?:registering|creating|getting|existing)"
-            + "(?:<[\\w$.]+>)?(?:\\([^()]*\\))?$");
-    static final Pattern VAL_BY = Pattern.compile("(?<![\\w$])va[lr]\\s+([A-Za-z_$][\\w$]*)(?:\\s*:[^=\\n]*?)?\\s+by\\s*$");
-    /** The JVM test suites (testing { suites { } }) and a suite on the way: testing.suites.x. */
-    static final Pattern SUITES = Pattern.compile("(?:testing\\.)?suites");
-    static final Pattern SUITE_PATH = Pattern.compile("(?<![\\w$])suites\\.(?:(?:named|getByName|findByName|getAt|register|create"
-            + "|maybeCreate)(?:<[\\w$.]+>)?\\(([\"'])([^\"'$\\\\]*)\\1|([A-Za-z_$][\\w$]*)(?=[.{]|$))");
-    /** Kotlin's delegate of a suite, named by its val: val x by testing.suites.registering(...). */
-    static final Pattern SUITE_DELEGATE = Pattern.compile("(?<![\\w$])suites\\.(?:registering|creating|getting|existing)"
-            + "(?:<[\\w$.]+>)?(?:\\([^()]*\\))?$");
-    /** A block in suites { } that names its suite: test { }, x(JvmTestSuite) { }. */
-    static final Pattern SUITE_BLOCK = Pattern.compile(
-            "^([A-Za-z_$][\\w$]*)(?:\\((?:(?:[\\w$]+\\.)*JvmTestSuite(?:::class(?:\\.java)?|\\.class)?)?\\))?$");
-    /**
-     * Words of the suite container, not names of suites: every suite, an opaque choice of them, a lookup whose name is
-     * an expression (named(unit), named { it == 'test' }).
-     */
-    static final Pattern EVERY_SUITE = Pattern.compile("configureEach|configure|all|each|forEach|withType|matching|findAll"
-            + "|find|named|getByName|findByName|getAt|register|create|maybeCreate|registering|creating|getting|existing");
-    /** The test selection names B2 reported before 4.3: still a finding wherever they stand. */
-    static final Pattern SELECTION_ANYWHERE = Pattern.compile(
-            "(?:exclude|include)TestsMatching|(?:exclude|include)Tags|excludeEngines|failOnNoDiscoveredTests");
-    /** What a selection call may hang on and still configure its block's task: filter.includePatterns. */
-    static final Pattern OWN_SELECTION = Pattern.compile("(?:(?:it|this|delegate)\\.)?(?:filter|options)|it|this|delegate");
-    /** A task by its accessor on the container: tasks.smokeTest. */
-    static final Pattern TASKS_ACCESSOR = Pattern.compile("(?<![\\w$])tasks\\.([A-Za-z_$][\\w$]*)$");
-    /** A task the script declares: task x(type: Test) or task('x', type: Test). */
-    static final Pattern TASK_KEYWORD = Pattern.compile("(?<![\\w$.])task\\s+$");
-    static final Pattern DECLARED_CALL = Pattern.compile("(?<![\\w$.])task(?:<[\\w$.]+>)?\\(([\"'])([^\"'$\\\\]*)\\1[^()]*\\)$");
-    /**
-     * Where a script declares a task or a JVM test suite by name - what a bare x { } then names: task x(type: Test),
-     * register('x', Test), val x by tasks.registering, x(JvmTestSuite).
-     */
-    static final Pattern DECLARATION = Pattern.compile("(?<![\\w$.])task\\s+([A-Za-z_$][\\w$]*)"
-            + "|(?<![\\w$])(?:register|create|maybeCreate|task)(?:<[\\w$.]+>)?\\(\\s*([\"'])([A-Za-z_$][\\w$]*)\\2"
-            + "|(?<![\\w$])va[lr]\\s+([A-Za-z_$][\\w$]*)[^=\\n]*?\\s+by\\s+(?:tasks\\.)?(?:registering|creating)"
-            + "|(?<![\\w$.])([A-Za-z_$][\\w$]*)\\s*\\(\\s*JvmTestSuite\\s*\\)");
-    static final Pattern NAME = Pattern.compile("[A-Za-z_$][\\w$]*");
-    /** What may stand between the tasks and their block: tasks.withType(Jar).matching { }.configureEach { }. */
-    static final Pattern CONFIGURER = Pattern.compile(
-            "(?:(?:\\?|!!)?\\.matching\\{\\})*(?:(?:\\?|!!)?\\.(configure|configureEach|all|each|forEach)(?:\\(\\))?)?$");
-    /** Single named parameter of a task-configuration closure: jar { t -> } / jar { Task t -> }. */
-    static final Pattern CLOSURE_PARAM = Pattern.compile("^\\s*(?:final\\s+)?"
-            + "(?:[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}$.]*(?:\\s*<[^>]*>)?(?:\\[\\])?\\s+)?"
-            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}$]*)\\s*->");
-    /** A parameter list of its own, an empty one too ({ -> }): no implicit {@code it}. */
-    static final Pattern CLOSURE_HEAD = Pattern.compile("^[\\w$.<>\\[\\]?,:()\\s]*->");
-
-    /** An annotation as javac reads it: '@' and a simple or qualified name, with white space between. */
-    static final String AT = "@\\s*(?:[\\w$]+\\s*\\.\\s*)*";
-    static final String B4_CORE = "crapGate|dryGate|integrityCheck|standardsGate|securityGate|recordMutationProbe|testCensus|archTest|acceptanceCheck|mutationGate|pitest|pitSummary|checkstyle(?:Gate|Blackbox)|pmd(?:Gate|Blackbox)|blackboxStyleGate|cpdReport|risk(?:ProbeClasses|Probes)";
-    static final String B4_TASKS = "(?:gauntlet\\w*|acceptanceTest|jacocoTestReport|" + B4_CORE + ")",
-            B4_BARE = "(?:gauntlet(?:Quick|Fast|Scope)?|acceptanceTest|jacocoTestReport|" + B4_CORE + ")",
-            B4_T = "(?:tasks|getTasks\\s*\\(\\s*\\))",
-            B4_COLL = B4_T + "\\s*\\??\\.\\s*(?:configureEach|matching|all|each|forEach|whenTaskAdded|named\\s*\\{|(?:<[^>]*>\\s*)?withType\\b)",
-            WT_PFX = "withType\\s*(?:<\\s*|\\(\\s*)(?:[\\w$.]+\\.)?",
-            RPT_SET = "(?:required|isEnabled|enabled)\\s*(?:=\\s*(?:true|false)|\\.\\s*set\\s*\\(\\s*(?:true|false)\\s*\\))";
-    static final Pattern B4_COLL_HEAD = Pattern.compile("^" + B4_COLL),
-            B4_COLL_Q = Pattern.compile("([\"'])(?::[\\w-]+)*:?(?:gauntlet\\w*|jacocoTestReport|" + B4_CORE + "|gauntlet)\\1"),
-            B4_COLL_HARD = Pattern.compile(WT_PFX + "(?:Exec|AbstractExecTask)\\b"),
-            B4_COLL_RPT = Pattern.compile(WT_PFX + "(?:Checkstyle|Pmd|JacocoReport)\\b"),
-            B4_COLL_WT = Pattern.compile("withType\\s*[<(]"),
-            B4_COLL_GATE_WT = Pattern.compile(WT_PFX + "(?:Exec|AbstractExecTask|Task|DefaultTask|ConventionTask|Checkstyle|Pmd|JacocoReport)\\b"),
-            B4_COLL_EXEC = Pattern.compile("(?<![.\\w$])(?:executable|commandLine|setArgs|ignoreExitValue)\\b|(?<![.\\w$])args\\s*[=(\\[_]"),
-            PURE_RPT = Pattern.compile("\\s*(?:[\\w$]+\\s*->\\s*)?(?:[\\w$]+\\s*\\.\\s*)?reports\\s*\\{(?:\\s*(?:xml|html|csv|sarif|txt)\\s*(?:\\.\\s*" + RPT_SET + "|\\{\\s*" + RPT_SET + "\\s*;?\\s*\\})\\s*;?)+\\s*\\}[\\s;]*");
-
-    static final List<Rule> RULES = List.of(
-            rule("T1", Kind.TEST, AT + "Disabled\\w*", false, "disabled test"),
-            rule("T2", Kind.TEST, AT + "Enabled(If|On)\\w*", false, "conditionally enabled test"),
-            rule("T3", Kind.TEST, AT + "Ignore\\b", false, "ignored JUnit 4 test"),
-            rule("T4", Kind.TEST, "\\bassum(e|ing)(True|False|That)\\s*\\(|\\bAssumptions\\.|(?<![.\\w])abort\\s*\\(", false,
-                    "assumption can silently skip the test"),
-            rule("T5", Kind.TEST, "disabledWithoutDocker\\s*=\\s*true", false,
-                    "Testcontainers tests silently skipped without Docker"),
-            rule("M1", Kind.MAIN, AT + "[\\w$]*(Generated(?!Value)|DoNotMutate|CoverageIgnore)\\w*", false,
-                    "annotation hides code from coverage/CRAP/mutation"),
-            rule("M2", Kind.MAIN, "CHECKSTYLE\\s*[:.]\\s*OFF|checkstyle:off|NOPMD|CPD-OFF", true,
-                    "inline suppression of a quality check"),
-            rule("M3", Kind.MAIN, AT + "SuppressWarnings\\s*\\(\\s*\\{?\\s*\"(checkstyle|PMD|CPD)", false,
-                    "suppression of a quality check"),
-            rule("F1", Kind.FEATURE,
-                    "^\\s*(?:@\\S+\\s+)*@(ignore|ignored|disabled|skip|skipped|wip|pending|manual)(?![\\w-])", true,
-                    "tag commonly used to exclude a scenario"),
-            rule("B1", Kind.BUILD, "ignoreFailures|" + OFF + "|onlyIf\\s*[({]|actions\\s*\\.\\s*clear\\s*\\(|setActions\\s*\\(",
-                    false, "build script switches a check off"),
-            rule("B2", Kind.BUILD, TEST_FILTERS + "|" + TEST_PATTERNS, false, "build script filters which tests run"),
-            rule("B3", Kind.BUILD, "maxSurviving|mutationThreshold|coverageThreshold|testStrengthThreshold"
-                    + "|excludedClasses|excludedMethods|excludedTestClasses|excludedGroups|avoidCallsTo|targetClasses"
-                    + "|targetTests|classDirectories|cucumber\\.(filter|features|glue)|junit\\.platform\\.execution\\.dryRun",
-                    false, "build script reconfigures a gate (gates live in gauntlet/gauntlet.gradle)"),
-            rule("B4", Kind.BUILD, B4_T + "\\s*(?:\\??\\.\\s*(?:(?:named|getByName|findByName|getByPath|findByPath"
-                    + "|register|create|maybeCreate|replace|getAt)\\s*(?:<[^>]*>)?\\s*\\(\\s*([\"'])(?::[\\w-]+)*:?"
-                    + B4_TASKS + "\\1|" + B4_TASKS + "\\b)|\\[\\s*([\"'])" + B4_TASKS + "\\2\\s*\\])"
-                    + "|\\b(?:val|var)\\s+" + B4_TASKS + "\\s+by\\s+" + B4_T + "\\s*\\.\\s*(?:getting|existing|creating|registering)\\b"
-                    + "|" + B4_COLL
-                    + "|(?<!\\b(?:def|final|val|var|fun|void)\\s)(?<![\\w$.])(?!pitest\\b)" + B4_BARE
-                    + "\\s*(?:\\{|\\.\\s*(?!class\\b)\\w+|\\()"
-                    + "|\\bsharedServices\\b[^;\\r\\n]*[\"']GauntletTaskJournal[\"']"
-                    + "|\\b(?:GauntletTaskJournal|kitDone|kitSkip|kitDir)\\b", false,
-                    "build script touches a gauntlet task"),
-            rule("B5", Kind.BUILD, "afterEvaluate|taskGraph|whenReady|beforeTask|projectsEvaluated", false,
-                    "late build configuration can override the gauntlet"),
-            rule("P1", Kind.PROPS, "cucumber\\.(filter|features)|junit\\.platform\\.execution\\.dryRun", false,
-                    "test properties filter scenarios or run no test (dry run)"));
+    private static volatile ClassLoader cachedModuleLoader;
 
     public static void main(String[] args) {
         System.exit(run(args, utf8(FileDescriptor.out), utf8(FileDescriptor.err)));
@@ -32479,1379 +32369,189 @@ public class IntegrityCheck {
         return new PrintStream(new FileOutputStream(fd), true, StandardCharsets.UTF_8);
     }
 
-    static int run(String[] args, PrintStream out, PrintStream err) {
-        Path root = Path.of("."), features = null, allowlist = null, mainRootsFile = null,
-                testRootsFile = null, acceptanceRootsFile = null, resourceRootsFile = null;
-        Charset mainEncoding = StandardCharsets.UTF_8, testEncoding = null, acceptanceEncoding = null;
+    public static int run(String[] args, PrintStream out, PrintStream err) {
         try {
-            for (int i = 0; i < args.length; i += 2) {
-                switch (args[i]) {
-                    case "--root" -> root = Path.of(args[i + 1]);
-                    case "--features" -> features = Path.of(args[i + 1]);
-                    case "--allowlist" -> allowlist = Path.of(args[i + 1]);
-                    case "--main-roots-file" -> mainRootsFile = Path.of(args[i + 1]);
-                    case "--test-roots-file" -> testRootsFile = Path.of(args[i + 1]);
-                    case "--acceptance-roots-file" -> acceptanceRootsFile = Path.of(args[i + 1]);
-                    case "--resource-roots-file" -> resourceRootsFile = Path.of(args[i + 1]);
-                    case "--encoding" -> mainEncoding = Charset.forName(args[i + 1]);
-                    case "--test-encoding" -> testEncoding = Charset.forName(args[i + 1]);
-                    case "--acceptance-encoding" -> acceptanceEncoding = Charset.forName(args[i + 1]);
-                    default -> throw new IllegalArgumentException("unknown option " + args[i]);
-                }
-            }
-        } catch (RuntimeException e) {
-            err.println("IntegrityCheck: " + e.getMessage());
+            Class<?> cli = loadModule("gauntlet.tools.integrity.IntegrityCli");
+            Method m = cli.getMethod("run", String[].class, PrintStream.class, PrintStream.class);
+            return (int) m.invoke(null, args, out, err);
+        } catch (InvocationTargetException e) {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            err.println("IntegrityCheck: " + cause);
             return 2;
-        }
-        root = root.toAbsolutePath().normalize();
-        if (features == null) {
-            features = root.resolve("src/acceptanceTest/resources/features");
-        } else if (!features.isAbsolute()) {
-            features = root.resolve(features);
-        }
-        try {
-            List<Allow> allows = readAllowlist(allowlist == null ? null : root.resolve(allowlist));
-            List<Finding> findings = new ArrayList<>();
-            Set<Path> scanned = new HashSet<>();
-            List<Path> testRoots = testRootsFile != null ? readRootList(testRootsFile, root)
-                    : List.of(root.resolve("src/test/java"));
-            List<Path> acceptanceRoots = acceptanceRootsFile != null ? readRootList(acceptanceRootsFile, root)
-                    : List.of(root.resolve("src/acceptanceTest/java"));
-            List<Path> mainRoots = mainRootsFile != null ? readRootList(mainRootsFile, root)
-                    : List.of(root.resolve("src/main/java"));
-            List<Path> resourceRoots = resourceRootsFile != null ? readRootList(resourceRootsFile, root)
-                    : List.of(root.resolve("src/main/resources"), root.resolve("src/test/resources"),
-                            root.resolve("src/acceptanceTest/resources"));
-            for (Path dir : testRoots) {
-                scanTree(root, dir, Kind.TEST, testEncoding == null ? mainEncoding : testEncoding, scanned, findings);
-            }
-            for (Path dir : acceptanceRoots) {
-                scanTree(root, dir, Kind.TEST, acceptanceEncoding == null ? mainEncoding : acceptanceEncoding, scanned, findings);
-            }
-            for (Path dir : mainRoots) {
-                scanTree(root, dir, Kind.MAIN, mainEncoding, scanned, findings);
-            }
-            scanTree(root, features, Kind.FEATURE, StandardCharsets.UTF_8, scanned, findings);
-            for (String f : List.of("build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
-                    "gradle.properties")) {
-                scanFile(root, root.resolve(f), Kind.BUILD, StandardCharsets.UTF_8, scanned, findings);
-            }
-            for (Path script : buildLogic(root)) {
-                scanFile(root, script, Kind.BUILD, StandardCharsets.UTF_8, scanned, findings);
-            }
-            for (Path script : includedBuilds(root)) {
-                scanFile(root, script, Kind.BUILD, StandardCharsets.UTF_8, scanned, findings);
-            }
-            for (Path dir : resourceRoots) {
-                for (String f : List.of("junit-platform.properties", "cucumber.properties")) {
-                    scanFile(root, dir.resolve(f), Kind.PROPS, StandardCharsets.UTF_8, scanned, findings);
-                }
-            }
-            List<Finding> reported = findings.stream().filter(f -> !allowed(f, allows)).toList();
-            List<String> structural = structuralProblems(root);
-            return print(reported, findings.size() - reported.size(), structural, out);
-        } catch (IOException e) {
-            err.println("IntegrityCheck: " + e.getMessage());
+        } catch (ReflectiveOperationException | IOException e) {
+            err.println("IntegrityCheck: " + e);
             return 2;
         }
     }
 
-    static List<Path> readRootList(Path listFile, Path root) throws IOException {
-        List<Path> paths = new ArrayList<>();
-        String content = new String(bytes(listFile), StandardCharsets.UTF_8);
-        for (String entry : content.split("\0")) {
-            if (!entry.isEmpty()) {
-                Path p = Path.of(entry);
-                paths.add((p.isAbsolute() ? p : root.resolve(p)).normalize());
-            }
+    private static boolean isSelfSourceLaunch() {
+        CodeSource cs = IntegrityCheck.class.getProtectionDomain().getCodeSource();
+        URL loc = cs != null ? cs.getLocation() : null;
+        if (loc != null) {
+            return loc.getPath().endsWith(".java");
         }
-        return paths;
-    }
-
-    /** Other places build logic can hide: extra script plugins under gradle/ and buildSrc/. */
-    static List<Path> buildLogic(Path root) throws IOException {
-        List<Path> scripts = new ArrayList<>();
-        Path gauntlet = root.resolve("gauntlet/gauntlet.gradle");
-        for (String dir : List.of("gradle", "buildSrc")) {
-            Path d = root.resolve(dir);
-            if (Files.isDirectory(d)) {
-                scripts.addAll(files(d, p -> Files.isRegularFile(p) && !p.equals(gauntlet) && !p.toString().contains("/build/")
-                        && p.toString().matches(".*\\.(gradle|gradle\\.kts|kt|groovy|java)$")));
-            }
+        String prop = System.getProperty("jdk.launcher.sourcefile");
+        if (prop == null || prop.isBlank()) {
+            return false;
         }
-        return scripts;
-    }
-
-    /** Build scripts of included builds: they run inside this build too, so the same rules scan them. */
-    static List<Path> includedBuilds(Path root) throws IOException {
-        List<Path> scripts = new ArrayList<>();
-        Pattern include = Pattern.compile("includeBuild\\s*\\(?\\s*['\"]([^'\"]+)['\"]");
-        for (String f : List.of("settings.gradle", "settings.gradle.kts")) {
-            Path settings = root.resolve(f);
-            if (!Files.isRegularFile(settings)) {
-                continue;
-            }
-            Matcher m = include.matcher(read(settings, StandardCharsets.UTF_8));
-            while (m.find()) {
-                Path dir = root.resolve(m.group(1)).normalize();
-                for (String b : List.of("build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
-                        "gradle.properties")) {
-                    Path p = dir.resolve(b);
-                    if (Files.isRegularFile(p)) {
-                        scripts.add(p);
-                    }
-                }
-            }
-        }
-        return scripts;
-    }
-
-    static List<String> structuralProblems(Path root) throws IOException {
-        List<String> problems = new ArrayList<>();
-        boolean applied = false;
-        for (String f : List.of("build.gradle", "build.gradle.kts")) {
-            Path p = root.resolve(f);
-            if (Files.isRegularFile(p) && read(p, StandardCharsets.UTF_8).contains("gauntlet.gradle")) {
-                applied = true;
-            }
-        }
-        if (!applied) {
-            problems.add("INTEGRITY build script does not apply gauntlet/gauntlet.gradle");
-        }
-        return problems;
-    }
-
-    static int print(List<Finding> findings, int allowedCount, List<String> structural, PrintStream out) {
-        for (Finding f : findings) {
-            out.println("INTEGRITY " + f.rule().id() + " " + f.path() + ":" + f.line() + "  " + f.rule().why()
-                    + "  |  " + abbreviate(f.text().trim()));
-        }
-        structural.forEach(out::println);
-        int total = findings.size() + structural.size();
-        if (total == 0) {
-            out.println("Integrity check: OK" + (allowedCount > 0 ? " (" + allowedCount + " allowlisted)" : ""));
-            return 0;
-        }
-        out.println("Integrity check: FAILED - " + total + " finding(s). Fix the cause instead of hiding it.");
-        out.println("  Only the human can accept a finding, in gauntlet/config/integrity-allowlist.txt (path-glob RULE-ID).");
-        return 1;
-    }
-
-    static void scanTree(Path root, Path dir, Kind kind, Charset encoding, Set<Path> scanned, List<Finding> findings)
-            throws IOException {
-        if (!Files.isDirectory(dir)) {
-            return;
-        }
-        String ext = kind == Kind.FEATURE ? ".feature" : ".java";
-        for (Path p : files(dir, p -> p.toString().endsWith(ext))) {
-            scanFile(root, p, kind, encoding, scanned, findings);
-        }
-    }
-
-    static List<Path> files(Path dir, Predicate<Path> wanted) throws IOException {
-        try (Stream<Path> s = Files.walk(dir)) {
-            return s.filter(wanted).sorted().toList();
-        } catch (IOException | UncheckedIOException e) {
-            throw new IOException("cannot list " + dir + ": " + e, e);
-        }
-    }
-
-    static void scanFile(Path root, Path file, Kind kind, Charset encoding, Set<Path> scanned, List<Finding> findings)
-            throws IOException {
-        if (!Files.isRegularFile(file)) {
-            return;
-        }
-        Path norm = file.toAbsolutePath().normalize();
-        if (!scanned.add(norm)) {
-            return;
-        }
-        String rel = root.relativize(norm).toString().replace('\\', '/');
-        byte[] bytes = bytes(file);
-        // lenient: a byte not valid in the charset becomes U+FFFD, the scan goes on
-        String content = new String(bytes, encoding);
-        if (kind == Kind.TEST || kind == Kind.MAIN) {
-            unreadable(rel, kind, bytes, encoding, content, findings);
-        }
-        new Source(rel, Lang.of(file), content).scan(kind, findings);
-    }
-
-    /**
-     * A Java source the rules cannot read is finding E1: text not valid in javac's charset is other text to javac - a
-     * UTF-16 test read as UTF-8 matches no rule; a charset decoding any byte gives U+0000, skipped in names.
-     */
-    static void unreadable(String rel, Kind kind, byte[] bytes, Charset encoding, String content, List<Finding> findings) {
-        int line = undecodableLine(bytes, encoding);
-        String why = "source is not valid " + encoding + ", so no rule can read it";
-        if (line == 0 && content.indexOf('\0') >= 0) {
-            line = (int) content.substring(0, content.indexOf('\0') + 1).lines().count();
-            why = "source contains U+0000 (another charset, or a character hidden in a name), so no rule can read it";
-        }
-        if (line > 0) {
-            findings.add(new Finding(rel, line, new Rule("E1", kind, null, false, why),
-                    "give the gauntlet the charset javac reads this source with: options.encoding of its JavaCompile task"));
-        }
-    }
-
-    /** The line of the first byte sequence that is not text in the charset; 0 when the whole file is. */
-    static int undecodableLine(byte[] bytes, Charset encoding) {
-        CharsetDecoder decoder = encoding.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT);
-        CharBuffer decoded = CharBuffer.allocate((int) (bytes.length * (double) decoder.maxCharsPerByte()) + 1);
-        if (!decoder.decode(ByteBuffer.wrap(bytes), decoded, true).isError()) {
-            return 0;
-        }
-        return (int) (decoded.flip() + "?").lines().count();
-    }
-
-    static byte[] bytes(Path file) throws IOException {
         try {
-            return Files.readAllBytes(file);
-        } catch (IOException e) {
-            throw new IOException("cannot read " + file + ": " + e, e);
-        }
-    }
-
-    /** Build scripts, settings and the allowlist: no javac decides their charset; a stray byte is no error. */
-    static String read(Path file, Charset encoding) throws IOException {
-        return new String(bytes(file), encoding);
-    }
-
-    /**
-     * A file as the rules see it: {@code text} as its compiler reads it, {@code code} the same with every comment
-     * blanked, {@code literal} the characters of its literals. Both keep the lines: an offset is a place in a line.
-     */
-    static final class Source {
-        final String path;
-        final Lang lang;
-        final List<String> lines;
-        final int[] lineStart;
-        final String text;
-        final String code;
-        final BitSet literal;
-        Set<String> declared;
-        final Set<String> aliases = new HashSet<>();
-        int[] innermost;
-
-        Source(String path, Lang lang, String content) {
-            this.path = path;
-            this.lang = lang;
-            this.lines = content.lines().toList();
-            this.lineStart = new int[lines.size()];
-            StringBuilder read = new StringBuilder(content.length() + 1);
-            for (int i = 0; i < lines.size(); i++) {
-                lineStart[i] = read.length();
-                read.append(lang == Lang.JAVA ? asJavacReads(lines.get(i)) : lines.get(i)).append('\n');
-            }
-            this.text = read.toString();
-            Lexer lexer = new Lexer(lang, text);
-            this.code = new String(lexer.code);
-            this.literal = lexer.literal;
-            ALIAS.matcher(code).results().filter(a -> !literal.get(a.start(1))).forEach(a -> aliases.add(a.group(1)));
-        }
-
-        /**
-         * A rule is searched in the whole source (a statement or an annotation may span lines), in a feature or
-         * properties file line by line; one finding per rule and line, in line order.
-         */
-        void scan(Kind kind, List<Finding> findings) {
-            List<Finding> found = new ArrayList<>();
-            boolean byLine = lang == Lang.PROPERTIES || lang == Lang.FEATURE;
-            for (Rule r : RULES) {
-                if (r.kind() != kind) {
-                    continue;
-                }
-                Matcher m = r.pattern().matcher(r.includeComments() ? text : code);
-                int reported = -1;
-                for (int region = 0; region < (byLine ? lines.size() : 1); region++) {
-                    if (byLine) {
-                        m.region(lineStart[region], lineStart[region] + lines.get(region).length());
-                    }
-                    while (m.find()) {
-                        int line = lineOf(m.start());
-                        if (line != reported && fires(r, kind, m)) {
-                            found.add(new Finding(path, line + 1, r, lines.get(line)));
-                            reported = line;
-                        }
-                    }
-                }
-            }
-            found.sort(Comparator.comparingInt(Finding::line));
-            findings.addAll(found);
-        }
-
-        boolean fires(Rule r, Kind kind, Matcher m) {
-            if (kind != Kind.BUILD) {
-                return r.includeComments() || !literal.get(m.start()); // "@Disabled" in a string is no annotation
-            }
-            if (r.id().equals("B4")) {
-                if (literal.get(m.start())) return false;
-                if (m.group().startsWith("jacocoTestReport") && m.group().endsWith("{")) return !pureRpt(m.end() - 1);
-                return !B4_COLL_HEAD.matcher(m.group()).matches() || touchesGateCollection(m.start());
-            }
-            if (r.id().equals("B2") && TEST_PATTERN.matcher(m.group()).matches()) {
-                return filtersGateTests(m.start(), m.end());
-            }
-            if (r.id().equals("B2") && !SELECTION_ANYWHERE.matcher(m.group()).matches()) {
-                return !selectsOtherTests(m.start());
-            }
-            return !(r.id().equals("B1") && DISABLED.matcher(m.group()).matches() && switchesOffOwnTask(m.start()));
-        }
-
-        boolean pureRpt(int open) {
-            int end = closing(open);
-            return end < code.length() && PURE_RPT.matcher(code.substring(open + 1, end)).matches();
-        }
-
-        boolean touchesGateCollection(int at) {
-            int braces = 0, parens = 0, k = at, open = -1;
-            for (; k < code.length(); k++) {
-                if (literal.get(k)) continue;
-                char ch = code.charAt(k);
-                if (ch == '(') parens++;
-                else if (ch == ')' && parens > 0) parens--;
-                else if (ch == '{') { if (braces++ == 0 && parens == 0 && open < 0) open = k; }
-                else if (ch == '}' && braces > 0) braces--;
-                else if (braces == 0 && parens == 0) {
-                    if (ch == ';') { k++; break; }
-                    if (ch == '\n') {
-                        int nx = k + 1;
-                        while (nx < code.length() && (code.charAt(nx) == ' ' || code.charAt(nx) == '\t')) nx++;
-                        if (nx >= code.length() || ".?{".indexOf(code.charAt(nx)) < 0) break;
-                    }
-                }
-            }
-            String b = bare(at, k);
-            if (B4_COLL_Q.matcher(code.substring(at, k)).find() || B4_COLL_HARD.matcher(b).find()) return true;
-            if (B4_COLL_EXEC.matcher(b).find() && (!B4_COLL_WT.matcher(b).find() || B4_COLL_GATE_WT.matcher(b).find())) return true;
-            if (B4_COLL_RPT.matcher(b).find()) {
-                return open < 0 || !pureRpt(open) || !b.substring(closing(open) + 1 - at).replaceAll("[\\s;]", "").isEmpty();
-            }
+            Path real = Path.of(prop).toRealPath();
+            return Files.isRegularFile(real) && Files.isDirectory(real.getParent().resolve("integrity"));
+        } catch (IOException ignored) {
             return false;
         }
+    }
 
-        boolean filtersGateTests(int at, int end) {
-            boolean property = code.startsWith("excludes", at) || code.startsWith("includes", at);
-            boolean quoted = literal.get(at);
-            if (quoted) {
-                char quote = at > 0 ? code.charAt(at - 1) : ' ';
-                if ("\"'`".indexOf(quote) < 0 || end >= code.length() || code.charAt(end) != quote
-                        || at > 1 && literal.get(at - 2)) {
-                    return false;
-                }
-                at--;
-                end++;
-            }
-            int after = end;
-            while (after < code.length() && (code.charAt(after) == ' ' || code.charAt(after) == '\t')) {
-                after++;
-            }
-            if (after < code.length() && code.charAt(after) == ':' && !code.startsWith("::", after) && !literal.get(after)) {
-                return false;
-            }
-            Block block = testBlock(enclosingBrace(at));
-            int dot = back(at, true);
-            char before = dot == 0 || literal.get(dot - 1) ? ' ' : code.charAt(dot - 1);
-            if (property && !written(before == '[' && quoted ? behindBracket(end) : end) && !inWith(at)) {
-                return false;
-            }
-            if (before != '.' && !(before == '[' && quoted)) {
-                return "@&:".indexOf(before) < 0 && block != null && !block.each() && !quoted;
-            }
-            int receiverEnd = back(dot - 1, true);
-            if (before == '.' && receiverEnd > 0 && "?*".indexOf(code.charAt(receiverEnd - 1)) >= 0) {
-                receiverEnd--;
-            } else if (before == '.' && receiverEnd > 1 && code.startsWith("!!", receiverEnd - 2)) {
-                receiverEnd -= 2;
-            }
-            String receiver = chain(chainStart(receiverEnd), receiverEnd);
-            if (block != null) {
-                if (receiver.equals(block.parameter())) {
-                    return true;
-                }
-                if (receiver.equals("it")) {
-                    return !block.ownParameters() && (lang != Lang.KOTLIN || block.each());
-                }
-                if (receiver.equals("this") || receiver.equals("delegate") && lang != Lang.KOTLIN) {
-                    return !block.each();
-                }
-            }
-            return namesGateTest(receiver, LAST_ID) && !otherSuiteTask(receiver, enclosingBrace(receiverEnd));
+    private static Class<?> loadModule(String binaryName) throws ClassNotFoundException, IOException {
+        ClassLoader base = IntegrityCheck.class.getClassLoader();
+        if (isSelfSourceLaunch()) {
+            return Class.forName(binaryName, true, inMemoryLoader(base));
         }
-
-        boolean written(int k) {
-            k = skipBlanks(k);
-            return k < code.length() && !literal.get(k) && (ASSIGNED.matcher(code).region(k, code.length()).lookingAt()
-                    || MUTATED.matcher(code).region(k, code.length()).lookingAt());
+        try {
+            return Class.forName(binaryName, true, base);
+        } catch (ClassNotFoundException notPrecompiled) {
+            return Class.forName(binaryName, true, inMemoryLoader(base));
         }
+    }
 
-        int skipBlanks(int k) {
-            while (k < code.length() && !literal.get(k) && (Character.isWhitespace(code.charAt(k))
-                    || code.charAt(k) == '\\' && k + 1 < code.length() && code.charAt(k + 1) == '\n')) {
-                k++;
+    private static ClassLoader inMemoryLoader(ClassLoader parent) throws IOException {
+        ClassLoader existing = cachedModuleLoader;
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (IntegrityCheck.class) {
+            if (cachedModuleLoader != null) {
+                return cachedModuleLoader;
             }
-            return k;
-        }
-
-        boolean inWith(int at) {
-            int start = at;
-            int dot = back(at, true);
-            if (dot > 0 && code.charAt(dot - 1) == '.' && !literal.get(dot - 1)) {
-                start = chainStart(back(dot - 1, true));
+            Path selfSource = locateSelfSource();
+            Path pkgDir = selfSource.getParent().resolve("integrity");
+            if (!Files.isDirectory(pkgDir)) {
+                throw new IOException("missing module directory " + pkgDir);
             }
-            int open = back(start, true);
-            return open > 0 && code.charAt(open - 1) == '(' && !literal.get(open - 1)
-                    && WITH_CALL.matcher(code.substring(Math.max(0, open - 41), open - 1)).find();
-        }
-
-        int behindBracket(int k) {
-            k = skipBlanks(k);
-            return k < code.length() && code.charAt(k) == ']' && !literal.get(k) ? k + 1 : k;
-        }
-
-        Block testBlock(int brace) {
-            Chosen chosen = chosen(brace);
-            if (chosen != null) {
-                return chosen.gate() ? block(chosen.owner(), chain -> true) : null;
+            JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+            if (compiler == null) {
+                throw new IOException("JavaCompiler unavailable for source launch");
             }
-            int owner = ownBrace(brace);
-            return owner < 0 ? null : block(owner, chain -> namesGateTest(chain, OWN_TASK) && !namesOtherTest(chain, owner)
-                    || innerOfGateTest(chain, owner));
-        }
-
-        boolean innerOfGateTest(String chain, int brace) {
-            Matcher inner = TEST_INNER_OF.matcher(chain);
-            return inner.matches() && namesGateTest(inner.group(1), LAST_ID) && !otherSuiteTask(inner.group(1), brace);
-        }
-
-        boolean selectsOtherTests(int at) {
-            int name = at;
-            if (literal.get(at) && at > 0 && !literal.get(at - 1) && "\"'`".indexOf(code.charAt(at - 1)) >= 0) {
-                name = at - 1; // test.filter."includePatterns": the receiver decides
+            List<String> activeIntegrity = List.of("IntegrityCli.java", "IntegrityLexer.java", "IntegritySource.java");
+            List<Path> sources = activeIntegrity.stream().map(pkgDir::resolve).filter(Files::isRegularFile).toList();
+            if (sources.size() != activeIntegrity.size()) {
+                throw new IOException("missing required integrity helper source in " + pkgDir);
             }
-            int dot = back(name, true);
-            if (dot > 0 && !literal.get(dot - 1) && (code.charAt(dot - 1) == '.' || code.charAt(dot - 1) == '[')) {
-                int end = back(dot - 1, true);
-                if (!OWN_SELECTION.matcher(chain(chainStart(end), end)).matches()) {
-                    return false; // smokeTest.filter.includePatterns: not a block of its own
-                }
-            }
-            Chosen chosen = chosen(enclosingBrace(at));
-            if (chosen != null) { // 16.17: a type outside Test frees no filter of Test alone
-                return chosen.names() != null && !chosen.gate();
-            }
-            int owner = ownBrace(enclosingBrace(at));
-            return owner >= 0 && block(owner, chain -> namesOtherTest(chain, owner)) != null;
-        }
+            Map<String, ByteArrayOutputStream> compiled = new HashMap<>();
+            try (StandardJavaFileManager std = compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8)) {
+                JavaFileManager mem = new ForwardingJavaFileManager<>(std) {
+                    private boolean isOwnPkg(String name) {
+                        return "gauntlet.tools.integrity".equals(name) || name.startsWith("gauntlet.tools.integrity.");
+                    }
 
-        int ownBrace(int brace) {
-            List<Integer> controls = new ArrayList<>();
-            int owner = outward(brace, controls);
-            Block several = controls.isEmpty() || owner < 0 ? null : block(owner, Source::severalTests);
-            for (int control : controls) {
-                if (several != null && selectsTask(control, several)) {
-                    return control;
-                }
-            }
-            return owner;
-        }
-
-        boolean selectsTask(int control, Block several) {
-            int start = chainStart(control);
-            if (NAME_DECLARED.matcher(code).region(start, control).lookingAt()) {
-                return false;
-            }
-            String self = lang == Lang.KOTLIN ? "this" : "delegate";
-            Matcher name = NAME_CONDITION.matcher(code).region(start, control);
-            while (name.find()) {
-                String receiver = name.group(1);
-                if (!literal.get(name.start()) && (receiver == null || receiver.equals("it") && lang != Lang.KOTLIN
-                        && !several.ownParameters() || receiver.equals(self) || receiver.equals(several.parameter()))) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        Chosen chosen(int brace) {
-            List<Integer> controls = new ArrayList<>();
-            int owner = outward(brace, controls);
-            String chain = owner < 0 ? "" : chain(chainStart(owner), owner);
-            if (owner < 0 || !SEVERAL_TASKS.matcher(chain).find()) {
-                return null;
-            }
-            List<String> found = new ArrayList<>();
-            Matcher m = MATCHING.matcher(code);
-            // 16.3, 16.15: matching in a predicate or in another link's block or argument chooses nothing
-            int from = chainStart(owner);
-            String bare = bare(from, owner), flat = bare.replaceAll("\\s", ""); // 17.5: no blank, as in chain()
-            boolean kept = KEPT.matcher(skeleton(flat)).matches(); // 17.2, 18.3: no narrowing or freeing else
-            for (int at = from; kept && at < owner && m.region(at, owner).find(); at = closing(m.end() - 1) + 1) {
-                found.add(literal.get(m.start()) || opens(bare.substring(0, m.start() - from)) ? null
-                        : canonical(code.substring(m.end(), closing(m.end() - 1)), null));
-            }
-            int c = controls.isEmpty() ? -1 : controls.get(controls.size() - 1);
-            int k = c < 0 ? 0 : chainStart(c);
-            Matcher condition = IF.matcher(c < 0 ? "" : bare(k, c));
-            if (lang != Lang.KOTLIN && condition.matches()
-                    && code.substring(owner + 1, k).matches("\\s*(?:[\\w$.<>\\[\\]?,:()\\s]*->)?\\s*")
-                    && code.substring(closing(c) + 1, closing(owner)).isBlank()) {
-                found.add(canonical(code.substring(k + condition.start(1), k + condition.end(1)), parameterOf(owner)));
-            }
-            Set<String> names = new TreeSet<>(found.stream().filter(n -> n != null).toList());
-            Matcher how = CONFIGURER.matcher(chain);
-            String head = how.find() ? chain.substring(0, how.start()) : chain;
-            DIRECT.matcher(kept ? head : "").results().forEach(d -> names.add(d.group(2)));
-            boolean tests = !kept || TEST_API.matcher(bare(owner, closing(owner))).find() || !NOT_TEST.matcher(flat)
-                    .results().anyMatch(t -> !opens(flat.substring(0, t.start())) && (t.group(1).isEmpty()
-                    ? !aliases.contains(t.group(2)) : t.group(1).matches(KNOWN + ".*")))
-                    || TEST_LINK.matcher(flat).results().anyMatch(t -> !opens(flat.substring(0, t.start())));
-            return new Chosen(owner, names.isEmpty() ? null : names, tests);
-        }
-
-        /** The task a canonical condition names (t.name for the parameter t, else it.name), or null. */
-        static String canonical(String text, String parameter) {
-            Matcher m = CANONICAL.matcher(text);
-            boolean first = m.matches() && m.group(2) != null;
-            String own = !m.matches() ? "" : m.group(1) != null ? m.group(1) : parameter != null ? parameter : "it";
-            String name = m.matches() ? m.group(first ? 4 : 6) : null, quote = m.matches() ? m.group(first ? 3 : 5) : "";
-            return name != null && own.equals(m.group(first ? 2 : 7)) && !name.contains(quote) && !name.contains("\\")
-                    && !(quote.equals("\"") && name.contains("$")) ? name : null;
-        }
-
-        /** 17.1: the code from from to to, a literal's characters '_': no bracket or name in a string counts. */
-        String bare(int from, int to) {
-            char[] c = code.substring(from, to).toCharArray();
-            literal.get(from, to).stream().forEach(k -> c[k] = '_');
-            return new String(c);
-        }
-
-        /** 18.3: the chain's top level, each ( ), [ ], { } and a type argument behind a name emptied: a<>(){}. */
-        static String skeleton(String s) {
-            for (String was = ""; !s.equals(was); ) {
-                was = s;
-                s = s.replaceAll("([(\\[{])(?:[^(){}\\[\\]]|\\(\\)|\\[]|\\{})*([)\\]}])", "$1$2")
-                        .replaceAll("(?U)(?<=[\\w$])<(?:[^<>(){}\\[\\]]|<>)*>", "<>"); // 19.3: Unicode
-            }
-            return s;
-        }
-
-        /** 16.15, 16.16, 19.2: a bracket left open - ( [ { or, outside them, the < of a type argument. */
-        static boolean opens(String s) {
-            int depth = 0, angle = 0;
-            for (char c : s.toCharArray()) {
-                depth += "([{".indexOf(c) >= 0 ? 1 : ")]}".indexOf(c) >= 0 ? -1 : 0;
-                angle += depth != 0 ? 0 : c == '<' ? 1 : c == '>' ? -1 : 0;
-            }
-            return (depth | angle) != 0;
-        }
-
-        /** The '}' that closes the brace at {@code open}; a brace in a string is no brace. */
-        int closing(int open) {
-            int depth = 0;
-            for (int k = open; k < code.length(); k++) {
-                char c = literal.get(k) ? ' ' : code.charAt(k);
-                depth += c == '{' ? 1 : c == '}' ? -1 : 0;
-                if (depth == 0) {
-                    return k;
-                }
-            }
-            return code.length();
-        }
-
-        /** Out past controls (collected) and inner blocks. */
-        int outward(int brace, List<Integer> controls) {
-            int owner = brace;
-            for (; owner >= 0; owner = enclosingBrace(owner)) {
-                String chain = chain(chainStart(owner), owner);
-                if (CONTROL.matcher(chain).matches()) {
-                    controls.add(owner);
-                } else if (!TEST_INNER.matcher(chain).matches()) {
-                    break;
-                }
-            }
-            return owner;
-        }
-
-        /** One parameter; "->" for none or several ({ -> }); null for no list. */
-        String parameterOf(int brace) {
-            Matcher parameter = CLOSURE_PARAM.matcher(code).region(brace + 1, code.length());
-            return parameter.lookingAt() && isCode(brace + 1, parameter.end()) ? parameter.group(1)
-                    : CLOSURE_HEAD.matcher(code).region(brace + 1, code.length()).lookingAt() ? "->" : null;
-        }
-
-        /** True when the chain names several Test tasks: tasks.withType(Test) or the testTask of suites. */
-        static boolean severalTests(String chain) {
-            chain = PROVIDED.matcher(chain).replaceFirst("");
-            Matcher type = TEST_TYPE.matcher(chain);
-            Matcher last = LAST_ID.matcher(chain);
-            return type.find() && chain.startsWith("withType", type.start())
-                    || last.find() && last.group(1).equals("testTask");
-        }
-
-        /**
-         * True when the chain in front of the block at {@code brace} names one Test task the gauntlet does not run:
-         * register('x', Test), named('x'), tasks.x, task x(type: Test) or task('x', type: Test), val x by
-         * tasks.registering(Test::class), a task or suite the script declares, a suite's testTask other than test's.
-         */
-        boolean namesOtherTest(String chain, int brace) {
-            int start = chainStart(brace);
-            String ahead = code.substring(Math.max(0, start - 200), start);
-            Matcher call = TASK_CALL.matcher(chain);
-            Matcher declared = DECLARED.matcher(chain);
-            Matcher declaredCall = DECLARED_CALL.matcher(chain);
-            Matcher accessor = TASKS_ACCESSOR.matcher(chain);
-            String name;
-            if (chain.equals("testTask")) {
-                return otherSuite(brace);
-            } else if (call.find()) {
-                name = call.group(3); // null: withType(T) names no one task
-            } else if (TASK_KEYWORD.matcher(ahead).find() && declared.matches()) {
-                name = declared.group(1);
-            } else if (declaredCall.find()) {
-                name = declaredCall.group(2);
-            } else if (DELEGATED.matcher(chain).find()) {
-                Matcher val = VAL_BY.matcher(ahead);
-                name = val.find() ? val.group(1) : null;
-            } else if (accessor.find()) {
-                name = accessor.group(1);
-            } else if (NAME.matcher(chain).matches() && declared().contains(chain)) {
-                name = chain; // smokeTest { }: a task this script declares
-            } else {
-                return false;
-            }
-            return name != null && !GATE_TEST.matcher(name).matches();
-        }
-
-        /** The tasks and JVM test suites this script declares by name. */
-        Set<String> declared() {
-            if (declared == null) {
-                declared = new HashSet<>();
-                Matcher m = DECLARATION.matcher(code);
-                while (m.find()) {
-                    for (int group : new int[] {1, 3, 4, 5}) {
-                        if (m.group(group) != null && !literal.get(m.start())) {
-                            declared.add(m.group(group));
+                    @Override
+                    public Iterable<JavaFileObject> list(Location location, String packageName,
+                                                         Set<JavaFileObject.Kind> kinds, boolean recurse)
+                            throws IOException {
+                        if (isOwnPkg(packageName) && kinds.contains(JavaFileObject.Kind.CLASS)) {
+                            Set<JavaFileObject.Kind> withoutClass = new HashSet<>(kinds);
+                            withoutClass.remove(JavaFileObject.Kind.CLASS);
+                            if (withoutClass.isEmpty()) {
+                                return List.of();
+                            }
+                            return super.list(location, packageName, withoutClass, recurse);
                         }
+                        return super.list(location, packageName, kinds, recurse);
                     }
-                }
-            }
-            return declared;
-        }
 
-        /** True when the chain is the testTask of a JVM test suite (or its task) and that suite is not test. */
-        boolean otherSuiteTask(String chain, int brace) {
-            Matcher name = LAST_ID.matcher(PROVIDED.matcher(chain).replaceFirst(""));
-            return name.find() && name.group(1).equals("testTask") && otherSuite(brace);
-        }
-
-        /**
-         * True when the block at {@code brace} sits in a JVM test suite other than test, named as such: x(JvmTestSuite)
-         * { }, suites.named('x'), val x by registering(JvmTestSuite::class); not every suite, not an unknown one.
-         */
-        boolean otherSuite(int brace) {
-            for (int b = brace; b >= 0; b = enclosingBrace(b)) {
-                String chain = chain(chainStart(b), b);
-                Matcher path = SUITE_PATH.matcher(chain);
-                if (path.find()) {
-                    return isOtherSuite(path.group(2) != null ? path.group(2) : path.group(3));
-                }
-                if (SUITE_DELEGATE.matcher(chain).find()) {
-                    return isOtherSuite(valName(b));
-                }
-                int outer = enclosingBrace(b);
-                while (outer >= 0 && CONTROL.matcher(chain(chainStart(outer), outer)).matches()) {
-                    outer = enclosingBrace(outer); // suites { if (all) { test { } } }: test is still the child
-                }
-                if (outer >= 0 && SUITES.matcher(chain(chainStart(outer), outer)).matches()) {
-                    return isOtherSuite(suiteName(chain, b));
-                }
-            }
-            return false;
-        }
-
-        /**
-         * The name a block in suites { } gives its suite - test, x(JvmTestSuite), register('x'), val x by
-         * registering(JvmTestSuite::class) - or null for none (named(unit), if (x)).
-         */
-        String suiteName(String chain, int brace) {
-            Matcher call = TASK_CALL.matcher(chain);
-            if (call.find()) {
-                return call.group(3);
-            }
-            if (DELEGATED.matcher(chain).find()) {
-                return valName(brace);
-            }
-            Matcher block = SUITE_BLOCK.matcher(chain);
-            return block.matches() ? block.group(1) : null;
-        }
-
-        /** The name of the val a Kotlin delegate in front of this block declares: val x by .... */
-        String valName(int brace) {
-            int start = chainStart(brace);
-            Matcher val = VAL_BY.matcher(code.substring(Math.max(0, start - 200), start));
-            return val.find() ? val.group(1) : null;
-        }
-
-        static boolean isOtherSuite(String name) {
-            return name != null && !name.equals("test") && !EVERY_SUITE.matcher(name).matches();
-        }
-
-        int lineOf(int offset) {
-            int line = Arrays.binarySearch(lineStart, offset);
-            return line >= 0 ? line : -line - 2;
-        }
-
-        /**
-         * True when the statement here sits in a block that configures a packaging/doc task and switches off that task
-         * itself, in the innermost block open here; jar { test.enabled = false } disables a gate, not exempt.
-         */
-        boolean switchesOffOwnTask(int at) {
-            int brace = enclosingBrace(at);
-            Block block = brace < 0 ? null : taskBlock(brace);
-            if (block == null) {
-                Chosen chosen = brace < 0 ? null : chosen(brace);
-                block = chosen == null || chosen.names() == null
-                        || !chosen.names().stream().allMatch(n -> namesHarmlessTask(n, OWN_TASK, aliases))
-                        ? null : block(chosen.owner(), chain -> true);
-                if (block == null) {
-                    return false;
-                }
-            }
-            int end = back(at, true);
-            char before = end == 0 ? ' ' : code.charAt(end - 1);
-            if (before != '.' || literal.get(end - 1)) {
-                // a bare assignment configures the block's task; test.@enabled, test.&setEnabled do not
-                return "@&:".indexOf(before) < 0 && !block.each();
-            }
-            end = back(end - 1, true);
-            String receiver = chain(chainStart(end), end);
-            if (receiver.equals(block.parameter())) {
-                return true; // nothing in front of it: tasks.test is not the parameter "test"
-            }
-            if (receiver.equals("it")) { // Kotlin configures with a receiver: "it" there is an outer lambda's
-                return !block.ownParameters() && (lang != Lang.KOTLIN || block.each());
-            }
-            if (receiver.equals("this") || receiver.equals("delegate") && lang != Lang.KOTLIN) {
-                return !block.each();
-            }
-            return namesHarmlessTask(receiver, LAST_ID, aliases);
-        }
-
-        /** The innermost '{' that is open at this offset, or -1; a brace in a comment or a string is none. */
-        int enclosingBrace(int at) {
-            if (innermost == null) { // once per file: the rules ask for it again and again
-                innermost = new int[code.length() + 1];
-                Deque<Integer> open = new ArrayDeque<>();
-                for (int k = 0; k <= code.length(); k++) {
-                    innermost[k] = open.isEmpty() ? -1 : open.peek();
-                    if (k == code.length() || literal.get(k)) {
-                        continue;
-                    }
-                    if (code.charAt(k) == '{') {
-                        open.push(k);
-                    } else if (code.charAt(k) == '}' && !open.isEmpty()) {
-                        open.pop();
-                    }
-                }
-            }
-            return innermost[Math.max(0, Math.min(at, code.length()))];
-        }
-
-        /**
-         * The block this brace opens, when the chain in front names packaging/doc tasks: jar, tasks.named("jar"),
-         * tasks.withType(Jar); a name only mentioned (project.hasProperty('jar')) opens none.
-         */
-        Block taskBlock(int brace) {
-            return block(brace, chain -> namesHarmlessTask(chain, OWN_TASK, aliases));
-        }
-
-        /** The block this brace opens, when the chain in front of it names tasks that {@code names} accepts. */
-        Block block(int brace, Predicate<String> names) {
-            String chain = chain(chainStart(brace), brace);
-            Matcher how = CONFIGURER.matcher(chain);
-            if (!how.find() || !names.test(chain.substring(0, how.start()))) {
-                return null;
-            }
-            Matcher head = CLOSURE_HEAD.matcher(code).region(brace + 1, code.length());
-            return new Block("each".equals(how.group(1)) || "forEach".equals(how.group(1)), parameterOf(brace),
-                    head.lookingAt() && isCode(brace + 1, head.end()));
-        }
-
-        boolean isCode(int from, int to) {
-            int next = literal.nextSetBit(from);
-            return next < 0 || next >= to;
-        }
-
-        /**
-         * Where the chain ending at {@code end} starts: dotted names with their arguments and blocks; a chain hanging
-         * on something else (a string, a bracket, .@) starts at that joint.
-         */
-        int chainStart(int end) {
-            int k = end;
-            while (true) {
-                for (int open = opening(back(k, false) - 1); open >= 0; open = opening(back(k, false) - 1)) {
-                    k = open; // arguments, type arguments and blocks, right to left
-                }
-                int name = back(k, false);
-                while (name > 0 && isNameChar(name - 1)) {
-                    name--;
-                }
-                if (name == back(k, false)) {
-                    return k; // no name here: the chain hangs on what stands in front
-                }
-                int joint = back(name, true);
-                char before = joint == 0 || literal.get(joint - 1) ? ' ' : code.charAt(joint - 1);
-                if ("@&:".indexOf(before) >= 0) {
-                    return joint - 1; // x.@name, x.&name, x::name: a member of x, not the name itself
-                }
-                if (before != '.') {
-                    return name;
-                }
-                joint--;
-                if (joint > 0 && code.charAt(joint - 1) == '?') {
-                    joint--;
-                } else if (joint > 1 && code.startsWith("!!", joint - 2)) {
-                    joint -= 2;
-                }
-                k = back(joint, true);
-            }
-        }
-
-        boolean isNameChar(int k) {
-            char c = code.charAt(k);
-            return !literal.get(k) && (c == '$' || Character.isJavaIdentifierPart(c) && !Character.isIdentifierIgnorable(c));
-        }
-
-        /** The offset behind the last character before {@code k} that is no blank (or no white space at all). */
-        int back(int k, boolean overLines) {
-            while (k > 0 && !literal.get(k - 1) && (overLines ? Character.isWhitespace(code.charAt(k - 1))
-                    : code.charAt(k - 1) == ' ' || code.charAt(k - 1) == '\t')) {
-                k--;
-            }
-            return k;
-        }
-
-        /** The bracket that the one at {@code close} closes: ( ), { } or the < > of type arguments; else -1. */
-        int opening(int close) {
-            int kind = close < 0 || literal.get(close) ? -1 : ")}>".indexOf(code.charAt(close));
-            if (kind < 0) {
-                return -1;
-            }
-            int depth = 0;
-            for (int k = close; k >= 0; k--) {
-                char c = code.charAt(k);
-                if (literal.get(k)) {
-                    continue;
-                }
-                if (c == ")}>".charAt(kind)) {
-                    depth++;
-                } else if (c == "({<".charAt(kind)) {
-                    if (--depth == 0) {
-                        return k;
-                    }
-                } else if (kind == 2 && !Character.isLetterOrDigit(c) && " \t\n.,?*_$".indexOf(c) < 0) {
-                    return -1; // "a > b" or "->", not type arguments
-                }
-            }
-            return -1;
-        }
-
-        /** The chain's text without white space; a block in it is reduced to {} - what it says names no task. */
-        String chain(int from, int to) {
-            StringBuilder chain = new StringBuilder();
-            for (int k = from; k < to; k++) {
-                char c = code.charAt(k);
-                if (literal.get(k)) {
-                    chain.append(c);
-                } else if (c == '{') {
-                    chain.append("{}");
-                    for (int depth = 0; k < to; k++) {
-                        if (!literal.get(k) && code.charAt(k) == '{') {
-                            depth++;
-                        } else if (!literal.get(k) && code.charAt(k) == '}' && --depth == 0) {
-                            break;
+                    @Override
+                    public JavaFileObject getJavaFileForInput(Location location, String className,
+                                                              JavaFileObject.Kind kind) throws IOException {
+                        if (kind == JavaFileObject.Kind.CLASS && isOwnPkg(className)) {
+                            return null;
                         }
+                        return super.getJavaFileForInput(location, className, kind);
                     }
-                } else if (!Character.isWhitespace(c)) {
-                    chain.append(c);
-                }
-            }
-            return chain.toString();
-        }
-    }
 
-    /**
-     * True when the chain names gate Test tasks by type (withType(Test)), name (named("test")), accessor (test,
-     * tasks.test) or provider (named("test").get()).
-     */
-    static boolean namesGateTest(String chain, Pattern accessor) {
-        chain = PROVIDED.matcher(chain).replaceFirst("");
-        if (TEST_TYPE.matcher(chain).find()) {
-            return true;
-        }
-        Matcher call = TASK_CALL.matcher(chain);
-        if (call.find()) {
-            return call.group(3) != null && GATE_TEST.matcher(call.group(3)).matches();
-        }
-        Matcher name = accessor.matcher(chain);
-        return name.find() && GATE_TEST.matcher(name.group(1)).matches();
-    }
-
-    /** True when the call chain names packaging/doc tasks by name or by type, not merely mentions one. */
-    static boolean namesHarmlessTask(String chain, Pattern accessor, Set<String> aliases) {
-        Matcher call = TASK_CALL.matcher(chain);
-        if (call.find()) {
-            return Stream.of(1, 3, 4, 5).anyMatch(g -> HARMLESS_NAME.matcher("" + call.group(g)).matches()
-                    && (g == 3 || !aliases.contains(call.group(g))));
-        }
-        Matcher name = accessor.matcher(chain);
-        return name.find() && HARMLESS_NAME.matcher(name.group(1)).matches();
-    }
-
-    /**
-     * A Java source line as javac reads it (JLS 3.3, 3.8): Unicode escapes are resolved first, and a character
-     * ignorable in an identifier (U+0000, a soft hyphen, a zero-width space) does not count in one: @Dis&#92;u0061bled
-     * and @Dis<U+00AD>abled compile as @Disabled.
-     */
-    static String asJavacReads(String line) {
-        StringBuilder unescaped = new StringBuilder(line.length());
-        int backslashes = 0; // a backslash after an odd number of them starts no escape
-        for (int i = 0; i < line.length(); i++) {
-            char c = line.charAt(i);
-            int digits = i + 1;
-            while (c == '\\' && digits < line.length() && line.charAt(digits) == 'u') {
-                digits++;
-            }
-            if (c == '\\' && backslashes % 2 == 0 && digits > i + 1 && digits + 4 <= line.length()
-                    && line.substring(digits, digits + 4).matches("[0-9a-fA-F]{4}")) {
-                char escaped = (char) Integer.parseInt(line.substring(digits, digits + 4), 16);
-                unescaped.append(escaped == '\r' ? '\n' : escaped); // an escaped line end ends a comment as well
-                i = digits + 3;
-                backslashes = 0;
-            } else {
-                unescaped.append(c);
-                backslashes = c == '\\' ? backslashes + 1 : 0;
-            }
-        }
-        StringBuilder read = new StringBuilder(unescaped.length());
-        boolean identifier = false;
-        for (int i = 0, c; i < unescaped.length(); i += Character.charCount(c)) {
-            c = unescaped.codePointAt(i);
-            if (Character.isIdentifierIgnorable(c)) {
-                if (identifier) {
-                    continue;
-                }
-            } else {
-                identifier = Character.isJavaIdentifierPart(c);
-            }
-            read.appendCodePoint(c);
-        }
-        return read.toString();
-    }
-
-    /**
-     * Reads a source as its compiler does, as far as the rules need it (Source); a template's ${...} is code again.
-     * Block comments nest in Kotlin only, a Groovy / starts a slashy string only where a regular expression may follow,
-     * $/.../$ is a string, a text block or raw string ends at its own three quotes.
-     */
-    static final class Lexer {
-        /** After a Groovy keyword a slash starts a string; after a name, literal or this/null/true/false it divides. */
-        static final Set<String> GROOVY_KEYWORDS = Set.of("as", "def", "in", "trait", "threadsafe", "var", "boolean",
-                "char", "byte", "short", "int", "long", "float", "double", "abstract", "assert", "break", "case", "catch",
-                "class", "const", "continue", "default", "do", "else", "enum", "extends", "final", "finally", "for", "if",
-                "goto", "implements", "import", "instanceof", "interface", "native", "new", "package", "private",
-                "protected", "public", "return", "static", "strictfp", "super", "switch", "synchronized", "throw",
-                "throws", "transient", "try", "void", "volatile", "while");
-
-        final Lang lang;
-        final String s;
-        final char[] code;
-        final BitSet literal = new BitSet();
-        final Deque<Character> open = new ArrayDeque<>(); // Groovy: a line break inside ( ) or [ ] is no token
-        boolean regex = true; // Groovy: a '/' here starts a slashy string
-        boolean afterTry; // Groovy: "try (" keeps its line breaks
-        int i;
-
-        Lexer(Lang lang, String text) {
-            this.lang = lang;
-            this.s = text;
-            this.code = text.toCharArray();
-            if (lang == Lang.PROPERTIES || lang == Lang.FEATURE) {
-                commentLines();
-                return;
-            }
-            scriptHeader();
-            code(false);
-        }
-
-        /** Feature and properties files know only comment lines: '#', in a properties file '!' as well. */
-        void commentLines() {
-            for (int start = 0; start < s.length(); start = lineEnd(start) + 1) {
-                int first = start;
-                while (first < lineEnd(start) && s.charAt(first) <= ' ') {
-                    first++;
-                }
-                if (at(first) == '#' || at(first) == '!' && lang == Lang.PROPERTIES) {
-                    blank(start, lineEnd(start));
-                }
-            }
-        }
-
-        /** "#!" lines at a script's very start are a comment (Groovy: after blanks too, line after line). */
-        void scriptHeader() {
-            int start = 0;
-            while (lang == Lang.GROOVY && (at(start) == ' ' || at(start) == '\t')) {
-                start++;
-            }
-            while (lang != Lang.JAVA && s.startsWith("#!", start)) {
-                i = lineEnd(start);
-                blank(start, i);
-                start = lang == Lang.GROOVY ? i + 1 : s.length();
-            }
-        }
-
-        /** Code up to the end of the text or, in a string template, to the brace that closes it. */
-        void code(boolean template) {
-            int depth = 0;
-            while (i < s.length()) {
-                char c = s.charAt(i);
-                char next = at(i + 1);
-                if (c == '/' && next == '/') {
-                    blank(i, lineEnd(i));
-                    i = lineEnd(i);
-                    if (!inParens()) {
-                        token(true);
+                    @Override
+                    public JavaFileObject getJavaFileForOutput(Location location, String className,
+                                                               JavaFileObject.Kind kind, FileObject sibling) {
+                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                        compiled.put(className, baos);
+                        return new SimpleJavaFileObject(
+                                URI.create("mem:///" + className.replace('.', '/') + kind.extension), kind) {
+                            @Override
+                            public OutputStream openOutputStream() {
+                                return baos;
+                            }
+                        };
                     }
-                } else if (c == '/' && next == '*') {
-                    blockComment();
-                } else if (c == '"' || c == '\'') {
-                    quoted(c);
-                    token(false);
-                } else if (c == '`' && lang == Lang.KOTLIN) {
-                    backticked();
-                } else if (c == '$' && next == '/' && lang == Lang.GROOVY && dollarSlashy()) {
-                    token(false);
-                } else if (c == '/' && lang == Lang.GROOVY && regex && slashy()) {
-                    token(false);
-                } else if (isWordStart(i)) {
-                    int from = i;
-                    while (i < s.length() && isWordStart(i)) {
-                        i += Character.charCount(s.codePointAt(i));
-                    }
-                    String word = s.substring(from, i);
-                    token(GROOVY_KEYWORDS.contains(word));
-                    afterTry = word.equals("try");
-                } else if (c == '{' || c == '(' || c == '[') {
-                    depth += c == '{' ? 1 : 0;
-                    open.push(c == '(' && afterTry ? 't' : c);
-                    token(true);
-                    i++;
-                } else if (c == '}' || c == ')' || c == ']') {
-                    if (c == '}' && depth-- == 0) {
-                        if (template) {
-                            return;
+                };
+                Iterable<? extends JavaFileObject> units = std.getJavaFileObjectsFromPaths(sources);
+                List<String> opts = List.of("-nowarn", "-Xprefer:source", "-implicit:none");
+                if (!Boolean.TRUE.equals(compiler.getTask(null, mem, null, opts, null, units).call())) {
+                    throw new IOException("failed to compile " + pkgDir);
+                }
+            }
+
+            ClassLoader loader = new ClassLoader(parent) {
+                @Override
+                protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+                    synchronized (getClassLoadingLock(name)) {
+                        Class<?> c = findLoadedClass(name);
+                        if (c == null) {
+                            if (compiled.containsKey(name) || name.startsWith("gauntlet.tools.integrity.")) {
+                                c = findClass(name);
+                            } else {
+                                c = super.loadClass(name, false);
+                            }
                         }
-                        depth = 0;
+                        if (resolve) {
+                            resolveClass(c);
+                        }
+                        return c;
                     }
-                    open.poll();
-                    token(false);
-                    i++;
-                } else if (c == '\n') {
-                    if (!inParens()) {
-                        token(true);
+                }
+
+                @Override
+                protected Class<?> findClass(String name) throws ClassNotFoundException {
+                    ByteArrayOutputStream bytes = compiled.get(name);
+                    if (bytes == null) {
+                        throw new ClassNotFoundException(name);
                     }
-                    i++;
-                } else if (c == ' ' || c == '\t') {
-                    i++;
-                } else if (c == '\\' && next == '\n') {
-                    i += 2; // Groovy: an escaped line break is white space
-                } else if ((c == '+' || c == '-') && next == c) {
-                    token(false); // after ++ and -- a slash divides
-                    i += 2;
-                } else {
-                    token(true);
-                    i++;
+                    byte[] arr = bytes.toByteArray();
+                    return defineClass(name, arr, 0, arr.length);
                 }
-            }
-        }
-
-        void token(boolean regexMayFollow) {
-            regex = regexMayFollow;
-            afterTry = false;
-        }
-
-        boolean inParens() {
-            return !open.isEmpty() && (open.peek() == '(' || open.peek() == '[');
-        }
-
-        boolean isWordStart(int k) {
-            int c = s.codePointAt(k);
-            return c < 128 ? c == '$' || c == '_' || Character.isLetterOrDigit(c)
-                    : Character.isJavaIdentifierPart(c) && !Character.isIdentifierIgnorable(c);
-        }
-
-        void blockComment() {
-            int from = i;
-            i += 2;
-            for (int depth = 1; depth > 0 && i < s.length(); ) {
-                if (s.startsWith("*/", i)) {
-                    depth--;
-                    i += 2;
-                } else if (s.startsWith("/*", i) && lang == Lang.KOTLIN) {
-                    depth++; // Kotlin comments nest, Java and Groovy end at the first */
-                    i += 2;
-                } else {
-                    i++;
-                }
-            }
-            blank(from, Math.min(i, s.length()));
-            // Groovy takes a comment that ends its line for the line break itself
-            if (!inParens() && s.substring(Math.min(i, s.length()), lineEnd(i)).isBlank()) {
-                token(true);
-            }
-        }
-
-        /** A quoted literal: "..." and '...' end with their line, three quotes open one that does not. */
-        void quoted(char quote) {
-            int from = i;
-            boolean triple = s.startsWith(String.valueOf(quote).repeat(3), i) && (quote == '"' || lang == Lang.GROOVY);
-            boolean raw = triple && lang == Lang.KOTLIN;
-            boolean templates = quote == '"' && lang != Lang.JAVA;
-            int dollars = 0; // Kotlin: $$"..." takes $${ } for a template
-            while (lang == Lang.KOTLIN && from > dollars && s.charAt(from - dollars - 1) == '$') {
-                dollars++;
-            }
-            boolean gstring = false; // Groovy: a string with a $ ends at the first three quotes
-            i += triple ? 3 : 1;
-            while (i < s.length()) {
-                char c = s.charAt(i);
-                int run = 1;
-                while ((c == quote || c == '$') && at(i + run) == c) {
-                    run++;
-                }
-                if (c == '\\' && !raw) {
-                    i += at(i + 1) == '\n' && !triple && lang != Lang.GROOVY ? 1 : 2; // only Groovy escapes a line break
-                } else if (c == '\n' && !triple) {
-                    break; // unterminated: the literal ends with its line
-                } else if (c == quote && !triple) {
-                    i++;
-                    break;
-                } else if (c == quote && run >= 3) {
-                    // Kotlin closes with the last three quotes of a run, Java with the first; Groovy takes one or
-                    // two quotes in front of the closing three into the string
-                    i += lang == Lang.KOTLIN || lang == Lang.GROOVY && !gstring && run < 6 ? run : 3;
-                    break;
-                } else if (c == '$' && templates && lang == Lang.GROOVY) {
-                    gstring = true;
-                    if (at(i + 1) == '{') {
-                        from = template(from, i + 2);
-                    }
-                    i++;
-                } else if (c == '$' && templates) {
-                    if (at(i + run) == '`' && lineEnd(i) > s.indexOf('`', i + run + 1) && s.indexOf('`', i + run + 1) > i + run + 1) {
-                        i = s.indexOf('`', i + run + 1); // $`a name`: its quotes and braces are part of the name
-                    } else if (at(i + run) == '{' && run >= Math.max(dollars, 1)) {
-                        from = template(from, i + run + 1);
-                    } else {
-                        i += run - 1;
-                    }
-                    i++;
-                } else {
-                    i++;
-                }
-            }
-            literal.set(from, Math.min(i, s.length()));
-        }
-
-        /** Kotlin `a name`: an identifier that may hold quotes and braces. */
-        void backticked() {
-            int close = s.indexOf('`', i + 1);
-            if (close > i + 1 && close < lineEnd(i)) {
-                literal.set(i, close + 1);
-                i = close;
-            }
-            i++;
-        }
-
-        /** The code of a template behind "${" (the string so far is literal): returns the brace that closes it. */
-        int template(int from, int codeStart) {
-            literal.set(from, codeStart);
-            i = codeStart;
-            open.push('{');
-            token(true);
-            code(true);
-            open.poll();
-            return i;
-        }
-
-        /**
-         * Groovy /.../ where a regular expression may start. The lexer takes the longest text it can: an escaped
-         * slash ends the literal only when no other slash does. A $name or ${ makes it a GString.
-         */
-        boolean slashy() {
-            int end = -1;
-            for (int j = i + 1; j < s.length() && s.charAt(j) != '\0'; j++) {
-                char c = s.charAt(j);
-                if (c == '\\' && at(j + 1) == '/') {
-                    end = ++j + 1;
-                } else if (c == '/') {
-                    end = j + 1;
-                    break;
-                } else if (c == '$' && interpolates(j + 1)) {
-                    gstring(j, false);
-                    return true;
-                }
-            }
-            if (end < 0) {
-                return false; // no closing slash: a division
-            }
-            literal.set(i, end);
-            i = end;
-            return true;
-        }
-
-        /**
-         * Groovy $/.../$. "$/" and "$$" are escapes - or a lone dollar and what follows it - so every reading is
-         * followed and the longest literal wins, as in the lexer; a $name or ${ reached first makes it a GString.
-         */
-        boolean dollarSlashy() {
-            int end = -1;
-            int gstring = -1;
-            int lastDollar = s.lastIndexOf('$');
-            boolean here = true;
-            boolean next = false;
-            boolean afterNext = false;
-            for (int p = i + 2; p <= lastDollar && (here || next || afterNext); p++) {
-                char c = s.charAt(p);
-                char d = at(p + 1);
-                if (here && c == '$') {
-                    afterNext |= d == '$' || d == '/';
-                    if (interpolates(p + 1)) {
-                        gstring = p;
-                    } else {
-                        next = true;
-                    }
-                } else if (here && c == '/' && d == '$') {
-                    end = p > i + 2 ? p + 2 : end;
-                } else if (here && c != '\0') {
-                    next = true;
-                }
-                here = next;
-                next = afterNext;
-                afterNext = false;
-            }
-            if (end > gstring) {
-                literal.set(i, end);
-                i = end;
-            } else if (gstring >= 0) {
-                gstring(gstring, true);
-            }
-            return end >= 0 || gstring >= 0;
-        }
-
-        /** The rest of a slashy or dollar-slashy GString from its first $: templates, escapes, the closing mark. */
-        void gstring(int firstDollar, boolean dollarSlashy) {
-            int from = i;
-            i = firstDollar;
-            while (i < s.length()) {
-                char c = s.charAt(i);
-                char next = at(i + 1);
-                if (dollarSlashy ? c == '/' && next == '$' : c == '/') {
-                    i += dollarSlashy ? 2 : 1;
-                    break;
-                } else if (c == '$' && next == '{') {
-                    from = template(from, i + 2);
-                    i++;
-                } else if (dollarSlashy ? c == '$' && (next == '$' || next == '/') : c == '\\' && next == '/') {
-                    i += 2;
-                } else {
-                    i++;
-                }
-            }
-            literal.set(from, Math.min(i, s.length()));
-        }
-
-        /** Groovy: a dollar in a slashy string starts a template only in front of a name or a brace. */
-        boolean interpolates(int k) {
-            int c = k < s.length() ? s.codePointAt(k) : 0;
-            return c == '{' || c == '_' || c < 128 && Character.isLetter(c) || c >= 128 && Character.isJavaIdentifierPart(c);
-        }
-
-        char at(int k) {
-            return k < s.length() ? s.charAt(k) : '\0';
-        }
-
-        int lineEnd(int k) {
-            int end = s.indexOf('\n', Math.min(k, s.length()));
-            return end < 0 ? s.length() : end;
-        }
-
-        void blank(int from, int to) {
-            for (int k = from; k < to; k++) {
-                if (code[k] != '\n') {
-                    code[k] = ' ';
-                }
-            }
+            };
+            cachedModuleLoader = loader;
+            return loader;
         }
     }
 
-    static boolean allowed(Finding f, List<Allow> allows) {
-        for (Allow a : allows) {
-            if (a.ruleId().equals(f.rule().id()) && (a.line() < 0 || a.line() == f.line())
-                    && a.matcher().matches(Path.of(f.path()))) {
-                return true;
+    private static Path locateSelfSource() throws IOException {
+        CodeSource cs = IntegrityCheck.class.getProtectionDomain().getCodeSource();
+        URL loc = cs != null ? cs.getLocation() : null;
+        if (loc != null && loc.getPath().endsWith(".java")) {
+            try {
+                return Path.of(loc.toURI()).toRealPath();
+            } catch (Exception ignored) {
             }
         }
-        return false;
-    }
-
-    static List<Allow> readAllowlist(Path file) throws IOException {
-        List<Allow> list = new ArrayList<>();
-        if (file == null || !Files.isRegularFile(file)) {
-            return list;
-        }
-        for (String raw : read(file, StandardCharsets.UTF_8).lines().toList()) {
-            String line = raw.replaceAll("#.*$", "").trim();
-            if (line.isEmpty()) {
-                continue;
+        String prop = System.getProperty("jdk.launcher.sourcefile");
+        if (prop != null && !prop.isBlank()) {
+            Path real = Path.of(prop).toRealPath();
+            if (Files.isDirectory(real.getParent().resolve("integrity"))) {
+                return real;
             }
-            String[] entry = allowEntry(line);
-            if (entry != null) {
-                String glob = entry[0];
-                int allowLine = -1;
-                Matcher lm = ALLOW_LINE_SUFFIX.matcher(glob);
-                if (lm.matches()) {
-                    glob = lm.group(1);
-                    allowLine = Integer.parseInt(lm.group(2));
+        }
+        if (loc != null) {
+            try {
+                Path real = Path.of(loc.toURI()).toRealPath();
+                if (Files.isDirectory(real.resolve("integrity"))) {
+                    return real.resolve("IntegrityCheck.java");
                 }
-                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), allowLine, entry[1]));
+                if (real.getParent() != null && Files.isDirectory(real.getParent().resolve("integrity"))) {
+                    return real;
+                }
+            } catch (Exception ignored) {
             }
         }
-        return list;
-    }
-
-    /**
-     * One allowlist line without its comment as {glob, rule id}, read from its end: a last token like a rule id ([A-Z],
-     * digits) is the rule id, all before it the glob (it may hold spaces); else the first two tokens; null with fewer.
-     */
-    static String[] allowEntry(String line) {
-        String[] parts = line.split("\\s+");
-        if (parts.length < 2) {
-            return null;
-        }
-        String last = parts[parts.length - 1];
-        if (ALLOW_RULE.matcher(last).matches()) {
-            return new String[] {line.substring(0, line.length() - last.length()).trim(), last};
-        }
-        return new String[] {parts[0], parts[1]};
-    }
-
-    static Rule rule(String id, Kind kind, String regex, boolean includeComments, String why) {
-        return new Rule(id, kind, Pattern.compile(regex), includeComments, why);
-    }
-
-    static String abbreviate(String s) {
-        return s.length() <= 100 ? s : s.substring(0, 97) + "...";
+        throw new IOException("cannot locate IntegrityCheck.java source directory");
     }
 }
 
@@ -34129,13 +32829,33 @@ public class PitSummary {
 ===== END FILE gauntlet/tools/PitSummary.java =====
 
 ===== BEGIN FILE gauntlet/tools/SecurityGate.java =====
-import java.io.*;
+import java.io.ByteArrayOutputStream;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.PrintStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.net.URI;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
-import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.Stream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.CodeSource;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import javax.tools.FileObject;
+import javax.tools.ForwardingJavaFileManager;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileManager;
+import javax.tools.JavaFileObject;
+import javax.tools.SimpleJavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
 
 /**
  * Application, container, Kubernetes/Helm and runtime ASM security gate (5.5.0).
@@ -34148,26 +32868,9 @@ import java.util.stream.Stream;
  */
 public final class SecurityGate {
 
-    static final Set<String> KNOWN_RULES = Set.of(
-            "SEC_DOCKER_LATEST", "SEC_DOCKER_RUNTIME_JDK", "SEC_DOCKER_NONROOT_UID",
-            "SEC_DOCKER_LOGIN_SHELL", "SEC_DOCKER_PRIVILEGED_CMD", "SEC_DOCKER_WRITABLE_APP",
-            "SEC_DOCKER_ADD_OR_PIPE", "SEC_DOCKER_SECRET_OR_DEBUG", "SEC_DOCKER_SHELL_ENTRYPOINT",
-            "SEC_DOCKER_IGNORE",
-            "SEC_K8S_PRIVILEGED", "SEC_K8S_SECURITY_CONTEXT", "SEC_K8S_MEMORY_LIMIT",
-            "SEC_K8S_PLAINTEXT_SECRET",
-            "SEC_ASM_KEYSTORE_IN_GIT", "SEC_ASM_ACTUATOR_EXPOSURE", "SEC_ASM_DEBUG_SURFACE",
-            "SEC_ASM_TLS_BYPASS", "SEC_ASM_OPENAPI_UNBOUNDED",
-            "SEC_JAVA_SQL_INJECTION", "SEC_JAVA_CMD_SPEL_JNDI", "SEC_JAVA_DESERIALIZATION_XXE",
-            "SEC_JAVA_WEAK_CRYPTO_TLS", "SEC_JAVA_ENTITY_EXPOSURE", "SEC_JAVA_RAW_DB_ERROR_LEAK",
-            "SEC_JAVA_HTTP_NO_TIMEOUT"
-    );
-
-    record AllowRule(String ruleId, String pattern, PathMatcher matcher) {}
-    record Finding(String ruleId, String path, int line, String detail) {}
+    private static volatile ClassLoader cachedModuleLoader;
 
     private SecurityGate() {}
-
-    static boolean has(String rx, String s) { return Pattern.compile(rx).matcher(s).find(); }
 
     public static void main(String[] args) {
         System.exit(run(args, utf8(FileDescriptor.out), utf8(FileDescriptor.err)));
@@ -34177,1371 +32880,189 @@ public final class SecurityGate {
         return new PrintStream(new FileOutputStream(fd), true, StandardCharsets.UTF_8);
     }
 
-    static final Set<String> KNOWN_OPTS = Set.of("--root", "--repo", "--scope", "--scope-file", "--allowlist", "--api-lint");
-
     public static int run(String[] args, PrintStream out, PrintStream err) {
-        Map<String, String> opts = new LinkedHashMap<>();
-        for (int i = 0; i < args.length; i++) {
-            if (KNOWN_OPTS.contains(args[i]) && i + 1 < args.length) {
-                if (opts.containsKey(args[i])) {
-                    err.println("SecurityGate: duplicate option '" + args[i] + "'");
-                    return 2;
-                }
-                opts.put(args[i], args[++i]);
-            } else {
-                err.println("SecurityGate: unexpected argument '" + args[i] + "'");
-                return 2;
-            }
-        }
         try {
-            Path root = Path.of(opts.getOrDefault("--root", ".")).toAbsolutePath().normalize();
-            Path repo = Path.of(opts.getOrDefault("--repo", root.toString())).toAbsolutePath().normalize();
-            String scope = opts.getOrDefault("--scope", "all").trim();
-            if (!"all".equalsIgnoreCase(scope) && !"changed".equalsIgnoreCase(scope)) {
-                err.println("SecurityGate: unsupported --scope '" + scope + "' (expected 'all' or 'changed')");
-                return 2;
-            }
-            boolean apiLint = "true".equalsIgnoreCase(opts.getOrDefault("--api-lint", "false").trim());
-            List<String> errors = new ArrayList<>();
-            List<AllowRule> allowlist = loadAllowlist(opts.get("--allowlist"), root, repo, errors);
-            Set<Path> javaScope = loadScopeFiles(root, opts.get("--scope-file"), scope);
-            List<Finding> findings = new ArrayList<>();
-            checkDockerfiles(root, repo, findings);
-            checkKubernetesAndHelm(root, repo, findings);
-            checkRuntimeAsmSurface(root, repo, apiLint, findings);
-            checkJavaApplicationCode(root, javaScope, findings);
-            for (Finding f : findings) {
-                if (!isAllowed(f, root, repo, allowlist)) {
-                    errors.add(f.ruleId() + " " + f.path() + (f.line() > 0 ? ":" + f.line() : "") + " - " + f.detail());
-                }
-            }
-            if (errors.isEmpty()) {
-                out.println("Security gate: OK (containers, K8s/Helm, runtime ASM, Java SAST)");
-                return 0;
-            }
-            out.println("Security gate: FAILED - " + errors.size() + " violation(s):");
-            errors.forEach(e -> out.println("  - " + e));
-            return 1;
-        } catch (IOException | RuntimeException e) {
-            err.println("SecurityGate: " + e.getMessage());
+            Class<?> cli = loadModule("gauntlet.tools.security.SecurityCli");
+            Method m = cli.getMethod("run", String[].class, PrintStream.class, PrintStream.class);
+            return (int) m.invoke(null, args, out, err);
+        } catch (InvocationTargetException e) {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            err.println("SecurityGate: " + cause);
+            return 2;
+        } catch (ReflectiveOperationException | IOException e) {
+            err.println("SecurityGate: " + e);
             return 2;
         }
     }
 
-    static List<AllowRule> loadAllowlist(String pathOpt, Path root, Path repo, List<String> errors) throws IOException {
-        if (pathOpt == null || pathOpt.isBlank()) {
-            return List.of();
+    private static boolean isSelfSourceLaunch() {
+        CodeSource cs = SecurityGate.class.getProtectionDomain().getCodeSource();
+        URL loc = cs != null ? cs.getLocation() : null;
+        if (loc != null) {
+            return loc.getPath().endsWith(".java");
         }
-        Path p = Path.of(pathOpt).toAbsolutePath().normalize();
-        Path repoNorm = repo.toAbsolutePath().normalize();
-        Path rootNorm = root.toAbsolutePath().normalize();
-        Set<Path> allowedPaths = new HashSet<>();
-        allowedPaths.add(repoNorm.resolve("gauntlet/config/security-allowlist.txt").normalize());
-        if (rootNorm.startsWith(repoNorm) && !rootNorm.equals(repoNorm)) {
-            allowedPaths.add(repoNorm.resolve("gauntlet/config").resolve(repoNorm.relativize(rootNorm))
-                    .resolve("security-allowlist.txt").normalize());
-        }
-        for (Path cur = p; cur != null && !cur.equals(repoNorm); cur = cur.getParent()) {
-            if (Files.isSymbolicLink(cur)) {
-                throw new IllegalArgumentException("--allowlist must not traverse symbolic links: " + pathOpt);
-            }
-        }
-        if (!allowedPaths.contains(p)) {
-            throw new IllegalArgumentException("--allowlist must point to gauntlet/config/[<module>/]security-allowlist.txt");
-        }
-        if (!Files.isRegularFile(p)) {
-            return List.of();
-        }
-        List<AllowRule> rules = new ArrayList<>();
-        List<String> lines = Files.readAllLines(p, StandardCharsets.UTF_8);
-        for (int i = 0; i < lines.size(); i++) {
-            String line = i == 0 && lines.get(0).startsWith("\uFEFF") ? lines.get(0).substring(1) : lines.get(i);
-            String raw = line.trim();
-            if (raw.isEmpty() || raw.startsWith("#")) {
-                continue;
-            }
-            int hash = raw.indexOf('#');
-            String reason = hash >= 0 ? raw.substring(hash + 1).trim() : "";
-            String body = (hash >= 0 ? raw.substring(0, hash) : raw).trim();
-            String[] parts = body.split("\\s+", 2);
-            if (parts.length < 2 || reason.isEmpty()) {
-                errors.add("SEC_ALLOWLIST " + p.getFileName() + ":" + (i + 1)
-                        + " - must be '<RULE_ID> <path-or-glob> # <non-empty human reason>'");
-                continue;
-            }
-            if (!KNOWN_RULES.contains(parts[0])) {
-                errors.add("SEC_ALLOWLIST " + p.getFileName() + ":" + (i + 1) + " - unknown rule '" + parts[0]
-                        + "' (known: " + String.join(", ", new TreeSet<>(KNOWN_RULES)) + ")");
-                continue;
-            }
-            String glob = parts[1].replace('\\', '/');
-            if (glob.contains("..")) {
-                errors.add("SEC_ALLOWLIST " + p.getFileName() + ":" + (i + 1) + " - allowlist glob must not contain '..'");
-                continue;
-            }
-            if (isBlanketGlob(glob)) {
-                errors.add("SEC_ALLOWLIST " + p.getFileName() + ":" + (i + 1)
-                        + " - blanket glob '" + glob + "' is forbidden; specify a concrete file or leading directory path");
-                continue;
-            }
-            rules.add(new AllowRule(parts[0], glob, FileSystems.getDefault().getPathMatcher("glob:" + glob)));
-        }
-        return rules;
-    }
-
-    static boolean isBlanketGlob(String glob) {
-        String trimmed = glob.trim().replaceAll("^/+", "");
-        if (trimmed.isEmpty()) return true;
-        String first = trimmed.split("/", 2)[0];
-        return first.isEmpty() || first.indexOf('*') >= 0 || first.indexOf('?') >= 0
-                || first.indexOf('[') >= 0 || first.indexOf('{') >= 0 || first.indexOf('}') >= 0;
-    }
-
-    static boolean isAllowed(Finding f, Path root, Path repo, List<AllowRule> allowlist) {
-        Path abs = root.resolve(f.path()).normalize();
-        if (!Files.exists(abs) && Files.exists(repo.resolve(f.path()).normalize())) abs = repo.resolve(f.path()).normalize();
-        String relRoot = abs.startsWith(root) ? relPath(root, abs) : relPath(repo, abs);
-        String relRepo = abs.startsWith(repo) ? relPath(repo, abs) : relRoot;
-        for (AllowRule r : allowlist) {
-            if (r.ruleId().equals(f.ruleId()) && (r.pattern().equals(relRoot) || r.pattern().equals(relRepo)
-                    || r.matcher().matches(Path.of(relRoot)) || r.matcher().matches(Path.of(relRepo)))) return true;
-        }
-        return false;
-    }
-
-    static Set<Path> loadScopeFiles(Path root, String scopeFile, String scope) throws IOException {
-        if ("all".equalsIgnoreCase(scope)) return null;
-        if (scopeFile == null || scopeFile.isBlank()) throw new IllegalArgumentException("--scope " + scope + " requires --scope-file");
-        Path p = Path.of(scopeFile);
-        if (!Files.isRegularFile(p)) throw new IllegalArgumentException("--scope-file does not exist: " + scopeFile);
-        String raw = Files.readString(p, StandardCharsets.UTF_8);
-        Set<Path> out = new HashSet<>();
-        for (String item : raw.split(raw.indexOf('\0') >= 0 ? "\0" : "\r?\n")) {
-            String t = item.trim();
-            if (!t.isEmpty()) out.add((Path.of(t).isAbsolute() ? Path.of(t) : root.resolve(t)).toAbsolutePath().normalize());
-        }
-        return out;
-    }
-
-    record DockerInstr(int line, String verb, String rest) {}
-
-    static final Pattern HEREDOC_OPEN = Pattern.compile("<<(-?)\\s*(?:'([^']+)'|\"([^\"]+)\"|([A-Za-z_][A-Za-z0-9_-]*))");
-
-    static List<DockerInstr> parseDockerfile(Path file) throws IOException {
-        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
-        List<DockerInstr> out = new ArrayList<>();
-        StringBuilder cur = new StringBuilder();
-        int startLine = 1;
-        for (int i = 0; i < lines.size(); i++) {
-            String t = lines.get(i).trim();
-            if (cur.isEmpty()) {
-                if (t.isEmpty() || t.startsWith("#")) continue;
-                startLine = i + 1;
-            } else if (t.startsWith("#")) continue;
-            if (t.endsWith("\\")) {
-                cur.append(t, 0, t.length() - 1).append(' ');
-            } else {
-                String full = cur.append(t).toString().trim();
-                cur.setLength(0);
-                int sp = findSpace(full);
-                String verb = (sp < 0 ? full : full.substring(0, sp)).toUpperCase(Locale.ROOT);
-                String rest = sp < 0 ? "" : full.substring(sp + 1).trim();
-                Matcher hm = HEREDOC_OPEN.matcher(rest);
-                StringBuilder body = new StringBuilder(rest);
-                while (hm.find()) {
-                    boolean stripTabs = "-".equals(hm.group(1));
-                    String delim = hm.group(2) != null ? hm.group(2) : (hm.group(3) != null ? hm.group(3) : hm.group(4));
-                    while (i + 1 < lines.size()) {
-                        String rawNext = lines.get(++i);
-                        if ((stripTabs ? rawNext.stripLeading() : rawNext).stripTrailing().equals(delim)) break;
-                        body.append('\n').append(rawNext);
-                    }
-                }
-                out.add(new DockerInstr(startLine, verb, body.toString()));
-            }
-        }
-        return out;
-    }
-
-    static final Pattern SECRET_ENV_NAME = Pattern.compile(
-            "(?i)^[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|PRIVATE_KEY|API_KEY|ACCESS_TOKEN|AUTH_TOKEN|CLIENT_SECRET)[A-Z0-9_]*$");
-    static final Pattern JDK_BUILD_IMAGE = Pattern.compile(
-            "(?i)(?:^|[:/._-])(?:jdk|openjdk|gradle|maven)(?:$|[:/._0-9-])");
-    static final Pattern JRE_IMAGE_MARKER = Pattern.compile("(?i)(?:^|[:/._-])(?:jre|distroless)(?:$|[:/._0-9-])");
-    static final Pattern PIPE_TO_SHELL = Pattern.compile(
-            "(?i)\\b(?:curl|wget)\\b[^|;&\\n]*\\|\\s*(?:(?:/usr)?/bin/env\\s+)?(?:(?:/usr)?/bin/sudo\\s+|sudo\\s+)?(?:(?:/usr)?/bin/)?(?:ba|a|da|z|k)?sh\\b");
-    static final Pattern PRIVILEGED_RUN = Pattern.compile(
-            "(?:^|[;\\n&|\\s(])(?:/usr/bin/|/bin/)?sudo\\b|\\bchmod\\s+(?:-[A-Za-z]+\\s+)*(?:0?[0-7][0-7][2367]|[ug]*[ao][ug]*\\+[rwx]*w[rwx]*|\\+[rwx]*w[rwx]*|[ugoa]*\\+s|[2467][0-7]{3})\\b");
-    static final Pattern LOGIN_SHELL_USERADD = Pattern.compile(
-            "\\b(?:useradd|adduser)\\b[^;&|\\n]*(?:-s|--shell)(?:=|\\s+)?(?:/usr)?/bin/(?:ba|a|da|z|k|c|tc)?sh\\b");
-
-    static Set<Path> loadGuardedSiblingModules(Path root, Path repo) throws IOException {
-        Set<Path> siblings = new HashSet<>();
-        Path rootNorm = root.toAbsolutePath().normalize();
-        Path repoNorm = repo.toAbsolutePath().normalize();
-        if (rootNorm.equals(repoNorm) || !Files.isDirectory(repoNorm)) {
-            return siblings;
-        }
-        Path cfg = repoNorm.resolve("gauntlet/config/gauntlet.properties");
-        List<String> declared = new ArrayList<>();
-        if (Files.isRegularFile(cfg)) {
-            for (String raw : Files.readAllLines(cfg, StandardCharsets.UTF_8)) {
-                String ln = raw.startsWith("\uFEFF") ? raw.substring(1).trim() : raw.trim();
-                if (!ln.startsWith("#") && !ln.startsWith("!") && ln.matches("module\\s*[:=].*")) {
-                    String val = ln.split("[:=]", 2)[1].trim();
-                    for (String part : val.split(",")) {
-                        if (!part.trim().isEmpty()) declared.add(part.trim());
-                    }
-                }
-            }
-        }
-        if (!declared.isEmpty()) {
-            for (String m : declared) {
-                Path dir = repoNorm.resolve(m).toAbsolutePath().normalize();
-                if (!dir.equals(repoNorm) && !dir.equals(rootNorm) && !rootNorm.startsWith(dir)) {
-                    siblings.add(dir);
-                }
-            }
-            return siblings;
-        }
-        try (Stream<Path> walk = Files.walk(repoNorm)) {
-            walk.filter(Files::isRegularFile)
-                    .filter(p -> {
-                        String n = p.getFileName().toString();
-                        if (!n.equals("build.gradle") && !n.equals("build.gradle.kts")) return false;
-                        try {
-                            return Files.readString(p, StandardCharsets.UTF_8).contains("gauntlet.gradle");
-                        } catch (IOException e) {
-                            return false;
-                        }
-                    })
-                    .map(p -> p.getParent().toAbsolutePath().normalize())
-                    .filter(dir -> !dir.equals(repoNorm) && !dir.equals(rootNorm) && !rootNorm.startsWith(dir))
-                    .forEach(siblings::add);
-        }
-        return siblings;
-    }
-
-    static List<Path> collectDeliveryFiles(Path root, Path repo, java.util.function.Predicate<Path> filter) throws IOException {
-        Set<Path> siblingModules = loadGuardedSiblingModules(root, repo);
-        Set<Path> seen = new HashSet<>();
-        List<Path> out = new ArrayList<>();
-        for (Path base : root.equals(repo) ? List.of(root) : List.of(root, repo)) {
-            if (!Files.isDirectory(base)) {
-                continue;
-            }
-            try (Stream<Path> walk = Files.walk(base)) {
-                walk.filter(Files::isRegularFile)
-                        .filter(p -> !isExcludedTree(base, p))
-                        .filter(p -> {
-                            Path norm = p.toAbsolutePath().normalize();
-                            return base.equals(root) || siblingModules.stream().noneMatch(norm::startsWith);
-                        })
-                        .filter(filter)
-                        .sorted()
-                        .forEach(p -> {
-                            Path norm = p.toAbsolutePath().normalize();
-                            if (seen.add(norm)) {
-                                out.add(norm);
-                            }
-                        });
-            }
-        }
-        return out;
-    }
-
-    static String displayRel(Path root, Path repo, Path file) {
-        Path norm = file.toAbsolutePath().normalize();
-        return norm.startsWith(root) ? relPath(root, norm) : relPath(repo, norm);
-    }
-
-    static void checkDockerfiles(Path root, Path repo, List<Finding> findings) throws IOException {
-        for (Path df : collectDeliveryFiles(root, repo, SecurityGate::isDockerfileName)) {
-            String rr = relPath(repo, df);
-            if (!rr.startsWith("docs/") && !rr.contains("/docs/")) checkSingleDockerfile(root, repo, df, findings);
-        }
-    }
-
-    static boolean isDockerfileName(Path p) {
-        String n = p.getFileName().toString();
-        String low = n.toLowerCase(Locale.ROOT);
-        return n.equals("Dockerfile") || low.startsWith("dockerfile.") || low.endsWith(".dockerfile")
-                || n.equals("Containerfile") || low.startsWith("containerfile.") || low.endsWith(".containerfile");
-    }
-
-    static void checkSingleDockerfile(Path root, Path repo, Path df, List<Finding> findings) throws IOException {
-        String rel = displayRel(root, repo, df);
-        List<DockerInstr> instrs = parseDockerfile(df);
-        List<Integer> fromIdx = new ArrayList<>();
-        for (int i = 0; i < instrs.size(); i++) if ("FROM".equals(instrs.get(i).verb())) fromIdx.add(i);
-        if (fromIdx.isEmpty()) return;
-        Map<String, String> args = new HashMap<>(), stageBases = new HashMap<>();
-        int lastStageStart = fromIdx.get(fromIdx.size() - 1), finalFromLine = instrs.get(lastStageStart).line(), finalUserLine = finalFromLine;
-        String finalResolvedBase = "", finalUser = null;
-        for (int i = 0; i < instrs.size(); i++) {
-            DockerInstr in = instrs.get(i);
-            boolean inFinal = i >= lastStageStart;
-            if ("ARG".equals(in.verb())) {
-                parseArgOrEnv(in.rest(), args, rel, in.line(), findings);
-            } else if ("ENV".equals(in.verb())) {
-                parseArgOrEnv(in.rest(), null, rel, in.line(), findings);
-                if (in.rest().contains("jdwp")) findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, in.line(), "JDWP debug agent enabled in ENV"));
-            } else if ("FROM".equals(in.verb())) {
-                String[] tokens = in.rest().split("\\s+");
-                int idx = 0;
-                while (idx < tokens.length && tokens[idx].startsWith("--")) idx++;
-                String rawImg = idx < tokens.length ? expandVars(tokens[idx], args) : "";
-                String alias = (idx + 2 < tokens.length && "AS".equalsIgnoreCase(tokens[idx + 1])) ? tokens[idx + 2].toLowerCase(Locale.ROOT) : null;
-                String base = stageBases.getOrDefault(rawImg.toLowerCase(Locale.ROOT), rawImg);
-                if (alias != null) stageBases.put(alias, base);
-                String lastSeg = rawImg.contains("/") ? rawImg.substring(rawImg.lastIndexOf('/') + 1) : rawImg;
-                if (!stageBases.containsKey(rawImg.toLowerCase(Locale.ROOT)) && !"scratch".equalsIgnoreCase(rawImg)
-                        && (rawImg.endsWith(":latest") || (!lastSeg.contains(":") && !rawImg.contains("@sha256:")))) {
-                    findings.add(new Finding("SEC_DOCKER_LATEST", rel, in.line(),
-                            "FROM image '" + rawImg + "' must pin an immutable version tag or digest (not :latest/untagged)"));
-                }
-                if (inFinal) { finalResolvedBase = base; finalUser = null; }
-            } else {
-                checkDockerBodyInstruction(in, inFinal, rel, findings);
-                if (inFinal && "USER".equals(in.verb())) { finalUser = in.rest().trim(); finalUserLine = in.line(); }
-            }
-        }
-        checkFinalDockerStage(rel, finalFromLine, finalResolvedBase, finalUser, finalUserLine, findings);
-        checkDockerignore(root, repo, df, rel, findings);
-    }
-
-    static void checkDockerBodyInstruction(DockerInstr in, boolean inFinal, String rel, List<Finding> findings) {
-        if ("ADD".equals(in.verb())) {
-            findings.add(new Finding("SEC_DOCKER_ADD_OR_PIPE", rel, in.line(), "use COPY instead of ADD"));
-        } else if ("RUN".equals(in.verb())) {
-            if (PIPE_TO_SHELL.matcher(in.rest()).find()) findings.add(new Finding("SEC_DOCKER_ADD_OR_PIPE", rel, in.line(), "piping curl/wget output to shell is forbidden"));
-            if (PRIVILEGED_RUN.matcher(in.rest()).find()) findings.add(new Finding("SEC_DOCKER_PRIVILEGED_CMD", rel, in.line(), "sudo, chmod 777 or setuid/setgid in RUN"));
-            if (inFinal && LOGIN_SHELL_USERADD.matcher(in.rest()).find()) {
-                findings.add(new Finding("SEC_DOCKER_LOGIN_SHELL", rel, in.line(), "runtime user must use /usr/sbin/nologin, /sbin/nologin or /bin/false"));
-            }
-            if (inFinal && has("\\bchown\\b[^;&|\\n]*(?:/app\\b|\\.jar\\b)", in.rest())) {
-                findings.add(new Finding("SEC_DOCKER_WRITABLE_APP", rel, in.line(),
-                        "do not RUN chown on /app or *.jar in final stage (keep runtime code read-only and avoid extra layer)"));
-            }
-        } else if ("EXPOSE".equals(in.verb())) {
-            for (String p : in.rest().split("\\s+")) {
-                String port = p.split("/")[0];
-                if ("22".equals(port) || "5005".equals(port)) findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, in.line(), "forbidden SSH/JDWP port exposed: " + p));
-            }
-        } else if (inFinal && ("ENTRYPOINT".equals(in.verb()) || "CMD".equals(in.verb()))) {
-            if (!in.rest().startsWith("[")) findings.add(new Finding("SEC_DOCKER_SHELL_ENTRYPOINT", rel, in.line(), in.verb() + " in final stage must use JSON exec form [\"...\"]"));
-            if (in.rest().contains("jdwp")) findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, in.line(), "JDWP debug agent enabled in " + in.verb()));
-        }
-    }
-
-    static void checkFinalDockerStage(String rel, int fromLine, String base, String user, int userLine, List<Finding> findings) {
-        String imgName = base.contains("/") ? base.substring(base.lastIndexOf('/') + 1) : base;
-        if (!JRE_IMAGE_MARKER.matcher(imgName).find() && JDK_BUILD_IMAGE.matcher(imgName).find()) {
-            findings.add(new Finding("SEC_DOCKER_RUNTIME_JDK", rel, fromLine,
-                    "final runtime stage uses JDK/build image '" + base + "' instead of JRE/distroless"));
-        }
-        if (user == null || user.isEmpty()) {
-            findings.add(new Finding("SEC_DOCKER_NONROOT_UID", rel, fromLine,
-                    "final stage lacks numeric non-root USER <uid>:<gid> (uid >= 1000)"));
-            return;
-        }
-        String[] parts = user.split(":", -1);
-        if (parts.length != 2) {
-            findings.add(new Finding("SEC_DOCKER_NONROOT_UID", rel, userLine,
-                    "final stage USER '" + user + "' must specify numeric <uid>:<gid> (uid >= 1000, non-zero gid)"));
-            return;
+        String prop = System.getProperty("jdk.launcher.sourcefile");
+        if (prop == null || prop.isBlank()) {
+            return false;
         }
         try {
-            int uid = Integer.parseInt(parts[0].trim());
-            int gid = Integer.parseInt(parts[1].trim());
-            if (uid < 1000 || gid <= 0) {
-                findings.add(new Finding("SEC_DOCKER_NONROOT_UID", rel, userLine,
-                        "final stage USER '" + user + "' must have uid >= 1000 and gid > 0"));
-            }
-        } catch (NumberFormatException nonNumeric) {
-            findings.add(new Finding("SEC_DOCKER_NONROOT_UID", rel, userLine,
-                    "final stage USER '" + user + "' must be numeric <uid>:<gid> (uid >= 1000) for K8s runAsNonRoot"));
+            Path real = Path.of(prop).toRealPath();
+            return Files.isRegularFile(real) && Files.isDirectory(real.getParent().resolve("security"));
+        } catch (IOException ignored) {
+            return false;
         }
     }
 
-    static void checkDockerignore(Path root, Path repo, Path df, String rel, List<Finding> findings) throws IOException {
-        Path ignore = df.getParent().resolve(".dockerignore");
-        if (!Files.isRegularFile(ignore)) ignore = repo.resolve(".dockerignore");
-        if (!Files.isRegularFile(ignore)) {
-            findings.add(new Finding("SEC_DOCKER_IGNORE", rel, 1, "missing .dockerignore next to Dockerfile"));
-            return;
+    private static Class<?> loadModule(String binaryName) throws ClassNotFoundException, IOException {
+        ClassLoader base = SecurityGate.class.getClassLoader();
+        if (isSelfSourceLaunch()) {
+            return Class.forName(binaryName, true, inMemoryLoader(base));
         }
-        List<String> entries = Files.readAllLines(ignore, StandardCharsets.UTF_8).stream()
-                .map(String::trim).filter(s -> !s.isEmpty() && !s.startsWith("#")).toList();
-        boolean hasGit = entries.stream().anyMatch(e -> e.equals(".git") || e.equals(".git/") || e.startsWith(".git*"));
-        boolean hasEnv = entries.stream().anyMatch(e -> e.equals(".env") || e.startsWith(".env*") || e.equals("*.env"));
-        if (!hasGit || !hasEnv) {
-            findings.add(new Finding("SEC_DOCKER_IGNORE", displayRel(root, repo, ignore), 1, ".dockerignore must exclude both .git and .env/.env*"));
+        try {
+            return Class.forName(binaryName, true, base);
+        } catch (ClassNotFoundException notPrecompiled) {
+            return Class.forName(binaryName, true, inMemoryLoader(base));
         }
     }
 
-    static final Pattern KV_PAIR = Pattern.compile("([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s]*)");
+    private static ClassLoader inMemoryLoader(ClassLoader parent) throws IOException {
+        ClassLoader existing = cachedModuleLoader;
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (SecurityGate.class) {
+            if (cachedModuleLoader != null) {
+                return cachedModuleLoader;
+            }
+            Path selfSource = locateSelfSource();
+            Path pkgDir = selfSource.getParent().resolve("security");
+            if (!Files.isDirectory(pkgDir)) {
+                throw new IOException("missing module directory " + pkgDir);
+            }
+            JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+            if (compiler == null) {
+                throw new IOException("JavaCompiler unavailable for source launch");
+            }
+            List<String> activeSecurity = List.of("SecurityArtifacts.java", "SecurityCli.java", "SecurityJavaSast.java");
+            List<Path> sources = activeSecurity.stream().map(pkgDir::resolve).filter(Files::isRegularFile).toList();
+            if (sources.size() != activeSecurity.size()) {
+                throw new IOException("missing required security helper source in " + pkgDir);
+            }
+            Map<String, ByteArrayOutputStream> compiled = new HashMap<>();
+            try (StandardJavaFileManager std = compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8)) {
+                JavaFileManager mem = new ForwardingJavaFileManager<>(std) {
+                    private boolean isOwnPkg(String name) {
+                        return "gauntlet.tools.security".equals(name) || name.startsWith("gauntlet.tools.security.");
+                    }
 
-    static void parseArgOrEnv(String rest, Map<String, String> argsOut, String rel, int line, List<Finding> findings) {
-        String trimmed = rest.trim();
-        if (trimmed.isEmpty()) return;
-        int sp = findSpace(trimmed), eq = trimmed.indexOf('=');
-        if (eq < 0 || (sp > 0 && sp < eq)) {
-            recordArgOrEnvPair((sp < 0 ? trimmed : trimmed.substring(0, sp)).trim(),
-                    sp < 0 ? "" : stripQuotes(trimmed.substring(sp + 1).trim()), argsOut, rel, line, findings);
-            return;
-        }
-        Matcher m = KV_PAIR.matcher(trimmed);
-        while (m.find()) recordArgOrEnvPair(m.group(1), stripQuotes(m.group(2).trim()), argsOut, rel, line, findings);
-    }
-
-    static void recordArgOrEnvPair(String key, String val, Map<String, String> argsOut, String rel, int line, List<Finding> findings) {
-        if (argsOut != null && !key.isEmpty()) argsOut.put(key, val);
-        if (SECRET_ENV_NAME.matcher(key).matches() && !val.isEmpty() && !val.startsWith("$")) {
-            findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, line, "hardcoded secret value in ARG/ENV '" + key + "'"));
-        }
-    }
-
-    static String expandVars(String raw, Map<String, String> args) {
-        Matcher m = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\\}|\\$([A-Za-z_][A-Za-z0-9_]*)").matcher(raw);
-        StringBuilder sb = new StringBuilder();
-        while (m.find()) {
-            String rep = args.getOrDefault(m.group(1) != null ? m.group(1) : m.group(3), m.group(2) != null ? m.group(2) : "");
-            m.appendReplacement(sb, Matcher.quoteReplacement(rep));
-        }
-        return m.appendTail(sb).toString();
-    }
-
-    static final Pattern K8S_WORKLOAD_KIND = Pattern.compile(
-            "(?m)(?:^|[{,\\s])[\"']?kind[\"']?\\s*:\\s*[\"']?(Pod|Deployment|StatefulSet|DaemonSet|ReplicaSet|Job|CronJob)[\"']?(?=$|[\\s,}\\r\\n#])");
-    static final Pattern K8S_CONFIGMAP_KIND = Pattern.compile("(?m)(?:^|[{,\\s])[\"']?kind[\"']?\\s*:\\s*[\"']?ConfigMap[\"']?(?=$|[\\s,}\\r\\n#])");
-    static final Pattern K8S_PRIV_PATTERN = Pattern.compile(
-            "(?im)(?:^|[\\s{,])[\"']?(?:privileged|hostNetwork|hostPID|hostIPC|allowPrivilegeEscalation)[\"']?\\s*:\\s*[\"']?(?:true|yes|on)[\"']?(?=$|[\\s},#])"
-                    + "|(?:^|[\\s{,])[\"']?runAsNonRoot[\"']?\\s*:\\s*[\"']?(?:false|no|off)[\"']?(?=$|[\\s},#])"
-                    + "|(?:^|[\\s{,])[\"']?runAsUser[\"']?\\s*:\\s*[\"']?0[\"']?(?=$|[\\s},#])|(?:^|[\\s{,])[\"']?hostPath[\"']?\\s*:");
-    static final Pattern K8S_DROP_ALL = Pattern.compile(
-            "(?is)[\"']?drop[\"']?\\s*:\\s*(?:\\[\\s*[\"']?ALL[\"']?\\s*\\]|\\r?\\n\\s*-\\s*[\"']?ALL[\"']?\\b)");
-    static final Pattern K8S_SECRET_LINE = Pattern.compile(
-            "(?im)(?:^|[{,\\s])[\"']?([a-z0-9_.-]*(?:password|passwd|pwd|secret|private[_-]?key|api[_-]?key|access[_-]?token|auth[_-]?token|refresh[_-]?token|client[_-]?secret|jwt[_-]?secret)[a-z0-9_.-]*)[\"']?\\s*:\\s*(\"[^\"]*\"|'[^']*'|\\$\\{[^}\\r\\n]*\\}|[^,}\\r\\n#]+)");
-
-    static void checkKubernetesAndHelm(Path root, Path repo, List<Finding> findings) throws IOException {
-        List<Path> yamls = collectDeliveryFiles(root, repo, p -> {
-            String n = p.getFileName().toString().toLowerCase(Locale.ROOT);
-            return n.endsWith(".yaml") || n.endsWith(".yml") || n.endsWith(".json");
-        });
-        for (Path yml : yamls) {
-            String rel = displayRel(root, repo, yml);
-            String repoRel = relPath(repo, yml);
-            String lowName = yml.getFileName().toString().toLowerCase(Locale.ROOT);
-            if (repoRel.startsWith(".") || repoRel.contains("/.") || repoRel.startsWith("docs/") || repoRel.contains("/docs/")
-                    || rel.startsWith("src/main/resources/") || repoRel.contains("/src/main/resources/")
-                    || lowName.contains("openapi") || lowName.endsWith(".stamp.json")) {
-                continue;
-            }
-            String content = Files.readString(yml, StandardCharsets.UTF_8);
-            boolean isJson = lowName.endsWith(".json");
-            if (!isJson && lowName.startsWith("values")) {
-                checkYamlPlaintextSecrets(rel, content, findings);
-            }
-            for (String doc : isJson ? new String[]{content} : content.split("(?m)^---\\s*$")) {
-                String cleanDoc = isJson ? doc : doc.replaceAll("(?m)^\\s*#.*$", "");
-                if (K8S_CONFIGMAP_KIND.matcher(cleanDoc).find()) {
-                    checkYamlPlaintextSecrets(rel, cleanDoc, findings);
-                }
-                if (K8S_WORKLOAD_KIND.matcher(cleanDoc).find()) {
-                    checkK8sWorkloadDoc(yml, rel, cleanDoc, findings);
-                }
-            }
-        }
-    }
-
-    static List<String> extractK8sContainerBlocks(String doc) {
-        List<String> blocks = new ArrayList<>();
-        Matcher fm = Pattern.compile("[\"']?(?:initC|c)ontainers[\"']?\\s*:\\s*\\[").matcher(doc);
-        while (fm.find()) {
-            int sq = 1, end = doc.length();
-            for (int p = fm.end(); p < doc.length(); p++) {
-                char c = doc.charAt(p);
-                if (c == '[') sq++;
-                else if (c == ']' && --sq == 0) { end = p; break; }
-            }
-            int d = 0, st = -1;
-            for (int k = fm.end(); k < end; k++) {
-                char c = doc.charAt(k);
-                if (c == '{' && d++ == 0) st = k;
-                else if (c == '}' && --d == 0 && st >= 0) { blocks.add(doc.substring(st, k + 1)); st = -1; }
-            }
-        }
-        if (!blocks.isEmpty()) return blocks;
-        String[] lines = doc.split("\\r?\\n");
-        for (int i = 0; i < lines.length; i++) {
-            Matcher cm = Pattern.compile("^(\\s*)(?:initC|c)ontainers\\s*:\\s*$").matcher(lines[i]);
-            if (!cm.matches()) continue;
-            int baseIndent = cm.group(1).length(), itemIndent = -1, j = i + 1;
-            StringBuilder cur = null;
-            for (; j < lines.length; j++) {
-                String ln = lines[j];
-                if (ln.trim().isEmpty()) { if (cur != null) cur.append('\n'); continue; }
-                int ind = 0;
-                while (ind < ln.length() && ln.charAt(ind) == ' ') ind++;
-                String trimmed = ln.substring(ind);
-                if (ind < baseIndent || (ind == baseIndent && !trimmed.startsWith("-"))) break;
-                if (trimmed.startsWith("-") && (itemIndent < 0 || ind == itemIndent)) {
-                    itemIndent = ind;
-                    if (cur != null) blocks.add(cur.toString());
-                    cur = new StringBuilder(ln);
-                } else if (cur != null) cur.append('\n').append(ln);
-            }
-            if (cur != null) blocks.add(cur.toString());
-            i = j - 1;
-        }
-        return blocks;
-    }
-
-    static void checkK8sWorkloadDoc(Path yml, String rel, String doc, List<Finding> findings) throws IOException {
-        Matcher priv = K8S_PRIV_PATTERN.matcher(doc);
-        if (priv.find()) {
-            findings.add(new Finding("SEC_K8S_PRIVILEGED", rel, 1,
-                    "forbidden privileged/host/root setting: " + priv.group().trim()));
-        }
-        List<String> containers = extractK8sContainerBlocks(doc);
-        List<String> targets = containers.isEmpty() ? List.of(doc) : containers;
-        Set<String> missing = new java.util.LinkedHashSet<>();
-        if (!has("(?im)(?:^|[\\s{,])[\"']?automountServiceAccountToken[\"']?\\s*:\\s*[\"']?false[\"']?\\b", doc)) {
-            missing.add("automountServiceAccountToken: false");
-        }
-        if (!has("(?im)(?:^|[\\s{,])[\"']?runAsNonRoot[\"']?\\s*:\\s*[\"']?true[\"']?\\b", doc)) {
-            missing.add("runAsNonRoot: true");
-        }
-        if (!has("(?is)[\"']?seccompProfile[\"']?\\s*:.*?[\"']?type[\"']?\\s*:\\s*[\"']?(?:RuntimeDefault|Localhost)[\"']?", doc)) {
-            missing.add("seccompProfile.type: RuntimeDefault");
-        }
-        boolean helmValuesMem = false;
-        if (doc.contains(".Values.resources")) {
-            Path chartRoot = yml.getParent() != null && "templates".equals(yml.getParent().getFileName().toString())
-                    ? yml.getParent().getParent() : yml.getParent();
-            if (chartRoot != null && Files.isRegularFile(chartRoot.resolve("values.yaml"))) {
-                helmValuesMem = has("(?is)[\"']?limits[\"']?\\s*:.*?[\"']?memory[\"']?\\s*:",
-                        Files.readString(chartRoot.resolve("values.yaml"), StandardCharsets.UTF_8));
-            }
-        }
-        boolean anyMissingMem = false;
-        for (String cBlock : targets) {
-            if (!has("(?im)(?:^|[\\s{,])[\"']?allowPrivilegeEscalation[\"']?\\s*:\\s*[\"']?false[\"']?\\b", cBlock)) {
-                missing.add("allowPrivilegeEscalation: false");
-            }
-            if (!has("(?im)(?:^|[\\s{,])[\"']?readOnlyRootFilesystem[\"']?\\s*:\\s*[\"']?true[\"']?\\b", cBlock)) {
-                missing.add("readOnlyRootFilesystem: true");
-            }
-            if (!K8S_DROP_ALL.matcher(cBlock).find()) missing.add("capabilities.drop: [ALL]");
-            if (!has("(?is)[\"']?limits[\"']?\\s*:.*?[\"']?memory[\"']?\\s*:", cBlock)
-                    && !(helmValuesMem && cBlock.contains(".Values.resources"))) {
-                anyMissingMem = true;
-            }
-        }
-        if (!missing.isEmpty()) {
-            findings.add(new Finding("SEC_K8S_SECURITY_CONTEXT", rel, 1,
-                    "workload missing K8s hardening: " + String.join(", ", missing)));
-        }
-        if (anyMissingMem) {
-            findings.add(new Finding("SEC_K8S_MEMORY_LIMIT", rel, 1, "workload container lacks resources.limits.memory"));
-        }
-    }
-
-    static void checkYamlPlaintextSecrets(String rel, String doc, List<Finding> findings) {
-        Matcher m = K8S_SECRET_LINE.matcher(doc);
-        while (m.find()) {
-            String key = m.group(1);
-            String keyLow = key.toLowerCase(Locale.ROOT);
-            if (keyLow.matches(".*(?:secret[_-]?name|existing[_-]?secret|secret[_-]?ref|pull[_-]?secrets)$")) {
-                continue;
-            }
-            String val = stripQuotes(m.group(2).trim());
-            if (val.isEmpty() || "null".equalsIgnoreCase(val) || "~".equals(val) || "[]".equals(val) || "{}".equals(val)
-                    || "true".equalsIgnoreCase(val) || "false".equalsIgnoreCase(val)
-                    || val.contains("{{") || val.startsWith("${") || val.startsWith("$(")) {
-                continue;
-            }
-            findings.add(new Finding("SEC_K8S_PLAINTEXT_SECRET", rel, 1,
-                    "plaintext secret value under '" + key + "' in ConfigMap/values YAML"));
-        }
-    }
-
-    static final Set<String> DANGEROUS_ACTUATORS = Set.of(
-            "*", "env", "heapdump", "threaddump", "shutdown", "beans", "mappings", "configprops", "loggers", "caches");
-    static final Pattern KEYSTORE_EXT = Pattern.compile("(?i).*\\.(?:jks|p12|pfx|key|keystore)$");
-
-    static final Set<String> EXEMPT_PROFILES = Set.of("test", "it", "local");
-
-    static void checkRuntimeAsmSurface(Path root, Path repo, boolean apiLint, List<Finding> findings) throws IOException {
-        Path resRoot = root.resolve("src/main/resources");
-        if (Files.isDirectory(resRoot)) {
-            List<Path> resFiles;
-            try (Stream<Path> walk = Files.walk(resRoot)) {
-                resFiles = walk.filter(Files::isRegularFile).sorted().toList();
-            }
-            for (Path p : resFiles) {
-                String rel = relPath(root, p);
-                String name = p.getFileName().toString();
-                String low = name.toLowerCase(Locale.ROOT);
-                if (KEYSTORE_EXT.matcher(low).matches()) {
-                    findings.add(new Finding("SEC_ASM_KEYSTORE_IN_GIT", rel, 1,
-                            "binary keystore or private key committed in src/main/resources"));
-                    continue;
-                }
-                if ((low.endsWith(".pem") || low.endsWith(".crt"))
-                        && Files.readString(p, StandardCharsets.UTF_8).contains("PRIVATE KEY")) {
-                    findings.add(new Finding("SEC_ASM_KEYSTORE_IN_GIT", rel, 1,
-                            "PEM private key committed in src/main/resources"));
-                    continue;
-                }
-                if (low.startsWith("application") && (low.endsWith(".yml") || low.endsWith(".yaml") || low.endsWith(".properties"))
-                        && !low.matches("application-(?:test|it|local)(?:[-_](?:test|it|local))*\\.(?:ya?ml|properties)")) {
-                    checkSpringConfigFile(rel, Files.readString(p, StandardCharsets.UTF_8), findings);
-                }
-            }
-        }
-        if (apiLint) {
-            List<Path> specs = new ArrayList<>(collectDeliveryFiles(root, repo, p -> {
-                String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
-                return low.contains("openapi") && (low.endsWith(".yaml") || low.endsWith(".yml"));
-            }));
-            if (Files.isDirectory(resRoot)) {
-                try (Stream<Path> walk = Files.walk(resRoot)) {
-                    walk.filter(Files::isRegularFile).forEach(p -> {
-                        String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
-                        Path norm = p.toAbsolutePath().normalize();
-                        if (low.contains("openapi") && (low.endsWith(".yaml") || low.endsWith(".yml")) && !specs.contains(norm)) {
-                            specs.add(norm);
+                    @Override
+                    public Iterable<JavaFileObject> list(Location location, String packageName,
+                                                         Set<JavaFileObject.Kind> kinds, boolean recurse)
+                            throws IOException {
+                        if (isOwnPkg(packageName) && kinds.contains(JavaFileObject.Kind.CLASS)) {
+                            Set<JavaFileObject.Kind> withoutClass = new HashSet<>(kinds);
+                            withoutClass.remove(JavaFileObject.Kind.CLASS);
+                            if (withoutClass.isEmpty()) {
+                                return List.of();
+                            }
+                            return super.list(location, packageName, withoutClass, recurse);
                         }
-                    });
+                        return super.list(location, packageName, kinds, recurse);
+                    }
+
+                    @Override
+                    public JavaFileObject getJavaFileForInput(Location location, String className,
+                                                              JavaFileObject.Kind kind) throws IOException {
+                        if (kind == JavaFileObject.Kind.CLASS && isOwnPkg(className)) {
+                            return null;
+                        }
+                        return super.getJavaFileForInput(location, className, kind);
+                    }
+
+                    @Override
+                    public JavaFileObject getJavaFileForOutput(Location location, String className,
+                                                               JavaFileObject.Kind kind, FileObject sibling) {
+                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                        compiled.put(className, baos);
+                        return new SimpleJavaFileObject(
+                                URI.create("mem:///" + className.replace('.', '/') + kind.extension), kind) {
+                            @Override
+                            public OutputStream openOutputStream() {
+                                return baos;
+                            }
+                        };
+                    }
+                };
+                Iterable<? extends JavaFileObject> units = std.getJavaFileObjectsFromPaths(sources);
+                List<String> opts = List.of("-nowarn", "-Xprefer:source", "-implicit:none");
+                if (!Boolean.TRUE.equals(compiler.getTask(null, mem, null, opts, null, units).call())) {
+                    throw new IOException("failed to compile " + pkgDir);
                 }
             }
-            for (Path oa : specs) {
-                checkOpenApiBounds(displayRel(root, repo, oa), Files.readString(oa, StandardCharsets.UTF_8), findings);
-            }
-        }
-    }
 
-    static boolean isExemptProfileDoc(String doc) {
-        Matcher m = Pattern.compile("(?im)^\\s*(?:spring\\.config\\.activate\\.on-profile|on-profile)[ \t]*[:=][ \t]*([^\\r\\n]*)").matcher(doc);
-        if (!m.find()) {
-            return false;
-        }
-        String val = stripQuotes(m.group(1).trim());
-        List<String> tokens = new ArrayList<>();
-        if (!val.isEmpty()) {
-            if (val.startsWith("[") && val.endsWith("]")) {
-                val = val.substring(1, val.length() - 1);
-            }
-            for (String part : val.split("[,|\\s&()]+")) {
-                String t = stripQuotes(part.trim()).toLowerCase(Locale.ROOT);
-                if (!t.isEmpty()) tokens.add(t);
-            }
-        } else {
-            String tail = doc.substring(m.end());
-            Matcher lm = Pattern.compile("(?m)^\\s*-\\s*([^\\r\\n]+)").matcher(tail);
-            while (lm.find()) {
-                tokens.add(stripQuotes(lm.group(1).trim()).toLowerCase(Locale.ROOT));
-            }
-        }
-        return !tokens.isEmpty() && tokens.stream().allMatch(t -> !t.startsWith("!") && EXEMPT_PROFILES.contains(t));
-    }
-
-    static void checkActuatorItem(String item, String rel, List<Finding> findings) {
-        String clean = stripQuotes(item.trim()).toLowerCase(Locale.ROOT);
-        if (DANGEROUS_ACTUATORS.contains(clean)) {
-            findings.add(new Finding("SEC_ASM_ACTUATOR_EXPOSURE", rel, 1,
-                    "dangerous Actuator endpoint exposed: '" + clean + "'"));
-        }
-    }
-
-    static void checkSpringConfigFile(String rel, String raw, List<Finding> findings) {
-        boolean isProps = rel.toLowerCase(Locale.ROOT).endsWith(".properties");
-        String[] rawDocs = isProps ? raw.split("(?m)^[ \t]*[#!]-{3}[ \t]*$") : raw.split("(?m)^---[ \t]*$");
-        for (String rawDoc : rawDocs) {
-            String doc = isProps
-                    ? rawDoc.replaceAll("(?m)^\\s*[#!].*$", "")
-                    : rawDoc.replaceAll("(?m)^\\s*#.*$", "").replaceAll("(?m)\\s+#.*$", "");
-            if (isExemptProfileDoc(doc)) {
-                continue;
-            }
-            Matcher exp = Pattern.compile("(?is)(?:management\\.endpoints\\.web\\.exposure\\.include(?:\\[\\d+\\])?|MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE|exposure[ \t]*:[ \t]*\\{[^}\\r\\n]*?\\binclude|exposure[ \t]*:[ \t]*(?:\\r?\\n[ \t]*)+include)[ \t]*[:=][ \t]*([^}\\r\\n]*)").matcher(doc);
-            while (exp.find()) {
-                String val = stripQuotes(exp.group(1).trim());
-                if (!val.isEmpty()) {
-                    if (val.startsWith("[") && val.endsWith("]")) {
-                        val = val.substring(1, val.length() - 1);
-                    }
-                    for (String item : val.split(",")) {
-                        checkActuatorItem(item, rel, findings);
-                    }
-                } else {
-                    String[] tailLines = doc.substring(exp.end()).split("\\r?\\n");
-                    int listIndent = -1;
-                    for (String ln : tailLines) {
-                        if (ln.trim().isEmpty()) continue;
-                        int ind = 0;
-                        while (ind < ln.length() && ln.charAt(ind) == ' ') ind++;
-                        String tr = ln.substring(ind);
-                        if (!tr.startsWith("-")) break;
-                        if (listIndent < 0) listIndent = ind;
-                        if (ind < listIndent) break;
-                        checkActuatorItem(tr.substring(1), rel, findings);
+            ClassLoader loader = new ClassLoader(parent) {
+                @Override
+                protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+                    synchronized (getClassLoadingLock(name)) {
+                        Class<?> c = findLoadedClass(name);
+                        if (c == null) {
+                            if (compiled.containsKey(name) || name.startsWith("gauntlet.tools.security.")) {
+                                c = findClass(name);
+                            } else {
+                                c = super.loadClass(name, false);
+                            }
+                        }
+                        if (resolve) {
+                            resolveClass(c);
+                        }
+                        return c;
                     }
                 }
-            }
-            if (has("(?i)(?:show-details|showDetails|MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS)\\s*[:=]\\s*[\"']?always[\"']?\\b", doc)) {
-                findings.add(new Finding("SEC_ASM_ACTUATOR_EXPOSURE", rel, 1,
-                        "management.endpoint.health.show-details=always exposes internal topology"));
-            }
-            if (has("(?i)(?:include-stacktrace|includeStacktrace)\\s*[:=]\\s*[\"']?always[\"']?\\b|(?i)(?:include-exception|includeException|show-sql|showSql)\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)", doc)
-                    || has("(?is)h2(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)console(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)enabled\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)", doc)
-                    || has("(?is)(?:swagger-ui|swaggerUi)(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)enabled\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)", doc)) {
-                findings.add(new Finding("SEC_ASM_DEBUG_SURFACE", rel, 1,
-                        "debug/error surface enabled in non-test config (stacktrace=always, include-exception, show-sql, h2-console or swagger-ui=true)"));
-            }
-            if (has("(?i)(?:validate-certificate|validateCertificate|verify-hostname|verifyHostname)\\s*[:=]\\s*[\"']?(?:false|no|off|0)[\"']?(?=$|\\s)|(?i)(?:insecure-trust-manager|insecureTrustManager|trust-all|trustAll)\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)", doc)) {
-                findings.add(new Finding("SEC_ASM_TLS_BYPASS", rel, 1,
-                        "TLS certificate or hostname verification disabled in non-test config"));
-            }
-        }
-    }
 
-    static void checkOpenApiBounds(String rel, String raw, List<Finding> findings) {
-        String[] rawLines = raw.split("\\r?\\n", -1);
-        for (int i = 0; i < rawLines.length; i++) {
-            Matcher pm = Pattern.compile("^(\\s*)parameters\\s*:\\s*$").matcher(rawLines[i].replaceAll("#.*$", ""));
-            if (!pm.matches()) continue;
-            int baseIndent = pm.group(1).length(), itemIndent = -1, itemStartLine = -1, j = i + 1;
-            boolean isComponentsParams = false;
-            for (int p = i - 1; p >= 0; p--) {
-                String prev = rawLines[p].replaceAll("#.*$", "");
-                if (prev.trim().isEmpty()) continue;
-                int pInd = 0;
-                while (pInd < prev.length() && prev.charAt(pInd) == ' ') pInd++;
-                if (pInd < baseIndent) { isComponentsParams = prev.trim().startsWith("components:"); break; }
-            }
-            StringBuilder cur = null;
-            for (; j < rawLines.length; j++) {
-                String ln = rawLines[j].replaceAll("#.*$", "");
-                if (ln.trim().isEmpty()) { if (cur != null) cur.append('\n'); continue; }
-                int ind = 0;
-                while (ind < ln.length() && ln.charAt(ind) == ' ') ind++;
-                String tr = ln.substring(ind);
-                if (ind < baseIndent || (ind == baseIndent && !tr.startsWith("-"))) break;
-                boolean startsItem = isComponentsParams
-                        ? ((itemIndent < 0 && ind > baseIndent) || ind == itemIndent) && tr.matches("[A-Za-z0-9_.-]+\\s*:.*")
-                        : tr.startsWith("-") && (itemIndent < 0 || ind == itemIndent);
-                if (startsItem) {
-                    itemIndent = ind;
-                    if (cur != null) inspectOpenApiParamBlock(rel, itemStartLine, cur.toString(), findings);
-                    cur = new StringBuilder(ln);
-                    itemStartLine = j + 1;
-                } else if (cur != null) cur.append('\n').append(ln);
-            }
-            if (cur != null) inspectOpenApiParamBlock(rel, itemStartLine, cur.toString(), findings);
-            i = j - 1;
-        }
-    }
-
-    static void inspectOpenApiParamBlock(String rel, int line, String block, List<Finding> findings) {
-        if (!has("(?m)(?:^|[\\s{,-])in\\s*:\\s*[\"']?query[\"']?\\b", block)) return;
-        Matcher nm = Pattern.compile("(?m)(?:^|[\\s{,-])name\\s*:\\s*[\"']?([A-Za-z0-9_.-]+)[\"']?(?=$|[\\s},])").matcher(block);
-        String name = nm.find() ? nm.group(1) : "<query-param>";
-        if (has("(?m)(?:^|[\\s{,])type\\s*:\\s*[\"']?array[\"']?\\b", block) && !has("(?m)(?:^|[\\s{,])maxItems\\s*:", block)) {
-            findings.add(new Finding("SEC_ASM_OPENAPI_UNBOUNDED", rel, line,
-                    "OpenAPI query array parameter '" + name + "' lacks maxItems bound"));
-        }
-        if (has("(?m)(?:^|[\\s{,])type\\s*:\\s*[\"']?string[\"']?\\b", block)
-                && !has("(?m)(?:^|[\\s{,])type\\s*:\\s*[\"']?array[\"']?\\b", block)
-                && !has("(?m)(?:^|[\\s{,])(?:maxLength|enum|pattern|const)\\s*:", block)
-                && !has("(?im)(?:^|[\\s{,])format\\s*:\\s*[\"']?(?:uuid|date|date-time|time|duration|int32|int64|float|double|boolean|ipv4|ipv6)[\"']?\\b", block)) {
-            findings.add(new Finding("SEC_ASM_OPENAPI_UNBOUNDED", rel, line,
-                    "OpenAPI query string parameter '" + name + "' lacks maxLength, enum, pattern or fixed format bound"));
-        }
-    }
-
-    static void checkJavaApplicationCode(Path root, Set<Path> javaScope, List<Finding> findings) throws IOException {
-        Path mainJava = root.resolve("src/main/java");
-        if (!Files.isDirectory(mainJava)) {
-            return;
-        }
-        List<Path> allJava;
-        try (Stream<Path> walk = Files.walk(mainJava)) {
-            allJava = walk.filter(Files::isRegularFile).filter(p -> p.toString().endsWith(".java")).sorted().toList();
-        }
-        Set<String> entitySimpleNames = new HashSet<>(), xxeOk = new HashSet<>(), xxeBad = new HashSet<>(),
-                rtOk = new HashSet<>(), rtBad = new HashSet<>();
-        Map<String, String> superOf = new java.util.HashMap<>();
-        for (Path jf : allJava) {
-            String code = stripJavaComments(Files.readString(jf, StandardCharsets.UTF_8));
-            String fn = jf.getFileName().toString();
-            String cls = fn.substring(0, fn.length() - 5);
-            if (Pattern.compile("@(?:jakarta\\.persistence\\.|javax\\.persistence\\.)?Entity\\b").matcher(code).find()) {
-                entitySimpleNames.add(cls);
-            }
-            indexJavaHelpers(cls, code, superOf, xxeOk, xxeBad, rtOk, rtBad);
-        }
-        for (Path jf : allJava) {
-            Path norm = jf.toAbsolutePath().normalize();
-            if (javaScope != null && !javaScope.contains(norm)) continue;
-            String fn = jf.getFileName().toString();
-            inspectJavaFile(relPath(root, jf), fn.substring(0, fn.length() - 5), Files.readString(jf, StandardCharsets.UTF_8),
-                    entitySimpleNames, superOf, xxeOk, xxeBad, rtOk, rtBad, findings);
-        }
-    }
-
-    static final Pattern CMD_SPEL_JNDI = Pattern.compile(
-            "\\bRuntime\\.getRuntime\\s*\\(\\s*\\)\\s*\\.\\s*exec\\s*\\(|\\bnew\\s+(?:[A-Za-z0-9_$.]+\\.)?(?:ProcessBuilder|ScriptEngineManager|SpelExpressionParser|InitialContext)\\s*\\(|\\bInitialContext\\.doLookup\\s*\\(");
-    static final Pattern DESER_SINK = Pattern.compile(
-            "\\bnew\\s+(?:[A-Za-z0-9_$.]+\\.)?(?:ObjectInputStream|XMLDecoder)\\s*\\(|\\.(?:enableDefaultTyping|activateDefaultTyping)\\s*\\(|\\bJsonTypeInfo\\.Id\\.(?:CLASS|MINIMAL_CLASS)\\b");
-    static final Pattern XML_FACTORY = Pattern.compile(
-            "\\b(?:DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|TransformerFactory)\\.(?:newInstance|newDefaultInstance)\\s*\\(");
-    static final Pattern WEAK_CRYPTO = Pattern.compile(
-            "(?i)\\b(?:MessageDigest|Cipher|KeyGenerator|SecretKeyFactory|Mac|Signature)\\.getInstance\\s*\\(\\s*\"(?:MD5|SHA-1|SHA1|SHA1with[A-Za-z0-9]+|MD5with[A-Za-z0-9]+|DES|DESede|TripleDES|RC4|ARCFOUR|AES/ECB[^\"]*)\""
-                    + "|(?i)\\bCipher\\.getInstance\\s*\\(\\s*\"AES\"\\s*[,)]");
-    static final Pattern TLS_BYPASS_JAVA = Pattern.compile(
-            "\\bNoopHostnameVerifier\\b|\\bTrustAllStrategy\\b|\\([A-Za-z0-9_\\s,]+\\)\\s*->\\s*true\\b");
-    static final Pattern RT_SET_RE = Pattern.compile("\\.(?:(?:set|with)(?:Connect|Read|ConnectionRequest)Timeout|connectTimeout)\\s*\\(");
-
-    static boolean isVarTimedOut(String pre, String v) {
-        Matcher sm = Pattern.compile("\\b" + Pattern.quote(v) + "\\s*(?:\\.\\s*set(?:Connect|Read|ConnectionRequest)Timeout\\s*\\(|=\\s*[^;=]*" + RT_SET_RE.pattern() + ")").matcher(pre);
-        int last = -1;
-        while (sm.find()) last = sm.end();
-        return last >= 0 && !Pattern.compile("\\b" + Pattern.quote(v) + "\\s*=(?!=)").matcher(pre).region(last, pre.length()).find();
-    }
-
-    static boolean isRtFactorySafe(String b) {
-        Matcher rm = Pattern.compile("\\breturn\\s+([^;]+);").matcher(b);
-        boolean any = false;
-        while (rm.find()) {
-            any = true;
-            String ex = rm.group(1).trim();
-            if (RT_SET_RE.matcher(ex).find()) continue;
-            Matcher vm = Pattern.compile("^(?:new\\s+[A-Za-z0-9_$.]+\\s*\\(\\s*)?([A-Za-z_][A-Za-z0-9_]*)\\s*\\)?$").matcher(ex);
-            if (!vm.find() || !isVarTimedOut(b.substring(0, rm.start()), vm.group(1))) return false;
-        }
-        return any;
-    }
-
-    static void indexJavaHelpers(String cls, String code, Map<String, String> superOf, Set<String> xxeOk, Set<String> xxeBad, Set<String> rtOk, Set<String> rtBad) {
-        String masked = maskStringLiterals(code);
-        Matcher ext = Pattern.compile("\\bclass\\s+([A-Z][A-Za-z0-9_]*)\\b[^{;]*?\\bextends\\s+(?:[a-z0-9_]+\\.)*([A-Z][A-Za-z0-9_]*)").matcher(masked);
-        while (ext.find()) superOf.put(ext.group(1), ext.group(2));
-        java.util.BitSet lit = javaLiteralMask(code);
-        Set<String> tC = new HashSet<>(), fC = new HashSet<>(), eC = new HashSet<>();
-        collectXxeConsts(code, lit, tC, fC, eC);
-        Matcher dm = Pattern.compile("\\b(?!if\\b|for\\b|while\\b|switch\\b|catch\\b|synchronized\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*\\(([^)]*)\\)\\s*(?:throws[^{]*)?\\{").matcher(code);
-        while (dm.find()) {
-            if (lit.get(dm.start())) continue;
-            int mEnd = blockEnd(code, lit, dm.end());
-            String key = cls + "." + dm.group(1), body = maskStringLiterals(code.substring(dm.end(), mEnd));
-            Matcher pm = Pattern.compile("([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\[\\s*\\])*$").matcher(dm.group(2).split(",", 2)[0].trim());
-            if (pm.find()) {
-                String pv = pm.group(1);
-                boolean ok = !Pattern.compile("\\b" + Pattern.quote(pv) + "\\s*=(?!=)").matcher(body).find()
-                        && isVarXxeHardened(code, lit, pv, dm.end(), mEnd, tC, fC, eC);
-                (ok ? xxeOk : xxeBad).add(key);
-            }
-            (isRtFactorySafe(body) ? rtOk : rtBad).add(key);
-        }
-    }
-
-    static void inspectJavaFile(String rel, String cls, String raw, Set<String> entityNames, Map<String, String> superOf,
-                                Set<String> xxeOk, Set<String> xxeBad, Set<String> rtOk, Set<String> rtBad, List<Finding> findings) {
-        String code = stripJavaComments(raw), masked = maskStringLiterals(code);
-        checkJavaSqlInjection(rel, code, masked, findings);
-        Matcher cmd = CMD_SPEL_JNDI.matcher(masked);
-        while (cmd.find()) {
-            findings.add(new Finding("SEC_JAVA_CMD_SPEL_JNDI", rel, lineOfOffset(masked, cmd.start()),
-                    "dangerous OS command, script, SpEL or JNDI execution sink: " + cmd.group().trim()));
-        }
-        if (has("\\bRuntime\\b", masked)) {
-            Matcher rtExec = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*\\.\\s*exec\\s*\\(").matcher(masked);
-            while (rtExec.find()) {
-                findings.add(new Finding("SEC_JAVA_CMD_SPEL_JNDI", rel, lineOfOffset(masked, rtExec.start()),
-                        "dangerous OS command execution via Runtime.exec: " + rtExec.group().trim()));
-            }
-        }
-        Matcher deser = DESER_SINK.matcher(masked);
-        while (deser.find()) {
-            findings.add(new Finding("SEC_JAVA_DESERIALIZATION_XXE", rel, lineOfOffset(masked, deser.start()),
-                    "unsafe Java/XML/polymorphic Jackson deserialization: " + deser.group().trim()));
-        }
-        checkJavaXxe(rel, cls, code, masked, superOf, xxeOk, xxeBad, findings);
-        Matcher crypto = WEAK_CRYPTO.matcher(code);
-        while (crypto.find()) {
-            findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, lineOfOffset(code, crypto.start()),
-                    "weak cryptographic hash or cipher algorithm: " + crypto.group().trim()));
-        }
-        if (masked.contains("NoopHostnameVerifier") || masked.contains("TrustAllStrategy")
-                || ((masked.contains("HostnameVerifier") || masked.contains("setHostnameVerifier")) && TLS_BYPASS_JAVA.matcher(masked).find())
-                || has("void\\s+checkServerTrusted\\s*\\([^)]*\\)\\s*(?:throws[^{]*)?\\{\\s*\\}", masked)) {
-            findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, 1, "TLS certificate or HostnameVerifier validation bypass"));
-        }
-        if (has("(?i)(?:token|secret|password|nonce|salt|otp|apikey|signingkey)", masked)
-                && has("\\bnew\\s+(?:java\\.util\\.)?Random\\s*\\(|\\bMath\\.random\\s*\\(|\\bThreadLocalRandom\\b", masked)) {
-            findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, 1,
-                    "non-cryptographic PRNG (Random/Math.random/ThreadLocalRandom) in security-sensitive class; use SecureRandom"));
-        }
-        checkControllerAndAdviceAndHttp(rel, cls, masked, entityNames, superOf, rtOk, rtBad, findings);
-    }
-
-    static java.util.BitSet javaLiteralMask(String code) {
-        java.util.BitSet lit = new java.util.BitSet(code.length());
-        int n = code.length(), i = 0;
-        while (i < n) {
-            char c = code.charAt(i);
-            if (i + 2 < n && c == '"' && code.charAt(i + 1) == '"' && code.charAt(i + 2) == '"') {
-                int s = i; i += 3;
-                while (i < n) {
-                    if (code.charAt(i) == '\\' && i + 1 < n) i += 2;
-                    else if (i + 2 < n && code.charAt(i) == '"' && code.charAt(i + 1) == '"' && code.charAt(i + 2) == '"') { i += 3; break; }
-                    else i++;
-                }
-                lit.set(s, i);
-            } else if (c == '"' || c == '\'') {
-                int s = i; char q = c; i++;
-                while (i < n) {
-                    char ch = code.charAt(i++);
-                    if (ch == '\\' && i < n) i++;
-                    else if (ch == q || ch == '\n') break;
-                }
-                lit.set(s, i);
-            } else i++;
-        }
-        return lit;
-    }
-
-    static void collectXxeConsts(String code, java.util.BitSet lit, Set<String> tC, Set<String> fC, Set<String> eC) {
-        Matcher cd = Pattern.compile("\\bString\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"").matcher(code);
-        while (cd.find()) {
-            if (lit.get(cd.start())) continue;
-            String nm = cd.group(1), vl = cd.group(2);
-            if (vl.contains("disallow-doctype-decl") || vl.contains("secure-processing")) tC.add(nm);
-            if (vl.contains("external-general-entities") || vl.contains("external-parameter-entities")
-                    || vl.contains("load-external-dtd") || vl.contains("supportDTD") || vl.contains("isSupportingExternalEntities")) fC.add(nm);
-            if (vl.contains("accessExternalDTD") || vl.contains("accessExternalSchema")) eC.add(nm);
-        }
-    }
-
-    static boolean isClsHelperOk(String targetCls, String fn, Map<String, String> superOf, Set<String> ok, Set<String> bad) {
-        Set<String> seen = new HashSet<>();
-        for (String c = targetCls; c != null && seen.add(c); c = superOf.get(c)) {
-            String k = c + "." + fn;
-            if (ok.contains(k) || bad.contains(k)) return ok.contains(k) && !bad.contains(k);
-        }
-        return false;
-    }
-
-    static boolean resolveCrossHelper(String qual, String cls, String maskedSrc, String fn, Map<String, String> superOf,
-                                      Set<String> ok, Set<String> bad) {
-        if (qual != null) {
-            if ("this".equals(qual)) return isClsHelperOk(cls, fn, superOf, ok, bad);
-            if ("super".equals(qual)) return isClsHelperOk(superOf.get(cls), fn, superOf, ok, bad);
-            if (Character.isUpperCase(qual.charAt(0))) return isClsHelperOk(qual, fn, superOf, ok, bad);
-            Set<String> types = new HashSet<>();
-            Matcher dm = Pattern.compile("\\b([A-Z][A-Za-z0-9_]*)(?:<[^;{}]*>)?\\s+" + Pattern.quote(qual) + "\\b|\\b(?:var\\s+)?" + Pattern.quote(qual) + "\\s*=\\s*new\\s+(?:[a-z0-9_]+\\.)*([A-Z][A-Za-z0-9_]*)\\s*[<(]").matcher(maskedSrc);
-            while (dm.find()) types.add(dm.group(1) != null ? dm.group(1) : dm.group(2));
-            return !types.isEmpty() && types.stream().allMatch(t -> isClsHelperOk(t, fn, superOf, ok, bad));
-        }
-        if (isClsHelperOk(cls, fn, superOf, ok, bad)) return true;
-        Set<String> seen = new HashSet<>();
-        for (String cur = cls; cur != null && seen.add(cur); cur = superOf.get(cur)) {
-            if (bad.contains(cur + "." + fn)) return false;
-        }
-        Set<String> imps = new HashSet<>();
-        Matcher im = Pattern.compile("\\bimport\\s+static\\s+(?:[a-z0-9_]+\\.)*([A-Z][A-Za-z0-9_]*)\\s*\\.\\s*(?:" + Pattern.quote(fn) + "|\\*)\\s*;").matcher(maskedSrc);
-        while (im.find()) imps.add(im.group(1));
-        return !imps.isEmpty() && imps.stream().noneMatch(c -> bad.contains(c + "." + fn))
-                && imps.stream().anyMatch(c -> isClsHelperOk(c, fn, superOf, ok, bad));
-    }
-
-    static void checkJavaXxe(String rel, String cls, String code, String masked, Map<String, String> superOf,
-                             Set<String> xxeOk, Set<String> xxeBad, List<Finding> findings) {
-        java.util.BitSet lit = javaLiteralMask(code);
-        Set<String> tC = new HashSet<>(), fC = new HashSet<>(), eC = new HashSet<>();
-        collectXxeConsts(code, lit, tC, fC, eC);
-        Matcher xml = XML_FACTORY.matcher(code);
-        while (xml.find()) {
-            if (lit.get(xml.start())) continue;
-            int st = xml.start() - 1;
-            while (st >= 0 && (lit.get(st) || ";{}".indexOf(code.charAt(st)) < 0)) st--;
-            String pre = code.substring(st + 1, xml.start());
-            boolean hardened = false;
-            Matcher vm = Pattern.compile("([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(?:[A-Za-z0-9_$.]+\\.)?$").matcher(pre);
-            if (vm.find()) {
-                String v = vm.group(1);
-                int bEnd = blockEnd(code, lit, xml.end()), lifeEnd = bEnd;
-                Matcher rm = Pattern.compile("\\b" + Pattern.quote(v) + "\\s*=(?!=)").matcher(code);
-                rm.region(xml.end(), bEnd);
-                while (rm.find()) { if (!lit.get(rm.start())) { lifeEnd = rm.start(); break; } }
-                hardened = isVarXxeHardened(code, lit, v, xml.end(), lifeEnd, tC, fC, eC);
-            } else {
-                Matcher hm = Pattern.compile("(?:(?:[A-Za-z0-9_$]+\\.)*([A-Za-z_][A-Za-z0-9_]*)\\s*\\.\\s*)?\\b(?!return\\b|throw\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*\\(\\s*(?:[A-Za-z0-9_$.]+\\.)?$").matcher(pre);
-                if (hm.find()) {
-                    hardened = resolveCrossHelper(hm.group(1), cls, masked, hm.group(2), superOf, xxeOk, xxeBad);
-                }
-            }
-            if (!hardened) {
-                findings.add(new Finding("SEC_JAVA_DESERIALIZATION_XXE", rel, lineOfOffset(code, xml.start()),
-                        "XML parser/transformer factory instantiated without XXE hardening"));
-            }
-        }
-    }
-
-    static int blockEnd(String code, java.util.BitSet lit, int from) {
-        int d = 1;
-        for (int i = from; i < code.length(); i++) {
-            if (!lit.get(i)) {
-                if (code.charAt(i) == '{') d++;
-                else if (code.charAt(i) == '}' && --d == 0) return i;
-            }
-        }
-        return code.length();
-    }
-
-    static boolean isVarXxeHardened(String code, java.util.BitSet lit, String v, int from, int to,
-                                    Set<String> tC, Set<String> fC, Set<String> eC) {
-        Matcher cm = Pattern.compile("\\b" + Pattern.quote(v) + "\\s*\\.\\s*(setFeature|setAttribute|setProperty|setExpandEntityReferences)\\s*\\(").matcher(code);
-        cm.region(from, Math.max(from, to));
-        boolean ok = false;
-        while (cm.find()) {
-            if (lit.get(cm.start())) continue;
-            int closeP = code.length(), d = 1, comma = -1;
-            for (int i = cm.end(); i < code.length(); i++) {
-                if (lit.get(i)) continue;
-                char c = code.charAt(i);
-                if (c == '(') d++;
-                else if (c == ')' && --d == 0) { closeP = i; break; }
-                else if (c == ',' && d == 1 && comma < 0) comma = i;
-            }
-            String args = code.substring(cm.end(), closeP).trim();
-            if ("setExpandEntityReferences".equals(cm.group(1))) {
-                if (!"false".equals(args)) return false;
-                ok = true;
-                continue;
-            }
-            if (comma < 0) continue;
-            String k = code.substring(cm.end(), comma).trim(), val = code.substring(comma + 1, closeP).trim();
-            String kt = k.contains(".") && !k.startsWith("\"") ? k.substring(k.lastIndexOf('.') + 1).trim() : k;
-            if (k.contains("disallow-doctype-decl") || k.contains("secure-processing")
-                    || "FEATURE_SECURE_PROCESSING".equals(kt) || tC.contains(kt)) {
-                if (!"true".equals(val)) return false;
-                ok = true;
-            } else if (k.contains("external-general-entities") || k.contains("external-parameter-entities")
-                    || k.contains("load-external-dtd") || k.contains("supportDTD") || k.contains("isSupportingExternalEntities")
-                    || "SUPPORT_DTD".equals(kt) || "IS_SUPPORTING_EXTERNAL_ENTITIES".equals(kt) || fC.contains(kt)) {
-                if (!"false".equals(val)) return false;
-                ok = true;
-            } else if (k.contains("accessExternalDTD") || k.contains("accessExternalSchema") || k.contains("accessExternalStylesheet")
-                    || "ACCESS_EXTERNAL_DTD".equals(kt) || "ACCESS_EXTERNAL_SCHEMA".equals(kt) || "ACCESS_EXTERNAL_STYLESHEET".equals(kt) || eC.contains(kt)) {
-                if (!"\"\"".equals(val)) return false;
-                ok = true;
-            }
-        }
-        return ok;
-    }
-
-    static final String SPRING_WEB_ANN = "@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?";
-
-    static void checkControllerAndAdviceAndHttp(String rel, String cls, String masked, Set<String> entityNames,
-                                                Map<String, String> superOf, Set<String> rtOk, Set<String> rtBad, List<Finding> findings) {
-        if (!entityNames.isEmpty() && Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?Controller\\b").matcher(masked).find()
-                && !Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?ControllerAdvice\\b").matcher(masked).find()) {
-            Matcher mapping = Pattern.compile(SPRING_WEB_ANN + "(?:Get|Post|Put|Patch|Delete|Request)Mapping\\b[^{;]*?\\)").matcher(masked);
-            while (mapping.find()) {
-                int endSig = masked.indexOf('{', mapping.end());
-                String sig = endSig > mapping.start() ? masked.substring(mapping.start(), endSig) : "";
-                for (String ent : entityNames) {
-                    if (Pattern.compile("\\b" + Pattern.quote(ent) + "\\b").matcher(sig).find()) {
-                        findings.add(new Finding("SEC_JAVA_ENTITY_EXPOSURE", rel, lineOfOffset(masked, mapping.start()),
-                                "controller handler exposes JPA @Entity '" + ent + "' directly; use a dedicated DTO"));
+                @Override
+                protected Class<?> findClass(String name) throws ClassNotFoundException {
+                    ByteArrayOutputStream bytes = compiled.get(name);
+                    if (bytes == null) {
+                        throw new ClassNotFoundException(name);
                     }
+                    byte[] arr = bytes.toByteArray();
+                    return defineClass(name, arr, 0, arr.length);
                 }
+            };
+            cachedModuleLoader = loader;
+            return loader;
+        }
+    }
+
+    private static Path locateSelfSource() throws IOException {
+        CodeSource cs = SecurityGate.class.getProtectionDomain().getCodeSource();
+        URL loc = cs != null ? cs.getLocation() : null;
+        if (loc != null && loc.getPath().endsWith(".java")) {
+            try {
+                return Path.of(loc.toURI()).toRealPath();
+            } catch (Exception ignored) {
             }
         }
-        String dbEx = "(?:SQLException|DataAccessException|DataIntegrityViolationException|BadSqlGrammarException|UncategorizedSQLException|PersistenceException|JdbcException|HibernateException|TransactionException|SQL\\w*Exception)";
-        if (Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?Controller(?:Advice)?\\b").matcher(masked).find()) {
-            Matcher eh = Pattern.compile(SPRING_WEB_ANN + "ExceptionHandler\\s*(\\((?:[^()]|\\([^()]*\\))*\\))?([^{]*?)\\{").matcher(masked);
-            while (eh.find()) {
-                String ann = eh.group(1) == null ? "" : eh.group(1), sig = eh.group(2);
-                if (!Pattern.compile("\\b" + dbEx + "\\b").matcher(ann + " " + sig).find()) continue;
-                Set<String> exVars = new HashSet<>();
-                Matcher pm = Pattern.compile("\\b(?:" + dbEx + "|NestedRuntimeException|RuntimeException|Exception|Throwable)\\s+([A-Za-z_][A-Za-z0-9_]*)\\b").matcher(sig);
-                while (pm.find()) exVars.add(pm.group(1));
-                String withoutLogs = extractBraceBlock(masked, eh.end() - 1).replaceAll("\\b(?:log|logger|LOG|LOGGER)\\s*\\.\\s*(?:error|warn|info|debug|trace)\\s*\\([^;]*;", "");
-                boolean added = true;
-                while (added && !exVars.isEmpty()) {
-                    added = false;
-                    for (String v : new ArrayList<>(exVars)) {
-                        Matcher al = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(?:\\([^;={}()]*\\)\\s*|\\(\\s*)*\\b" + Pattern.quote(v) + "\\b").matcher(withoutLogs);
-                        while (al.find()) added |= exVars.add(al.group(1));
-                    }
-                }
-                boolean leaked = exVars.isEmpty()
-                        ? Pattern.compile("\\.get(?:MostSpecificCause|RootCause)\\s*\\(").matcher(withoutLogs).find()
-                        : exVars.stream().anyMatch(v -> Pattern.compile("\\b" + Pattern.quote(v) + "\\b[\\s)]*\\.\\s*get(?:Message|LocalizedMessage|MostSpecificCause|RootCause|Cause)\\s*\\(").matcher(withoutLogs).find());
-                if (leaked) {
-                    findings.add(new Finding("SEC_JAVA_RAW_DB_ERROR_LEAK", rel, lineOfOffset(masked, eh.start()),
-                            "exception handler leaks raw database exception message to HTTP response"));
-                }
+        String prop = System.getProperty("jdk.launcher.sourcefile");
+        if (prop != null && !prop.isBlank()) {
+            Path real = Path.of(prop).toRealPath();
+            if (Files.isDirectory(real.getParent().resolve("security"))) {
+                return real;
             }
         }
-        Matcher noTimeout = Pattern.compile("\\bnew\\s+(?:[A-Za-z0-9_$.]+\\.)?RestTemplate\\s*\\(([^)]*)\\)|\\bHttpClient\\.newHttpClient\\s*\\(\\s*\\)|\\b(?:RestClient|WebClient)\\.create\\s*\\(").matcher(masked);
-        while (noTimeout.find()) {
-            String hit = noTimeout.group().trim();
-            if (noTimeout.group(1) != null) {
-                String ctorArg = noTimeout.group(1).trim();
-                if (ctorArg.matches("[A-Za-z_][A-Za-z0-9_]*") && isVarTimedOut(masked.substring(0, noTimeout.start()), ctorArg)) {
-                    continue;
+        if (loc != null) {
+            try {
+                Path real = Path.of(loc.toURI()).toRealPath();
+                if (Files.isDirectory(real.resolve("security"))) {
+                    return real.resolve("SecurityGate.java");
                 }
-                Matcher fm = Pattern.compile("^(?!new\\b)(?:(?:[A-Za-z0-9_$]+\\.)*([A-Za-z_][A-Za-z0-9_]*)\\s*\\.\\s*)?([A-Za-z_][A-Za-z0-9_]*)\\s*\\(").matcher(ctorArg);
-                if (fm.find() && resolveCrossHelper(fm.group(1), cls, masked, fm.group(2), superOf, rtOk, rtBad)) {
-                    continue;
+                if (real.getParent() != null && Files.isDirectory(real.getParent().resolve("security"))) {
+                    return real;
                 }
-            }
-            findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, noTimeout.start()),
-                    "outbound HTTP client created without explicit connect/read timeout: " + hit));
-        }
-        Matcher hcBuilder = Pattern.compile("\\bHttpClient\\.newBuilder\\s*\\(\\s*\\)[^;{}]*").matcher(masked);
-        while (hcBuilder.find()) {
-            if (!hcBuilder.group().contains(".connectTimeout(")) {
-                findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, hcBuilder.start()),
-                        "HttpClient.newBuilder() used without .connectTimeout(...)"));
+            } catch (Exception ignored) {
             }
         }
-        Matcher wcBuilder = Pattern.compile("\\bWebClient\\.builder\\s*\\(\\s*\\)[^;{}]*\\.build\\s*\\(\\s*\\)").matcher(masked);
-        while (wcBuilder.find()) {
-            if (!wcBuilder.group().contains(".clientConnector(")) {
-                findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, wcBuilder.start()),
-                        "WebClient.builder().build() used without timeout-configured .clientConnector(...)"));
-            }
-        }
-        Matcher rcBuilder = Pattern.compile("\\bRestClient\\.builder\\s*\\(\\s*\\)[^;{}]*\\.build\\s*\\(\\s*\\)").matcher(masked);
-        while (rcBuilder.find()) {
-            if (!rcBuilder.group().contains(".requestFactory(")) {
-                findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, rcBuilder.start()),
-                        "RestClient.builder().build() used without timeout-configured .requestFactory(...)"));
-            }
-        }
-    }
-
-    static final Set<String> SQL_UNAMBIGUOUS_METHODS = Set.of(
-            "createQuery", "createNativeQuery", "nativeQuery", "prepareStatement", "prepareCall",
-            "executeQuery", "executeUpdate", "executeLargeUpdate", "batchUpdate",
-            "queryForObject", "queryForList", "queryForMap", "queryForRowSet", "queryForStream");
-    static final Pattern SQL_CALL_RE = Pattern.compile(
-            "(?:([A-Za-z_][A-Za-z0-9_]*)\\s*)?\\.\\s*(sql|createQuery|createNativeQuery|nativeQuery|prepareStatement|prepareCall|executeQuery|executeUpdate|executeLargeUpdate|query|queryForObject|queryForList|queryForMap|queryForRowSet|queryForStream|update|batchUpdate|execute|addBatch)\\s*\\(");
-    static final Pattern DB_TYPE_VAR_RE = Pattern.compile(
-            "\\b(?:[A-Za-z0-9_$.]+\\.)?(?:JdbcTemplate|NamedParameterJdbcTemplate|JdbcOperations|NamedParameterJdbcOperations|JdbcClient|DatabaseClient|R2dbcEntityOperations|DSLContext|Connection|Statement|PreparedStatement|CallableStatement|EntityManager|Session|SqlRunner)\\s+([A-Za-z_][A-Za-z0-9_]*)\\b");
-    static final Pattern DB_RECV_NAME_RE = Pattern.compile(
-            "(?i)^(?:jdbc\\w*|namedJdbc\\w*|dbClient\\w*|databaseClient\\w*|stmt\\w*|statement\\w*|conn|connection|dsl\\w*|jooq\\w*|em|entityManager|sqlTemplate\\w*)$");
-    static final Pattern SQL_LITERAL_HINT_RE = Pattern.compile(
-            "(?is)\"[^\"]*\\b(?:select\\b[^\"]*\\bfrom|select\\s+|insert\\s+into|update\\s+[A-Za-z0-9_.]+\\s+set|delete\\s+from|merge\\s+into|alter\\s+table|drop\\s+table|truncate\\s+table|create\\s+table|where\\s+[A-Za-z0-9_.]+\\s*=)\\b");
-
-    static boolean isDynamicStringSqlExpr(String foldedExpr, Set<String> taintedVars, boolean allowBarePlus) {
-        String tr = foldedExpr.trim();
-        if (tr.isEmpty() || "\"S\"".equals(tr) || tr.contains("->") || tr.contains(".getBytes(")) {
-            return false;
-        }
-        if (tr.contains("String.format(") || tr.contains(".formatted(") || tr.contains("MessageFormat.format(")
-                || tr.contains(".concat(") || tr.contains("StringBuilder") || tr.contains("StringBuffer")) {
-            return true;
-        }
-        if (taintedVars.stream().anyMatch(v -> Pattern.compile("\\b" + Pattern.quote(v) + "\\b").matcher(tr).find())) {
-            return true;
-        }
-        return tr.contains("+") && (allowBarePlus || tr.contains("\"S\""));
-    }
-
-    static void checkJavaSqlInjection(String rel, String code, String masked, List<Finding> findings) {
-        Set<String> dbVars = new HashSet<>();
-        Matcher dbDecl = DB_TYPE_VAR_RE.matcher(masked);
-        while (dbDecl.find()) dbVars.add(dbDecl.group(1));
-        Matcher jcCreate = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(?:JdbcClient|DatabaseClient)\\.create\\s*\\(").matcher(masked);
-        while (jcCreate.find()) dbVars.add(jcCreate.group(1));
-        Set<String> safeConsts = new HashSet<>();
-        Matcher constDecl = Pattern.compile("\\b(?:static\\s+final|final\\s+static)\\s+String\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*=([^;]+);").matcher(masked);
-        while (constDecl.find()) {
-            if ("\"S\"".equals(foldStringLiterals(constDecl.group(2)).trim())) safeConsts.add(constDecl.group(1));
-        }
-        Set<String> taintedSqlVars = new HashSet<>(), plusSqlVars = new HashSet<>();
-        java.util.Map<String, StringBuilder> rawByVar = new java.util.HashMap<>();
-        Matcher codeAssign = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\+=|(?<![=!<>])=(?!=))\\s*([^;]+);").matcher(code);
-        while (codeAssign.find()) {
-            rawByVar.computeIfAbsent(codeAssign.group(1), k -> new StringBuilder()).append(' ').append(codeAssign.group(2));
-        }
-        Matcher sbDecl = Pattern.compile("\\b(?:final\\s+)?(?:StringBuilder|StringBuffer|var)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*new\\s+(?:java\\.lang\\.)?(?:StringBuilder|StringBuffer)\\b").matcher(masked);
-        while (sbDecl.find()) { taintedSqlVars.add(sbDecl.group(1)); plusSqlVars.add(sbDecl.group(1)); }
-        List<String[]> assigns = new ArrayList<>();
-        Matcher anyAssign = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(\\+=|(?<![=!<>])=(?!=))\\s*([^;]+);").matcher(masked);
-        while (anyAssign.find()) assigns.add(new String[]{anyAssign.group(1), anyAssign.group(2), anyAssign.group(3)});
-        boolean changed = true;
-        while (changed) {
-            changed = false;
-            for (String[] a : assigns) {
-                if (safeConsts.contains(a[0])) continue;
-                String expr = foldConstantsAndLiterals(a[2], safeConsts).trim();
-                if (!taintedSqlVars.contains(a[0])) {
-                    boolean taint = "+=".equals(a[1])
-                            ? (!"\"S\"".equals(expr) && (expr.contains("\"S\"") || rawByVar.getOrDefault(a[0], new StringBuilder()).indexOf("\"") >= 0
-                            || isDynamicStringSqlExpr(expr, taintedSqlVars, false)))
-                            : isDynamicStringSqlExpr(expr, taintedSqlVars, false);
-                    if (taint) { taintedSqlVars.add(a[0]); plusSqlVars.add(a[0]); changed = true; }
-                }
-                if (!plusSqlVars.contains(a[0])) {
-                    boolean pt = "+=".equals(a[1]) ? !"\"S\"".equals(expr) : isDynamicStringSqlExpr(expr, plusSqlVars, true);
-                    if (pt) { plusSqlVars.add(a[0]); changed = true; }
-                }
-            }
-        }
-        String[] codeLines = code.split("\\r?\\n", -1);
-        Matcher m = SQL_CALL_RE.matcher(masked);
-        while (m.find()) {
-            String recv = m.group(1), method = m.group(2);
-            String folded = foldConstantsAndLiterals(extractFirstArg(masked, m.end()), safeConsts).trim();
-            boolean knownSink = SQL_UNAMBIGUOUS_METHODS.contains(method)
-                    || (recv != null && (dbVars.contains(recv) || DB_RECV_NAME_RE.matcher(recv).matches()))
-                    || ("sql".equals(method) && (code.contains("JdbcClient") || code.contains("DatabaseClient")));
-            if (knownSink) {
-                if (!isDynamicStringSqlExpr(folded, plusSqlVars, true)) continue;
-            } else {
-                if (!isDynamicStringSqlExpr(folded, taintedSqlVars, false)) continue;
-                int cl = lineOfOffset(masked, m.start());
-                StringBuilder rawPool = new StringBuilder();
-                for (int li = Math.max(0, cl - 1); li < Math.min(codeLines.length, cl + 3); li++) rawPool.append(' ').append(codeLines[li]);
-                for (String tv : taintedSqlVars) {
-                    if (Pattern.compile("\\b" + Pattern.quote(tv) + "\\b").matcher(folded).find() && rawByVar.containsKey(tv)) rawPool.append(' ').append(rawByVar.get(tv));
-                }
-                if (!SQL_LITERAL_HINT_RE.matcher(rawPool.toString()).find()) continue;
-            }
-            findings.add(new Finding("SEC_JAVA_SQL_INJECTION", rel, lineOfOffset(masked, m.start()),
-                    "non-constant SQL/JPQL string construction in database call; use parameterized bindings"));
-        }
-    }
-
-    static String foldConstantsAndLiterals(String expr, Set<String> safeConsts) {
-        String cur = expr;
-        for (String c : safeConsts) cur = cur.replaceAll("\\b" + Pattern.quote(c) + "\\b", "\"S\"");
-        return foldStringLiterals(cur);
-    }
-
-    static String foldStringLiterals(String expr) {
-        String prev, cur = expr;
-        do { prev = cur; cur = cur.replaceAll("\"S\"\\s*\\+\\s*\"S\"", "\"S\""); } while (!cur.equals(prev));
-        return cur;
-    }
-
-    static String extractFirstArg(String s, int openAfterParen) {
-        int depth = 0;
-        for (int i = openAfterParen; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '(' || c == '[' || c == '{') depth++;
-            else if (c == ')' || c == ']' || c == '}') {
-                if (depth == 0) return s.substring(openAfterParen, i);
-                depth--;
-            } else if (c == ',' && depth == 0) return s.substring(openAfterParen, i);
-        }
-        return s.substring(openAfterParen);
-    }
-
-    static String extractBraceBlock(String s, int openBrace) {
-        int depth = 0;
-        for (int i = openBrace; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '{') depth++;
-            else if (c == '}' && --depth == 0) return s.substring(openBrace, i + 1);
-        }
-        return s.substring(openBrace);
-    }
-
-    static String stripJavaComments(String src) {
-        StringBuilder out = new StringBuilder(src.length());
-        int n = src.length(), i = 0;
-        while (i < n) {
-            char c = src.charAt(i);
-            if (i + 2 < n && c == '"' && src.charAt(i + 1) == '"' && src.charAt(i + 2) == '"') {
-                out.append("\"\"\""); i += 3;
-                while (i < n) {
-                    if (src.charAt(i) == '\\' && i + 1 < n) { out.append(src, i, i + 2); i += 2; }
-                    else if (i + 2 < n && src.charAt(i) == '"' && src.charAt(i + 1) == '"' && src.charAt(i + 2) == '"') { out.append("\"\"\""); i += 3; break; }
-                    else out.append(src.charAt(i++));
-                }
-            } else if (c == '"' || c == '\'') {
-                char q = c; out.append(q); i++;
-                while (i < n) {
-                    char ch = src.charAt(i++); out.append(ch);
-                    if (ch == '\\' && i < n) out.append(src.charAt(i++));
-                    else if (ch == q || ch == '\n') break;
-                }
-            } else if (i + 1 < n && c == '/' && src.charAt(i + 1) == '/') {
-                i += 2; while (i < n && src.charAt(i) != '\n') i++;
-            } else if (i + 1 < n && c == '/' && src.charAt(i + 1) == '*') {
-                i += 2;
-                while (i < n && !(i + 1 < n && src.charAt(i) == '*' && src.charAt(i + 1) == '/')) {
-                    if (src.charAt(i++) == '\n') out.append('\n');
-                }
-                i = Math.min(n, i + 2);
-            } else { out.append(c); i++; }
-        }
-        return out.toString();
-    }
-
-    static String maskStringLiterals(String code) {
-        StringBuilder out = new StringBuilder(code.length());
-        int n = code.length(), i = 0;
-        while (i < n) {
-            char c = code.charAt(i);
-            if (i + 2 < n && c == '"' && code.charAt(i + 1) == '"' && code.charAt(i + 2) == '"') {
-                out.append("\"S\""); int nl = 0; i += 3;
-                while (i < n) {
-                    if (code.charAt(i) == '\n') nl++;
-                    if (code.charAt(i) == '\\' && i + 1 < n) { if (code.charAt(i + 1) == '\n') nl++; i += 2; }
-                    else if (i + 2 < n && code.charAt(i) == '"' && code.charAt(i + 1) == '"' && code.charAt(i + 2) == '"') { i += 3; break; }
-                    else i++;
-                }
-                out.append("\n".repeat(nl));
-            } else if (c == '"' || c == '\'') {
-                out.append(c == '"' ? "\"S\"" : "'c'"); char q = c; i++;
-                while (i < n) {
-                    char ch = code.charAt(i++);
-                    if (ch == '\\' && i < n) i++;
-                    else if (ch == q || ch == '\n') { if (ch == '\n') out.append('\n'); break; }
-                }
-            } else { out.append(c); i++; }
-        }
-        return out.toString();
-    }
-
-    static boolean isExcludedTree(Path root, Path file) {
-        String rel = relPath(root, file);
-        return rel.startsWith(".git/") || rel.startsWith("build/") || rel.contains("/build/")
-                || rel.startsWith("target/") || rel.contains("/target/") || rel.startsWith(".gradle/") || rel.contains("/.gradle/")
-                || rel.startsWith("node_modules/") || rel.contains("/node_modules/") || rel.startsWith("gauntlet/") || rel.contains("/gauntlet/")
-                || rel.startsWith("src/test/") || rel.contains("/src/test/") || rel.startsWith("src/acceptanceTest/") || rel.contains("/src/acceptanceTest/")
-                || rel.startsWith("tests/") || rel.contains("/tests/");
-    }
-
-    static String relPath(Path base, Path target) {
-        Path nb = base.toAbsolutePath().normalize(), nt = target.toAbsolutePath().normalize();
-        return (nt.startsWith(nb) ? nb.relativize(nt) : nt).toString().replace('\\', '/');
-    }
-
-    static String stripQuotes(String s) {
-        return s.length() >= 2 && ((s.startsWith("\"") && s.endsWith("\"")) || (s.startsWith("'") && s.endsWith("'"))) ? s.substring(1, s.length() - 1) : s;
-    }
-
-    static int findSpace(String s) {
-        for (int i = 0; i < s.length(); i++) if (Character.isWhitespace(s.charAt(i))) return i;
-        return -1;
-    }
-
-    static int lineOfOffset(String src, int offset) {
-        int line = 1, end = Math.min(offset, src.length());
-        for (int i = 0; i < end; i++) if (src.charAt(i) == '\n') line++;
-        return line;
+        throw new IOException("cannot locate SecurityGate.java source directory");
     }
 }
 
@@ -42786,6 +40307,1683 @@ final class GherkinStreams {
 
 ===== END FILE gauntlet/tools/gherkin/GherkinStreams.java =====
 
+===== BEGIN FILE gauntlet/tools/integrity/IntegrityCli.java =====
+package gauntlet.tools.integrity;
+
+import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static gauntlet.tools.integrity.IntegritySource.*;
+
+public final class IntegrityCli {
+
+    private IntegrityCli() {}
+
+    enum Kind { TEST, MAIN, FEATURE, BUILD, PROPS }
+
+    /** Whose reading of a file the rules follow: javac's, Groovy's, Kotlin's - or plain lines with comment lines. */
+    enum Lang {
+        JAVA, GROOVY, KOTLIN, PROPERTIES, FEATURE;
+
+        static Lang of(Path file) {
+            String name = file.getFileName().toString();
+            return name.endsWith(".java") ? JAVA
+                    : name.endsWith(".kts") || name.endsWith(".kt") ? KOTLIN
+                    : name.endsWith(".properties") ? PROPERTIES
+                    : name.endsWith(".feature") ? FEATURE
+                    : GROOVY;
+        }
+    }
+
+    record Rule(String id, Kind kind, Pattern pattern, boolean includeComments, String why) {
+    }
+
+    record Finding(String path, int line, Rule rule, String text) {
+    }
+
+    record Allow(PathMatcher matcher, int line, String ruleId) {
+    }
+
+
+    /** An annotation as javac reads it: '@' and a simple or qualified name, with white space between. */
+    static final String AT = "@\\s*(?:[\\w$]+\\s*\\.\\s*)*";
+    static final String B4_CORE = "crapGate|dryGate|integrityCheck|standardsGate|securityGate|recordMutationProbe|testCensus|archTest|acceptanceCheck|mutationGate|pitest|pitSummary|checkstyle(?:Gate|Blackbox)|pmd(?:Gate|Blackbox)|blackboxStyleGate|cpdReport|risk(?:ProbeClasses|Probes)";
+    static final String B4_TASKS = "(?:gauntlet\\w*|acceptanceTest|jacocoTestReport|" + B4_CORE + ")",
+            B4_BARE = "(?:gauntlet(?:Quick|Fast|Scope)?|acceptanceTest|jacocoTestReport|" + B4_CORE + ")",
+            B4_T = "(?:tasks|getTasks\\s*\\(\\s*\\))",
+            B4_COLL = B4_T + "\\s*\\??\\.\\s*(?:configureEach|matching|all|each|forEach|whenTaskAdded|named\\s*\\{|(?:<[^>]*>\\s*)?withType\\b)",
+            WT_PFX = "withType\\s*(?:<\\s*|\\(\\s*)(?:[\\w$.]+\\.)?",
+            RPT_SET = "(?:required|isEnabled|enabled)\\s*(?:=\\s*(?:true|false)|\\.\\s*set\\s*\\(\\s*(?:true|false)\\s*\\))";
+    static final Pattern B4_COLL_HEAD = Pattern.compile("^" + B4_COLL),
+            B4_COLL_Q = Pattern.compile("([\"'])(?::[\\w-]+)*:?(?:gauntlet\\w*|jacocoTestReport|" + B4_CORE + "|gauntlet)\\1"),
+            B4_COLL_HARD = Pattern.compile(WT_PFX + "(?:Exec|AbstractExecTask)\\b"),
+            B4_COLL_RPT = Pattern.compile(WT_PFX + "(?:Checkstyle|Pmd|JacocoReport)\\b"),
+            B4_COLL_WT = Pattern.compile("withType\\s*[<(]"),
+            B4_COLL_GATE_WT = Pattern.compile(WT_PFX + "(?:Exec|AbstractExecTask|Task|DefaultTask|ConventionTask|Checkstyle|Pmd|JacocoReport)\\b"),
+            B4_COLL_EXEC = Pattern.compile("(?<![.\\w$])(?:executable|commandLine|setArgs|ignoreExitValue)\\b|(?<![.\\w$])args\\s*[=(\\[_]"),
+            PURE_RPT = Pattern.compile("\\s*(?:[\\w$]+\\s*->\\s*)?(?:[\\w$]+\\s*\\.\\s*)?reports\\s*\\{(?:\\s*(?:xml|html|csv|sarif|txt)\\s*(?:\\.\\s*" + RPT_SET + "|\\{\\s*" + RPT_SET + "\\s*;?\\s*\\})\\s*;?)+\\s*\\}[\\s;]*");
+
+    static final List<Rule> RULES = List.of(
+            rule("T1", Kind.TEST, AT + "Disabled\\w*", false, "disabled test"),
+            rule("T2", Kind.TEST, AT + "Enabled(If|On)\\w*", false, "conditionally enabled test"),
+            rule("T3", Kind.TEST, AT + "Ignore\\b", false, "ignored JUnit 4 test"),
+            rule("T4", Kind.TEST, "\\bassum(e|ing)(True|False|That)\\s*\\(|\\bAssumptions\\.|(?<![.\\w])abort\\s*\\(", false,
+                    "assumption can silently skip the test"),
+            rule("T5", Kind.TEST, "disabledWithoutDocker\\s*=\\s*true", false,
+                    "Testcontainers tests silently skipped without Docker"),
+            rule("M1", Kind.MAIN, AT + "[\\w$]*(Generated(?!Value)|DoNotMutate|CoverageIgnore)\\w*", false,
+                    "annotation hides code from coverage/CRAP/mutation"),
+            rule("M2", Kind.MAIN, "CHECKSTYLE\\s*[:.]\\s*OFF|checkstyle:off|NOPMD|CPD-OFF", true,
+                    "inline suppression of a quality check"),
+            rule("M3", Kind.MAIN, AT + "SuppressWarnings\\s*\\(\\s*\\{?\\s*\"(checkstyle|PMD|CPD)", false,
+                    "suppression of a quality check"),
+            rule("F1", Kind.FEATURE,
+                    "^\\s*(?:@\\S+\\s+)*@(ignore|ignored|disabled|skip|skipped|wip|pending|manual)(?![\\w-])", true,
+                    "tag commonly used to exclude a scenario"),
+            rule("B1", Kind.BUILD, "ignoreFailures|" + OFF + "|onlyIf\\s*[({]|actions\\s*\\.\\s*clear\\s*\\(|setActions\\s*\\(",
+                    false, "build script switches a check off"),
+            rule("B2", Kind.BUILD, TEST_FILTERS + "|" + TEST_PATTERNS, false, "build script filters which tests run"),
+            rule("B3", Kind.BUILD, "maxSurviving|mutationThreshold|coverageThreshold|testStrengthThreshold"
+                    + "|excludedClasses|excludedMethods|excludedTestClasses|excludedGroups|avoidCallsTo|targetClasses"
+                    + "|targetTests|classDirectories|cucumber\\.(filter|features|glue)|junit\\.platform\\.execution\\.dryRun",
+                    false, "build script reconfigures a gate (gates live in gauntlet/gauntlet.gradle)"),
+            rule("B4", Kind.BUILD, B4_T + "\\s*(?:\\??\\.\\s*(?:(?:named|getByName|findByName|getByPath|findByPath"
+                    + "|register|create|maybeCreate|replace|getAt)\\s*(?:<[^>]*>)?\\s*\\(\\s*([\"'])(?::[\\w-]+)*:?"
+                    + B4_TASKS + "\\1|" + B4_TASKS + "\\b)|\\[\\s*([\"'])" + B4_TASKS + "\\2\\s*\\])"
+                    + "|\\b(?:val|var)\\s+" + B4_TASKS + "\\s+by\\s+" + B4_T + "\\s*\\.\\s*(?:getting|existing|creating|registering)\\b"
+                    + "|" + B4_COLL
+                    + "|(?<!\\b(?:def|final|val|var|fun|void)\\s)(?<![\\w$.])(?!pitest\\b)" + B4_BARE
+                    + "\\s*(?:\\{|\\.\\s*(?!class\\b)\\w+|\\()"
+                    + "|\\bsharedServices\\b[^;\\r\\n]*[\"']GauntletTaskJournal[\"']"
+                    + "|\\b(?:GauntletTaskJournal|kitDone|kitSkip|kitDir)\\b", false,
+                    "build script touches a gauntlet task"),
+            rule("B5", Kind.BUILD, "afterEvaluate|taskGraph|whenReady|beforeTask|projectsEvaluated", false,
+                    "late build configuration can override the gauntlet"),
+            rule("P1", Kind.PROPS, "cucumber\\.(filter|features)|junit\\.platform\\.execution\\.dryRun", false,
+                    "test properties filter scenarios or run no test (dry run)"));
+
+
+    public static int run(String[] args, PrintStream out, PrintStream err) {
+        Path root = Path.of("."), features = null, allowlist = null, mainRootsFile = null,
+                testRootsFile = null, acceptanceRootsFile = null, resourceRootsFile = null;
+        Charset mainEncoding = StandardCharsets.UTF_8, testEncoding = null, acceptanceEncoding = null;
+        try {
+            for (int i = 0; i < args.length; i += 2) {
+                switch (args[i]) {
+                    case "--root" -> root = Path.of(args[i + 1]);
+                    case "--features" -> features = Path.of(args[i + 1]);
+                    case "--allowlist" -> allowlist = Path.of(args[i + 1]);
+                    case "--main-roots-file" -> mainRootsFile = Path.of(args[i + 1]);
+                    case "--test-roots-file" -> testRootsFile = Path.of(args[i + 1]);
+                    case "--acceptance-roots-file" -> acceptanceRootsFile = Path.of(args[i + 1]);
+                    case "--resource-roots-file" -> resourceRootsFile = Path.of(args[i + 1]);
+                    case "--encoding" -> mainEncoding = Charset.forName(args[i + 1]);
+                    case "--test-encoding" -> testEncoding = Charset.forName(args[i + 1]);
+                    case "--acceptance-encoding" -> acceptanceEncoding = Charset.forName(args[i + 1]);
+                    default -> throw new IllegalArgumentException("unknown option " + args[i]);
+                }
+            }
+        } catch (RuntimeException e) {
+            err.println("IntegrityCheck: " + e.getMessage());
+            return 2;
+        }
+        root = root.toAbsolutePath().normalize();
+        if (features == null) {
+            features = root.resolve("src/acceptanceTest/resources/features");
+        } else if (!features.isAbsolute()) {
+            features = root.resolve(features);
+        }
+        try {
+            List<Allow> allows = readAllowlist(allowlist == null ? null : root.resolve(allowlist));
+            List<Finding> findings = new ArrayList<>();
+            Set<Path> scanned = new HashSet<>();
+            List<Path> testRoots = testRootsFile != null ? readRootList(testRootsFile, root)
+                    : List.of(root.resolve("src/test/java"));
+            List<Path> acceptanceRoots = acceptanceRootsFile != null ? readRootList(acceptanceRootsFile, root)
+                    : List.of(root.resolve("src/acceptanceTest/java"));
+            List<Path> mainRoots = mainRootsFile != null ? readRootList(mainRootsFile, root)
+                    : List.of(root.resolve("src/main/java"));
+            List<Path> resourceRoots = resourceRootsFile != null ? readRootList(resourceRootsFile, root)
+                    : List.of(root.resolve("src/main/resources"), root.resolve("src/test/resources"),
+                            root.resolve("src/acceptanceTest/resources"));
+            for (Path dir : testRoots) {
+                scanTree(root, dir, Kind.TEST, testEncoding == null ? mainEncoding : testEncoding, scanned, findings);
+            }
+            for (Path dir : acceptanceRoots) {
+                scanTree(root, dir, Kind.TEST, acceptanceEncoding == null ? mainEncoding : acceptanceEncoding, scanned, findings);
+            }
+            for (Path dir : mainRoots) {
+                scanTree(root, dir, Kind.MAIN, mainEncoding, scanned, findings);
+            }
+            scanTree(root, features, Kind.FEATURE, StandardCharsets.UTF_8, scanned, findings);
+            for (String f : List.of("build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
+                    "gradle.properties")) {
+                scanFile(root, root.resolve(f), Kind.BUILD, StandardCharsets.UTF_8, scanned, findings);
+            }
+            for (Path script : buildLogic(root)) {
+                scanFile(root, script, Kind.BUILD, StandardCharsets.UTF_8, scanned, findings);
+            }
+            for (Path script : includedBuilds(root)) {
+                scanFile(root, script, Kind.BUILD, StandardCharsets.UTF_8, scanned, findings);
+            }
+            for (Path dir : resourceRoots) {
+                for (String f : List.of("junit-platform.properties", "cucumber.properties")) {
+                    scanFile(root, dir.resolve(f), Kind.PROPS, StandardCharsets.UTF_8, scanned, findings);
+                }
+            }
+            List<Finding> reported = findings.stream().filter(f -> !allowed(f, allows)).toList();
+            List<String> structural = structuralProblems(root);
+            return print(reported, findings.size() - reported.size(), structural, out);
+        } catch (IOException e) {
+            err.println("IntegrityCheck: " + e.getMessage());
+            return 2;
+        }
+    }
+
+    static List<Path> readRootList(Path listFile, Path root) throws IOException {
+        List<Path> paths = new ArrayList<>();
+        String content = new String(bytes(listFile), StandardCharsets.UTF_8);
+        for (String entry : content.split("\0")) {
+            if (!entry.isEmpty()) {
+                Path p = Path.of(entry);
+                paths.add((p.isAbsolute() ? p : root.resolve(p)).normalize());
+            }
+        }
+        return paths;
+    }
+
+    /** Other places build logic can hide: extra script plugins under gradle/ and buildSrc/. */
+    static List<Path> buildLogic(Path root) throws IOException {
+        List<Path> scripts = new ArrayList<>();
+        Path gauntlet = root.resolve("gauntlet/gauntlet.gradle");
+        for (String dir : List.of("gradle", "buildSrc")) {
+            Path d = root.resolve(dir);
+            if (Files.isDirectory(d)) {
+                scripts.addAll(files(d, p -> Files.isRegularFile(p) && !p.equals(gauntlet) && !p.toString().contains("/build/")
+                        && p.toString().matches(".*\\.(gradle|gradle\\.kts|kt|groovy|java)$")));
+            }
+        }
+        return scripts;
+    }
+
+    /** Build scripts of included builds: they run inside this build too, so the same rules scan them. */
+    static List<Path> includedBuilds(Path root) throws IOException {
+        List<Path> scripts = new ArrayList<>();
+        Pattern include = Pattern.compile("includeBuild\\s*\\(?\\s*['\"]([^'\"]+)['\"]");
+        for (String f : List.of("settings.gradle", "settings.gradle.kts")) {
+            Path settings = root.resolve(f);
+            if (!Files.isRegularFile(settings)) {
+                continue;
+            }
+            Matcher m = include.matcher(read(settings, StandardCharsets.UTF_8));
+            while (m.find()) {
+                Path dir = root.resolve(m.group(1)).normalize();
+                for (String b : List.of("build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
+                        "gradle.properties")) {
+                    Path p = dir.resolve(b);
+                    if (Files.isRegularFile(p)) {
+                        scripts.add(p);
+                    }
+                }
+            }
+        }
+        return scripts;
+    }
+
+    static List<String> structuralProblems(Path root) throws IOException {
+        List<String> problems = new ArrayList<>();
+        boolean applied = false;
+        for (String f : List.of("build.gradle", "build.gradle.kts")) {
+            Path p = root.resolve(f);
+            if (Files.isRegularFile(p) && read(p, StandardCharsets.UTF_8).contains("gauntlet.gradle")) {
+                applied = true;
+            }
+        }
+        if (!applied) {
+            problems.add("INTEGRITY build script does not apply gauntlet/gauntlet.gradle");
+        }
+        return problems;
+    }
+
+    static int print(List<Finding> findings, int allowedCount, List<String> structural, PrintStream out) {
+        for (Finding f : findings) {
+            out.println("INTEGRITY " + f.rule().id() + " " + f.path() + ":" + f.line() + "  " + f.rule().why()
+                    + "  |  " + abbreviate(f.text().trim()));
+        }
+        structural.forEach(out::println);
+        int total = findings.size() + structural.size();
+        if (total == 0) {
+            out.println("Integrity check: OK" + (allowedCount > 0 ? " (" + allowedCount + " allowlisted)" : ""));
+            return 0;
+        }
+        out.println("Integrity check: FAILED - " + total + " finding(s). Fix the cause instead of hiding it.");
+        out.println("  Only the human can accept a finding, in gauntlet/config/integrity-allowlist.txt (path-glob RULE-ID).");
+        return 1;
+    }
+
+    static void scanTree(Path root, Path dir, Kind kind, Charset encoding, Set<Path> scanned, List<Finding> findings)
+            throws IOException {
+        if (!Files.isDirectory(dir)) {
+            return;
+        }
+        String ext = kind == Kind.FEATURE ? ".feature" : ".java";
+        for (Path p : files(dir, p -> p.toString().endsWith(ext))) {
+            scanFile(root, p, kind, encoding, scanned, findings);
+        }
+    }
+
+    static List<Path> files(Path dir, Predicate<Path> wanted) throws IOException {
+        try (Stream<Path> s = Files.walk(dir)) {
+            return s.filter(wanted).sorted().toList();
+        } catch (IOException | UncheckedIOException e) {
+            throw new IOException("cannot list " + dir + ": " + e, e);
+        }
+    }
+
+    static void scanFile(Path root, Path file, Kind kind, Charset encoding, Set<Path> scanned, List<Finding> findings)
+            throws IOException {
+        if (!Files.isRegularFile(file)) {
+            return;
+        }
+        Path norm = file.toAbsolutePath().normalize();
+        if (!scanned.add(norm)) {
+            return;
+        }
+        String rel = root.relativize(norm).toString().replace('\\', '/');
+        byte[] bytes = bytes(file);
+        // lenient: a byte not valid in the charset becomes U+FFFD, the scan goes on
+        String content = new String(bytes, encoding);
+        if (kind == Kind.TEST || kind == Kind.MAIN) {
+            unreadable(rel, kind, bytes, encoding, content, findings);
+        }
+        new IntegritySource.Source(rel, Lang.of(file), content).scan(kind, findings);
+    }
+
+    /**
+     * A Java source the rules cannot read is finding E1: text not valid in javac's charset is other text to javac - a
+     * UTF-16 test read as UTF-8 matches no rule; a charset decoding any byte gives U+0000, skipped in names.
+     */
+    static void unreadable(String rel, Kind kind, byte[] bytes, Charset encoding, String content, List<Finding> findings) {
+        int line = undecodableLine(bytes, encoding);
+        String why = "source is not valid " + encoding + ", so no rule can read it";
+        if (line == 0 && content.indexOf('\0') >= 0) {
+            line = (int) content.substring(0, content.indexOf('\0') + 1).lines().count();
+            why = "source contains U+0000 (another charset, or a character hidden in a name), so no rule can read it";
+        }
+        if (line > 0) {
+            findings.add(new Finding(rel, line, new Rule("E1", kind, null, false, why),
+                    "give the gauntlet the charset javac reads this source with: options.encoding of its JavaCompile task"));
+        }
+    }
+
+    /** The line of the first byte sequence that is not text in the charset; 0 when the whole file is. */
+    static int undecodableLine(byte[] bytes, Charset encoding) {
+        CharsetDecoder decoder = encoding.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT);
+        CharBuffer decoded = CharBuffer.allocate((int) (bytes.length * (double) decoder.maxCharsPerByte()) + 1);
+        if (!decoder.decode(ByteBuffer.wrap(bytes), decoded, true).isError()) {
+            return 0;
+        }
+        return (int) (decoded.flip() + "?").lines().count();
+    }
+
+    static byte[] bytes(Path file) throws IOException {
+        try {
+            return Files.readAllBytes(file);
+        } catch (IOException e) {
+            throw new IOException("cannot read " + file + ": " + e, e);
+        }
+    }
+
+    /** Build scripts, settings and the allowlist: no javac decides their charset; a stray byte is no error. */
+    static String read(Path file, Charset encoding) throws IOException {
+        return new String(bytes(file), encoding);
+    }
+
+
+    static boolean allowed(Finding f, List<Allow> allows) {
+        for (Allow a : allows) {
+            if (a.ruleId().equals(f.rule().id()) && (a.line() < 0 || a.line() == f.line())
+                    && a.matcher().matches(Path.of(f.path()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static List<Allow> readAllowlist(Path file) throws IOException {
+        List<Allow> list = new ArrayList<>();
+        if (file == null || !Files.isRegularFile(file)) {
+            return list;
+        }
+        for (String raw : read(file, StandardCharsets.UTF_8).lines().toList()) {
+            String line = raw.replaceAll("#.*$", "").trim();
+            if (line.isEmpty()) {
+                continue;
+            }
+            String[] entry = allowEntry(line);
+            if (entry != null) {
+                String glob = entry[0];
+                int allowLine = -1;
+                Matcher lm = ALLOW_LINE_SUFFIX.matcher(glob);
+                if (lm.matches()) {
+                    glob = lm.group(1);
+                    allowLine = Integer.parseInt(lm.group(2));
+                }
+                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), allowLine, entry[1]));
+            }
+        }
+        return list;
+    }
+
+    /**
+     * One allowlist line without its comment as {glob, rule id}, read from its end: a last token like a rule id ([A-Z],
+     * digits) is the rule id, all before it the glob (it may hold spaces); else the first two tokens; null with fewer.
+     */
+    static String[] allowEntry(String line) {
+        String[] parts = line.split("\\s+");
+        if (parts.length < 2) {
+            return null;
+        }
+        String last = parts[parts.length - 1];
+        if (ALLOW_RULE.matcher(last).matches()) {
+            return new String[] {line.substring(0, line.length() - last.length()).trim(), last};
+        }
+        return new String[] {parts[0], parts[1]};
+    }
+
+    static Rule rule(String id, Kind kind, String regex, boolean includeComments, String why) {
+        return new Rule(id, kind, Pattern.compile(regex), includeComments, why);
+    }
+
+    static String abbreviate(String s) {
+        return s.length() <= 100 ? s : s.substring(0, 97) + "...";
+    }
+}
+
+===== END FILE gauntlet/tools/integrity/IntegrityCli.java =====
+
+===== BEGIN FILE gauntlet/tools/integrity/IntegrityLexer.java =====
+package gauntlet.tools.integrity;
+
+import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static gauntlet.tools.integrity.IntegrityCli.*;
+
+    /**
+     * Reads a source as its compiler does, as far as the rules need it (Source); a template's ${...} is code again.
+     * Block comments nest in Kotlin only, a Groovy / starts a slashy string only where a regular expression may follow,
+     * $/.../$ is a string, a text block or raw string ends at its own three quotes.
+     */
+final class IntegrityLexer {
+        /** After a Groovy keyword a slash starts a string; after a name, literal or this/null/true/false it divides. */
+        static final Set<String> GROOVY_KEYWORDS = Set.of("as", "def", "in", "trait", "threadsafe", "var", "boolean",
+                "char", "byte", "short", "int", "long", "float", "double", "abstract", "assert", "break", "case", "catch",
+                "class", "const", "continue", "default", "do", "else", "enum", "extends", "final", "finally", "for", "if",
+                "goto", "implements", "import", "instanceof", "interface", "native", "new", "package", "private",
+                "protected", "public", "return", "static", "strictfp", "super", "switch", "synchronized", "throw",
+                "throws", "transient", "try", "void", "volatile", "while");
+
+        final Lang lang;
+        final String s;
+        final char[] code;
+        final BitSet literal = new BitSet();
+        final Deque<Character> open = new ArrayDeque<>(); // Groovy: a line break inside ( ) or [ ] is no token
+        boolean regex = true; // Groovy: a '/' here starts a slashy string
+        boolean afterTry; // Groovy: "try (" keeps its line breaks
+        int i;
+
+        IntegrityLexer(Lang lang, String text) {
+            this.lang = lang;
+            this.s = text;
+            this.code = text.toCharArray();
+            if (lang == Lang.PROPERTIES || lang == Lang.FEATURE) {
+                commentLines();
+                return;
+            }
+            scriptHeader();
+            code(false);
+        }
+
+        /** Feature and properties files know only comment lines: '#', in a properties file '!' as well. */
+        void commentLines() {
+            for (int start = 0; start < s.length(); start = lineEnd(start) + 1) {
+                int first = start;
+                while (first < lineEnd(start) && s.charAt(first) <= ' ') {
+                    first++;
+                }
+                if (at(first) == '#' || at(first) == '!' && lang == Lang.PROPERTIES) {
+                    blank(start, lineEnd(start));
+                }
+            }
+        }
+
+        /** "#!" lines at a script's very start are a comment (Groovy: after blanks too, line after line). */
+        void scriptHeader() {
+            int start = 0;
+            while (lang == Lang.GROOVY && (at(start) == ' ' || at(start) == '\t')) {
+                start++;
+            }
+            while (lang != Lang.JAVA && s.startsWith("#!", start)) {
+                i = lineEnd(start);
+                blank(start, i);
+                start = lang == Lang.GROOVY ? i + 1 : s.length();
+            }
+        }
+
+        /** Code up to the end of the text or, in a string template, to the brace that closes it. */
+        void code(boolean template) {
+            int depth = 0;
+            while (i < s.length()) {
+                char c = s.charAt(i);
+                char next = at(i + 1);
+                if (c == '/' && next == '/') {
+                    blank(i, lineEnd(i));
+                    i = lineEnd(i);
+                    if (!inParens()) {
+                        token(true);
+                    }
+                } else if (c == '/' && next == '*') {
+                    blockComment();
+                } else if (c == '"' || c == '\'') {
+                    quoted(c);
+                    token(false);
+                } else if (c == '`' && lang == Lang.KOTLIN) {
+                    backticked();
+                } else if (c == '$' && next == '/' && lang == Lang.GROOVY && dollarSlashy()) {
+                    token(false);
+                } else if (c == '/' && lang == Lang.GROOVY && regex && slashy()) {
+                    token(false);
+                } else if (isWordStart(i)) {
+                    int from = i;
+                    while (i < s.length() && isWordStart(i)) {
+                        i += Character.charCount(s.codePointAt(i));
+                    }
+                    String word = s.substring(from, i);
+                    token(GROOVY_KEYWORDS.contains(word));
+                    afterTry = word.equals("try");
+                } else if (c == '{' || c == '(' || c == '[') {
+                    depth += c == '{' ? 1 : 0;
+                    open.push(c == '(' && afterTry ? 't' : c);
+                    token(true);
+                    i++;
+                } else if (c == '}' || c == ')' || c == ']') {
+                    if (c == '}' && depth-- == 0) {
+                        if (template) {
+                            return;
+                        }
+                        depth = 0;
+                    }
+                    open.poll();
+                    token(false);
+                    i++;
+                } else if (c == '\n') {
+                    if (!inParens()) {
+                        token(true);
+                    }
+                    i++;
+                } else if (c == ' ' || c == '\t') {
+                    i++;
+                } else if (c == '\\' && next == '\n') {
+                    i += 2; // Groovy: an escaped line break is white space
+                } else if ((c == '+' || c == '-') && next == c) {
+                    token(false); // after ++ and -- a slash divides
+                    i += 2;
+                } else {
+                    token(true);
+                    i++;
+                }
+            }
+        }
+
+        void token(boolean regexMayFollow) {
+            regex = regexMayFollow;
+            afterTry = false;
+        }
+
+        boolean inParens() {
+            return !open.isEmpty() && (open.peek() == '(' || open.peek() == '[');
+        }
+
+        boolean isWordStart(int k) {
+            int c = s.codePointAt(k);
+            return c < 128 ? c == '$' || c == '_' || Character.isLetterOrDigit(c)
+                    : Character.isJavaIdentifierPart(c) && !Character.isIdentifierIgnorable(c);
+        }
+
+        void blockComment() {
+            int from = i;
+            i += 2;
+            for (int depth = 1; depth > 0 && i < s.length(); ) {
+                if (s.startsWith("*/", i)) {
+                    depth--;
+                    i += 2;
+                } else if (s.startsWith("/*", i) && lang == Lang.KOTLIN) {
+                    depth++; // Kotlin comments nest, Java and Groovy end at the first */
+                    i += 2;
+                } else {
+                    i++;
+                }
+            }
+            blank(from, Math.min(i, s.length()));
+            // Groovy takes a comment that ends its line for the line break itself
+            if (!inParens() && s.substring(Math.min(i, s.length()), lineEnd(i)).isBlank()) {
+                token(true);
+            }
+        }
+
+        /** A quoted literal: "..." and '...' end with their line, three quotes open one that does not. */
+        void quoted(char quote) {
+            int from = i;
+            boolean triple = s.startsWith(String.valueOf(quote).repeat(3), i) && (quote == '"' || lang == Lang.GROOVY);
+            boolean raw = triple && lang == Lang.KOTLIN;
+            boolean templates = quote == '"' && lang != Lang.JAVA;
+            int dollars = 0; // Kotlin: $$"..." takes $${ } for a template
+            while (lang == Lang.KOTLIN && from > dollars && s.charAt(from - dollars - 1) == '$') {
+                dollars++;
+            }
+            boolean gstring = false; // Groovy: a string with a $ ends at the first three quotes
+            i += triple ? 3 : 1;
+            while (i < s.length()) {
+                char c = s.charAt(i);
+                int run = 1;
+                while ((c == quote || c == '$') && at(i + run) == c) {
+                    run++;
+                }
+                if (c == '\\' && !raw) {
+                    i += at(i + 1) == '\n' && !triple && lang != Lang.GROOVY ? 1 : 2; // only Groovy escapes a line break
+                } else if (c == '\n' && !triple) {
+                    break; // unterminated: the literal ends with its line
+                } else if (c == quote && !triple) {
+                    i++;
+                    break;
+                } else if (c == quote && run >= 3) {
+                    // Kotlin closes with the last three quotes of a run, Java with the first; Groovy takes one or
+                    // two quotes in front of the closing three into the string
+                    i += lang == Lang.KOTLIN || lang == Lang.GROOVY && !gstring && run < 6 ? run : 3;
+                    break;
+                } else if (c == '$' && templates && lang == Lang.GROOVY) {
+                    gstring = true;
+                    if (at(i + 1) == '{') {
+                        from = template(from, i + 2);
+                    }
+                    i++;
+                } else if (c == '$' && templates) {
+                    if (at(i + run) == '`' && lineEnd(i) > s.indexOf('`', i + run + 1) && s.indexOf('`', i + run + 1) > i + run + 1) {
+                        i = s.indexOf('`', i + run + 1); // $`a name`: its quotes and braces are part of the name
+                    } else if (at(i + run) == '{' && run >= Math.max(dollars, 1)) {
+                        from = template(from, i + run + 1);
+                    } else {
+                        i += run - 1;
+                    }
+                    i++;
+                } else {
+                    i++;
+                }
+            }
+            literal.set(from, Math.min(i, s.length()));
+        }
+
+        /** Kotlin `a name`: an identifier that may hold quotes and braces. */
+        void backticked() {
+            int close = s.indexOf('`', i + 1);
+            if (close > i + 1 && close < lineEnd(i)) {
+                literal.set(i, close + 1);
+                i = close;
+            }
+            i++;
+        }
+
+        /** The code of a template behind "${" (the string so far is literal): returns the brace that closes it. */
+        int template(int from, int codeStart) {
+            literal.set(from, codeStart);
+            i = codeStart;
+            open.push('{');
+            token(true);
+            code(true);
+            open.poll();
+            return i;
+        }
+
+        /**
+         * Groovy /.../ where a regular expression may start. The lexer takes the longest text it can: an escaped
+         * slash ends the literal only when no other slash does. A $name or ${ makes it a GString.
+         */
+        boolean slashy() {
+            int end = -1;
+            for (int j = i + 1; j < s.length() && s.charAt(j) != '\0'; j++) {
+                char c = s.charAt(j);
+                if (c == '\\' && at(j + 1) == '/') {
+                    end = ++j + 1;
+                } else if (c == '/') {
+                    end = j + 1;
+                    break;
+                } else if (c == '$' && interpolates(j + 1)) {
+                    gstring(j, false);
+                    return true;
+                }
+            }
+            if (end < 0) {
+                return false; // no closing slash: a division
+            }
+            literal.set(i, end);
+            i = end;
+            return true;
+        }
+
+        /**
+         * Groovy $/.../$. "$/" and "$$" are escapes - or a lone dollar and what follows it - so every reading is
+         * followed and the longest literal wins, as in the lexer; a $name or ${ reached first makes it a GString.
+         */
+        boolean dollarSlashy() {
+            int end = -1;
+            int gstring = -1;
+            int lastDollar = s.lastIndexOf('$');
+            boolean here = true;
+            boolean next = false;
+            boolean afterNext = false;
+            for (int p = i + 2; p <= lastDollar && (here || next || afterNext); p++) {
+                char c = s.charAt(p);
+                char d = at(p + 1);
+                if (here && c == '$') {
+                    afterNext |= d == '$' || d == '/';
+                    if (interpolates(p + 1)) {
+                        gstring = p;
+                    } else {
+                        next = true;
+                    }
+                } else if (here && c == '/' && d == '$') {
+                    end = p > i + 2 ? p + 2 : end;
+                } else if (here && c != '\0') {
+                    next = true;
+                }
+                here = next;
+                next = afterNext;
+                afterNext = false;
+            }
+            if (end > gstring) {
+                literal.set(i, end);
+                i = end;
+            } else if (gstring >= 0) {
+                gstring(gstring, true);
+            }
+            return end >= 0 || gstring >= 0;
+        }
+
+        /** The rest of a slashy or dollar-slashy GString from its first $: templates, escapes, the closing mark. */
+        void gstring(int firstDollar, boolean dollarSlashy) {
+            int from = i;
+            i = firstDollar;
+            while (i < s.length()) {
+                char c = s.charAt(i);
+                char next = at(i + 1);
+                if (dollarSlashy ? c == '/' && next == '$' : c == '/') {
+                    i += dollarSlashy ? 2 : 1;
+                    break;
+                } else if (c == '$' && next == '{') {
+                    from = template(from, i + 2);
+                    i++;
+                } else if (dollarSlashy ? c == '$' && (next == '$' || next == '/') : c == '\\' && next == '/') {
+                    i += 2;
+                } else {
+                    i++;
+                }
+            }
+            literal.set(from, Math.min(i, s.length()));
+        }
+
+        /** Groovy: a dollar in a slashy string starts a template only in front of a name or a brace. */
+        boolean interpolates(int k) {
+            int c = k < s.length() ? s.codePointAt(k) : 0;
+            return c == '{' || c == '_' || c < 128 && Character.isLetter(c) || c >= 128 && Character.isJavaIdentifierPart(c);
+        }
+
+        char at(int k) {
+            return k < s.length() ? s.charAt(k) : '\0';
+        }
+
+        int lineEnd(int k) {
+            int end = s.indexOf('\n', Math.min(k, s.length()));
+            return end < 0 ? s.length() : end;
+        }
+
+        void blank(int from, int to) {
+            for (int k = from; k < to; k++) {
+                if (code[k] != '\n') {
+                    code[k] = ' ';
+                }
+            }
+        }
+    }
+
+
+
+===== END FILE gauntlet/tools/integrity/IntegrityLexer.java =====
+
+===== BEGIN FILE gauntlet/tools/integrity/IntegritySource.java =====
+package gauntlet.tools.integrity;
+
+import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static gauntlet.tools.integrity.IntegrityCli.*;
+
+final class IntegritySource {
+
+    private IntegritySource() {}
+
+    /**
+     * A block that configures a packaging/doc task. Inside each/forEach the task is only the
+     * closure's argument; everywhere else it is also what a bare enabled = false addresses.
+     */
+    record Block(boolean each, String parameter, boolean ownParameters) {
+    }
+
+    /** 15.3: a block of several tasks; names null - all; tests - Test ones too. */
+    record Chosen(int owner, Set<String> names, boolean tests) {
+        boolean gate() { return names == null ? tests : names.stream().anyMatch(n -> GATE_TEST.matcher(n).matches()); }
+    }
+
+    /** Switching off packaging/doc tasks (e.g. Spring Boot's plain jar) is normal and not a gate. */
+    static final String HARMLESS_NAMES = "(jar|bootJar|bootRun|javadoc\\w*|sourcesJar|distZip|distTar|startScripts"
+            + "|bootDist\\w*|bootStartScripts|bootBuildImage|publish\\w*|generate\\w*|openApi\\w*|Jar|Javadoc|Zip|Tar)";
+    static final Pattern HARMLESS_NAME = Pattern.compile("(?i)^(?:" + HARMLESS_NAMES + ")$");
+    static final Pattern ALLOW_LINE_SUFFIX = Pattern.compile("^(.+):(\\d+)$");
+    static final Pattern ALLOW_RULE = Pattern.compile("[A-Z]\\d+");
+    static final String OFF = "\\b(is)?[eE]nabled\\s*=\\s*false|setEnabled\\s*\\(\\s*false"
+            + "|(?<![\\w$])enabled(?:\\s+|\\s*\\(\\s*)false(?![\\w$])";
+    static final Pattern DISABLED = Pattern.compile(OFF);
+    /**
+     * The end of a call chain that names tasks: named("x"), getByName<T>("x"), register("x", T) (groups 1, 3: type,
+     * name) or withType<T>(), withType(T) (groups 4, 5). The name is a plain literal - "${x}jar" names nothing.
+     */
+    static final Pattern TASK_CALL = Pattern.compile("(?<![\\w$])(?:(?:named|getByName|findByName|register|create"
+            + "|maybeCreate)(?:<(\\w+)>)?\\(([\"'])([^\"'$\\\\]*)\\2(?:,[^()]*)?\\)"
+            + "|withType(?:<(\\w+)>(?:\\(\\))?|\\((\\w+)\\)))$");
+    /** A task named by its accessor. In front of a block: jar or tasks.jar; as a receiver: any last name. */
+    static final Pattern OWN_TASK = Pattern.compile("(?:^|(?<![\\w$])tasks\\.)([A-Za-z_$][\\w$]*)$");
+    static final Pattern LAST_ID = Pattern.compile("(?:^|\\.)([A-Za-z_$][\\w$]*)$");
+    /**
+     * The include and exclude patterns of a Test task (test { exclude 'x' }). The same words mean other things for jar,
+     * a copy, a source set, a dependency, so B2 reports them only in a gate Test task.
+     */
+    static final String TEST_PATTERNS = "(?<![\\w$])(?:exclude|include|excludes|includes|setExcludes|setIncludes)(?![\\w$])";
+    static final Pattern TEST_PATTERN = Pattern.compile(TEST_PATTERNS);
+    /** What writes the patterns behind includes/excludes: an assignment, <<, a changing call. */
+    static final Pattern ASSIGNED = Pattern.compile("(?:[-+*/%&|^?]|<<|>>>?|\\*\\*)?=(?![=~])|<<");
+    static final Pattern MUTATED = Pattern.compile("(?:\\?|!!)?\\.\\s*(?:add|addAll|clear|remove|removeAll|removeIf|retainAll"
+            + "|leftShift|plusAssign|minusAssign|apply|also|run|let|with|tap)(?![\\w$])");
+    /** Kotlin's with(...) around the patterns: with(excludes) { add("x") } changes them as well. */
+    static final Pattern WITH_CALL = Pattern.compile("(?<![\\w$.])with\\s*$");
+    static final Pattern GATE_TEST = Pattern.compile(
+            "test|archTest|acceptanceTest|gherkinMutantsRun|testTask|riskTest|riskAcceptanceTest|riskProbes");
+    /** Test tasks by type: withType(Test), withType<Test>(), withType(Test::class.java), tasks.getting(Test::class). */
+    static final Pattern TEST_TYPE = Pattern.compile("(?<![\\w$])(?:withType(?:<(?:[\\w$]+\\.)*Test>(?:\\(\\))?"
+            + "|\\((?:[\\w$]+\\.)*Test(?:::class(?:\\.java)?|\\.class)?\\))"
+            + "|(?:getting|existing)\\((?:[\\w$]+\\.)*Test::class(?:\\.java)?(?:,[^()]*)?\\))$");
+    /** The task behind a provider: tasks.named("test").get(). */
+    static final Pattern PROVIDED = Pattern.compile("(?:\\?|!!)?\\.get\\(\\)$");
+    /**
+     * Blocks whose bare calls still reach the Test task they sit in: test { filter { exclude 'x' } }, doFirst() { }
+     * too; behind a receiver they configure the task it names: test.doFirst { }.
+     */
+    static final String TEST_INNERS = "(?:filter|useJUnitPlatform|useJUnit|useTestNG|options|doFirst|doLast)(?:\\(\\))?";
+    static final Pattern TEST_INNER = Pattern.compile(TEST_INNERS);
+    static final Pattern TEST_INNER_OF = Pattern.compile("(.+)\\." + TEST_INNERS);
+    /** Control blocks run in the block around them: test { if (ci) { exclude 'x' } } configures test. */
+    static final Pattern CONTROL = Pattern.compile(
+            "(?:if|for|while|switch|catch|synchronized|when)\\(.*\\)|else|try|finally|do|when");
+    /** A name in a condition: name, getName(), it.name (1 - the receiver); project.name, a.b.name are others. */
+    static final Pattern NAME_CONDITION = Pattern.compile(
+            "(?<![\\w$.])(?:([A-Za-z_$][\\w$]*)\\s*\\??\\.\\s*)?(?:name|getName\\(\\))(?![\\w$(])");
+    /** 15.3: [t ->] [return] it.name == 'x' or 'x' == it.name - param 1, receiver 2 or 7, literal 4 or 6. */
+    static final Pattern CANONICAL = Pattern.compile("\\s*(?:([\\w$]+)\\s*->)?\\s*(?:return\\s+)?(?:([\\w$]+)\\.name\\s*==\\s*"
+            + "(['\"])(.*)\\3|(['\"])(.*)\\5\\s*==\\s*([\\w$]+)\\.name)\\s*;?\\s*", Pattern.DOTALL);
+    /** 17.7, 18.2: a bare ==, literals masked: no -> and no word return. */
+    static final Pattern IF = Pattern.compile("(?s)\\s*if\\s*\\(((?:(?!->|(?<![\\w$])return(?![\\w$])).)*)\\)\\s*");
+    /** 15.3, 16.3: withType's whole argument, a type outside Test's (2; 1 - qualifier); others may hold Test. */
+    static final Pattern NOT_TEST = Pattern.compile("(?<![\\w$])withType[<(]((?:[\\w$]+\\.)*)((?:Boot)?(?:Jar|War)|Zip|Tar"
+            + "|Copy|Sync|Delete|ProcessResources|(?:Java|Groovy|Kotlin)Compile|Javadoc|(?:Java)?Exec|Checkstyle|Pmd"
+            + "|JacocoReport|AbstractArchiveTask)(?:>|(?:\\.class|::class(?:\\.java)?)?[,)])");
+    /** 17.6: withType(Test); on the top level it vetoes the exemption of NOT_TEST. */
+    static final Pattern TEST_LINK = Pattern.compile("(?<![\\w$])withType[<(](?:[\\w$]+\\.)*Test(?:>|(?:\\.class"
+            + "|::class(?:\\.java)?)?[,)])");
+    static final String KNOWN = "org\\.(?:gradle|springframework\\.boot\\.gradle|jetbrains\\.kotlin\\.gradle)\\.";
+    /** 16.3, 16.11, 16.12: a name the script imports as or from another package, declares or assigns. */
+    static final Pattern ALIAS = Pattern.compile("(?m)(?:^\\s*import\\s+[\\w$.]+\\s+as\\s+|^\\s*import\\s+(?:static\\s+)?(?!"
+            + KNOWN + ")(?:[\\w$]+\\.)+(?=[\\w$]+\\s*;?[ \\t]*$)|(?<![\\w$.])(?:(?:class"
+            + "|typealias)\\s+|(?:def|var|val|final)\\s+(?:[\\w$.<>\\[\\]]+\\s+)?|(?=[\\w$]+\\s*=(?![=~]))))([\\w$]+)");
+    /** The filters of Test alone (B2). */
+    static final String TEST_FILTERS = "(?<![\\w$])(?:set)?(?:[Ee]xclude|[Ii]nclude)(?:TestsMatching|Test|Patterns|Tags"
+            + "|Engines|Categories|Groups)(?![\\w$])|(?:set)?[Tt]estNameIncludePatterns|failOnNoDiscoveredTests";
+    /** 16.12-16.14: only a Test task has them, whatever withType names. */
+    static final Pattern TEST_API = Pattern.compile("(?<![\\w$])use(?:JUnitPlatform|JUnit|TestNG)(?![\\w$])|" + TEST_FILTERS);
+    /** 17.2, 18.3: a skeleton whose every top-level link keeps the collection. */
+    static final Pattern KEPT = Pattern.compile("(?:project\\.)?tasks(?:\\??\\.(?:matching|withType|named|getByName"
+            + "|configure(?:Each)?|all|each|forEach|tap|also|apply)(?:<>)?(?:\\(\\))?(?:\\{})?)*");
+    /** 16.3, 18.4, 19.1: withType(Test).named('x') with any type or none, a trailing comma too - a direct choice. */
+    static final Pattern DIRECT = Pattern.compile("\\.(?:named|getByName)(?:<[^()]*>)?\\((['\"])([^'\"$\\\\]*)\\1"
+            + "(?:,[^,()'\"]*)?,?\\)$");
+    static final Pattern MATCHING = Pattern.compile("(?<![\\w$])matching\\s*\\{");
+    static final Pattern SEVERAL_TASKS = Pattern.compile("^(?:project\\.)?tasks(?:\\??\\.(?:withType|configureEach|all"
+            + "|each|forEach|matching)(?![\\w$])|$)");
+    /** A loop variable or a catch parameter called name: for (name in [...]) declares a name, it tests none. */
+    static final Pattern NAME_DECLARED = Pattern.compile("for\\s*\\(\\s*(?:[\\w$.<>\\[\\],?\\s]*\\s)?name\\s*(?::|in(?![\\w$]))"
+            + "|catch\\s*\\(\\s*(?:[\\w$.|\\s]*\\s)?name\\s*\\)");
+    /** A name with its arguments: x in suites { x(JvmTestSuite) { } } and in task x(type: Test) { }. */
+    static final Pattern DECLARED = Pattern.compile("^([A-Za-z_$][\\w$]*)(?:\\(.*\\))?$");
+    /** Kotlin's delegated task or suite, named by its val: val x by tasks.registering(Test::class). */
+    static final Pattern DELEGATED = Pattern.compile("(?:^|(?<![\\w$])tasks\\.)(?:registering|creating|getting|existing)"
+            + "(?:<[\\w$.]+>)?(?:\\([^()]*\\))?$");
+    static final Pattern VAL_BY = Pattern.compile("(?<![\\w$])va[lr]\\s+([A-Za-z_$][\\w$]*)(?:\\s*:[^=\\n]*?)?\\s+by\\s*$");
+    /** The JVM test suites (testing { suites { } }) and a suite on the way: testing.suites.x. */
+    static final Pattern SUITES = Pattern.compile("(?:testing\\.)?suites");
+    static final Pattern SUITE_PATH = Pattern.compile("(?<![\\w$])suites\\.(?:(?:named|getByName|findByName|getAt|register|create"
+            + "|maybeCreate)(?:<[\\w$.]+>)?\\(([\"'])([^\"'$\\\\]*)\\1|([A-Za-z_$][\\w$]*)(?=[.{]|$))");
+    /** Kotlin's delegate of a suite, named by its val: val x by testing.suites.registering(...). */
+    static final Pattern SUITE_DELEGATE = Pattern.compile("(?<![\\w$])suites\\.(?:registering|creating|getting|existing)"
+            + "(?:<[\\w$.]+>)?(?:\\([^()]*\\))?$");
+    /** A block in suites { } that names its suite: test { }, x(JvmTestSuite) { }. */
+    static final Pattern SUITE_BLOCK = Pattern.compile(
+            "^([A-Za-z_$][\\w$]*)(?:\\((?:(?:[\\w$]+\\.)*JvmTestSuite(?:::class(?:\\.java)?|\\.class)?)?\\))?$");
+    /**
+     * Words of the suite container, not names of suites: every suite, an opaque choice of them, a lookup whose name is
+     * an expression (named(unit), named { it == 'test' }).
+     */
+    static final Pattern EVERY_SUITE = Pattern.compile("configureEach|configure|all|each|forEach|withType|matching|findAll"
+            + "|find|named|getByName|findByName|getAt|register|create|maybeCreate|registering|creating|getting|existing");
+    /** The test selection names B2 reported before 4.3: still a finding wherever they stand. */
+    static final Pattern SELECTION_ANYWHERE = Pattern.compile(
+            "(?:exclude|include)TestsMatching|(?:exclude|include)Tags|excludeEngines|failOnNoDiscoveredTests");
+    /** What a selection call may hang on and still configure its block's task: filter.includePatterns. */
+    static final Pattern OWN_SELECTION = Pattern.compile("(?:(?:it|this|delegate)\\.)?(?:filter|options)|it|this|delegate");
+    /** A task by its accessor on the container: tasks.smokeTest. */
+    static final Pattern TASKS_ACCESSOR = Pattern.compile("(?<![\\w$])tasks\\.([A-Za-z_$][\\w$]*)$");
+    /** A task the script declares: task x(type: Test) or task('x', type: Test). */
+    static final Pattern TASK_KEYWORD = Pattern.compile("(?<![\\w$.])task\\s+$");
+    static final Pattern DECLARED_CALL = Pattern.compile("(?<![\\w$.])task(?:<[\\w$.]+>)?\\(([\"'])([^\"'$\\\\]*)\\1[^()]*\\)$");
+    /**
+     * Where a script declares a task or a JVM test suite by name - what a bare x { } then names: task x(type: Test),
+     * register('x', Test), val x by tasks.registering, x(JvmTestSuite).
+     */
+    static final Pattern DECLARATION = Pattern.compile("(?<![\\w$.])task\\s+([A-Za-z_$][\\w$]*)"
+            + "|(?<![\\w$])(?:register|create|maybeCreate|task)(?:<[\\w$.]+>)?\\(\\s*([\"'])([A-Za-z_$][\\w$]*)\\2"
+            + "|(?<![\\w$])va[lr]\\s+([A-Za-z_$][\\w$]*)[^=\\n]*?\\s+by\\s+(?:tasks\\.)?(?:registering|creating)"
+            + "|(?<![\\w$.])([A-Za-z_$][\\w$]*)\\s*\\(\\s*JvmTestSuite\\s*\\)");
+    static final Pattern NAME = Pattern.compile("[A-Za-z_$][\\w$]*");
+    /** What may stand between the tasks and their block: tasks.withType(Jar).matching { }.configureEach { }. */
+    static final Pattern CONFIGURER = Pattern.compile(
+            "(?:(?:\\?|!!)?\\.matching\\{\\})*(?:(?:\\?|!!)?\\.(configure|configureEach|all|each|forEach)(?:\\(\\))?)?$");
+    /** Single named parameter of a task-configuration closure: jar { t -> } / jar { Task t -> }. */
+    static final Pattern CLOSURE_PARAM = Pattern.compile("^\\s*(?:final\\s+)?"
+            + "(?:[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}$.]*(?:\\s*<[^>]*>)?(?:\\[\\])?\\s+)?"
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}$]*)\\s*->");
+    /** A parameter list of its own, an empty one too ({ -> }): no implicit {@code it}. */
+    static final Pattern CLOSURE_HEAD = Pattern.compile("^[\\w$.<>\\[\\]?,:()\\s]*->");
+
+
+    /**
+     * A file as the rules see it: {@code text} as its compiler reads it, {@code code} the same with every comment
+     * blanked, {@code literal} the characters of its literals. Both keep the lines: an offset is a place in a line.
+     */
+    static final class Source {
+        final String path;
+        final Lang lang;
+        final List<String> lines;
+        final int[] lineStart;
+        final String text;
+        final String code;
+        final BitSet literal;
+        Set<String> declared;
+        final Set<String> aliases = new HashSet<>();
+        int[] innermost;
+
+        Source(String path, Lang lang, String content) {
+            this.path = path;
+            this.lang = lang;
+            this.lines = content.lines().toList();
+            this.lineStart = new int[lines.size()];
+            StringBuilder read = new StringBuilder(content.length() + 1);
+            for (int i = 0; i < lines.size(); i++) {
+                lineStart[i] = read.length();
+                read.append(lang == Lang.JAVA ? asJavacReads(lines.get(i)) : lines.get(i)).append('\n');
+            }
+            this.text = read.toString();
+            IntegrityLexer lexer = new IntegrityLexer(lang, text);
+            this.code = new String(lexer.code);
+            this.literal = lexer.literal;
+            ALIAS.matcher(code).results().filter(a -> !literal.get(a.start(1))).forEach(a -> aliases.add(a.group(1)));
+        }
+
+        /**
+         * A rule is searched in the whole source (a statement or an annotation may span lines), in a feature or
+         * properties file line by line; one finding per rule and line, in line order.
+         */
+        void scan(Kind kind, List<Finding> findings) {
+            List<Finding> found = new ArrayList<>();
+            boolean byLine = lang == Lang.PROPERTIES || lang == Lang.FEATURE;
+            for (Rule r : RULES) {
+                if (r.kind() != kind) {
+                    continue;
+                }
+                Matcher m = r.pattern().matcher(r.includeComments() ? text : code);
+                int reported = -1;
+                for (int region = 0; region < (byLine ? lines.size() : 1); region++) {
+                    if (byLine) {
+                        m.region(lineStart[region], lineStart[region] + lines.get(region).length());
+                    }
+                    while (m.find()) {
+                        int line = lineOf(m.start());
+                        if (line != reported && fires(r, kind, m)) {
+                            found.add(new Finding(path, line + 1, r, lines.get(line)));
+                            reported = line;
+                        }
+                    }
+                }
+            }
+            found.sort(Comparator.comparingInt(Finding::line));
+            findings.addAll(found);
+        }
+
+        boolean fires(Rule r, Kind kind, Matcher m) {
+            if (kind != Kind.BUILD) {
+                return r.includeComments() || !literal.get(m.start()); // "@Disabled" in a string is no annotation
+            }
+            if (r.id().equals("B4")) {
+                if (literal.get(m.start())) return false;
+                if (m.group().startsWith("jacocoTestReport") && m.group().endsWith("{")) return !pureRpt(m.end() - 1);
+                return !B4_COLL_HEAD.matcher(m.group()).matches() || touchesGateCollection(m.start());
+            }
+            if (r.id().equals("B2") && TEST_PATTERN.matcher(m.group()).matches()) {
+                return filtersGateTests(m.start(), m.end());
+            }
+            if (r.id().equals("B2") && !SELECTION_ANYWHERE.matcher(m.group()).matches()) {
+                return !selectsOtherTests(m.start());
+            }
+            return !(r.id().equals("B1") && DISABLED.matcher(m.group()).matches() && switchesOffOwnTask(m.start()));
+        }
+
+        boolean pureRpt(int open) {
+            int end = closing(open);
+            return end < code.length() && PURE_RPT.matcher(code.substring(open + 1, end)).matches();
+        }
+
+        boolean touchesGateCollection(int at) {
+            int braces = 0, parens = 0, k = at, open = -1;
+            for (; k < code.length(); k++) {
+                if (literal.get(k)) continue;
+                char ch = code.charAt(k);
+                if (ch == '(') parens++;
+                else if (ch == ')' && parens > 0) parens--;
+                else if (ch == '{') { if (braces++ == 0 && parens == 0 && open < 0) open = k; }
+                else if (ch == '}' && braces > 0) braces--;
+                else if (braces == 0 && parens == 0) {
+                    if (ch == ';') { k++; break; }
+                    if (ch == '\n') {
+                        int nx = k + 1;
+                        while (nx < code.length() && (code.charAt(nx) == ' ' || code.charAt(nx) == '\t')) nx++;
+                        if (nx >= code.length() || ".?{".indexOf(code.charAt(nx)) < 0) break;
+                    }
+                }
+            }
+            String b = bare(at, k);
+            if (B4_COLL_Q.matcher(code.substring(at, k)).find() || B4_COLL_HARD.matcher(b).find()) return true;
+            if (B4_COLL_EXEC.matcher(b).find() && (!B4_COLL_WT.matcher(b).find() || B4_COLL_GATE_WT.matcher(b).find())) return true;
+            if (B4_COLL_RPT.matcher(b).find()) {
+                return open < 0 || !pureRpt(open) || !b.substring(closing(open) + 1 - at).replaceAll("[\\s;]", "").isEmpty();
+            }
+            return false;
+        }
+
+        boolean filtersGateTests(int at, int end) {
+            boolean property = code.startsWith("excludes", at) || code.startsWith("includes", at);
+            boolean quoted = literal.get(at);
+            if (quoted) {
+                char quote = at > 0 ? code.charAt(at - 1) : ' ';
+                if ("\"'`".indexOf(quote) < 0 || end >= code.length() || code.charAt(end) != quote
+                        || at > 1 && literal.get(at - 2)) {
+                    return false;
+                }
+                at--;
+                end++;
+            }
+            int after = end;
+            while (after < code.length() && (code.charAt(after) == ' ' || code.charAt(after) == '\t')) {
+                after++;
+            }
+            if (after < code.length() && code.charAt(after) == ':' && !code.startsWith("::", after) && !literal.get(after)) {
+                return false;
+            }
+            Block block = testBlock(enclosingBrace(at));
+            int dot = back(at, true);
+            char before = dot == 0 || literal.get(dot - 1) ? ' ' : code.charAt(dot - 1);
+            if (property && !written(before == '[' && quoted ? behindBracket(end) : end) && !inWith(at)) {
+                return false;
+            }
+            if (before != '.' && !(before == '[' && quoted)) {
+                return "@&:".indexOf(before) < 0 && block != null && !block.each() && !quoted;
+            }
+            int receiverEnd = back(dot - 1, true);
+            if (before == '.' && receiverEnd > 0 && "?*".indexOf(code.charAt(receiverEnd - 1)) >= 0) {
+                receiverEnd--;
+            } else if (before == '.' && receiverEnd > 1 && code.startsWith("!!", receiverEnd - 2)) {
+                receiverEnd -= 2;
+            }
+            String receiver = chain(chainStart(receiverEnd), receiverEnd);
+            if (block != null) {
+                if (receiver.equals(block.parameter())) {
+                    return true;
+                }
+                if (receiver.equals("it")) {
+                    return !block.ownParameters() && (lang != Lang.KOTLIN || block.each());
+                }
+                if (receiver.equals("this") || receiver.equals("delegate") && lang != Lang.KOTLIN) {
+                    return !block.each();
+                }
+            }
+            return namesGateTest(receiver, LAST_ID) && !otherSuiteTask(receiver, enclosingBrace(receiverEnd));
+        }
+
+        boolean written(int k) {
+            k = skipBlanks(k);
+            return k < code.length() && !literal.get(k) && (ASSIGNED.matcher(code).region(k, code.length()).lookingAt()
+                    || MUTATED.matcher(code).region(k, code.length()).lookingAt());
+        }
+
+        int skipBlanks(int k) {
+            while (k < code.length() && !literal.get(k) && (Character.isWhitespace(code.charAt(k))
+                    || code.charAt(k) == '\\' && k + 1 < code.length() && code.charAt(k + 1) == '\n')) {
+                k++;
+            }
+            return k;
+        }
+
+        boolean inWith(int at) {
+            int start = at;
+            int dot = back(at, true);
+            if (dot > 0 && code.charAt(dot - 1) == '.' && !literal.get(dot - 1)) {
+                start = chainStart(back(dot - 1, true));
+            }
+            int open = back(start, true);
+            return open > 0 && code.charAt(open - 1) == '(' && !literal.get(open - 1)
+                    && WITH_CALL.matcher(code.substring(Math.max(0, open - 41), open - 1)).find();
+        }
+
+        int behindBracket(int k) {
+            k = skipBlanks(k);
+            return k < code.length() && code.charAt(k) == ']' && !literal.get(k) ? k + 1 : k;
+        }
+
+        Block testBlock(int brace) {
+            Chosen chosen = chosen(brace);
+            if (chosen != null) {
+                return chosen.gate() ? block(chosen.owner(), chain -> true) : null;
+            }
+            int owner = ownBrace(brace);
+            return owner < 0 ? null : block(owner, chain -> namesGateTest(chain, OWN_TASK) && !namesOtherTest(chain, owner)
+                    || innerOfGateTest(chain, owner));
+        }
+
+        boolean innerOfGateTest(String chain, int brace) {
+            Matcher inner = TEST_INNER_OF.matcher(chain);
+            return inner.matches() && namesGateTest(inner.group(1), LAST_ID) && !otherSuiteTask(inner.group(1), brace);
+        }
+
+        boolean selectsOtherTests(int at) {
+            int name = at;
+            if (literal.get(at) && at > 0 && !literal.get(at - 1) && "\"'`".indexOf(code.charAt(at - 1)) >= 0) {
+                name = at - 1; // test.filter."includePatterns": the receiver decides
+            }
+            int dot = back(name, true);
+            if (dot > 0 && !literal.get(dot - 1) && (code.charAt(dot - 1) == '.' || code.charAt(dot - 1) == '[')) {
+                int end = back(dot - 1, true);
+                if (!OWN_SELECTION.matcher(chain(chainStart(end), end)).matches()) {
+                    return false; // smokeTest.filter.includePatterns: not a block of its own
+                }
+            }
+            Chosen chosen = chosen(enclosingBrace(at));
+            if (chosen != null) { // 16.17: a type outside Test frees no filter of Test alone
+                return chosen.names() != null && !chosen.gate();
+            }
+            int owner = ownBrace(enclosingBrace(at));
+            return owner >= 0 && block(owner, chain -> namesOtherTest(chain, owner)) != null;
+        }
+
+        int ownBrace(int brace) {
+            List<Integer> controls = new ArrayList<>();
+            int owner = outward(brace, controls);
+            Block several = controls.isEmpty() || owner < 0 ? null : block(owner, Source::severalTests);
+            for (int control : controls) {
+                if (several != null && selectsTask(control, several)) {
+                    return control;
+                }
+            }
+            return owner;
+        }
+
+        boolean selectsTask(int control, Block several) {
+            int start = chainStart(control);
+            if (NAME_DECLARED.matcher(code).region(start, control).lookingAt()) {
+                return false;
+            }
+            String self = lang == Lang.KOTLIN ? "this" : "delegate";
+            Matcher name = NAME_CONDITION.matcher(code).region(start, control);
+            while (name.find()) {
+                String receiver = name.group(1);
+                if (!literal.get(name.start()) && (receiver == null || receiver.equals("it") && lang != Lang.KOTLIN
+                        && !several.ownParameters() || receiver.equals(self) || receiver.equals(several.parameter()))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        Chosen chosen(int brace) {
+            List<Integer> controls = new ArrayList<>();
+            int owner = outward(brace, controls);
+            String chain = owner < 0 ? "" : chain(chainStart(owner), owner);
+            if (owner < 0 || !SEVERAL_TASKS.matcher(chain).find()) {
+                return null;
+            }
+            List<String> found = new ArrayList<>();
+            Matcher m = MATCHING.matcher(code);
+            // 16.3, 16.15: matching in a predicate or in another link's block or argument chooses nothing
+            int from = chainStart(owner);
+            String bare = bare(from, owner), flat = bare.replaceAll("\\s", ""); // 17.5: no blank, as in chain()
+            boolean kept = KEPT.matcher(skeleton(flat)).matches(); // 17.2, 18.3: no narrowing or freeing else
+            for (int at = from; kept && at < owner && m.region(at, owner).find(); at = closing(m.end() - 1) + 1) {
+                found.add(literal.get(m.start()) || opens(bare.substring(0, m.start() - from)) ? null
+                        : canonical(code.substring(m.end(), closing(m.end() - 1)), null));
+            }
+            int c = controls.isEmpty() ? -1 : controls.get(controls.size() - 1);
+            int k = c < 0 ? 0 : chainStart(c);
+            Matcher condition = IF.matcher(c < 0 ? "" : bare(k, c));
+            if (lang != Lang.KOTLIN && condition.matches()
+                    && code.substring(owner + 1, k).matches("\\s*(?:[\\w$.<>\\[\\]?,:()\\s]*->)?\\s*")
+                    && code.substring(closing(c) + 1, closing(owner)).isBlank()) {
+                found.add(canonical(code.substring(k + condition.start(1), k + condition.end(1)), parameterOf(owner)));
+            }
+            Set<String> names = new TreeSet<>(found.stream().filter(n -> n != null).toList());
+            Matcher how = CONFIGURER.matcher(chain);
+            String head = how.find() ? chain.substring(0, how.start()) : chain;
+            DIRECT.matcher(kept ? head : "").results().forEach(d -> names.add(d.group(2)));
+            boolean tests = !kept || TEST_API.matcher(bare(owner, closing(owner))).find() || !NOT_TEST.matcher(flat)
+                    .results().anyMatch(t -> !opens(flat.substring(0, t.start())) && (t.group(1).isEmpty()
+                    ? !aliases.contains(t.group(2)) : t.group(1).matches(KNOWN + ".*")))
+                    || TEST_LINK.matcher(flat).results().anyMatch(t -> !opens(flat.substring(0, t.start())));
+            return new Chosen(owner, names.isEmpty() ? null : names, tests);
+        }
+
+        /** The task a canonical condition names (t.name for the parameter t, else it.name), or null. */
+        static String canonical(String text, String parameter) {
+            Matcher m = CANONICAL.matcher(text);
+            boolean first = m.matches() && m.group(2) != null;
+            String own = !m.matches() ? "" : m.group(1) != null ? m.group(1) : parameter != null ? parameter : "it";
+            String name = m.matches() ? m.group(first ? 4 : 6) : null, quote = m.matches() ? m.group(first ? 3 : 5) : "";
+            return name != null && own.equals(m.group(first ? 2 : 7)) && !name.contains(quote) && !name.contains("\\")
+                    && !(quote.equals("\"") && name.contains("$")) ? name : null;
+        }
+
+        /** 17.1: the code from from to to, a literal's characters '_': no bracket or name in a string counts. */
+        String bare(int from, int to) {
+            char[] c = code.substring(from, to).toCharArray();
+            literal.get(from, to).stream().forEach(k -> c[k] = '_');
+            return new String(c);
+        }
+
+        /** 18.3: the chain's top level, each ( ), [ ], { } and a type argument behind a name emptied: a<>(){}. */
+        static String skeleton(String s) {
+            for (String was = ""; !s.equals(was); ) {
+                was = s;
+                s = s.replaceAll("([(\\[{])(?:[^(){}\\[\\]]|\\(\\)|\\[]|\\{})*([)\\]}])", "$1$2")
+                        .replaceAll("(?U)(?<=[\\w$])<(?:[^<>(){}\\[\\]]|<>)*>", "<>"); // 19.3: Unicode
+            }
+            return s;
+        }
+
+        /** 16.15, 16.16, 19.2: a bracket left open - ( [ { or, outside them, the < of a type argument. */
+        static boolean opens(String s) {
+            int depth = 0, angle = 0;
+            for (char c : s.toCharArray()) {
+                depth += "([{".indexOf(c) >= 0 ? 1 : ")]}".indexOf(c) >= 0 ? -1 : 0;
+                angle += depth != 0 ? 0 : c == '<' ? 1 : c == '>' ? -1 : 0;
+            }
+            return (depth | angle) != 0;
+        }
+
+        /** The '}' that closes the brace at {@code open}; a brace in a string is no brace. */
+        int closing(int open) {
+            int depth = 0;
+            for (int k = open; k < code.length(); k++) {
+                char c = literal.get(k) ? ' ' : code.charAt(k);
+                depth += c == '{' ? 1 : c == '}' ? -1 : 0;
+                if (depth == 0) {
+                    return k;
+                }
+            }
+            return code.length();
+        }
+
+        /** Out past controls (collected) and inner blocks. */
+        int outward(int brace, List<Integer> controls) {
+            int owner = brace;
+            for (; owner >= 0; owner = enclosingBrace(owner)) {
+                String chain = chain(chainStart(owner), owner);
+                if (CONTROL.matcher(chain).matches()) {
+                    controls.add(owner);
+                } else if (!TEST_INNER.matcher(chain).matches()) {
+                    break;
+                }
+            }
+            return owner;
+        }
+
+        /** One parameter; "->" for none or several ({ -> }); null for no list. */
+        String parameterOf(int brace) {
+            Matcher parameter = CLOSURE_PARAM.matcher(code).region(brace + 1, code.length());
+            return parameter.lookingAt() && isCode(brace + 1, parameter.end()) ? parameter.group(1)
+                    : CLOSURE_HEAD.matcher(code).region(brace + 1, code.length()).lookingAt() ? "->" : null;
+        }
+
+        /** True when the chain names several Test tasks: tasks.withType(Test) or the testTask of suites. */
+        static boolean severalTests(String chain) {
+            chain = PROVIDED.matcher(chain).replaceFirst("");
+            Matcher type = TEST_TYPE.matcher(chain);
+            Matcher last = LAST_ID.matcher(chain);
+            return type.find() && chain.startsWith("withType", type.start())
+                    || last.find() && last.group(1).equals("testTask");
+        }
+
+        /**
+         * True when the chain in front of the block at {@code brace} names one Test task the gauntlet does not run:
+         * register('x', Test), named('x'), tasks.x, task x(type: Test) or task('x', type: Test), val x by
+         * tasks.registering(Test::class), a task or suite the script declares, a suite's testTask other than test's.
+         */
+        boolean namesOtherTest(String chain, int brace) {
+            int start = chainStart(brace);
+            String ahead = code.substring(Math.max(0, start - 200), start);
+            Matcher call = TASK_CALL.matcher(chain);
+            Matcher declared = DECLARED.matcher(chain);
+            Matcher declaredCall = DECLARED_CALL.matcher(chain);
+            Matcher accessor = TASKS_ACCESSOR.matcher(chain);
+            String name;
+            if (chain.equals("testTask")) {
+                return otherSuite(brace);
+            } else if (call.find()) {
+                name = call.group(3); // null: withType(T) names no one task
+            } else if (TASK_KEYWORD.matcher(ahead).find() && declared.matches()) {
+                name = declared.group(1);
+            } else if (declaredCall.find()) {
+                name = declaredCall.group(2);
+            } else if (DELEGATED.matcher(chain).find()) {
+                Matcher val = VAL_BY.matcher(ahead);
+                name = val.find() ? val.group(1) : null;
+            } else if (accessor.find()) {
+                name = accessor.group(1);
+            } else if (NAME.matcher(chain).matches() && declared().contains(chain)) {
+                name = chain; // smokeTest { }: a task this script declares
+            } else {
+                return false;
+            }
+            return name != null && !GATE_TEST.matcher(name).matches();
+        }
+
+        /** The tasks and JVM test suites this script declares by name. */
+        Set<String> declared() {
+            if (declared == null) {
+                declared = new HashSet<>();
+                Matcher m = DECLARATION.matcher(code);
+                while (m.find()) {
+                    for (int group : new int[] {1, 3, 4, 5}) {
+                        if (m.group(group) != null && !literal.get(m.start())) {
+                            declared.add(m.group(group));
+                        }
+                    }
+                }
+            }
+            return declared;
+        }
+
+        /** True when the chain is the testTask of a JVM test suite (or its task) and that suite is not test. */
+        boolean otherSuiteTask(String chain, int brace) {
+            Matcher name = LAST_ID.matcher(PROVIDED.matcher(chain).replaceFirst(""));
+            return name.find() && name.group(1).equals("testTask") && otherSuite(brace);
+        }
+
+        /**
+         * True when the block at {@code brace} sits in a JVM test suite other than test, named as such: x(JvmTestSuite)
+         * { }, suites.named('x'), val x by registering(JvmTestSuite::class); not every suite, not an unknown one.
+         */
+        boolean otherSuite(int brace) {
+            for (int b = brace; b >= 0; b = enclosingBrace(b)) {
+                String chain = chain(chainStart(b), b);
+                Matcher path = SUITE_PATH.matcher(chain);
+                if (path.find()) {
+                    return isOtherSuite(path.group(2) != null ? path.group(2) : path.group(3));
+                }
+                if (SUITE_DELEGATE.matcher(chain).find()) {
+                    return isOtherSuite(valName(b));
+                }
+                int outer = enclosingBrace(b);
+                while (outer >= 0 && CONTROL.matcher(chain(chainStart(outer), outer)).matches()) {
+                    outer = enclosingBrace(outer); // suites { if (all) { test { } } }: test is still the child
+                }
+                if (outer >= 0 && SUITES.matcher(chain(chainStart(outer), outer)).matches()) {
+                    return isOtherSuite(suiteName(chain, b));
+                }
+            }
+            return false;
+        }
+
+        /**
+         * The name a block in suites { } gives its suite - test, x(JvmTestSuite), register('x'), val x by
+         * registering(JvmTestSuite::class) - or null for none (named(unit), if (x)).
+         */
+        String suiteName(String chain, int brace) {
+            Matcher call = TASK_CALL.matcher(chain);
+            if (call.find()) {
+                return call.group(3);
+            }
+            if (DELEGATED.matcher(chain).find()) {
+                return valName(brace);
+            }
+            Matcher block = SUITE_BLOCK.matcher(chain);
+            return block.matches() ? block.group(1) : null;
+        }
+
+        /** The name of the val a Kotlin delegate in front of this block declares: val x by .... */
+        String valName(int brace) {
+            int start = chainStart(brace);
+            Matcher val = VAL_BY.matcher(code.substring(Math.max(0, start - 200), start));
+            return val.find() ? val.group(1) : null;
+        }
+
+        static boolean isOtherSuite(String name) {
+            return name != null && !name.equals("test") && !EVERY_SUITE.matcher(name).matches();
+        }
+
+        int lineOf(int offset) {
+            int line = Arrays.binarySearch(lineStart, offset);
+            return line >= 0 ? line : -line - 2;
+        }
+
+        /**
+         * True when the statement here sits in a block that configures a packaging/doc task and switches off that task
+         * itself, in the innermost block open here; jar { test.enabled = false } disables a gate, not exempt.
+         */
+        boolean switchesOffOwnTask(int at) {
+            int brace = enclosingBrace(at);
+            Block block = brace < 0 ? null : taskBlock(brace);
+            if (block == null) {
+                Chosen chosen = brace < 0 ? null : chosen(brace);
+                block = chosen == null || chosen.names() == null
+                        || !chosen.names().stream().allMatch(n -> namesHarmlessTask(n, OWN_TASK, aliases))
+                        ? null : block(chosen.owner(), chain -> true);
+                if (block == null) {
+                    return false;
+                }
+            }
+            int end = back(at, true);
+            char before = end == 0 ? ' ' : code.charAt(end - 1);
+            if (before != '.' || literal.get(end - 1)) {
+                // a bare assignment configures the block's task; test.@enabled, test.&setEnabled do not
+                return "@&:".indexOf(before) < 0 && !block.each();
+            }
+            end = back(end - 1, true);
+            String receiver = chain(chainStart(end), end);
+            if (receiver.equals(block.parameter())) {
+                return true; // nothing in front of it: tasks.test is not the parameter "test"
+            }
+            if (receiver.equals("it")) { // Kotlin configures with a receiver: "it" there is an outer lambda's
+                return !block.ownParameters() && (lang != Lang.KOTLIN || block.each());
+            }
+            if (receiver.equals("this") || receiver.equals("delegate") && lang != Lang.KOTLIN) {
+                return !block.each();
+            }
+            return namesHarmlessTask(receiver, LAST_ID, aliases);
+        }
+
+        /** The innermost '{' that is open at this offset, or -1; a brace in a comment or a string is none. */
+        int enclosingBrace(int at) {
+            if (innermost == null) { // once per file: the rules ask for it again and again
+                innermost = new int[code.length() + 1];
+                Deque<Integer> open = new ArrayDeque<>();
+                for (int k = 0; k <= code.length(); k++) {
+                    innermost[k] = open.isEmpty() ? -1 : open.peek();
+                    if (k == code.length() || literal.get(k)) {
+                        continue;
+                    }
+                    if (code.charAt(k) == '{') {
+                        open.push(k);
+                    } else if (code.charAt(k) == '}' && !open.isEmpty()) {
+                        open.pop();
+                    }
+                }
+            }
+            return innermost[Math.max(0, Math.min(at, code.length()))];
+        }
+
+        /**
+         * The block this brace opens, when the chain in front names packaging/doc tasks: jar, tasks.named("jar"),
+         * tasks.withType(Jar); a name only mentioned (project.hasProperty('jar')) opens none.
+         */
+        Block taskBlock(int brace) {
+            return block(brace, chain -> namesHarmlessTask(chain, OWN_TASK, aliases));
+        }
+
+        /** The block this brace opens, when the chain in front of it names tasks that {@code names} accepts. */
+        Block block(int brace, Predicate<String> names) {
+            String chain = chain(chainStart(brace), brace);
+            Matcher how = CONFIGURER.matcher(chain);
+            if (!how.find() || !names.test(chain.substring(0, how.start()))) {
+                return null;
+            }
+            Matcher head = CLOSURE_HEAD.matcher(code).region(brace + 1, code.length());
+            return new Block("each".equals(how.group(1)) || "forEach".equals(how.group(1)), parameterOf(brace),
+                    head.lookingAt() && isCode(brace + 1, head.end()));
+        }
+
+        boolean isCode(int from, int to) {
+            int next = literal.nextSetBit(from);
+            return next < 0 || next >= to;
+        }
+
+        /**
+         * Where the chain ending at {@code end} starts: dotted names with their arguments and blocks; a chain hanging
+         * on something else (a string, a bracket, .@) starts at that joint.
+         */
+        int chainStart(int end) {
+            int k = end;
+            while (true) {
+                for (int open = opening(back(k, false) - 1); open >= 0; open = opening(back(k, false) - 1)) {
+                    k = open; // arguments, type arguments and blocks, right to left
+                }
+                int name = back(k, false);
+                while (name > 0 && isNameChar(name - 1)) {
+                    name--;
+                }
+                if (name == back(k, false)) {
+                    return k; // no name here: the chain hangs on what stands in front
+                }
+                int joint = back(name, true);
+                char before = joint == 0 || literal.get(joint - 1) ? ' ' : code.charAt(joint - 1);
+                if ("@&:".indexOf(before) >= 0) {
+                    return joint - 1; // x.@name, x.&name, x::name: a member of x, not the name itself
+                }
+                if (before != '.') {
+                    return name;
+                }
+                joint--;
+                if (joint > 0 && code.charAt(joint - 1) == '?') {
+                    joint--;
+                } else if (joint > 1 && code.startsWith("!!", joint - 2)) {
+                    joint -= 2;
+                }
+                k = back(joint, true);
+            }
+        }
+
+        boolean isNameChar(int k) {
+            char c = code.charAt(k);
+            return !literal.get(k) && (c == '$' || Character.isJavaIdentifierPart(c) && !Character.isIdentifierIgnorable(c));
+        }
+
+        /** The offset behind the last character before {@code k} that is no blank (or no white space at all). */
+        int back(int k, boolean overLines) {
+            while (k > 0 && !literal.get(k - 1) && (overLines ? Character.isWhitespace(code.charAt(k - 1))
+                    : code.charAt(k - 1) == ' ' || code.charAt(k - 1) == '\t')) {
+                k--;
+            }
+            return k;
+        }
+
+        /** The bracket that the one at {@code close} closes: ( ), { } or the < > of type arguments; else -1. */
+        int opening(int close) {
+            int kind = close < 0 || literal.get(close) ? -1 : ")}>".indexOf(code.charAt(close));
+            if (kind < 0) {
+                return -1;
+            }
+            int depth = 0;
+            for (int k = close; k >= 0; k--) {
+                char c = code.charAt(k);
+                if (literal.get(k)) {
+                    continue;
+                }
+                if (c == ")}>".charAt(kind)) {
+                    depth++;
+                } else if (c == "({<".charAt(kind)) {
+                    if (--depth == 0) {
+                        return k;
+                    }
+                } else if (kind == 2 && !Character.isLetterOrDigit(c) && " \t\n.,?*_$".indexOf(c) < 0) {
+                    return -1; // "a > b" or "->", not type arguments
+                }
+            }
+            return -1;
+        }
+
+        /** The chain's text without white space; a block in it is reduced to {} - what it says names no task. */
+        String chain(int from, int to) {
+            StringBuilder chain = new StringBuilder();
+            for (int k = from; k < to; k++) {
+                char c = code.charAt(k);
+                if (literal.get(k)) {
+                    chain.append(c);
+                } else if (c == '{') {
+                    chain.append("{}");
+                    for (int depth = 0; k < to; k++) {
+                        if (!literal.get(k) && code.charAt(k) == '{') {
+                            depth++;
+                        } else if (!literal.get(k) && code.charAt(k) == '}' && --depth == 0) {
+                            break;
+                        }
+                    }
+                } else if (!Character.isWhitespace(c)) {
+                    chain.append(c);
+                }
+            }
+            return chain.toString();
+        }
+    }
+
+    /**
+     * True when the chain names gate Test tasks by type (withType(Test)), name (named("test")), accessor (test,
+     * tasks.test) or provider (named("test").get()).
+     */
+    static boolean namesGateTest(String chain, Pattern accessor) {
+        chain = PROVIDED.matcher(chain).replaceFirst("");
+        if (TEST_TYPE.matcher(chain).find()) {
+            return true;
+        }
+        Matcher call = TASK_CALL.matcher(chain);
+        if (call.find()) {
+            return call.group(3) != null && GATE_TEST.matcher(call.group(3)).matches();
+        }
+        Matcher name = accessor.matcher(chain);
+        return name.find() && GATE_TEST.matcher(name.group(1)).matches();
+    }
+
+    /** True when the call chain names packaging/doc tasks by name or by type, not merely mentions one. */
+    static boolean namesHarmlessTask(String chain, Pattern accessor, Set<String> aliases) {
+        Matcher call = TASK_CALL.matcher(chain);
+        if (call.find()) {
+            return Stream.of(1, 3, 4, 5).anyMatch(g -> HARMLESS_NAME.matcher("" + call.group(g)).matches()
+                    && (g == 3 || !aliases.contains(call.group(g))));
+        }
+        Matcher name = accessor.matcher(chain);
+        return name.find() && HARMLESS_NAME.matcher(name.group(1)).matches();
+    }
+
+    /**
+     * A Java source line as javac reads it (JLS 3.3, 3.8): Unicode escapes are resolved first, and a character
+     * ignorable in an identifier (U+0000, a soft hyphen, a zero-width space) does not count in one: @Dis&#92;u0061bled
+     * and @Dis<U+00AD>abled compile as @Disabled.
+     */
+    static String asJavacReads(String line) {
+        StringBuilder unescaped = new StringBuilder(line.length());
+        int backslashes = 0; // a backslash after an odd number of them starts no escape
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            int digits = i + 1;
+            while (c == '\\' && digits < line.length() && line.charAt(digits) == 'u') {
+                digits++;
+            }
+            if (c == '\\' && backslashes % 2 == 0 && digits > i + 1 && digits + 4 <= line.length()
+                    && line.substring(digits, digits + 4).matches("[0-9a-fA-F]{4}")) {
+                char escaped = (char) Integer.parseInt(line.substring(digits, digits + 4), 16);
+                unescaped.append(escaped == '\r' ? '\n' : escaped); // an escaped line end ends a comment as well
+                i = digits + 3;
+                backslashes = 0;
+            } else {
+                unescaped.append(c);
+                backslashes = c == '\\' ? backslashes + 1 : 0;
+            }
+        }
+        StringBuilder read = new StringBuilder(unescaped.length());
+        boolean identifier = false;
+        for (int i = 0, c; i < unescaped.length(); i += Character.charCount(c)) {
+            c = unescaped.codePointAt(i);
+            if (Character.isIdentifierIgnorable(c)) {
+                if (identifier) {
+                    continue;
+                }
+            } else {
+                identifier = Character.isJavaIdentifierPart(c);
+            }
+            read.appendCodePoint(c);
+        }
+        return read.toString();
+    }
+
+}
+
+===== END FILE gauntlet/tools/integrity/IntegritySource.java =====
+
 ===== BEGIN FILE gauntlet/tools/kit_update.py =====
 #!/usr/bin/env python3
 """Updates an installed gauntlet kit to a new revision without overwriting what the project made its own.
@@ -43123,6 +42321,48 @@ def properties_notes(project, old, new, stage_dir):
     return notes
 
 
+RETIRED_POLICY_TOKENS = (
+    ("specifier", r"\bspecifier\b"),
+    ("hardener", r"\bhardener\b"),
+    ("checker", r"\bchecker\b"),
+    ("gauntlet/PROCESS.md", r"gauntlet/PROCESS\.md"),
+    ("gauntlet/REFACTOR.md", r"gauntlet/REFACTOR\.md"),
+    ("risk_map.py", r"\brisk_map\.py\b"),
+    ("turbo.py", r"\bturbo\.py\b"),
+    ("check_profile.py", r"\bcheck_profile\.py\b"),
+    ("mode.sh", r"gauntlet/hooks/mode\.sh"),
+    ("agy_card_check.py", r"\bagy_card_check\.py\b"),
+)
+
+
+def role_policy_notes(project, new):
+    """Warns when project-owned role-policy.md or module overlay files still name retired 5.4.x roles or kit paths."""
+    if os.path.exists(os.path.join(new, "gauntlet", "PROCESS.md")):
+        return []
+    candidates = ["gauntlet/config/role-policy.md"]
+    cfg_root = os.path.join(project, "gauntlet", "config")
+    if os.path.isdir(cfg_root):
+        for dirpath, _, filenames in sorted(os.walk(cfg_root)):
+            if os.path.abspath(dirpath) == os.path.abspath(cfg_root):
+                continue
+            for fn in sorted(filenames):
+                if fn in ("gauntlet.properties", "role-policy.md"):
+                    rel = os.path.relpath(os.path.join(dirpath, fn), project).replace("\\", "/")
+                    if rel not in candidates:
+                        candidates.append(rel)
+    notes = []
+    for rel in candidates:
+        raw = read(project, rel)
+        if not raw:
+            continue
+        text = raw.decode("utf-8-sig", "replace")
+        hits = [label for label, pat in RETIRED_POLICY_TOKENS if re.search(pat, text)]
+        if hits:
+            notes.append(f"{rel}: still names retired 5.4.x role(s)/file(s) ({', '.join(hits)}) - kit_update.py does "
+                         f"not overwrite project policy/overlay files; update by hand")
+    return notes
+
+
 def renamed_text(data):
     """The text with the names of renamed files as the new revision spells them."""
     for new, old in RENAMED.items():
@@ -43360,7 +42600,7 @@ def stage(args):
             if found:
                 there = "left in place" if os.path.lexists(os.path.join(project, rel)) else "not in the project"
                 print(f"  {rel} ({there})\n    referred to in {', '.join(found)}")
-    for line in notes + proposal_notes + properties_notes(project, old, new, stage_dir):
+    for line in notes + proposal_notes + properties_notes(project, old, new, stage_dir) + role_policy_notes(project, new):
         print(line)
     apply_cmd = (
         f"python3 {shlex.quote(os.path.abspath(__file__))} "
@@ -52046,6 +51286,1457 @@ if __name__ == "__main__":
     sys.exit(main())
 
 ===== END FILE gauntlet/tools/report_check.py =====
+
+===== BEGIN FILE gauntlet/tools/security/SecurityArtifacts.java =====
+package gauntlet.tools.security;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static gauntlet.tools.security.SecurityCli.*;
+
+final class SecurityArtifacts {
+
+    private SecurityArtifacts() {}
+
+    record DockerInstr(int line, String verb, String rest) {}
+
+    static final Pattern HEREDOC_OPEN = Pattern.compile("<<(-?)\\s*(?:'([^']+)'|\"([^\"]+)\"|([A-Za-z_][A-Za-z0-9_-]*))");
+
+    static List<DockerInstr> parseDockerfile(Path file) throws IOException {
+        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        List<DockerInstr> out = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        int startLine = 1;
+        for (int i = 0; i < lines.size(); i++) {
+            String t = lines.get(i).trim();
+            if (cur.isEmpty()) {
+                if (t.isEmpty() || t.startsWith("#")) continue;
+                startLine = i + 1;
+            } else if (t.startsWith("#")) continue;
+            if (t.endsWith("\\")) {
+                cur.append(t, 0, t.length() - 1).append(' ');
+            } else {
+                String full = cur.append(t).toString().trim();
+                cur.setLength(0);
+                int sp = findSpace(full);
+                String verb = (sp < 0 ? full : full.substring(0, sp)).toUpperCase(Locale.ROOT);
+                String rest = sp < 0 ? "" : full.substring(sp + 1).trim();
+                Matcher hm = HEREDOC_OPEN.matcher(rest);
+                StringBuilder body = new StringBuilder(rest);
+                while (hm.find()) {
+                    boolean stripTabs = "-".equals(hm.group(1));
+                    String delim = hm.group(2) != null ? hm.group(2) : (hm.group(3) != null ? hm.group(3) : hm.group(4));
+                    while (i + 1 < lines.size()) {
+                        String rawNext = lines.get(++i);
+                        if ((stripTabs ? rawNext.stripLeading() : rawNext).stripTrailing().equals(delim)) break;
+                        body.append('\n').append(rawNext);
+                    }
+                }
+                out.add(new DockerInstr(startLine, verb, body.toString()));
+            }
+        }
+        return out;
+    }
+
+    static final Pattern SECRET_ENV_NAME = Pattern.compile(
+            "(?i)^[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|PRIVATE_KEY|API_KEY|ACCESS_TOKEN|AUTH_TOKEN|CLIENT_SECRET)[A-Z0-9_]*$");
+    static final Pattern JDK_BUILD_IMAGE = Pattern.compile(
+            "(?i)(?:^|[:/._-])(?:jdk|openjdk|gradle|maven)(?:$|[:/._0-9-])");
+    static final Pattern JRE_IMAGE_MARKER = Pattern.compile("(?i)(?:^|[:/._-])(?:jre|distroless)(?:$|[:/._0-9-])");
+    static final Pattern PIPE_TO_SHELL = Pattern.compile(
+            "(?i)\\b(?:curl|wget)\\b[^|;&\\n]*\\|\\s*(?:(?:/usr)?/bin/env\\s+)?(?:(?:/usr)?/bin/sudo\\s+|sudo\\s+)?(?:(?:/usr)?/bin/)?(?:ba|a|da|z|k)?sh\\b");
+    static final Pattern PRIVILEGED_RUN = Pattern.compile(
+            "(?:^|[;\\n&|\\s(])(?:/usr/bin/|/bin/)?sudo\\b|\\bchmod\\s+(?:-[A-Za-z]+\\s+)*(?:0?[0-7][0-7][2367]|[ug]*[ao][ug]*\\+[rwx]*w[rwx]*|\\+[rwx]*w[rwx]*|[ugoa]*\\+s|[2467][0-7]{3})\\b");
+    static final Pattern LOGIN_SHELL_USERADD = Pattern.compile(
+            "\\b(?:useradd|adduser)\\b[^;&|\\n]*(?:-s|--shell)(?:=|\\s+)?(?:/usr)?/bin/(?:ba|a|da|z|k|c|tc)?sh\\b");
+
+
+    static void checkDockerfiles(Path root, Path repo, List<Finding> findings) throws IOException {
+        for (Path df : collectDeliveryFiles(root, repo, SecurityArtifacts::isDockerfileName)) {
+            String rr = relPath(repo, df);
+            if (!rr.startsWith("docs/") && !rr.contains("/docs/")) checkSingleDockerfile(root, repo, df, findings);
+        }
+    }
+
+    static boolean isDockerfileName(Path p) {
+        String n = p.getFileName().toString();
+        String low = n.toLowerCase(Locale.ROOT);
+        return n.equals("Dockerfile") || low.startsWith("dockerfile.") || low.endsWith(".dockerfile")
+                || n.equals("Containerfile") || low.startsWith("containerfile.") || low.endsWith(".containerfile");
+    }
+
+    static void checkSingleDockerfile(Path root, Path repo, Path df, List<Finding> findings) throws IOException {
+        String rel = displayRel(root, repo, df);
+        List<DockerInstr> instrs = parseDockerfile(df);
+        List<Integer> fromIdx = new ArrayList<>();
+        for (int i = 0; i < instrs.size(); i++) if ("FROM".equals(instrs.get(i).verb())) fromIdx.add(i);
+        if (fromIdx.isEmpty()) return;
+        Map<String, String> args = new HashMap<>(), stageBases = new HashMap<>();
+        int lastStageStart = fromIdx.get(fromIdx.size() - 1), finalFromLine = instrs.get(lastStageStart).line(), finalUserLine = finalFromLine;
+        String finalResolvedBase = "", finalUser = null;
+        for (int i = 0; i < instrs.size(); i++) {
+            DockerInstr in = instrs.get(i);
+            boolean inFinal = i >= lastStageStart;
+            if ("ARG".equals(in.verb())) {
+                parseArgOrEnv(in.rest(), args, rel, in.line(), findings);
+            } else if ("ENV".equals(in.verb())) {
+                parseArgOrEnv(in.rest(), null, rel, in.line(), findings);
+                if (in.rest().contains("jdwp")) findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, in.line(), "JDWP debug agent enabled in ENV"));
+            } else if ("FROM".equals(in.verb())) {
+                String[] tokens = in.rest().split("\\s+");
+                int idx = 0;
+                while (idx < tokens.length && tokens[idx].startsWith("--")) idx++;
+                String rawImg = idx < tokens.length ? expandVars(tokens[idx], args) : "";
+                String alias = (idx + 2 < tokens.length && "AS".equalsIgnoreCase(tokens[idx + 1])) ? tokens[idx + 2].toLowerCase(Locale.ROOT) : null;
+                String base = stageBases.getOrDefault(rawImg.toLowerCase(Locale.ROOT), rawImg);
+                if (alias != null) stageBases.put(alias, base);
+                String lastSeg = rawImg.contains("/") ? rawImg.substring(rawImg.lastIndexOf('/') + 1) : rawImg;
+                if (!stageBases.containsKey(rawImg.toLowerCase(Locale.ROOT)) && !"scratch".equalsIgnoreCase(rawImg)
+                        && (rawImg.endsWith(":latest") || (!lastSeg.contains(":") && !rawImg.contains("@sha256:")))) {
+                    findings.add(new Finding("SEC_DOCKER_LATEST", rel, in.line(),
+                            "FROM image '" + rawImg + "' must pin an immutable version tag or digest (not :latest/untagged)"));
+                }
+                if (inFinal) { finalResolvedBase = base; finalUser = null; }
+            } else {
+                checkDockerBodyInstruction(in, inFinal, rel, findings);
+                if (inFinal && "USER".equals(in.verb())) { finalUser = in.rest().trim(); finalUserLine = in.line(); }
+            }
+        }
+        checkFinalDockerStage(rel, finalFromLine, finalResolvedBase, finalUser, finalUserLine, findings);
+        checkDockerignore(root, repo, df, rel, findings);
+    }
+
+    static void checkDockerBodyInstruction(DockerInstr in, boolean inFinal, String rel, List<Finding> findings) {
+        if ("ADD".equals(in.verb())) {
+            findings.add(new Finding("SEC_DOCKER_ADD_OR_PIPE", rel, in.line(), "use COPY instead of ADD"));
+        } else if ("RUN".equals(in.verb())) {
+            if (PIPE_TO_SHELL.matcher(in.rest()).find()) findings.add(new Finding("SEC_DOCKER_ADD_OR_PIPE", rel, in.line(), "piping curl/wget output to shell is forbidden"));
+            if (PRIVILEGED_RUN.matcher(in.rest()).find()) findings.add(new Finding("SEC_DOCKER_PRIVILEGED_CMD", rel, in.line(), "sudo, chmod 777 or setuid/setgid in RUN"));
+            if (inFinal && LOGIN_SHELL_USERADD.matcher(in.rest()).find()) {
+                findings.add(new Finding("SEC_DOCKER_LOGIN_SHELL", rel, in.line(), "runtime user must use /usr/sbin/nologin, /sbin/nologin or /bin/false"));
+            }
+            if (inFinal && has("\\bchown\\b[^;&|\\n]*(?:/app\\b|\\.jar\\b)", in.rest())) {
+                findings.add(new Finding("SEC_DOCKER_WRITABLE_APP", rel, in.line(),
+                        "do not RUN chown on /app or *.jar in final stage (keep runtime code read-only and avoid extra layer)"));
+            }
+        } else if ("EXPOSE".equals(in.verb())) {
+            for (String p : in.rest().split("\\s+")) {
+                String port = p.split("/")[0];
+                if ("22".equals(port) || "5005".equals(port)) findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, in.line(), "forbidden SSH/JDWP port exposed: " + p));
+            }
+        } else if (inFinal && ("ENTRYPOINT".equals(in.verb()) || "CMD".equals(in.verb()))) {
+            if (!in.rest().startsWith("[")) findings.add(new Finding("SEC_DOCKER_SHELL_ENTRYPOINT", rel, in.line(), in.verb() + " in final stage must use JSON exec form [\"...\"]"));
+            if (in.rest().contains("jdwp")) findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, in.line(), "JDWP debug agent enabled in " + in.verb()));
+        }
+    }
+
+    static void checkFinalDockerStage(String rel, int fromLine, String base, String user, int userLine, List<Finding> findings) {
+        String imgName = base.contains("/") ? base.substring(base.lastIndexOf('/') + 1) : base;
+        if (!JRE_IMAGE_MARKER.matcher(imgName).find() && JDK_BUILD_IMAGE.matcher(imgName).find()) {
+            findings.add(new Finding("SEC_DOCKER_RUNTIME_JDK", rel, fromLine,
+                    "final runtime stage uses JDK/build image '" + base + "' instead of JRE/distroless"));
+        }
+        if (user == null || user.isEmpty()) {
+            findings.add(new Finding("SEC_DOCKER_NONROOT_UID", rel, fromLine,
+                    "final stage lacks numeric non-root USER <uid>:<gid> (uid >= 1000)"));
+            return;
+        }
+        String[] parts = user.split(":", -1);
+        if (parts.length != 2) {
+            findings.add(new Finding("SEC_DOCKER_NONROOT_UID", rel, userLine,
+                    "final stage USER '" + user + "' must specify numeric <uid>:<gid> (uid >= 1000, non-zero gid)"));
+            return;
+        }
+        try {
+            int uid = Integer.parseInt(parts[0].trim());
+            int gid = Integer.parseInt(parts[1].trim());
+            if (uid < 1000 || gid <= 0) {
+                findings.add(new Finding("SEC_DOCKER_NONROOT_UID", rel, userLine,
+                        "final stage USER '" + user + "' must have uid >= 1000 and gid > 0"));
+            }
+        } catch (NumberFormatException nonNumeric) {
+            findings.add(new Finding("SEC_DOCKER_NONROOT_UID", rel, userLine,
+                    "final stage USER '" + user + "' must be numeric <uid>:<gid> (uid >= 1000) for K8s runAsNonRoot"));
+        }
+    }
+
+    static void checkDockerignore(Path root, Path repo, Path df, String rel, List<Finding> findings) throws IOException {
+        Path ignore = df.getParent().resolve(".dockerignore");
+        if (!Files.isRegularFile(ignore)) ignore = repo.resolve(".dockerignore");
+        if (!Files.isRegularFile(ignore)) {
+            findings.add(new Finding("SEC_DOCKER_IGNORE", rel, 1, "missing .dockerignore next to Dockerfile"));
+            return;
+        }
+        List<String> entries = Files.readAllLines(ignore, StandardCharsets.UTF_8).stream()
+                .map(String::trim).filter(s -> !s.isEmpty() && !s.startsWith("#")).toList();
+        boolean hasGit = entries.stream().anyMatch(e -> e.equals(".git") || e.equals(".git/") || e.startsWith(".git*"));
+        boolean hasEnv = entries.stream().anyMatch(e -> e.equals(".env") || e.startsWith(".env*") || e.equals("*.env"));
+        if (!hasGit || !hasEnv) {
+            findings.add(new Finding("SEC_DOCKER_IGNORE", displayRel(root, repo, ignore), 1, ".dockerignore must exclude both .git and .env/.env*"));
+        }
+    }
+
+    static final Pattern KV_PAIR = Pattern.compile("([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s]*)");
+
+    static void parseArgOrEnv(String rest, Map<String, String> argsOut, String rel, int line, List<Finding> findings) {
+        String trimmed = rest.trim();
+        if (trimmed.isEmpty()) return;
+        int sp = findSpace(trimmed), eq = trimmed.indexOf('=');
+        if (eq < 0 || (sp > 0 && sp < eq)) {
+            recordArgOrEnvPair((sp < 0 ? trimmed : trimmed.substring(0, sp)).trim(),
+                    sp < 0 ? "" : stripQuotes(trimmed.substring(sp + 1).trim()), argsOut, rel, line, findings);
+            return;
+        }
+        Matcher m = KV_PAIR.matcher(trimmed);
+        while (m.find()) recordArgOrEnvPair(m.group(1), stripQuotes(m.group(2).trim()), argsOut, rel, line, findings);
+    }
+
+    static void recordArgOrEnvPair(String key, String val, Map<String, String> argsOut, String rel, int line, List<Finding> findings) {
+        if (argsOut != null && !key.isEmpty()) argsOut.put(key, val);
+        if (SECRET_ENV_NAME.matcher(key).matches() && !val.isEmpty() && !val.startsWith("$")) {
+            findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, line, "hardcoded secret value in ARG/ENV '" + key + "'"));
+        }
+    }
+
+    static String expandVars(String raw, Map<String, String> args) {
+        Matcher m = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\\}|\\$([A-Za-z_][A-Za-z0-9_]*)").matcher(raw);
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) {
+            String rep = args.getOrDefault(m.group(1) != null ? m.group(1) : m.group(3), m.group(2) != null ? m.group(2) : "");
+            m.appendReplacement(sb, Matcher.quoteReplacement(rep));
+        }
+        return m.appendTail(sb).toString();
+    }
+
+    static final Pattern K8S_WORKLOAD_KIND = Pattern.compile(
+            "(?m)(?:^|[{,\\s])[\"']?kind[\"']?\\s*:\\s*[\"']?(Pod|Deployment|StatefulSet|DaemonSet|ReplicaSet|Job|CronJob)[\"']?(?=$|[\\s,}\\r\\n#])");
+    static final Pattern K8S_CONFIGMAP_KIND = Pattern.compile("(?m)(?:^|[{,\\s])[\"']?kind[\"']?\\s*:\\s*[\"']?ConfigMap[\"']?(?=$|[\\s,}\\r\\n#])");
+    static final Pattern K8S_PRIV_PATTERN = Pattern.compile(
+            "(?im)(?:^|[\\s{,])[\"']?(?:privileged|hostNetwork|hostPID|hostIPC|allowPrivilegeEscalation)[\"']?\\s*:\\s*[\"']?(?:true|yes|on)[\"']?(?=$|[\\s},#])"
+                    + "|(?:^|[\\s{,])[\"']?runAsNonRoot[\"']?\\s*:\\s*[\"']?(?:false|no|off)[\"']?(?=$|[\\s},#])"
+                    + "|(?:^|[\\s{,])[\"']?runAsUser[\"']?\\s*:\\s*[\"']?0[\"']?(?=$|[\\s},#])|(?:^|[\\s{,])[\"']?hostPath[\"']?\\s*:");
+    static final Pattern K8S_DROP_ALL = Pattern.compile(
+            "(?is)[\"']?drop[\"']?\\s*:\\s*(?:\\[\\s*[\"']?ALL[\"']?\\s*\\]|\\r?\\n\\s*-\\s*[\"']?ALL[\"']?\\b)");
+    static final Pattern K8S_SECRET_LINE = Pattern.compile(
+            "(?im)(?:^|[{,\\s])[\"']?([a-z0-9_.-]*(?:password|passwd|pwd|secret|private[_-]?key|api[_-]?key|access[_-]?token|auth[_-]?token|refresh[_-]?token|client[_-]?secret|jwt[_-]?secret)[a-z0-9_.-]*)[\"']?\\s*:\\s*(\"[^\"]*\"|'[^']*'|\\$\\{[^}\\r\\n]*\\}|[^,}\\r\\n#]+)");
+
+    static void checkKubernetesAndHelm(Path root, Path repo, List<Finding> findings) throws IOException {
+        List<Path> yamls = collectDeliveryFiles(root, repo, p -> {
+            String n = p.getFileName().toString().toLowerCase(Locale.ROOT);
+            return n.endsWith(".yaml") || n.endsWith(".yml") || n.endsWith(".json");
+        });
+        for (Path yml : yamls) {
+            String rel = displayRel(root, repo, yml);
+            String repoRel = relPath(repo, yml);
+            String lowName = yml.getFileName().toString().toLowerCase(Locale.ROOT);
+            if (repoRel.startsWith(".") || repoRel.contains("/.") || repoRel.startsWith("docs/") || repoRel.contains("/docs/")
+                    || rel.startsWith("src/main/resources/") || repoRel.contains("/src/main/resources/")
+                    || lowName.contains("openapi") || lowName.endsWith(".stamp.json")) {
+                continue;
+            }
+            String content = Files.readString(yml, StandardCharsets.UTF_8);
+            boolean isJson = lowName.endsWith(".json");
+            if (!isJson && lowName.startsWith("values")) {
+                checkYamlPlaintextSecrets(rel, content, findings);
+            }
+            for (String doc : isJson ? new String[]{content} : content.split("(?m)^---\\s*$")) {
+                String cleanDoc = isJson ? doc : doc.replaceAll("(?m)^\\s*#.*$", "");
+                if (K8S_CONFIGMAP_KIND.matcher(cleanDoc).find()) {
+                    checkYamlPlaintextSecrets(rel, cleanDoc, findings);
+                }
+                if (K8S_WORKLOAD_KIND.matcher(cleanDoc).find()) {
+                    checkK8sWorkloadDoc(yml, rel, cleanDoc, findings);
+                }
+            }
+        }
+    }
+
+    static List<String> extractK8sContainerBlocks(String doc) {
+        List<String> blocks = new ArrayList<>();
+        Matcher fm = Pattern.compile("[\"']?(?:initC|c)ontainers[\"']?\\s*:\\s*\\[").matcher(doc);
+        while (fm.find()) {
+            int sq = 1, end = doc.length();
+            for (int p = fm.end(); p < doc.length(); p++) {
+                char c = doc.charAt(p);
+                if (c == '[') sq++;
+                else if (c == ']' && --sq == 0) { end = p; break; }
+            }
+            int d = 0, st = -1;
+            for (int k = fm.end(); k < end; k++) {
+                char c = doc.charAt(k);
+                if (c == '{' && d++ == 0) st = k;
+                else if (c == '}' && --d == 0 && st >= 0) { blocks.add(doc.substring(st, k + 1)); st = -1; }
+            }
+        }
+        if (!blocks.isEmpty()) return blocks;
+        String[] lines = doc.split("\\r?\\n");
+        for (int i = 0; i < lines.length; i++) {
+            Matcher cm = Pattern.compile("^(\\s*)(?:initC|c)ontainers\\s*:\\s*$").matcher(lines[i]);
+            if (!cm.matches()) continue;
+            int baseIndent = cm.group(1).length(), itemIndent = -1, j = i + 1;
+            StringBuilder cur = null;
+            for (; j < lines.length; j++) {
+                String ln = lines[j];
+                if (ln.trim().isEmpty()) { if (cur != null) cur.append('\n'); continue; }
+                int ind = 0;
+                while (ind < ln.length() && ln.charAt(ind) == ' ') ind++;
+                String trimmed = ln.substring(ind);
+                if (ind < baseIndent || (ind == baseIndent && !trimmed.startsWith("-"))) break;
+                if (trimmed.startsWith("-") && (itemIndent < 0 || ind == itemIndent)) {
+                    itemIndent = ind;
+                    if (cur != null) blocks.add(cur.toString());
+                    cur = new StringBuilder(ln);
+                } else if (cur != null) cur.append('\n').append(ln);
+            }
+            if (cur != null) blocks.add(cur.toString());
+            i = j - 1;
+        }
+        return blocks;
+    }
+
+    static void checkK8sWorkloadDoc(Path yml, String rel, String doc, List<Finding> findings) throws IOException {
+        Matcher priv = K8S_PRIV_PATTERN.matcher(doc);
+        if (priv.find()) {
+            findings.add(new Finding("SEC_K8S_PRIVILEGED", rel, 1,
+                    "forbidden privileged/host/root setting: " + priv.group().trim()));
+        }
+        List<String> containers = extractK8sContainerBlocks(doc);
+        List<String> targets = containers.isEmpty() ? List.of(doc) : containers;
+        Set<String> missing = new java.util.LinkedHashSet<>();
+        if (!has("(?im)(?:^|[\\s{,])[\"']?automountServiceAccountToken[\"']?\\s*:\\s*[\"']?false[\"']?\\b", doc)) {
+            missing.add("automountServiceAccountToken: false");
+        }
+        if (!has("(?im)(?:^|[\\s{,])[\"']?runAsNonRoot[\"']?\\s*:\\s*[\"']?true[\"']?\\b", doc)) {
+            missing.add("runAsNonRoot: true");
+        }
+        if (!has("(?is)[\"']?seccompProfile[\"']?\\s*:.*?[\"']?type[\"']?\\s*:\\s*[\"']?(?:RuntimeDefault|Localhost)[\"']?", doc)) {
+            missing.add("seccompProfile.type: RuntimeDefault");
+        }
+        boolean helmValuesMem = false;
+        if (doc.contains(".Values.resources")) {
+            Path chartRoot = yml.getParent() != null && "templates".equals(yml.getParent().getFileName().toString())
+                    ? yml.getParent().getParent() : yml.getParent();
+            if (chartRoot != null && Files.isRegularFile(chartRoot.resolve("values.yaml"))) {
+                helmValuesMem = has("(?is)[\"']?limits[\"']?\\s*:.*?[\"']?memory[\"']?\\s*:",
+                        Files.readString(chartRoot.resolve("values.yaml"), StandardCharsets.UTF_8));
+            }
+        }
+        boolean anyMissingMem = false;
+        for (String cBlock : targets) {
+            if (!has("(?im)(?:^|[\\s{,])[\"']?allowPrivilegeEscalation[\"']?\\s*:\\s*[\"']?false[\"']?\\b", cBlock)) {
+                missing.add("allowPrivilegeEscalation: false");
+            }
+            if (!has("(?im)(?:^|[\\s{,])[\"']?readOnlyRootFilesystem[\"']?\\s*:\\s*[\"']?true[\"']?\\b", cBlock)) {
+                missing.add("readOnlyRootFilesystem: true");
+            }
+            if (!K8S_DROP_ALL.matcher(cBlock).find()) missing.add("capabilities.drop: [ALL]");
+            if (!has("(?is)[\"']?limits[\"']?\\s*:.*?[\"']?memory[\"']?\\s*:", cBlock)
+                    && !(helmValuesMem && cBlock.contains(".Values.resources"))) {
+                anyMissingMem = true;
+            }
+        }
+        if (!missing.isEmpty()) {
+            findings.add(new Finding("SEC_K8S_SECURITY_CONTEXT", rel, 1,
+                    "workload missing K8s hardening: " + String.join(", ", missing)));
+        }
+        if (anyMissingMem) {
+            findings.add(new Finding("SEC_K8S_MEMORY_LIMIT", rel, 1, "workload container lacks resources.limits.memory"));
+        }
+    }
+
+    static void checkYamlPlaintextSecrets(String rel, String doc, List<Finding> findings) {
+        Matcher m = K8S_SECRET_LINE.matcher(doc);
+        while (m.find()) {
+            String key = m.group(1);
+            String keyLow = key.toLowerCase(Locale.ROOT);
+            if (keyLow.matches(".*(?:secret[_-]?name|existing[_-]?secret|secret[_-]?ref|pull[_-]?secrets)$")) {
+                continue;
+            }
+            String val = stripQuotes(m.group(2).trim());
+            if (val.isEmpty() || "null".equalsIgnoreCase(val) || "~".equals(val) || "[]".equals(val) || "{}".equals(val)
+                    || "true".equalsIgnoreCase(val) || "false".equalsIgnoreCase(val)
+                    || val.contains("{{") || val.startsWith("${") || val.startsWith("$(")) {
+                continue;
+            }
+            findings.add(new Finding("SEC_K8S_PLAINTEXT_SECRET", rel, 1,
+                    "plaintext secret value under '" + key + "' in ConfigMap/values YAML"));
+        }
+    }
+
+    static final Set<String> DANGEROUS_ACTUATORS = Set.of(
+            "*", "env", "heapdump", "threaddump", "shutdown", "beans", "mappings", "configprops", "loggers", "caches");
+    static final Pattern KEYSTORE_EXT = Pattern.compile("(?i).*\\.(?:jks|p12|pfx|key|keystore)$");
+
+    static final Set<String> EXEMPT_PROFILES = Set.of("test", "it", "local");
+
+    static void checkRuntimeAsmSurface(Path root, Path repo, boolean apiLint, List<Finding> findings) throws IOException {
+        Path resRoot = root.resolve("src/main/resources");
+        if (Files.isDirectory(resRoot)) {
+            List<Path> resFiles;
+            try (Stream<Path> walk = Files.walk(resRoot)) {
+                resFiles = walk.filter(Files::isRegularFile).sorted().toList();
+            }
+            for (Path p : resFiles) {
+                String rel = relPath(root, p);
+                String name = p.getFileName().toString();
+                String low = name.toLowerCase(Locale.ROOT);
+                if (KEYSTORE_EXT.matcher(low).matches()) {
+                    findings.add(new Finding("SEC_ASM_KEYSTORE_IN_GIT", rel, 1,
+                            "binary keystore or private key committed in src/main/resources"));
+                    continue;
+                }
+                if ((low.endsWith(".pem") || low.endsWith(".crt"))
+                        && Files.readString(p, StandardCharsets.UTF_8).contains("PRIVATE KEY")) {
+                    findings.add(new Finding("SEC_ASM_KEYSTORE_IN_GIT", rel, 1,
+                            "PEM private key committed in src/main/resources"));
+                    continue;
+                }
+                if (low.startsWith("application") && (low.endsWith(".yml") || low.endsWith(".yaml") || low.endsWith(".properties"))
+                        && !low.matches("application-(?:test|it|local)(?:[-_](?:test|it|local))*\\.(?:ya?ml|properties)")) {
+                    checkSpringConfigFile(rel, Files.readString(p, StandardCharsets.UTF_8), findings);
+                }
+            }
+        }
+        if (apiLint) {
+            List<Path> specs = new ArrayList<>(collectDeliveryFiles(root, repo, p -> {
+                String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                return low.contains("openapi") && (low.endsWith(".yaml") || low.endsWith(".yml"));
+            }));
+            if (Files.isDirectory(resRoot)) {
+                try (Stream<Path> walk = Files.walk(resRoot)) {
+                    walk.filter(Files::isRegularFile).forEach(p -> {
+                        String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                        Path norm = p.toAbsolutePath().normalize();
+                        if (low.contains("openapi") && (low.endsWith(".yaml") || low.endsWith(".yml")) && !specs.contains(norm)) {
+                            specs.add(norm);
+                        }
+                    });
+                }
+            }
+            for (Path oa : specs) {
+                checkOpenApiBounds(displayRel(root, repo, oa), Files.readString(oa, StandardCharsets.UTF_8), findings);
+            }
+        }
+    }
+
+    static boolean isExemptProfileDoc(String doc) {
+        Matcher m = Pattern.compile("(?im)^\\s*(?:spring\\.config\\.activate\\.on-profile|on-profile)[ \t]*[:=][ \t]*([^\\r\\n]*)").matcher(doc);
+        if (!m.find()) {
+            return false;
+        }
+        String val = stripQuotes(m.group(1).trim());
+        List<String> tokens = new ArrayList<>();
+        if (!val.isEmpty()) {
+            if (val.startsWith("[") && val.endsWith("]")) {
+                val = val.substring(1, val.length() - 1);
+            }
+            for (String part : val.split("[,|\\s&()]+")) {
+                String t = stripQuotes(part.trim()).toLowerCase(Locale.ROOT);
+                if (!t.isEmpty()) tokens.add(t);
+            }
+        } else {
+            String tail = doc.substring(m.end());
+            Matcher lm = Pattern.compile("(?m)^\\s*-\\s*([^\\r\\n]+)").matcher(tail);
+            while (lm.find()) {
+                tokens.add(stripQuotes(lm.group(1).trim()).toLowerCase(Locale.ROOT));
+            }
+        }
+        return !tokens.isEmpty() && tokens.stream().allMatch(t -> !t.startsWith("!") && EXEMPT_PROFILES.contains(t));
+    }
+
+    static void checkActuatorItem(String item, String rel, List<Finding> findings) {
+        String clean = stripQuotes(item.trim()).toLowerCase(Locale.ROOT);
+        if (DANGEROUS_ACTUATORS.contains(clean)) {
+            findings.add(new Finding("SEC_ASM_ACTUATOR_EXPOSURE", rel, 1,
+                    "dangerous Actuator endpoint exposed: '" + clean + "'"));
+        }
+    }
+
+    static void checkSpringConfigFile(String rel, String raw, List<Finding> findings) {
+        boolean isProps = rel.toLowerCase(Locale.ROOT).endsWith(".properties");
+        String[] rawDocs = isProps ? raw.split("(?m)^[ \t]*[#!]-{3}[ \t]*$") : raw.split("(?m)^---[ \t]*$");
+        for (String rawDoc : rawDocs) {
+            String doc = isProps
+                    ? rawDoc.replaceAll("(?m)^\\s*[#!].*$", "")
+                    : rawDoc.replaceAll("(?m)^\\s*#.*$", "").replaceAll("(?m)\\s+#.*$", "");
+            if (isExemptProfileDoc(doc)) {
+                continue;
+            }
+            Matcher exp = Pattern.compile("(?is)(?:management\\.endpoints\\.web\\.exposure\\.include(?:\\[\\d+\\])?|MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE|exposure[ \t]*:[ \t]*\\{[^}\\r\\n]*?\\binclude|exposure[ \t]*:[ \t]*(?:\\r?\\n[ \t]*)+include)[ \t]*[:=][ \t]*([^}\\r\\n]*)").matcher(doc);
+            while (exp.find()) {
+                String val = stripQuotes(exp.group(1).trim());
+                if (!val.isEmpty()) {
+                    if (val.startsWith("[") && val.endsWith("]")) {
+                        val = val.substring(1, val.length() - 1);
+                    }
+                    for (String item : val.split(",")) {
+                        checkActuatorItem(item, rel, findings);
+                    }
+                } else {
+                    String[] tailLines = doc.substring(exp.end()).split("\\r?\\n");
+                    int listIndent = -1;
+                    for (String ln : tailLines) {
+                        if (ln.trim().isEmpty()) continue;
+                        int ind = 0;
+                        while (ind < ln.length() && ln.charAt(ind) == ' ') ind++;
+                        String tr = ln.substring(ind);
+                        if (!tr.startsWith("-")) break;
+                        if (listIndent < 0) listIndent = ind;
+                        if (ind < listIndent) break;
+                        checkActuatorItem(tr.substring(1), rel, findings);
+                    }
+                }
+            }
+            if (has("(?i)(?:show-details|showDetails|MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS)\\s*[:=]\\s*[\"']?always[\"']?\\b", doc)) {
+                findings.add(new Finding("SEC_ASM_ACTUATOR_EXPOSURE", rel, 1,
+                        "management.endpoint.health.show-details=always exposes internal topology"));
+            }
+            if (has("(?i)(?:include-stacktrace|includeStacktrace)\\s*[:=]\\s*[\"']?always[\"']?\\b|(?i)(?:include-exception|includeException|show-sql|showSql)\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)", doc)
+                    || has("(?is)h2(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)console(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)enabled\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)", doc)
+                    || has("(?is)(?:swagger-ui|swaggerUi)(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)enabled\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)", doc)) {
+                findings.add(new Finding("SEC_ASM_DEBUG_SURFACE", rel, 1,
+                        "debug/error surface enabled in non-test config (stacktrace=always, include-exception, show-sql, h2-console or swagger-ui=true)"));
+            }
+            if (has("(?i)(?:validate-certificate|validateCertificate|verify-hostname|verifyHostname)\\s*[:=]\\s*[\"']?(?:false|no|off|0)[\"']?(?=$|\\s)|(?i)(?:insecure-trust-manager|insecureTrustManager|trust-all|trustAll)\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)", doc)) {
+                findings.add(new Finding("SEC_ASM_TLS_BYPASS", rel, 1,
+                        "TLS certificate or hostname verification disabled in non-test config"));
+            }
+        }
+    }
+
+    static void checkOpenApiBounds(String rel, String raw, List<Finding> findings) {
+        String[] rawLines = raw.split("\\r?\\n", -1);
+        for (int i = 0; i < rawLines.length; i++) {
+            Matcher pm = Pattern.compile("^(\\s*)parameters\\s*:\\s*$").matcher(rawLines[i].replaceAll("#.*$", ""));
+            if (!pm.matches()) continue;
+            int baseIndent = pm.group(1).length(), itemIndent = -1, itemStartLine = -1, j = i + 1;
+            boolean isComponentsParams = false;
+            for (int p = i - 1; p >= 0; p--) {
+                String prev = rawLines[p].replaceAll("#.*$", "");
+                if (prev.trim().isEmpty()) continue;
+                int pInd = 0;
+                while (pInd < prev.length() && prev.charAt(pInd) == ' ') pInd++;
+                if (pInd < baseIndent) { isComponentsParams = prev.trim().startsWith("components:"); break; }
+            }
+            StringBuilder cur = null;
+            for (; j < rawLines.length; j++) {
+                String ln = rawLines[j].replaceAll("#.*$", "");
+                if (ln.trim().isEmpty()) { if (cur != null) cur.append('\n'); continue; }
+                int ind = 0;
+                while (ind < ln.length() && ln.charAt(ind) == ' ') ind++;
+                String tr = ln.substring(ind);
+                if (ind < baseIndent || (ind == baseIndent && !tr.startsWith("-"))) break;
+                boolean startsItem = isComponentsParams
+                        ? ((itemIndent < 0 && ind > baseIndent) || ind == itemIndent) && tr.matches("[A-Za-z0-9_.-]+\\s*:.*")
+                        : tr.startsWith("-") && (itemIndent < 0 || ind == itemIndent);
+                if (startsItem) {
+                    itemIndent = ind;
+                    if (cur != null) inspectOpenApiParamBlock(rel, itemStartLine, cur.toString(), findings);
+                    cur = new StringBuilder(ln);
+                    itemStartLine = j + 1;
+                } else if (cur != null) cur.append('\n').append(ln);
+            }
+            if (cur != null) inspectOpenApiParamBlock(rel, itemStartLine, cur.toString(), findings);
+            i = j - 1;
+        }
+    }
+
+    static void inspectOpenApiParamBlock(String rel, int line, String block, List<Finding> findings) {
+        if (!has("(?m)(?:^|[\\s{,-])in\\s*:\\s*[\"']?query[\"']?\\b", block)) return;
+        Matcher nm = Pattern.compile("(?m)(?:^|[\\s{,-])name\\s*:\\s*[\"']?([A-Za-z0-9_.-]+)[\"']?(?=$|[\\s},])").matcher(block);
+        String name = nm.find() ? nm.group(1) : "<query-param>";
+        if (has("(?m)(?:^|[\\s{,])type\\s*:\\s*[\"']?array[\"']?\\b", block) && !has("(?m)(?:^|[\\s{,])maxItems\\s*:", block)) {
+            findings.add(new Finding("SEC_ASM_OPENAPI_UNBOUNDED", rel, line,
+                    "OpenAPI query array parameter '" + name + "' lacks maxItems bound"));
+        }
+        if (has("(?m)(?:^|[\\s{,])type\\s*:\\s*[\"']?string[\"']?\\b", block)
+                && !has("(?m)(?:^|[\\s{,])type\\s*:\\s*[\"']?array[\"']?\\b", block)
+                && !has("(?m)(?:^|[\\s{,])(?:maxLength|enum|pattern|const)\\s*:", block)
+                && !has("(?im)(?:^|[\\s{,])format\\s*:\\s*[\"']?(?:uuid|date|date-time|time|duration|int32|int64|float|double|boolean|ipv4|ipv6)[\"']?\\b", block)) {
+            findings.add(new Finding("SEC_ASM_OPENAPI_UNBOUNDED", rel, line,
+                    "OpenAPI query string parameter '" + name + "' lacks maxLength, enum, pattern or fixed format bound"));
+        }
+    }
+
+}
+
+===== END FILE gauntlet/tools/security/SecurityArtifacts.java =====
+
+===== BEGIN FILE gauntlet/tools/security/SecurityCli.java =====
+package gauntlet.tools.security;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+
+public final class SecurityCli {
+
+    static final Set<String> KNOWN_RULES = Set.of(
+            "SEC_DOCKER_LATEST", "SEC_DOCKER_RUNTIME_JDK", "SEC_DOCKER_NONROOT_UID",
+            "SEC_DOCKER_LOGIN_SHELL", "SEC_DOCKER_PRIVILEGED_CMD", "SEC_DOCKER_WRITABLE_APP",
+            "SEC_DOCKER_ADD_OR_PIPE", "SEC_DOCKER_SECRET_OR_DEBUG", "SEC_DOCKER_SHELL_ENTRYPOINT",
+            "SEC_DOCKER_IGNORE",
+            "SEC_K8S_PRIVILEGED", "SEC_K8S_SECURITY_CONTEXT", "SEC_K8S_MEMORY_LIMIT",
+            "SEC_K8S_PLAINTEXT_SECRET",
+            "SEC_ASM_KEYSTORE_IN_GIT", "SEC_ASM_ACTUATOR_EXPOSURE", "SEC_ASM_DEBUG_SURFACE",
+            "SEC_ASM_TLS_BYPASS", "SEC_ASM_OPENAPI_UNBOUNDED",
+            "SEC_JAVA_SQL_INJECTION", "SEC_JAVA_CMD_SPEL_JNDI", "SEC_JAVA_DESERIALIZATION_XXE",
+            "SEC_JAVA_WEAK_CRYPTO_TLS", "SEC_JAVA_ENTITY_EXPOSURE", "SEC_JAVA_RAW_DB_ERROR_LEAK",
+            "SEC_JAVA_HTTP_NO_TIMEOUT"
+    );
+
+    record AllowRule(String ruleId, String pattern, PathMatcher matcher) {}
+    record Finding(String ruleId, String path, int line, String detail) {}
+
+
+    private SecurityCli() {}
+
+    static boolean has(String rx, String s) { return Pattern.compile(rx).matcher(s).find(); }
+
+    static final Set<String> KNOWN_OPTS = Set.of("--root", "--repo", "--scope", "--scope-file", "--allowlist", "--api-lint");
+
+    public static int run(String[] args, PrintStream out, PrintStream err) {
+        Map<String, String> opts = new LinkedHashMap<>();
+        for (int i = 0; i < args.length; i++) {
+            if (KNOWN_OPTS.contains(args[i]) && i + 1 < args.length) {
+                if (opts.containsKey(args[i])) {
+                    err.println("SecurityGate: duplicate option '" + args[i] + "'");
+                    return 2;
+                }
+                opts.put(args[i], args[++i]);
+            } else {
+                err.println("SecurityGate: unexpected argument '" + args[i] + "'");
+                return 2;
+            }
+        }
+        try {
+            Path root = Path.of(opts.getOrDefault("--root", ".")).toAbsolutePath().normalize();
+            Path repo = Path.of(opts.getOrDefault("--repo", root.toString())).toAbsolutePath().normalize();
+            String scope = opts.getOrDefault("--scope", "all").trim();
+            if (!"all".equalsIgnoreCase(scope) && !"changed".equalsIgnoreCase(scope)) {
+                err.println("SecurityGate: unsupported --scope '" + scope + "' (expected 'all' or 'changed')");
+                return 2;
+            }
+            boolean apiLint = "true".equalsIgnoreCase(opts.getOrDefault("--api-lint", "false").trim());
+            List<String> errors = new ArrayList<>();
+            List<AllowRule> allowlist = loadAllowlist(opts.get("--allowlist"), root, repo, errors);
+            Set<Path> javaScope = loadScopeFiles(root, opts.get("--scope-file"), scope);
+            List<Finding> findings = new ArrayList<>();
+            SecurityArtifacts.checkDockerfiles(root, repo, findings);
+            SecurityArtifacts.checkKubernetesAndHelm(root, repo, findings);
+            SecurityArtifacts.checkRuntimeAsmSurface(root, repo, apiLint, findings);
+            SecurityJavaSast.checkJavaApplicationCode(root, javaScope, findings);
+            for (Finding f : findings) {
+                if (!isAllowed(f, root, repo, allowlist)) {
+                    errors.add(f.ruleId() + " " + f.path() + (f.line() > 0 ? ":" + f.line() : "") + " - " + f.detail());
+                }
+            }
+            if (errors.isEmpty()) {
+                out.println("Security gate: OK (containers, K8s/Helm, runtime ASM, Java SAST)");
+                return 0;
+            }
+            out.println("Security gate: FAILED - " + errors.size() + " violation(s):");
+            errors.forEach(e -> out.println("  - " + e));
+            return 1;
+        } catch (IOException | RuntimeException e) {
+            err.println("SecurityGate: " + e.getMessage());
+            return 2;
+        }
+    }
+
+    static List<AllowRule> loadAllowlist(String pathOpt, Path root, Path repo, List<String> errors) throws IOException {
+        if (pathOpt == null || pathOpt.isBlank()) {
+            return List.of();
+        }
+        Path p = Path.of(pathOpt).toAbsolutePath().normalize();
+        Path repoNorm = repo.toAbsolutePath().normalize();
+        Path rootNorm = root.toAbsolutePath().normalize();
+        Set<Path> allowedPaths = new HashSet<>();
+        allowedPaths.add(repoNorm.resolve("gauntlet/config/security-allowlist.txt").normalize());
+        if (rootNorm.startsWith(repoNorm) && !rootNorm.equals(repoNorm)) {
+            allowedPaths.add(repoNorm.resolve("gauntlet/config").resolve(repoNorm.relativize(rootNorm))
+                    .resolve("security-allowlist.txt").normalize());
+        }
+        for (Path cur = p; cur != null && !cur.equals(repoNorm); cur = cur.getParent()) {
+            if (Files.isSymbolicLink(cur)) {
+                throw new IllegalArgumentException("--allowlist must not traverse symbolic links: " + pathOpt);
+            }
+        }
+        if (!allowedPaths.contains(p)) {
+            throw new IllegalArgumentException("--allowlist must point to gauntlet/config/[<module>/]security-allowlist.txt");
+        }
+        if (!Files.isRegularFile(p)) {
+            return List.of();
+        }
+        List<AllowRule> rules = new ArrayList<>();
+        List<String> lines = Files.readAllLines(p, StandardCharsets.UTF_8);
+        for (int i = 0; i < lines.size(); i++) {
+            String line = i == 0 && lines.get(0).startsWith("\uFEFF") ? lines.get(0).substring(1) : lines.get(i);
+            String raw = line.trim();
+            if (raw.isEmpty() || raw.startsWith("#")) {
+                continue;
+            }
+            int hash = raw.indexOf('#');
+            String reason = hash >= 0 ? raw.substring(hash + 1).trim() : "";
+            String body = (hash >= 0 ? raw.substring(0, hash) : raw).trim();
+            String[] parts = body.split("\\s+", 2);
+            if (parts.length < 2 || reason.isEmpty()) {
+                errors.add("SEC_ALLOWLIST " + p.getFileName() + ":" + (i + 1)
+                        + " - must be '<RULE_ID> <path-or-glob> # <non-empty human reason>'");
+                continue;
+            }
+            if (!KNOWN_RULES.contains(parts[0])) {
+                errors.add("SEC_ALLOWLIST " + p.getFileName() + ":" + (i + 1) + " - unknown rule '" + parts[0]
+                        + "' (known: " + String.join(", ", new TreeSet<>(KNOWN_RULES)) + ")");
+                continue;
+            }
+            String glob = parts[1].replace('\\', '/');
+            if (glob.contains("..")) {
+                errors.add("SEC_ALLOWLIST " + p.getFileName() + ":" + (i + 1) + " - allowlist glob must not contain '..'");
+                continue;
+            }
+            if (isBlanketGlob(glob)) {
+                errors.add("SEC_ALLOWLIST " + p.getFileName() + ":" + (i + 1)
+                        + " - blanket glob '" + glob + "' is forbidden; specify a concrete file or leading directory path");
+                continue;
+            }
+            rules.add(new AllowRule(parts[0], glob, FileSystems.getDefault().getPathMatcher("glob:" + glob)));
+        }
+        return rules;
+    }
+
+    static boolean isBlanketGlob(String glob) {
+        String trimmed = glob.trim().replaceAll("^/+", "");
+        if (trimmed.isEmpty()) return true;
+        String first = trimmed.split("/", 2)[0];
+        return first.isEmpty() || first.indexOf('*') >= 0 || first.indexOf('?') >= 0
+                || first.indexOf('[') >= 0 || first.indexOf('{') >= 0 || first.indexOf('}') >= 0;
+    }
+
+    static boolean isAllowed(Finding f, Path root, Path repo, List<AllowRule> allowlist) {
+        Path abs = root.resolve(f.path()).normalize();
+        if (!Files.exists(abs) && Files.exists(repo.resolve(f.path()).normalize())) abs = repo.resolve(f.path()).normalize();
+        String relRoot = abs.startsWith(root) ? relPath(root, abs) : relPath(repo, abs);
+        String relRepo = abs.startsWith(repo) ? relPath(repo, abs) : relRoot;
+        for (AllowRule r : allowlist) {
+            if (r.ruleId().equals(f.ruleId()) && (r.pattern().equals(relRoot) || r.pattern().equals(relRepo)
+                    || r.matcher().matches(Path.of(relRoot)) || r.matcher().matches(Path.of(relRepo)))) return true;
+        }
+        return false;
+    }
+
+    static Set<Path> loadScopeFiles(Path root, String scopeFile, String scope) throws IOException {
+        if ("all".equalsIgnoreCase(scope)) return null;
+        if (scopeFile == null || scopeFile.isBlank()) throw new IllegalArgumentException("--scope " + scope + " requires --scope-file");
+        Path p = Path.of(scopeFile);
+        if (!Files.isRegularFile(p)) throw new IllegalArgumentException("--scope-file does not exist: " + scopeFile);
+        String raw = Files.readString(p, StandardCharsets.UTF_8);
+        Set<Path> out = new HashSet<>();
+        for (String item : raw.split(raw.indexOf('\0') >= 0 ? "\0" : "\r?\n")) {
+            String t = item.trim();
+            if (!t.isEmpty()) out.add((Path.of(t).isAbsolute() ? Path.of(t) : root.resolve(t)).toAbsolutePath().normalize());
+        }
+        return out;
+    }
+
+
+    static Set<Path> loadGuardedSiblingModules(Path root, Path repo) throws IOException {
+        Set<Path> siblings = new HashSet<>();
+        Path rootNorm = root.toAbsolutePath().normalize();
+        Path repoNorm = repo.toAbsolutePath().normalize();
+        if (rootNorm.equals(repoNorm) || !Files.isDirectory(repoNorm)) {
+            return siblings;
+        }
+        Path cfg = repoNorm.resolve("gauntlet/config/gauntlet.properties");
+        List<String> declared = new ArrayList<>();
+        if (Files.isRegularFile(cfg)) {
+            for (String raw : Files.readAllLines(cfg, StandardCharsets.UTF_8)) {
+                String ln = raw.startsWith("\uFEFF") ? raw.substring(1).trim() : raw.trim();
+                if (!ln.startsWith("#") && !ln.startsWith("!") && ln.matches("module\\s*[:=].*")) {
+                    String val = ln.split("[:=]", 2)[1].trim();
+                    for (String part : val.split(",")) {
+                        if (!part.trim().isEmpty()) declared.add(part.trim());
+                    }
+                }
+            }
+        }
+        if (!declared.isEmpty()) {
+            for (String m : declared) {
+                Path dir = repoNorm.resolve(m).toAbsolutePath().normalize();
+                if (!dir.equals(repoNorm) && !dir.equals(rootNorm) && !rootNorm.startsWith(dir)) {
+                    siblings.add(dir);
+                }
+            }
+            return siblings;
+        }
+        try (Stream<Path> walk = Files.walk(repoNorm)) {
+            walk.filter(Files::isRegularFile)
+                    .filter(p -> {
+                        String n = p.getFileName().toString();
+                        if (!n.equals("build.gradle") && !n.equals("build.gradle.kts")) return false;
+                        try {
+                            return Files.readString(p, StandardCharsets.UTF_8).contains("gauntlet.gradle");
+                        } catch (IOException e) {
+                            return false;
+                        }
+                    })
+                    .map(p -> p.getParent().toAbsolutePath().normalize())
+                    .filter(dir -> !dir.equals(repoNorm) && !dir.equals(rootNorm) && !rootNorm.startsWith(dir))
+                    .forEach(siblings::add);
+        }
+        return siblings;
+    }
+
+    static List<Path> collectDeliveryFiles(Path root, Path repo, java.util.function.Predicate<Path> filter) throws IOException {
+        Set<Path> siblingModules = loadGuardedSiblingModules(root, repo);
+        Set<Path> seen = new HashSet<>();
+        List<Path> out = new ArrayList<>();
+        for (Path base : root.equals(repo) ? List.of(root) : List.of(root, repo)) {
+            if (!Files.isDirectory(base)) {
+                continue;
+            }
+            try (Stream<Path> walk = Files.walk(base)) {
+                walk.filter(Files::isRegularFile)
+                        .filter(p -> !isExcludedTree(base, p))
+                        .filter(p -> {
+                            Path norm = p.toAbsolutePath().normalize();
+                            return base.equals(root) || siblingModules.stream().noneMatch(norm::startsWith);
+                        })
+                        .filter(filter)
+                        .sorted()
+                        .forEach(p -> {
+                            Path norm = p.toAbsolutePath().normalize();
+                            if (seen.add(norm)) {
+                                out.add(norm);
+                            }
+                        });
+            }
+        }
+        return out;
+    }
+
+    static String displayRel(Path root, Path repo, Path file) {
+        Path norm = file.toAbsolutePath().normalize();
+        return norm.startsWith(root) ? relPath(root, norm) : relPath(repo, norm);
+    }
+
+
+    static boolean isExcludedTree(Path root, Path file) {
+        String rel = relPath(root, file);
+        return rel.startsWith(".git/") || rel.startsWith("build/") || rel.contains("/build/")
+                || rel.startsWith("target/") || rel.contains("/target/") || rel.startsWith(".gradle/") || rel.contains("/.gradle/")
+                || rel.startsWith("node_modules/") || rel.contains("/node_modules/") || rel.startsWith("gauntlet/") || rel.contains("/gauntlet/")
+                || rel.startsWith("src/test/") || rel.contains("/src/test/") || rel.startsWith("src/acceptanceTest/") || rel.contains("/src/acceptanceTest/")
+                || rel.startsWith("tests/") || rel.contains("/tests/");
+    }
+
+    static String relPath(Path base, Path target) {
+        Path nb = base.toAbsolutePath().normalize(), nt = target.toAbsolutePath().normalize();
+        return (nt.startsWith(nb) ? nb.relativize(nt) : nt).toString().replace('\\', '/');
+    }
+
+    static String stripQuotes(String s) {
+        return s.length() >= 2 && ((s.startsWith("\"") && s.endsWith("\"")) || (s.startsWith("'") && s.endsWith("'"))) ? s.substring(1, s.length() - 1) : s;
+    }
+
+    static int findSpace(String s) {
+        for (int i = 0; i < s.length(); i++) if (Character.isWhitespace(s.charAt(i))) return i;
+        return -1;
+    }
+
+    static int lineOfOffset(String src, int offset) {
+        int line = 1, end = Math.min(offset, src.length());
+        for (int i = 0; i < end; i++) if (src.charAt(i) == '\n') line++;
+        return line;
+    }
+}
+
+===== END FILE gauntlet/tools/security/SecurityCli.java =====
+
+===== BEGIN FILE gauntlet/tools/security/SecurityJavaSast.java =====
+package gauntlet.tools.security;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static gauntlet.tools.security.SecurityCli.*;
+
+final class SecurityJavaSast {
+
+    private SecurityJavaSast() {}
+
+    static void checkJavaApplicationCode(Path root, Set<Path> javaScope, List<Finding> findings) throws IOException {
+        Path mainJava = root.resolve("src/main/java");
+        if (!Files.isDirectory(mainJava)) {
+            return;
+        }
+        List<Path> allJava;
+        try (Stream<Path> walk = Files.walk(mainJava)) {
+            allJava = walk.filter(Files::isRegularFile).filter(p -> p.toString().endsWith(".java")).sorted().toList();
+        }
+        Set<String> entitySimpleNames = new HashSet<>(), xxeOk = new HashSet<>(), xxeBad = new HashSet<>(),
+                rtOk = new HashSet<>(), rtBad = new HashSet<>();
+        Map<String, String> superOf = new java.util.HashMap<>();
+        for (Path jf : allJava) {
+            String code = stripJavaComments(Files.readString(jf, StandardCharsets.UTF_8));
+            String fn = jf.getFileName().toString();
+            String cls = fn.substring(0, fn.length() - 5);
+            if (Pattern.compile("@(?:jakarta\\.persistence\\.|javax\\.persistence\\.)?Entity\\b").matcher(code).find()) {
+                entitySimpleNames.add(cls);
+            }
+            indexJavaHelpers(cls, code, superOf, xxeOk, xxeBad, rtOk, rtBad);
+        }
+        for (Path jf : allJava) {
+            Path norm = jf.toAbsolutePath().normalize();
+            if (javaScope != null && !javaScope.contains(norm)) continue;
+            String fn = jf.getFileName().toString();
+            inspectJavaFile(relPath(root, jf), fn.substring(0, fn.length() - 5), Files.readString(jf, StandardCharsets.UTF_8),
+                    entitySimpleNames, superOf, xxeOk, xxeBad, rtOk, rtBad, findings);
+        }
+    }
+
+    static final Pattern CMD_SPEL_JNDI = Pattern.compile(
+            "\\bRuntime\\.getRuntime\\s*\\(\\s*\\)\\s*\\.\\s*exec\\s*\\(|\\bnew\\s+(?:[A-Za-z0-9_$.]+\\.)?(?:ProcessBuilder|ScriptEngineManager|SpelExpressionParser|InitialContext)\\s*\\(|\\bInitialContext\\.doLookup\\s*\\(");
+    static final Pattern DESER_SINK = Pattern.compile(
+            "\\bnew\\s+(?:[A-Za-z0-9_$.]+\\.)?(?:ObjectInputStream|XMLDecoder)\\s*\\(|\\.(?:enableDefaultTyping|activateDefaultTyping)\\s*\\(|\\bJsonTypeInfo\\.Id\\.(?:CLASS|MINIMAL_CLASS)\\b");
+    static final Pattern XML_FACTORY = Pattern.compile(
+            "\\b(?:DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|TransformerFactory)\\.(?:newInstance|newDefaultInstance)\\s*\\(");
+    static final Pattern WEAK_CRYPTO = Pattern.compile(
+            "(?i)\\b(?:MessageDigest|Cipher|KeyGenerator|SecretKeyFactory|Mac|Signature)\\.getInstance\\s*\\(\\s*\"(?:MD5|SHA-1|SHA1|SHA1with[A-Za-z0-9]+|MD5with[A-Za-z0-9]+|DES|DESede|TripleDES|RC4|ARCFOUR|AES/ECB[^\"]*)\""
+                    + "|(?i)\\bCipher\\.getInstance\\s*\\(\\s*\"AES\"\\s*[,)]");
+    static final Pattern TLS_BYPASS_JAVA = Pattern.compile(
+            "\\bNoopHostnameVerifier\\b|\\bTrustAllStrategy\\b|\\([A-Za-z0-9_\\s,]+\\)\\s*->\\s*true\\b");
+    static final Pattern RT_SET_RE = Pattern.compile("\\.(?:(?:set|with)(?:Connect|Read|ConnectionRequest)Timeout|connectTimeout)\\s*\\(");
+
+    static boolean isVarTimedOut(String pre, String v) {
+        Matcher sm = Pattern.compile("\\b" + Pattern.quote(v) + "\\s*(?:\\.\\s*set(?:Connect|Read|ConnectionRequest)Timeout\\s*\\(|=\\s*[^;=]*" + RT_SET_RE.pattern() + ")").matcher(pre);
+        int last = -1;
+        while (sm.find()) last = sm.end();
+        return last >= 0 && !Pattern.compile("\\b" + Pattern.quote(v) + "\\s*=(?!=)").matcher(pre).region(last, pre.length()).find();
+    }
+
+    static boolean isRtFactorySafe(String b) {
+        Matcher rm = Pattern.compile("\\breturn\\s+([^;]+);").matcher(b);
+        boolean any = false;
+        while (rm.find()) {
+            any = true;
+            String ex = rm.group(1).trim();
+            if (RT_SET_RE.matcher(ex).find()) continue;
+            Matcher vm = Pattern.compile("^(?:new\\s+[A-Za-z0-9_$.]+\\s*\\(\\s*)?([A-Za-z_][A-Za-z0-9_]*)\\s*\\)?$").matcher(ex);
+            if (!vm.find() || !isVarTimedOut(b.substring(0, rm.start()), vm.group(1))) return false;
+        }
+        return any;
+    }
+
+    static void indexJavaHelpers(String cls, String code, Map<String, String> superOf, Set<String> xxeOk, Set<String> xxeBad, Set<String> rtOk, Set<String> rtBad) {
+        String masked = maskStringLiterals(code);
+        Matcher ext = Pattern.compile("\\bclass\\s+([A-Z][A-Za-z0-9_]*)\\b[^{;]*?\\bextends\\s+(?:[a-z0-9_]+\\.)*([A-Z][A-Za-z0-9_]*)").matcher(masked);
+        while (ext.find()) superOf.put(ext.group(1), ext.group(2));
+        java.util.BitSet lit = javaLiteralMask(code);
+        Set<String> tC = new HashSet<>(), fC = new HashSet<>(), eC = new HashSet<>();
+        collectXxeConsts(code, lit, tC, fC, eC);
+        Matcher dm = Pattern.compile("\\b(?!if\\b|for\\b|while\\b|switch\\b|catch\\b|synchronized\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*\\(([^)]*)\\)\\s*(?:throws[^{]*)?\\{").matcher(code);
+        while (dm.find()) {
+            if (lit.get(dm.start())) continue;
+            int mEnd = blockEnd(code, lit, dm.end());
+            String key = cls + "." + dm.group(1), body = maskStringLiterals(code.substring(dm.end(), mEnd));
+            Matcher pm = Pattern.compile("([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\[\\s*\\])*$").matcher(dm.group(2).split(",", 2)[0].trim());
+            if (pm.find()) {
+                String pv = pm.group(1);
+                boolean ok = !Pattern.compile("\\b" + Pattern.quote(pv) + "\\s*=(?!=)").matcher(body).find()
+                        && isVarXxeHardened(code, lit, pv, dm.end(), mEnd, tC, fC, eC);
+                (ok ? xxeOk : xxeBad).add(key);
+            }
+            (isRtFactorySafe(body) ? rtOk : rtBad).add(key);
+        }
+    }
+
+    static void inspectJavaFile(String rel, String cls, String raw, Set<String> entityNames, Map<String, String> superOf,
+                                Set<String> xxeOk, Set<String> xxeBad, Set<String> rtOk, Set<String> rtBad, List<Finding> findings) {
+        String code = stripJavaComments(raw), masked = maskStringLiterals(code);
+        checkJavaSqlInjection(rel, code, masked, findings);
+        Matcher cmd = CMD_SPEL_JNDI.matcher(masked);
+        while (cmd.find()) {
+            findings.add(new Finding("SEC_JAVA_CMD_SPEL_JNDI", rel, lineOfOffset(masked, cmd.start()),
+                    "dangerous OS command, script, SpEL or JNDI execution sink: " + cmd.group().trim()));
+        }
+        if (has("\\bRuntime\\b", masked)) {
+            Matcher rtExec = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*\\.\\s*exec\\s*\\(").matcher(masked);
+            while (rtExec.find()) {
+                findings.add(new Finding("SEC_JAVA_CMD_SPEL_JNDI", rel, lineOfOffset(masked, rtExec.start()),
+                        "dangerous OS command execution via Runtime.exec: " + rtExec.group().trim()));
+            }
+        }
+        Matcher deser = DESER_SINK.matcher(masked);
+        while (deser.find()) {
+            findings.add(new Finding("SEC_JAVA_DESERIALIZATION_XXE", rel, lineOfOffset(masked, deser.start()),
+                    "unsafe Java/XML/polymorphic Jackson deserialization: " + deser.group().trim()));
+        }
+        checkJavaXxe(rel, cls, code, masked, superOf, xxeOk, xxeBad, findings);
+        Matcher crypto = WEAK_CRYPTO.matcher(code);
+        while (crypto.find()) {
+            findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, lineOfOffset(code, crypto.start()),
+                    "weak cryptographic hash or cipher algorithm: " + crypto.group().trim()));
+        }
+        if (masked.contains("NoopHostnameVerifier") || masked.contains("TrustAllStrategy")
+                || ((masked.contains("HostnameVerifier") || masked.contains("setHostnameVerifier")) && TLS_BYPASS_JAVA.matcher(masked).find())
+                || has("void\\s+checkServerTrusted\\s*\\([^)]*\\)\\s*(?:throws[^{]*)?\\{\\s*\\}", masked)) {
+            findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, 1, "TLS certificate or HostnameVerifier validation bypass"));
+        }
+        if (has("(?i)(?:token|secret|password|nonce|salt|otp|apikey|signingkey)", masked)
+                && has("\\bnew\\s+(?:java\\.util\\.)?Random\\s*\\(|\\bMath\\.random\\s*\\(|\\bThreadLocalRandom\\b", masked)) {
+            findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, 1,
+                    "non-cryptographic PRNG (Random/Math.random/ThreadLocalRandom) in security-sensitive class; use SecureRandom"));
+        }
+        checkControllerAndAdviceAndHttp(rel, cls, masked, entityNames, superOf, rtOk, rtBad, findings);
+    }
+
+    static java.util.BitSet javaLiteralMask(String code) {
+        java.util.BitSet lit = new java.util.BitSet(code.length());
+        int n = code.length(), i = 0;
+        while (i < n) {
+            char c = code.charAt(i);
+            if (i + 2 < n && c == '"' && code.charAt(i + 1) == '"' && code.charAt(i + 2) == '"') {
+                int s = i; i += 3;
+                while (i < n) {
+                    if (code.charAt(i) == '\\' && i + 1 < n) i += 2;
+                    else if (i + 2 < n && code.charAt(i) == '"' && code.charAt(i + 1) == '"' && code.charAt(i + 2) == '"') { i += 3; break; }
+                    else i++;
+                }
+                lit.set(s, i);
+            } else if (c == '"' || c == '\'') {
+                int s = i; char q = c; i++;
+                while (i < n) {
+                    char ch = code.charAt(i++);
+                    if (ch == '\\' && i < n) i++;
+                    else if (ch == q || ch == '\n') break;
+                }
+                lit.set(s, i);
+            } else i++;
+        }
+        return lit;
+    }
+
+    static void collectXxeConsts(String code, java.util.BitSet lit, Set<String> tC, Set<String> fC, Set<String> eC) {
+        Matcher cd = Pattern.compile("\\bString\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"").matcher(code);
+        while (cd.find()) {
+            if (lit.get(cd.start())) continue;
+            String nm = cd.group(1), vl = cd.group(2);
+            if (vl.contains("disallow-doctype-decl") || vl.contains("secure-processing")) tC.add(nm);
+            if (vl.contains("external-general-entities") || vl.contains("external-parameter-entities")
+                    || vl.contains("load-external-dtd") || vl.contains("supportDTD") || vl.contains("isSupportingExternalEntities")) fC.add(nm);
+            if (vl.contains("accessExternalDTD") || vl.contains("accessExternalSchema")) eC.add(nm);
+        }
+    }
+
+    static boolean isClsHelperOk(String targetCls, String fn, Map<String, String> superOf, Set<String> ok, Set<String> bad) {
+        Set<String> seen = new HashSet<>();
+        for (String c = targetCls; c != null && seen.add(c); c = superOf.get(c)) {
+            String k = c + "." + fn;
+            if (ok.contains(k) || bad.contains(k)) return ok.contains(k) && !bad.contains(k);
+        }
+        return false;
+    }
+
+    static boolean resolveCrossHelper(String qual, String cls, String maskedSrc, String fn, Map<String, String> superOf,
+                                      Set<String> ok, Set<String> bad) {
+        if (qual != null) {
+            if ("this".equals(qual)) return isClsHelperOk(cls, fn, superOf, ok, bad);
+            if ("super".equals(qual)) return isClsHelperOk(superOf.get(cls), fn, superOf, ok, bad);
+            if (Character.isUpperCase(qual.charAt(0))) return isClsHelperOk(qual, fn, superOf, ok, bad);
+            Set<String> types = new HashSet<>();
+            Matcher dm = Pattern.compile("\\b([A-Z][A-Za-z0-9_]*)(?:<[^;{}]*>)?\\s+" + Pattern.quote(qual) + "\\b|\\b(?:var\\s+)?" + Pattern.quote(qual) + "\\s*=\\s*new\\s+(?:[a-z0-9_]+\\.)*([A-Z][A-Za-z0-9_]*)\\s*[<(]").matcher(maskedSrc);
+            while (dm.find()) types.add(dm.group(1) != null ? dm.group(1) : dm.group(2));
+            return !types.isEmpty() && types.stream().allMatch(t -> isClsHelperOk(t, fn, superOf, ok, bad));
+        }
+        if (isClsHelperOk(cls, fn, superOf, ok, bad)) return true;
+        Set<String> seen = new HashSet<>();
+        for (String cur = cls; cur != null && seen.add(cur); cur = superOf.get(cur)) {
+            if (bad.contains(cur + "." + fn)) return false;
+        }
+        Set<String> imps = new HashSet<>();
+        Matcher im = Pattern.compile("\\bimport\\s+static\\s+(?:[a-z0-9_]+\\.)*([A-Z][A-Za-z0-9_]*)\\s*\\.\\s*(?:" + Pattern.quote(fn) + "|\\*)\\s*;").matcher(maskedSrc);
+        while (im.find()) imps.add(im.group(1));
+        return !imps.isEmpty() && imps.stream().noneMatch(c -> bad.contains(c + "." + fn))
+                && imps.stream().anyMatch(c -> isClsHelperOk(c, fn, superOf, ok, bad));
+    }
+
+    static void checkJavaXxe(String rel, String cls, String code, String masked, Map<String, String> superOf,
+                             Set<String> xxeOk, Set<String> xxeBad, List<Finding> findings) {
+        java.util.BitSet lit = javaLiteralMask(code);
+        Set<String> tC = new HashSet<>(), fC = new HashSet<>(), eC = new HashSet<>();
+        collectXxeConsts(code, lit, tC, fC, eC);
+        Matcher xml = XML_FACTORY.matcher(code);
+        while (xml.find()) {
+            if (lit.get(xml.start())) continue;
+            int st = xml.start() - 1;
+            while (st >= 0 && (lit.get(st) || ";{}".indexOf(code.charAt(st)) < 0)) st--;
+            String pre = code.substring(st + 1, xml.start());
+            boolean hardened = false;
+            Matcher vm = Pattern.compile("([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(?:[A-Za-z0-9_$.]+\\.)?$").matcher(pre);
+            if (vm.find()) {
+                String v = vm.group(1);
+                int bEnd = blockEnd(code, lit, xml.end()), lifeEnd = bEnd;
+                Matcher rm = Pattern.compile("\\b" + Pattern.quote(v) + "\\s*=(?!=)").matcher(code);
+                rm.region(xml.end(), bEnd);
+                while (rm.find()) { if (!lit.get(rm.start())) { lifeEnd = rm.start(); break; } }
+                hardened = isVarXxeHardened(code, lit, v, xml.end(), lifeEnd, tC, fC, eC);
+            } else {
+                Matcher hm = Pattern.compile("(?:(?:[A-Za-z0-9_$]+\\.)*([A-Za-z_][A-Za-z0-9_]*)\\s*\\.\\s*)?\\b(?!return\\b|throw\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*\\(\\s*(?:[A-Za-z0-9_$.]+\\.)?$").matcher(pre);
+                if (hm.find()) {
+                    hardened = resolveCrossHelper(hm.group(1), cls, masked, hm.group(2), superOf, xxeOk, xxeBad);
+                }
+            }
+            if (!hardened) {
+                findings.add(new Finding("SEC_JAVA_DESERIALIZATION_XXE", rel, lineOfOffset(code, xml.start()),
+                        "XML parser/transformer factory instantiated without XXE hardening"));
+            }
+        }
+    }
+
+    static int blockEnd(String code, java.util.BitSet lit, int from) {
+        int d = 1;
+        for (int i = from; i < code.length(); i++) {
+            if (!lit.get(i)) {
+                if (code.charAt(i) == '{') d++;
+                else if (code.charAt(i) == '}' && --d == 0) return i;
+            }
+        }
+        return code.length();
+    }
+
+    static boolean isVarXxeHardened(String code, java.util.BitSet lit, String v, int from, int to,
+                                    Set<String> tC, Set<String> fC, Set<String> eC) {
+        Matcher cm = Pattern.compile("\\b" + Pattern.quote(v) + "\\s*\\.\\s*(setFeature|setAttribute|setProperty|setExpandEntityReferences)\\s*\\(").matcher(code);
+        cm.region(from, Math.max(from, to));
+        boolean ok = false;
+        while (cm.find()) {
+            if (lit.get(cm.start())) continue;
+            int closeP = code.length(), d = 1, comma = -1;
+            for (int i = cm.end(); i < code.length(); i++) {
+                if (lit.get(i)) continue;
+                char c = code.charAt(i);
+                if (c == '(') d++;
+                else if (c == ')' && --d == 0) { closeP = i; break; }
+                else if (c == ',' && d == 1 && comma < 0) comma = i;
+            }
+            String args = code.substring(cm.end(), closeP).trim();
+            if ("setExpandEntityReferences".equals(cm.group(1))) {
+                if (!"false".equals(args)) return false;
+                ok = true;
+                continue;
+            }
+            if (comma < 0) continue;
+            String k = code.substring(cm.end(), comma).trim(), val = code.substring(comma + 1, closeP).trim();
+            String kt = k.contains(".") && !k.startsWith("\"") ? k.substring(k.lastIndexOf('.') + 1).trim() : k;
+            if (k.contains("disallow-doctype-decl") || k.contains("secure-processing")
+                    || "FEATURE_SECURE_PROCESSING".equals(kt) || tC.contains(kt)) {
+                if (!"true".equals(val)) return false;
+                ok = true;
+            } else if (k.contains("external-general-entities") || k.contains("external-parameter-entities")
+                    || k.contains("load-external-dtd") || k.contains("supportDTD") || k.contains("isSupportingExternalEntities")
+                    || "SUPPORT_DTD".equals(kt) || "IS_SUPPORTING_EXTERNAL_ENTITIES".equals(kt) || fC.contains(kt)) {
+                if (!"false".equals(val)) return false;
+                ok = true;
+            } else if (k.contains("accessExternalDTD") || k.contains("accessExternalSchema") || k.contains("accessExternalStylesheet")
+                    || "ACCESS_EXTERNAL_DTD".equals(kt) || "ACCESS_EXTERNAL_SCHEMA".equals(kt) || "ACCESS_EXTERNAL_STYLESHEET".equals(kt) || eC.contains(kt)) {
+                if (!"\"\"".equals(val)) return false;
+                ok = true;
+            }
+        }
+        return ok;
+    }
+
+    static final String SPRING_WEB_ANN = "@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?";
+
+    static void checkControllerAndAdviceAndHttp(String rel, String cls, String masked, Set<String> entityNames,
+                                                Map<String, String> superOf, Set<String> rtOk, Set<String> rtBad, List<Finding> findings) {
+        if (!entityNames.isEmpty() && Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?Controller\\b").matcher(masked).find()
+                && !Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?ControllerAdvice\\b").matcher(masked).find()) {
+            Matcher mapping = Pattern.compile(SPRING_WEB_ANN + "(?:Get|Post|Put|Patch|Delete|Request)Mapping\\b[^{;]*?\\)").matcher(masked);
+            while (mapping.find()) {
+                int endSig = masked.indexOf('{', mapping.end());
+                String sig = endSig > mapping.start() ? masked.substring(mapping.start(), endSig) : "";
+                for (String ent : entityNames) {
+                    if (Pattern.compile("\\b" + Pattern.quote(ent) + "\\b").matcher(sig).find()) {
+                        findings.add(new Finding("SEC_JAVA_ENTITY_EXPOSURE", rel, lineOfOffset(masked, mapping.start()),
+                                "controller handler exposes JPA @Entity '" + ent + "' directly; use a dedicated DTO"));
+                    }
+                }
+            }
+        }
+        String dbEx = "(?:SQLException|DataAccessException|DataIntegrityViolationException|BadSqlGrammarException|UncategorizedSQLException|PersistenceException|JdbcException|HibernateException|TransactionException|SQL\\w*Exception)";
+        if (Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?Controller(?:Advice)?\\b").matcher(masked).find()) {
+            Matcher eh = Pattern.compile(SPRING_WEB_ANN + "ExceptionHandler\\s*(\\((?:[^()]|\\([^()]*\\))*\\))?([^{]*?)\\{").matcher(masked);
+            while (eh.find()) {
+                String ann = eh.group(1) == null ? "" : eh.group(1), sig = eh.group(2);
+                if (!Pattern.compile("\\b" + dbEx + "\\b").matcher(ann + " " + sig).find()) continue;
+                Set<String> exVars = new HashSet<>();
+                Matcher pm = Pattern.compile("\\b(?:" + dbEx + "|NestedRuntimeException|RuntimeException|Exception|Throwable)\\s+([A-Za-z_][A-Za-z0-9_]*)\\b").matcher(sig);
+                while (pm.find()) exVars.add(pm.group(1));
+                String withoutLogs = extractBraceBlock(masked, eh.end() - 1).replaceAll("\\b(?:log|logger|LOG|LOGGER)\\s*\\.\\s*(?:error|warn|info|debug|trace)\\s*\\([^;]*;", "");
+                boolean added = true;
+                while (added && !exVars.isEmpty()) {
+                    added = false;
+                    for (String v : new ArrayList<>(exVars)) {
+                        Matcher al = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(?:\\([^;={}()]*\\)\\s*|\\(\\s*)*\\b" + Pattern.quote(v) + "\\b").matcher(withoutLogs);
+                        while (al.find()) added |= exVars.add(al.group(1));
+                    }
+                }
+                boolean leaked = exVars.isEmpty()
+                        ? Pattern.compile("\\.get(?:MostSpecificCause|RootCause)\\s*\\(").matcher(withoutLogs).find()
+                        : exVars.stream().anyMatch(v -> Pattern.compile("\\b" + Pattern.quote(v) + "\\b[\\s)]*\\.\\s*get(?:Message|LocalizedMessage|MostSpecificCause|RootCause|Cause)\\s*\\(").matcher(withoutLogs).find());
+                if (leaked) {
+                    findings.add(new Finding("SEC_JAVA_RAW_DB_ERROR_LEAK", rel, lineOfOffset(masked, eh.start()),
+                            "exception handler leaks raw database exception message to HTTP response"));
+                }
+            }
+        }
+        Matcher noTimeout = Pattern.compile("\\bnew\\s+(?:[A-Za-z0-9_$.]+\\.)?RestTemplate\\s*\\(([^)]*)\\)|\\bHttpClient\\.newHttpClient\\s*\\(\\s*\\)|\\b(?:RestClient|WebClient)\\.create\\s*\\(").matcher(masked);
+        while (noTimeout.find()) {
+            String hit = noTimeout.group().trim();
+            if (noTimeout.group(1) != null) {
+                String ctorArg = noTimeout.group(1).trim();
+                if (ctorArg.matches("[A-Za-z_][A-Za-z0-9_]*") && isVarTimedOut(masked.substring(0, noTimeout.start()), ctorArg)) {
+                    continue;
+                }
+                Matcher fm = Pattern.compile("^(?!new\\b)(?:(?:[A-Za-z0-9_$]+\\.)*([A-Za-z_][A-Za-z0-9_]*)\\s*\\.\\s*)?([A-Za-z_][A-Za-z0-9_]*)\\s*\\(").matcher(ctorArg);
+                if (fm.find() && resolveCrossHelper(fm.group(1), cls, masked, fm.group(2), superOf, rtOk, rtBad)) {
+                    continue;
+                }
+            }
+            findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, noTimeout.start()),
+                    "outbound HTTP client created without explicit connect/read timeout: " + hit));
+        }
+        Matcher hcBuilder = Pattern.compile("\\bHttpClient\\.newBuilder\\s*\\(\\s*\\)[^;{}]*").matcher(masked);
+        while (hcBuilder.find()) {
+            if (!hcBuilder.group().contains(".connectTimeout(")) {
+                findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, hcBuilder.start()),
+                        "HttpClient.newBuilder() used without .connectTimeout(...)"));
+            }
+        }
+        Matcher wcBuilder = Pattern.compile("\\bWebClient\\.builder\\s*\\(\\s*\\)[^;{}]*\\.build\\s*\\(\\s*\\)").matcher(masked);
+        while (wcBuilder.find()) {
+            if (!wcBuilder.group().contains(".clientConnector(")) {
+                findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, wcBuilder.start()),
+                        "WebClient.builder().build() used without timeout-configured .clientConnector(...)"));
+            }
+        }
+        Matcher rcBuilder = Pattern.compile("\\bRestClient\\.builder\\s*\\(\\s*\\)[^;{}]*\\.build\\s*\\(\\s*\\)").matcher(masked);
+        while (rcBuilder.find()) {
+            if (!rcBuilder.group().contains(".requestFactory(")) {
+                findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, rcBuilder.start()),
+                        "RestClient.builder().build() used without timeout-configured .requestFactory(...)"));
+            }
+        }
+    }
+
+    static final Set<String> SQL_UNAMBIGUOUS_METHODS = Set.of(
+            "createQuery", "createNativeQuery", "nativeQuery", "prepareStatement", "prepareCall",
+            "executeQuery", "executeUpdate", "executeLargeUpdate", "batchUpdate",
+            "queryForObject", "queryForList", "queryForMap", "queryForRowSet", "queryForStream");
+    static final Pattern SQL_CALL_RE = Pattern.compile(
+            "(?:([A-Za-z_][A-Za-z0-9_]*)\\s*)?\\.\\s*(sql|createQuery|createNativeQuery|nativeQuery|prepareStatement|prepareCall|executeQuery|executeUpdate|executeLargeUpdate|query|queryForObject|queryForList|queryForMap|queryForRowSet|queryForStream|update|batchUpdate|execute|addBatch)\\s*\\(");
+    static final Pattern DB_TYPE_VAR_RE = Pattern.compile(
+            "\\b(?:[A-Za-z0-9_$.]+\\.)?(?:JdbcTemplate|NamedParameterJdbcTemplate|JdbcOperations|NamedParameterJdbcOperations|JdbcClient|DatabaseClient|R2dbcEntityOperations|DSLContext|Connection|Statement|PreparedStatement|CallableStatement|EntityManager|Session|SqlRunner)\\s+([A-Za-z_][A-Za-z0-9_]*)\\b");
+    static final Pattern DB_RECV_NAME_RE = Pattern.compile(
+            "(?i)^(?:jdbc\\w*|namedJdbc\\w*|dbClient\\w*|databaseClient\\w*|stmt\\w*|statement\\w*|conn|connection|dsl\\w*|jooq\\w*|em|entityManager|sqlTemplate\\w*)$");
+    static final Pattern SQL_LITERAL_HINT_RE = Pattern.compile(
+            "(?is)\"[^\"]*\\b(?:select\\b[^\"]*\\bfrom|select\\s+|insert\\s+into|update\\s+[A-Za-z0-9_.]+\\s+set|delete\\s+from|merge\\s+into|alter\\s+table|drop\\s+table|truncate\\s+table|create\\s+table|where\\s+[A-Za-z0-9_.]+\\s*=)\\b");
+
+    static boolean isDynamicStringSqlExpr(String foldedExpr, Set<String> taintedVars, boolean allowBarePlus) {
+        String tr = foldedExpr.trim();
+        if (tr.isEmpty() || "\"S\"".equals(tr) || tr.contains("->") || tr.contains(".getBytes(")) {
+            return false;
+        }
+        if (tr.contains("String.format(") || tr.contains(".formatted(") || tr.contains("MessageFormat.format(")
+                || tr.contains(".concat(") || tr.contains("StringBuilder") || tr.contains("StringBuffer")) {
+            return true;
+        }
+        if (taintedVars.stream().anyMatch(v -> Pattern.compile("\\b" + Pattern.quote(v) + "\\b").matcher(tr).find())) {
+            return true;
+        }
+        return tr.contains("+") && (allowBarePlus || tr.contains("\"S\""));
+    }
+
+    static void checkJavaSqlInjection(String rel, String code, String masked, List<Finding> findings) {
+        Set<String> dbVars = new HashSet<>();
+        Matcher dbDecl = DB_TYPE_VAR_RE.matcher(masked);
+        while (dbDecl.find()) dbVars.add(dbDecl.group(1));
+        Matcher jcCreate = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(?:JdbcClient|DatabaseClient)\\.create\\s*\\(").matcher(masked);
+        while (jcCreate.find()) dbVars.add(jcCreate.group(1));
+        Set<String> safeConsts = new HashSet<>();
+        Matcher constDecl = Pattern.compile("\\b(?:static\\s+final|final\\s+static)\\s+String\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*=([^;]+);").matcher(masked);
+        while (constDecl.find()) {
+            if ("\"S\"".equals(foldStringLiterals(constDecl.group(2)).trim())) safeConsts.add(constDecl.group(1));
+        }
+        Set<String> taintedSqlVars = new HashSet<>(), plusSqlVars = new HashSet<>();
+        java.util.Map<String, StringBuilder> rawByVar = new java.util.HashMap<>();
+        Matcher codeAssign = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\+=|(?<![=!<>])=(?!=))\\s*([^;]+);").matcher(code);
+        while (codeAssign.find()) {
+            rawByVar.computeIfAbsent(codeAssign.group(1), k -> new StringBuilder()).append(' ').append(codeAssign.group(2));
+        }
+        Matcher sbDecl = Pattern.compile("\\b(?:final\\s+)?(?:StringBuilder|StringBuffer|var)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*new\\s+(?:java\\.lang\\.)?(?:StringBuilder|StringBuffer)\\b").matcher(masked);
+        while (sbDecl.find()) { taintedSqlVars.add(sbDecl.group(1)); plusSqlVars.add(sbDecl.group(1)); }
+        List<String[]> assigns = new ArrayList<>();
+        Matcher anyAssign = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(\\+=|(?<![=!<>])=(?!=))\\s*([^;]+);").matcher(masked);
+        while (anyAssign.find()) assigns.add(new String[]{anyAssign.group(1), anyAssign.group(2), anyAssign.group(3)});
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (String[] a : assigns) {
+                if (safeConsts.contains(a[0])) continue;
+                String expr = foldConstantsAndLiterals(a[2], safeConsts).trim();
+                if (!taintedSqlVars.contains(a[0])) {
+                    boolean taint = "+=".equals(a[1])
+                            ? (!"\"S\"".equals(expr) && (expr.contains("\"S\"") || rawByVar.getOrDefault(a[0], new StringBuilder()).indexOf("\"") >= 0
+                            || isDynamicStringSqlExpr(expr, taintedSqlVars, false)))
+                            : isDynamicStringSqlExpr(expr, taintedSqlVars, false);
+                    if (taint) { taintedSqlVars.add(a[0]); plusSqlVars.add(a[0]); changed = true; }
+                }
+                if (!plusSqlVars.contains(a[0])) {
+                    boolean pt = "+=".equals(a[1]) ? !"\"S\"".equals(expr) : isDynamicStringSqlExpr(expr, plusSqlVars, true);
+                    if (pt) { plusSqlVars.add(a[0]); changed = true; }
+                }
+            }
+        }
+        String[] codeLines = code.split("\\r?\\n", -1);
+        Matcher m = SQL_CALL_RE.matcher(masked);
+        while (m.find()) {
+            String recv = m.group(1), method = m.group(2);
+            String folded = foldConstantsAndLiterals(extractFirstArg(masked, m.end()), safeConsts).trim();
+            boolean knownSink = SQL_UNAMBIGUOUS_METHODS.contains(method)
+                    || (recv != null && (dbVars.contains(recv) || DB_RECV_NAME_RE.matcher(recv).matches()))
+                    || ("sql".equals(method) && (code.contains("JdbcClient") || code.contains("DatabaseClient")));
+            if (knownSink) {
+                if (!isDynamicStringSqlExpr(folded, plusSqlVars, true)) continue;
+            } else {
+                if (!isDynamicStringSqlExpr(folded, taintedSqlVars, false)) continue;
+                int cl = lineOfOffset(masked, m.start());
+                StringBuilder rawPool = new StringBuilder();
+                for (int li = Math.max(0, cl - 1); li < Math.min(codeLines.length, cl + 3); li++) rawPool.append(' ').append(codeLines[li]);
+                for (String tv : taintedSqlVars) {
+                    if (Pattern.compile("\\b" + Pattern.quote(tv) + "\\b").matcher(folded).find() && rawByVar.containsKey(tv)) rawPool.append(' ').append(rawByVar.get(tv));
+                }
+                if (!SQL_LITERAL_HINT_RE.matcher(rawPool.toString()).find()) continue;
+            }
+            findings.add(new Finding("SEC_JAVA_SQL_INJECTION", rel, lineOfOffset(masked, m.start()),
+                    "non-constant SQL/JPQL string construction in database call; use parameterized bindings"));
+        }
+    }
+
+    static String foldConstantsAndLiterals(String expr, Set<String> safeConsts) {
+        String cur = expr;
+        for (String c : safeConsts) cur = cur.replaceAll("\\b" + Pattern.quote(c) + "\\b", "\"S\"");
+        return foldStringLiterals(cur);
+    }
+
+    static String foldStringLiterals(String expr) {
+        String prev, cur = expr;
+        do { prev = cur; cur = cur.replaceAll("\"S\"\\s*\\+\\s*\"S\"", "\"S\""); } while (!cur.equals(prev));
+        return cur;
+    }
+
+    static String extractFirstArg(String s, int openAfterParen) {
+        int depth = 0;
+        for (int i = openAfterParen; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '(' || c == '[' || c == '{') depth++;
+            else if (c == ')' || c == ']' || c == '}') {
+                if (depth == 0) return s.substring(openAfterParen, i);
+                depth--;
+            } else if (c == ',' && depth == 0) return s.substring(openAfterParen, i);
+        }
+        return s.substring(openAfterParen);
+    }
+
+    static String extractBraceBlock(String s, int openBrace) {
+        int depth = 0;
+        for (int i = openBrace; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '{') depth++;
+            else if (c == '}' && --depth == 0) return s.substring(openBrace, i + 1);
+        }
+        return s.substring(openBrace);
+    }
+
+    static String stripJavaComments(String src) {
+        StringBuilder out = new StringBuilder(src.length());
+        int n = src.length(), i = 0;
+        while (i < n) {
+            char c = src.charAt(i);
+            if (i + 2 < n && c == '"' && src.charAt(i + 1) == '"' && src.charAt(i + 2) == '"') {
+                out.append("\"\"\""); i += 3;
+                while (i < n) {
+                    if (src.charAt(i) == '\\' && i + 1 < n) { out.append(src, i, i + 2); i += 2; }
+                    else if (i + 2 < n && src.charAt(i) == '"' && src.charAt(i + 1) == '"' && src.charAt(i + 2) == '"') { out.append("\"\"\""); i += 3; break; }
+                    else out.append(src.charAt(i++));
+                }
+            } else if (c == '"' || c == '\'') {
+                char q = c; out.append(q); i++;
+                while (i < n) {
+                    char ch = src.charAt(i++); out.append(ch);
+                    if (ch == '\\' && i < n) out.append(src.charAt(i++));
+                    else if (ch == q || ch == '\n') break;
+                }
+            } else if (i + 1 < n && c == '/' && src.charAt(i + 1) == '/') {
+                i += 2; while (i < n && src.charAt(i) != '\n') i++;
+            } else if (i + 1 < n && c == '/' && src.charAt(i + 1) == '*') {
+                i += 2;
+                while (i < n && !(i + 1 < n && src.charAt(i) == '*' && src.charAt(i + 1) == '/')) {
+                    if (src.charAt(i++) == '\n') out.append('\n');
+                }
+                i = Math.min(n, i + 2);
+            } else { out.append(c); i++; }
+        }
+        return out.toString();
+    }
+
+    static String maskStringLiterals(String code) {
+        StringBuilder out = new StringBuilder(code.length());
+        int n = code.length(), i = 0;
+        while (i < n) {
+            char c = code.charAt(i);
+            if (i + 2 < n && c == '"' && code.charAt(i + 1) == '"' && code.charAt(i + 2) == '"') {
+                out.append("\"S\""); int nl = 0; i += 3;
+                while (i < n) {
+                    if (code.charAt(i) == '\n') nl++;
+                    if (code.charAt(i) == '\\' && i + 1 < n) { if (code.charAt(i + 1) == '\n') nl++; i += 2; }
+                    else if (i + 2 < n && code.charAt(i) == '"' && code.charAt(i + 1) == '"' && code.charAt(i + 2) == '"') { i += 3; break; }
+                    else i++;
+                }
+                out.append("\n".repeat(nl));
+            } else if (c == '"' || c == '\'') {
+                out.append(c == '"' ? "\"S\"" : "'c'"); char q = c; i++;
+                while (i < n) {
+                    char ch = code.charAt(i++);
+                    if (ch == '\\' && i < n) i++;
+                    else if (ch == q || ch == '\n') { if (ch == '\n') out.append('\n'); break; }
+                }
+            } else { out.append(c); i++; }
+        }
+        return out.toString();
+    }
+
+}
+
+===== END FILE gauntlet/tools/security/SecurityJavaSast.java =====
 
 ===== BEGIN FILE gauntlet/tools/symbol_map.py =====
 #!/usr/bin/env python3

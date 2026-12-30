@@ -2379,6 +2379,23 @@ class AgyLiveJudgesTests(unittest.TestCase):
                 st_bad, _ = self.live.judge_l10(bad_code_events, good_hooks, target_path=target, wrote=False)
                 self.assertFalse(st_bad.startswith("подтверждено"), (bad_code, st_bad))
 
+    def test_5_5_1_monorepo_selftest_human_owned_settings_and_public_repositories(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside_cwd:
+            p = AgyProject(tmp)
+            kit.set_property(p.root, "module", "core,adapter")
+            kit.set_property(p.root, "human.owned", ".gitlab-ci.yml")
+            kit.set_property(p.root, "remote.publicRepositories", "true")
+            os.makedirs(p.path("core/src/main/java"), exist_ok=True)
+            os.makedirs(p.path("adapter/src/main/java"), exist_ok=True)
+            hook_py = p.path("gauntlet/adapters/antigravity/agy_hooks.py")
+            r_self = kit.run([sys.executable, hook_py, "selftest"], cwd=outside_cwd)
+            self.assertEqual(r_self.code, 0, r_self)
+            self.assertIn("daily selftest: PASSED", r_self.out)
+            r_set = kit.run([sys.executable, hook_py, "settings", "--repo", p.root], cwd=outside_cwd)
+            self.assertEqual(r_set.code, 0, r_set)
+            deny = json.loads(r_set.out)["permissions"]["deny"]
+            self.assertIn(f"write_file({os.path.abspath(p.root)}/.gitlab-ci.yml)", deny)
+
 
 if __name__ == "__main__":
     unittest.main()

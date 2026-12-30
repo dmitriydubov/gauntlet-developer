@@ -2595,6 +2595,53 @@ class RulesProposalAndInstallWarningTests(InstallCase):
         r_gm = kit.run(["java", os.path.join(proj, "gauntlet/tools/GherkinMutator.java"), "no-skipped", feats])
         self.assertEqual(r_gm.code, 0, r_gm)
 
+    def test_5_5_1_human_owned_codeowners_retired_allow_pruning_and_role_policy_notes(self):
+        p = Project(self.tmp.name)
+        kit.set_property(p.root, "human.owned", ".gitlab-ci.yml, deploy/prod/")
+        p.settings({
+            "permissions": {
+                "allow": [
+                    'Bash(python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py" *)',
+                    "Bash(python3 gauntlet/tools/turbo.py *)",
+                    "Bash(python3 gauntlet/hooks/check_profile.py *)",
+                    "Bash(bash gauntlet/hooks/mode.sh *)",
+                    "Bash(python3 gauntlet/adapters/antigravity/agy_card_check.py *)",
+                    "Bash(./tools/my-custom-check.sh)",
+                ]
+            }
+        })
+        r_inst = kit.run(["bash", "gauntlet/install.sh"], cwd=p.root,
+                         env=dict(os.environ, GAUNTLET_CODEOWNER="@team/sec"))
+        self.assertEqual(r_inst.code, 0, r_inst)
+        codeowners = kit.read(p.path(".github/CODEOWNERS"))
+        self.assertIn("/.gitlab-ci.yml @team/sec\n", codeowners)
+        self.assertIn("/deploy/prod/ @team/sec\n", codeowners)
+        allow = p.settings()["permissions"]["allow"]
+        self.assertIn("Bash(./tools/my-custom-check.sh)", allow)
+        for retired in ("risk_map.py", "turbo.py", "check_profile.py", "mode.sh", "agy_card_check.py"):
+            self.assertFalse(any(retired in item for item in allow), (retired, allow))
+
+        old_sha = "16c86478ccc8125fd101a55b4ecf2392dec8cc14"
+        old_bundle = os.path.join(self.tmp.name, "old-544-dirty.md")
+        r_show = subprocess.run(["git", "-C", kit.REPO, "show", f"{old_sha}:gauntlet-kit-bundle.md"],
+                                stdout=subprocess.PIPE, check=True)
+        with open(old_bundle, "wb") as f:
+            f.write(r_show.stdout)
+        old_unpacked = kit.unpack(old_bundle, os.path.join(self.tmp.name, "old-544-dirty-kit"))
+        proj = os.path.join(self.tmp.name, "proj-544-dirty")
+        shutil.copytree(old_unpacked, proj)
+        kit.write(os.path.join(proj, "gauntlet/config/role-policy.md"),
+                  "Follow gauntlet/PROCESS.md with specifier, hardener and checker.\n")
+        kit.write(os.path.join(proj, "gauntlet/config/core/gauntlet.properties"),
+                  "# legacy risk_map.py and gauntlet/REFACTOR.md note\nbasePackage=com.example.core\n")
+        stage_dir = os.path.join(self.tmp.name, "stage-551-dirty")
+        updater = os.path.join(kit.kit(), "gauntlet/tools/kit_update.py")
+        r_st = kit.run([sys.executable, "-B", updater, "--stage", stage_dir, "--old", old_unpacked,
+                        "--new", kit.kit(), "--project", proj])
+        self.assertEqual(r_st.code, 0, r_st)
+        self.assertIn("gauntlet/config/role-policy.md: still names retired 5.4.x role(s)/file(s)", r_st.out)
+        self.assertIn("gauntlet/config/core/gauntlet.properties: still names retired 5.4.x role(s)/file(s)", r_st.out)
+
 
 if __name__ == "__main__":
     unittest.main()

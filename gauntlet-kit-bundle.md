@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/security-allowlist.txt` (528 байт)
 - `gauntlet/gauntlet.gradle` (28282 байт)
 - `gauntlet/gradle/checks.gradle` (19012 байт)
-- `gauntlet/gradle/journal.gradle` (14562 байт)
+- `gauntlet/gradle/journal.gradle` (14577 байт)
 - `gauntlet/gradle/jvm.gradle` (12960 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
@@ -7884,7 +7884,7 @@ abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.P
             }
             def startRec = [journal: 1, gradle: parameters.gradleVersion.get(), root: parameters.root.get()]
             def gp = parameters.guardedProjects.orNull
-            if (gp) {
+            if (gp && gp != [':']) {
                 startRec.guarded = gp
             }
             write(startRec)

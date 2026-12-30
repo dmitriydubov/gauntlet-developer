@@ -58,7 +58,7 @@ class SelftestOfABrokenGuard(unittest.TestCase):
             head = "    def role_scope(self, agent):\n"
             source = kit.read(guard)
             self.assertEqual(source.count(head), 1)
-            kit.write(guard, source.replace(head, head + '        if agent == "checker":\n'
+            kit.write(guard, source.replace(head, head + '        if agent == "precheck-card":\n'
                                                          '            raise RuntimeError("broken on purpose")\n'))
             env = {k: v for k, v in os.environ.items()
                    if not k.startswith(("CLAUDE_PROJECT_DIR", "GAUNTLET_G", "GAUNTLET_S"))}
@@ -66,10 +66,10 @@ class SelftestOfABrokenGuard(unittest.TestCase):
         summary = re.search(r"^(\d+) passed, (\d+) failed$", r.out, re.M)
         self.assertIsNotNone(summary, r.out[-3000:])
         self.assertEqual(r.code, 1, r.out[-3000:])
-        self.assertGreater(int(summary.group(1)), 2000, "the checks that do not touch the checker still pass")
+        self.assertGreater(int(summary.group(1)), 2000, "the checks that do not touch precheck-card still pass")
         for layout in ("build at the repository root", "builds in modules core", "builds in modules core, adapter"):
             self.assertIn("layout: " + layout + "\n", r.out + "\n")
-        twins = re.findall(r"^FAIL checker and reviewer: one scope, read-only +the guard's Context raised RuntimeError: "
+        twins = re.findall(r"^FAIL precheck-card and reviewer: one scope, read-only +the guard's Context raised RuntimeError: "
                            r"broken on purpose$", r.out, re.M)
         self.assertEqual(len(twins), 3, r.out[-3000:])              # once per layout, never an escaped exception
 
@@ -89,6 +89,8 @@ class WorkflowPathsOfADirectory(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         shutil.copytree(os.path.join(kit.kit(), "gauntlet", "hooks"), os.path.join(tmp, "gauntlet", "hooks"))
         shutil.copytree(os.path.join(kit.kit(), "gauntlet", "config"), os.path.join(tmp, "gauntlet", "config"))
+        kit.set_property(tmp, "test.inputs", "docs/openapi.yaml")
+        kit.write(os.path.join(tmp, "docs", "openapi.yaml"), "openapi: 3.1.0\n")
         os.makedirs(os.path.join(tmp, FEATURES))
         items = "".join(f"      - '{p}'\n" for p in paths)
         kit.write(os.path.join(tmp, ".github", "workflows", "gauntlet.yml"),
@@ -106,10 +108,10 @@ class WorkflowPathsOfADirectory(unittest.TestCase):
         return [f for f in module.failures if f.startswith("CI paths")]
 
     def test_a_directory_input_is_listed_with_its_files(self):
-        self.assertEqual(self.selftest_of(["**", "!docs/**", f"{FEATURES}/**", "risk-waivers.txt"]), [])
+        self.assertEqual(self.selftest_of(["**", "!docs/**", f"{FEATURES}/**", "docs/openapi.yaml"]), [])
 
     def test_the_bare_name_of_a_directory_input_fails_with_the_pattern_to_write(self):
-        failures = self.selftest_of(["**", "!docs/**", FEATURES, "risk-waivers.txt"])
+        failures = self.selftest_of(["**", "!docs/**", FEATURES, "docs/openapi.yaml"])
         self.assertEqual(len(failures), 1, failures)
         self.assertIn(f"CI paths list {FEATURES}/** after the '!' patterns", failures[0])
         self.assertIn(f"{FEATURES}/** (a directory: its bare name matches no file in it)", failures[0])
@@ -117,4 +119,4 @@ class WorkflowPathsOfADirectory(unittest.TestCase):
     def test_a_file_input_is_listed_as_it_is(self):
         failures = self.selftest_of(["**", "!docs/**", f"{FEATURES}/**"])
         self.assertEqual(len(failures), 1, failures)
-        self.assertIn("CI paths list risk-waivers.txt after the '!' patterns", failures[0])
+        self.assertIn("CI paths list docs/openapi.yaml after the '!' patterns", failures[0])

@@ -15,12 +15,9 @@ import kit
 
 def _green_gradlew():
     gate = kit.stop_gate()
-    lines = ["#!/usr/bin/env bash", kit.journal_sh(), 'echo "$*" >> gradle-calls', "task=$1", "profile=strict",
-             'for a in "$@"; do [ "$a" != -Pgauntlet.profile=light ] || profile=light; done',
-             "case $profile/$task in"]
-    for profile in ("light", "strict"):
-        for name in gate.GATE_TASKS:
-            lines.append(f"  {profile}/{name}) names='{' '.join(gate.gate_tasks(name, profile))}' ;;")
+    lines = ["#!/usr/bin/env bash", kit.journal_sh(), 'echo "$*" >> gradle-calls', "task=$1", "case $task in"]
+    for name in gate.GATE_TASKS:
+        lines.append(f"  {name}) names='{' '.join(gate.gate_tasks(name))}' ;;")
     lines += ["  *) names=$task ;;", "esac", "j_start", 'for n in $names; do j_task ":$n"; done',
               "j_end", "echo 'BUILD SUCCESSFUL'", "exit 0", ""]
     return "\n".join(lines)
@@ -108,19 +105,19 @@ class GrokVerifyAndTemplatesTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.proj = GrokProject(os.path.join(self.tmp.name, "repo"))
 
-    def test_selftest_passes_all_four_combinations(self):
+    def test_selftest_passes_both_surfaces(self):
         r = self.proj.hook(["selftest", self.proj.root])
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        for combo in ("cursor/daily", "cursor/refactor", "cli/daily", "cli/refactor"):
+        for combo in ("cursor/daily", "cli/daily"):
             self.assertIn(f"selftest ({combo}): PASSED", r.stdout)
 
-    def test_verify_matches_14_templates_tolerates_extras_warns_on_gemini_and_fails_on_drift(self):
+    def test_verify_matches_12_templates_tolerates_extras_warns_on_gemini_and_fails_on_drift(self):
         # Extra user files inside .cursor/ and .grok/ are allowed; GAUNTLET_GUARD=off in env must not break verify
         kit.write(self.proj.path(".cursor/rules/local-team.mdc"), "---\ndescription: local\n---\n")
         kit.write(self.proj.path(".grok/custom.toml"), "# custom\n")
         r = self.proj.hook(["verify", "--repo", self.proj.root], GAUNTLET_GUARD="off")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("verify: PASSED (14 root files match project/ byte for byte)", r.stdout)
+        self.assertIn("verify: PASSED (12 root files match project/ byte for byte)", r.stdout)
         self.assertNotIn("WARNING:", r.stdout)
 
         # Root GEMINI.md prints WARNING while preserving exit code 0
@@ -153,9 +150,9 @@ class GrokVerifyAndTemplatesTests(unittest.TestCase):
         kit.set_property(mono.root, "module", "core")
         r = mono.hook(["verify", "--repo", mono.root])
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        for combo in ("cursor/daily", "cursor/refactor", "cli/daily", "cli/refactor"):
+        for combo in ("cursor/daily", "cli/daily"):
             self.assertIn(f"selftest ({combo}): PASSED", r.stdout)
-        self.assertIn("verify: PASSED (14 root files match project/ byte for byte)", r.stdout)
+        self.assertIn("verify: PASSED (12 root files match project/ byte for byte)", r.stdout)
 
     def test_template_budgets_and_invariants(self):
         adapter = os.path.join(kit.kit(), "gauntlet", "adapters", "grok")
@@ -174,8 +171,6 @@ class GrokVerifyAndTemplatesTests(unittest.TestCase):
             "project/.cursor/agents/precheck-refuter.md": 5_500,
             "project/.cursor/agents/precheck-card.md": 5_500,
             "project/.cursor/agents/review-repro.md": 5_500,
-            "project/.cursor/agents/specifier.md": 4_500,
-            "project/.cursor/agents/hardener.md": 4_500,
         }
         for rel, limit in budgets.items():
             full = os.path.join(adapter, rel)
@@ -204,13 +199,6 @@ class GrokVerifyAndTemplatesTests(unittest.TestCase):
             self.assertIn("model: inherit", body, card)
             self.assertIn("gauntlet/config/role-policy.md", body, card)
 
-        for write_role in ("specifier", "hardener"):
-            body = kit.read(os.path.join(adapter, f"project/.cursor/agents/{write_role}.md"))
-            self.assertIn("readonly: false", body, write_role)
-            self.assertIn("model: inherit", body, write_role)
-            self.assertIn("GAUNTLET_MODE=refactor", body, write_role)
-            self.assertIn("gauntlet/config/role-policy.md", body, write_role)
-
         src = kit.read(os.path.join(adapter, "grok_hooks.py"))
         self.assertNotIn("guard.HUMAN_OWNED =", src)
         self.assertNotIn("user_config_violation =", src)
@@ -235,7 +223,7 @@ class GrokSessionStartTests(unittest.TestCase):
     def status_text(self):
         return kit.read(self.proj.path(".git/gauntlet-hook/grok-session-status.txt"))
 
-    def test_session_start_cursor_and_cli_daily_light_strict_and_refactor(self):
+    def test_session_start_cursor_and_cli_unified_daily_and_obsolete_mode_warning(self):
         r_cur = self.proj.hook(["session-start", "--surface", "cursor"],
                                {"hook_event_name": "sessionStart", "conversation_id": "c-1",
                                 "workspace_roots": [self.proj.root], "cwd": self.proj.root})
@@ -248,21 +236,22 @@ class GrokSessionStartTests(unittest.TestCase):
         self.assertIn("docker:", st)
         self.assertRegex(st.splitlines()[-1], r"^written: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
-        # Switch to strict + CLI surface -> empty stdout, gate: gauntletFast
-        kit.set_property(self.proj.root, "profile", "strict")
+        # Omitted profile + CLI surface -> empty stdout, gate: gauntletQuick
+        kit.drop_profile(self.proj.root)
         r_cli = self.proj.hook(["session-start", "--surface", "cli"],
                                {"hook_event_name": "SessionStart", "session_id": "s-2",
                                 "workspaceRoot": self.proj.root, "cwd": self.proj.root})
         self.assertEqual(r_cli.returncode, 0, r_cli.stderr)
         self.assertEqual(r_cli.stdout.strip(), "")
-        self.assertIn("gate: gauntletFast; guard: daily; stop: gauntletFast", self.status_text().splitlines()[0])
+        self.assertIn("gate: gauntletQuick; guard: daily; stop: gauntletQuick", self.status_text().splitlines()[0])
 
-        # Refactor with guard=off and invalid GAUNTLET_MODE
+        # Obsolete GAUNTLET_MODE=refactor / weird stays in daily and emits WARNING; GAUNTLET_GUARD=off shows guard: off
         r_ref = self.proj.hook(["session-start", "--surface", "cursor"],
                                {"hook_event_name": "sessionStart", "conversation_id": "c-3", "cwd": self.proj.root},
                                GAUNTLET_MODE="refactor", GAUNTLET_GUARD="off")
-        self.assertIn("[gauntlet] refactor - process: gauntlet/PROCESS.md and gauntlet/REFACTOR.md; hooks: guard=off",
-                      json.loads(r_ref.stdout)["additional_context"])
+        ctx_ref = json.loads(r_ref.stdout)["additional_context"]
+        self.assertIn("guard: off", ctx_ref)
+        self.assertIn("WARNING: GAUNTLET_MODE='refactor' is obsolete in 5.5.0", ctx_ref)
 
         r_bad = self.proj.hook(["session-start", "--surface", "cursor"],
                                {"hook_event_name": "sessionStart", "conversation_id": "c-4", "cwd": self.proj.root},
@@ -369,15 +358,11 @@ class GrokGuardAndWrappersTests(unittest.TestCase):
             self.assertEqual(json.loads(r_w.stdout)["permission"], "deny", ro)
 
         for wr in ("specifier", "hardener"):
-            r_daily = p.hook(["guard"], {"hook_event_name": "preToolUse", "tool_name": "Task",
-                                         "tool_input": {"subagent_type": wr}, "cwd": p.root})
-            doc = json.loads(r_daily.stdout)
-            self.assertEqual(doc["permission"], "deny", wr)
-            self.assertIn("GAUNTLET_MODE=refactor", doc["user_message"])
-            self.assertIn("GAUNTLET_MODE=refactor", doc["agent_message"])
-            r_ref = p.hook(["guard"], {"hook_event_name": "preToolUse", "tool_name": "Task",
-                                       "tool_input": {"subagent_type": wr}, "cwd": p.root}, GAUNTLET_MODE="refactor")
-            self.assertEqual(json.loads(r_ref.stdout)["permission"], "allow", wr)
+            for mode_env in ({}, {"GAUNTLET_MODE": "refactor"}):
+                r_wr = p.hook(["guard"], {"hook_event_name": "preToolUse", "tool_name": "Task",
+                                          "tool_input": {"subagent_type": wr}, "cwd": p.root}, **mode_env)
+                doc = json.loads(r_wr.stdout)
+                self.assertEqual(doc["permission"], "deny", (wr, mode_env))
 
         for bad_task in (
             {"hook_event_name": "preToolUse", "tool_name": "Task", "tool_input": {"subagent_type": "generalPurpose"}, "cwd": p.root},
@@ -385,7 +370,7 @@ class GrokGuardAndWrappersTests(unittest.TestCase):
             {"hook_event_name": "preToolUse", "tool_name": "Task", "tool_input": {"subagent_type": "reviewer", "model": "grok-fast"}, "cwd": p.root},
             {"hook_event_name": "preToolUse", "subagentType": "reviewer", "tool_name": "Task", "tool_input": {"subagent_type": "precheck-card"}, "cwd": p.root},
         ):
-            r = p.hook(["guard"], bad_task, GAUNTLET_MODE="refactor")
+            r = p.hook(["guard"], bad_task)
             self.assertEqual(json.loads(r.stdout)["permission"], "deny", bad_task)
 
     def test_fail_closed_sh_wrappers_on_missing_or_crashing_grok_hooks(self):
@@ -434,48 +419,48 @@ class GrokStopAndReportTests(unittest.TestCase):
         proj.hook(["session-start", "--surface", "cli"], {"hook_event_name": "SessionStart", "session_id": sid, "cwd": proj.root})
         kit.write(proj.path(rel), content)
 
-    def test_stop_routing_light_blackbox_strict_refactor_and_coordinator(self):
-        # 1. daily + profile=light -> gauntletQuick
+    def test_stop_routing_quick_blackbox_strict_fail_closed_and_coordinator(self):
+        # 1. unified daily -> gauntletQuick
         p_light = GrokProject(os.path.join(self.tmp.name, "light"), profile="light")
         self._start_and_touch(p_light, "src/main/java/com/example/App.java", "package com.example;\nclass App { int a; }\n")
-        r = p_light.hook(["stop", "--surface", "cursor", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"],
+        r = p_light.hook(["stop", "--surface", "cursor", "--task", "gauntletQuick", "--max-attempts", "3", "--timeout", "60"],
                          {"hook_event_name": "stop", "conversation_id": "s1", "status": "completed", "loop_count": 0, "cwd": p_light.root})
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), {})
         self.assertTrue(any(c.startswith("gauntletQuick ") for c in p_light.gradle_calls()), p_light.gradle_calls())
 
-        # 2. daily + test/* branch with edits only in src/test/ -> blackboxStyleGate
-        p_test = GrokProject(os.path.join(self.tmp.name, "tester"), profile="strict")
+        # 2. test/* branch with edits only in src/test/ -> blackboxStyleGate
+        p_test = GrokProject(os.path.join(self.tmp.name, "tester"), profile="light")
         p_test.git("checkout", "-q", "-b", "test/orders-blackbox")
         self._start_and_touch(p_test, "src/test/java/com/example/blackbox/OrderBlackboxTest.java",
                               "package com.example.blackbox;\nclass OrderBlackboxTest {}\n")
-        r_bb = p_test.hook(["stop", "--surface", "cursor", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"],
+        r_bb = p_test.hook(["stop", "--surface", "cursor", "--task", "gauntletQuick", "--max-attempts", "3", "--timeout", "60"],
                            {"hook_event_name": "stop", "conversation_id": "s1", "status": "completed", "loop_count": 0, "cwd": p_test.root})
         self.assertEqual(r_bb.returncode, 0, r_bb.stderr)
         self.assertTrue(any(c.startswith("blackboxStyleGate ") for c in p_test.gradle_calls()), p_test.gradle_calls())
 
-        # 3. daily + test/* branch with edits in src/main/ too -> falls back to gauntletFast (strict)
-        p_mix = GrokProject(os.path.join(self.tmp.name, "tester-mix"), profile="strict")
+        # 3. test/* branch with edits in src/main/ too -> falls back to gauntletQuick
+        p_mix = GrokProject(os.path.join(self.tmp.name, "tester-mix"), profile="light")
         p_mix.git("checkout", "-q", "-b", "test/mixed")
         self._start_and_touch(p_mix, "src/test/java/com/example/AppTest.java", "package com.example;\nclass AppTest { int x; }\n")
         kit.write(p_mix.path("src/main/java/com/example/App.java"), "package com.example;\nclass App { int x; }\n")
-        p_mix.hook(["stop", "--surface", "cli", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"],
+        p_mix.hook(["stop", "--surface", "cli", "--task", "gauntletQuick", "--max-attempts", "3", "--timeout", "60"],
                    {"hook_event_name": "Stop", "session_id": "s1", "reason": "end_turn", "cwd": p_mix.root})
-        self.assertTrue(any("gauntletFast " in c for c in p_mix.gradle_calls()), p_mix.gradle_calls())
+        self.assertTrue(any(c.startswith("gauntletQuick ") for c in p_mix.gradle_calls()), p_mix.gradle_calls())
 
-        # 4. refactor + profile=light -> keeps gauntletFast (not gauntletQuick)
-        p_ref = GrokProject(os.path.join(self.tmp.name, "refactor"), profile="light")
-        self._start_and_touch(p_ref, "src/main/java/com/example/App.java", "package com.example;\nclass App { int r; }\n")
-        p_ref.hook(["stop", "--surface", "cli", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"],
-                   {"hook_event_name": "Stop", "session_id": "s1", "reason": "end_turn", "cwd": p_ref.root},
-                   GAUNTLET_MODE="refactor")
-        self.assertTrue(any(c.startswith("gauntletFast ") for c in p_ref.gradle_calls()), p_ref.gradle_calls())
+        # 4. retired profile=strict fails closed before Gradle runs
+        p_strict = GrokProject(os.path.join(self.tmp.name, "strict-fail"), profile="strict")
+        self._start_and_touch(p_strict, "src/main/java/com/example/App.java", "package com.example;\nclass App { int r; }\n")
+        r_st = p_strict.hook(["stop", "--surface", "cli", "--task", "gauntletQuick", "--max-attempts", "3", "--timeout", "60"],
+                             {"hook_event_name": "Stop", "session_id": "s1", "reason": "end_turn", "cwd": p_strict.root})
+        self.assertEqual(json.loads(r_st.stdout)["decision"], "block")
+        self.assertEqual(p_strict.gradle_calls(), [])
 
         # 5. coordinator/* branch with docs-only edit -> no Gradle run
-        p_coord = GrokProject(os.path.join(self.tmp.name, "coord"), profile="strict")
+        p_coord = GrokProject(os.path.join(self.tmp.name, "coord"), profile="light")
         p_coord.git("checkout", "-q", "-b", "coordinator/series-1")
         self._start_and_touch(p_coord, "docs/plan.md", "# Plan\n")
-        r_c = p_coord.hook(["stop", "--surface", "cursor", "--task", "gauntletFast"],
+        r_c = p_coord.hook(["stop", "--surface", "cursor", "--task", "gauntletQuick"],
                            {"hook_event_name": "stop", "conversation_id": "s1", "status": "completed", "cwd": p_coord.root})
         self.assertEqual(json.loads(r_c.stdout), {})
         self.assertEqual(p_coord.gradle_calls(), [])
@@ -527,17 +512,6 @@ class GrokStopAndReportTests(unittest.TestCase):
                            {"hook_event_name": "Stop", "session_id": "s1", "reason": "end_turn", "stop_hook_active": True, "cwd": p_cli.root})
         self.assertIn("systemMessage", json.loads(r_rel.stdout))
         self.assertIn("still RED", kit.read(p_cli.path(".git/gauntlet-hook/grok-last-stop.txt")))
-
-        # Hardener: no-op in daily, runs mutationGate in refactor
-        r_hd_daily = p_abort.hook(["stop", "--surface", "cursor", "--task", "mutationGate", "--agent", "hardener"],
-                                  {"hook_event_name": "subagentStop", "subagent_type": "hardener", "status": "completed", "cwd": p_abort.root})
-        self.assertEqual(json.loads(r_hd_daily.stdout), {})
-        self.assertEqual(p_abort.gradle_calls(), [])
-        r_hd_ref = p_abort.hook(["stop", "--surface", "cursor", "--task", "mutationGate", "--agent", "hardener"],
-                                {"hook_event_name": "subagentStop", "subagent_type": "hardener", "status": "completed", "cwd": p_abort.root},
-                                GAUNTLET_MODE="refactor")
-        self.assertIn("followup_message", json.loads(r_hd_ref.stdout))
-        self.assertTrue(any(c.startswith("mutationGate ") for c in p_abort.gradle_calls()), p_abort.gradle_calls())
 
     def test_report_reviewer_and_cards_on_cursor_and_cli_with_two_return_limit(self):
         p = GrokProject(os.path.join(self.tmp.name, "rep"))
@@ -623,36 +597,19 @@ class GrokStopAndReportTests(unittest.TestCase):
         self.assertIn("отчёт не проверен", msg)
         self.assertIn("не проверено", msg)
 
-    def test_cli_subagent_stop_hardener_malformed_stop_and_truncated_multiedit(self):
-        p = GrokProject(os.path.join(self.tmp.name, "hd-cli"), profile="strict")
+    def test_malformed_stop_and_truncated_multiedit(self):
+        p = GrokProject(os.path.join(self.tmp.name, "mal-cli"), profile="light")
         p.set_gradlew(_red_gradlew())
         # Clean tree with malformed Stop JSON passes without blocking
-        self.assertEqual(json.loads(p.hook(["stop", "--surface", "cursor", "--task", "gauntletFast"], raw_stdin="{bad").stdout), {})
+        self.assertEqual(json.loads(p.hook(["stop", "--surface", "cursor", "--task", "gauntletQuick"], raw_stdin="{bad").stdout), {})
         self.assertEqual(p.gradle_calls(), [])
 
         self._start_and_touch(p, "src/test/java/com/example/AppTest.java", "package com.example;\nclass AppTest { int k; }\n")
-        # CLI SubagentStop hardener with emergency reason (error / aborted) skips stop_gate.py
-        for bad_reason in ("error", "aborted"):
-            r_err = p.hook(["stop", "--surface", "cli", "--task", "mutationGate", "--agent", "hardener"],
-                           {"hook_event_name": "SubagentStop", "subagentType": "hardener", "reason": bad_reason,
-                            "cwd": p.root, "backgroundTasks": [{"id": "bg1", "type": "shell", "status": "running", "command": "./gradlew gauntletFast"}]},
-                           GAUNTLET_MODE="refactor")
-            self.assertEqual(r_err.stdout.strip(), "", bad_reason)
-        self.assertEqual(p.gradle_calls(), [])
-
-        # CLI SubagentStop hardener with running backgroundTasks blocks before launching mutationGate
-        r_bg = p.hook(["stop", "--surface", "cli", "--task", "mutationGate", "--agent", "hardener"],
-                      {"hook_event_name": "SubagentStop", "subagentType": "hardener", "reason": "end_turn", "cwd": p.root,
-                       "backgroundTasks": [{"id": "bg2", "type": "shell", "status": "running", "command": "./gradlew gauntletFast"}]},
-                      GAUNTLET_MODE="refactor")
-        self.assertEqual(json.loads(r_bg.stdout)["decision"], "block")
-        self.assertIn("bg2", json.loads(r_bg.stdout)["reason"])
-        self.assertEqual(p.gradle_calls(), [])
 
         # Malformed / empty Stop JSON on dirty unverified tree still runs stop_gate.py and blocks on both surfaces
-        r_mal_cur = p.hook(["stop", "--surface", "cursor", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"], raw_stdin="{not-json")
+        r_mal_cur = p.hook(["stop", "--surface", "cursor", "--task", "gauntletQuick", "--max-attempts", "3", "--timeout", "60"], raw_stdin="{not-json")
         self.assertIn("followup_message", json.loads(r_mal_cur.stdout))
-        r_mal_cli = p.hook(["stop", "--surface", "cli", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"], raw_stdin="")
+        r_mal_cli = p.hook(["stop", "--surface", "cli", "--task", "gauntletQuick", "--max-attempts", "3", "--timeout", "60"], raw_stdin="")
         self.assertEqual(json.loads(r_mal_cli.stdout)["decision"], "block")
         self.assertGreaterEqual(len(p.gradle_calls()), 1)
 
@@ -799,7 +756,7 @@ class GrokStopAndReportTests(unittest.TestCase):
     def test_5_4_4_subagent_model_guard_loop_limits_and_accepted_report_persistence(self):
         p = GrokProject(os.path.join(self.tmp.name, "g544"))
         hooks_doc = json.loads(kit.read(p.path(".cursor/hooks.json")))["hooks"]
-        self.assertEqual([h["loop_limit"] for h in hooks_doc["subagentStop"]], [3, 3])
+        self.assertEqual([h["loop_limit"] for h in hooks_doc["subagentStop"]], [3])
         self.assertEqual(hooks_doc["stop"][0]["loop_limit"], 4)
 
         for ok_model in (None, "", "inherit", "grok-4.7", "grok-4.7-xhigh",

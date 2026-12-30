@@ -125,83 +125,83 @@ def method_item(section, number):
     return item.group(1) if item else None
 
 
-class CheckerRole(unittest.TestCase):
-    """.claude/agents/checker.md: the role a read-only card runs in (core, sections 0.1 and 5)."""
+class ReviewerAndCardRoles(unittest.TestCase):
+    """.claude/agents/reviewer.md and read-only precheck-card agents (core, sections 0.1 and 5)."""
 
-    def test_the_checker_is_named_checker_and_has_exactly_the_reviewer_s_tools(self):
-        # the guard judges a subagent by its agent_type, the role's name: "checker" is read-only there, as "reviewer"
-        checker, reviewer = os.path.join(AGENTS, "checker.md"), os.path.join(AGENTS, "reviewer.md")
-        self.assertEqual(front_matter(checker).get("name"), "checker")
-        self.assertEqual(tools_of(checker), tools_of(reviewer))
-        self.assertEqual([t for t in tools_of(checker) if t in WRITE_TOOLS], [])
+    def test_claude_reviewer_is_sole_claude_agent_and_has_only_read_tools(self):
+        reviewer = os.path.join(AGENTS, "reviewer.md")
+        self.assertEqual(role_names(), {"reviewer"})
+        self.assertEqual(front_matter(reviewer).get("name"), "reviewer")
+        self.assertEqual([t for t in tools_of(reviewer) if t in WRITE_TOOLS], [])
 
-    def test_install_puts_the_checker_where_claude_code_looks(self):
+    def test_install_puts_the_reviewer_where_claude_code_looks(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = install.Project(tmp)
             r = p.install()
             self.assertEqual(r.code, 0, r)
-            self.assertIn("added  .claude/agents/checker.md", r.out)
-            self.assertEqual(kit.read(p.path(".claude/agents/checker.md")),
-                             kit_text(os.path.join(AGENTS, "checker.md")))
+            self.assertIn("added  .claude/agents/reviewer.md", r.out)
+            self.assertEqual(kit.read(p.path(".claude/agents/reviewer.md")),
+                             kit_text(os.path.join(AGENTS, "reviewer.md")))
 
-    def test_5_4_1_checker_uses_opus_xhigh_and_subagents_core_documents_card_model_decision(self):
-        fm = front_matter(os.path.join(AGENTS, "checker.md"))
-        self.assertEqual(fm.get("model"), "opus")
-        self.assertEqual(fm.get("effort"), "xhigh")
+    def test_subagents_core_documents_card_model_decision(self):
         sec0 = re.sub(r"\s+", " ", core_section(0))
         self.assertNotIn("Есть в вызове уровень тщательности — ставится самый высокий", sec0)
-        self.assertIn("на рабочей модели исполнителя с уровнем `xhigh`", sec0)
+        self.assertIn("на рабочей модели исполнителя с уровнем `High` / `xhigh`", sec0)
         self.assertIn("поднимает на модель координатора своим решением в плане", sec0)
         sec5 = re.sub(r"\s+", " ", core_section(5))
-        self.assertIn("модель, уровень (`xhigh` на рабочей модели исполнителя", sec5)
-        self.assertIn("ожидаемая цена карточек", sec5)
+        self.assertIn("модель и уровень (`xhigh`/`high`)", sec5)
         full_core = re.sub(r"\s+", " ", kit_text(CORE))
         self.assertNotIn("приложение D", full_core)
         self.assertNotIn("метод, раздел 1.1", full_core)
 
 
 class ReviewerOfTheDay(unittest.TestCase):
-    """5.4.0, contract section 4: the subagent reviewer gets one line of choice - the first line of its body after the
-    front matter. In daily it reads gauntlet/roles/reviewer.md and the checklist and works by them; in refactor the
-    text of 5.3.1 holds. Without that line the file is the one of 5.3.1, byte for byte."""
+    """5.5.0: card 4.14 review checklist (with 3 new cross-AC, ArchUnit/module-docs, and 200 OK JSON schema checks)
+    and unified daily .claude/agents/reviewer.md."""
 
-    SHA256_5_3_1 = "60d405021c022e78c53bc2687eae84f988e49ba5fcc4c7d5dd4d57304239fa97"
-
-    def test_5_4_0_the_card_review_card(self):
-        # contract section 8: a read-only card for the review of a task card before the human approves it
+    def test_5_5_0_the_card_review_card_4_14(self):
         text = kit_text(os.path.join("gauntlet", "subagents.md"))
         card = re.sub(r"\s+", " ", text.split("### 4.14. Ревью карточки\n", 1)[1].split("\n## ", 1)[0])
-        for needle in ("`<registry.dir>/tasks/<задача>.md`", "`файл:строка`",
-                       "критерий против существующего поведения, теста, сценария или предела сервиса",
-                       "нельзя проверить наблюдаемым исходом", "противоречие между решениями и критериями",
-                       "закрытый исполнителю или правилом модуля",
-                       "принятый риск без посылки и заранее выданный отказ", "«Проектирование данных»",
-                       "объём больше одной задачи", "Запрещено: править карточку и решать за человека",
-                       "`report_check.py` сверяет её с файлом на ревизии", "правкой или причиной",
-                       "модель другого вендора"):
+        for needle in (
+            "`<registry.dir>/tasks/<задача>.md`", "`файл:строка`",
+            "критерий против существующего поведения, теста, сценария или предела сервиса",
+            "нельзя проверить наблюдаемым исходом", "ненулевой эффект `до > после`",
+            "противоречие между решениями, критериями и таблицей рисков",
+            "размечен ровно одним исходом во всех `AC-*` и строках `risk-*`",
+            "перепроверяется сквозным проходом после каждой локальной правки карточки",
+            "`ArchUnit` (`architecture.properties`)", "из `<модуль>/CLAUDE.md`",
+            "принятый риск без посылки и заранее выданный отказ", "«Проектирование данных»",
+            "(`risk-authz`, `risk-injection-io`, `risk-secrets-pii`)",
+            "объём больше одной задачи", "JSON-схемы `200 OK`", "имён/меток метрик",
+            "Запрещено: править карточку и решать за человека",
+            "`report_check.py` сверяет её с файлом на ревизии", "правкой или причиной",
+            "модель другого вендора",
+        ):
             self.assertIn(needle, card)
 
-    def test_the_line_of_choice_and_the_file_of_5_3_1_around_it(self):
+    def test_unified_claude_reviewer_front_matter_and_contract(self):
         text = kit_text(os.path.join(AGENTS, "reviewer.md"))
-        head, sep, body = text.partition("\n---\n")
-        self.assertTrue(head.startswith("---\nname: reviewer\n"), head)
-        line, rest = body.split("\n", 1)
-        for needle in ("`printenv GAUNTLET_MODE`", "Unset or `daily`", "`gauntlet/roles/reviewer.md`",
-                       "`gauntlet/roles/reviewer-checklist.md`", "`GAUNTLET_MODE=refactor`"):
-            self.assertIn(needle, line)
-        self.assertEqual(hashlib.sha256((head + sep + rest).encode("utf-8")).hexdigest(), self.SHA256_5_3_1)
+        self.assertTrue(text.startswith("---\nname: reviewer\n"), text)
+        self.assertNotIn("GAUNTLET_MODE", text)
+        for needle in ("`gauntlet/roles/reviewer.md`", "`gauntlet/roles/reviewer-checklist.md`",
+                       "все 7 разделов отчёта и все 30 строк чек-листа",
+                       "report_check.py --reviewer --checklist"):
+            self.assertIn(needle, text)
 
 
 class ReportFormat(unittest.TestCase):
-    """One report format: section 3 of the core, the checker's output and what report_check.py enforces."""
+    """One report format: section 3 of the core, precheck-card agents, and what report_check.py enforces."""
 
-    def test_the_checker_returns_exactly_the_format_of_section_3(self):
-        checker = first_fence(chapter(os.path.join(AGENTS, "checker.md"), OUTPUT))
-        self.assertEqual(checker, report_format())
+    def test_precheck_card_references_section_3_report_format(self):
+        for rel in (
+            os.path.join(AGY_AGENTS, "precheck-card", "agent.md"),
+            "gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md",
+        ):
+            self.assertIn("раздела 3", kit_text(rel))
 
     def test_report_check_enforces_the_sections_and_reasons_of_section_3(self):
         block = report_format()
-        headings = re.findall(r"(?m)^## (.+)$", block)        # the first is the header «Карточка …»
+        headings = re.findall(r"(?m)^## (.+)$", block)
         tool = report_check.module()
         self.assertEqual([re.sub(r"\s*\(.*$", "", h) for h in headings[1:]], list(tool.SECTIONS))
         self.assertEqual(unchecked_reasons(block), list(tool.REASONS))
@@ -214,101 +214,46 @@ class RoleFormats(unittest.TestCase):
         self.assertRegex(kit_text(CORE), rf"(?m)^### {re.escape(number)}\. ", f"{CORE} has no card {number}")
 
     def test_a_reviewer_finding_quotes_its_line_and_the_verdict_names_the_files_read(self):
-        output = chapter(os.path.join(AGENTS, "reviewer.md"), OUTPUT)
+        rev_doc = kit_text("gauntlet/roles/reviewer.md")
+        output = chapter("gauntlet/roles/reviewer.md", "Форма результата")
         shape = first_fence(output) or ""
         self.assertIn("VERDICT: APPROVED | CHANGES REQUESTED", shape)
-        self.assertRegex(shape, r"(?m)^1\. .* \S+:\d+ «[^»\n]+»")             # the quote right after file:line
         self.assertRegex(shape, r"(?m)^Осмотрено: файлы диффа N из M\b")
-        risks = re.search(r"(?m)^Residual risks: (.*)$", shape)
-        self.assertIsNotNone(risks, shape)
-        for reason in unchecked_reasons(report_format()):                    # the three reasons of the core
-            self.assertIn(reason, risks.group(1))
-        self.assertIn("APPROVED only with N из N", output)
+        self.assertRegex(shape, r"(?m)^Residual risks: ")
+        for sec in ("Чек-лист", "Находки", "Правила", "Отброшенные гипотезы", "Не проверено",
+                    "Риски решений карточки", "Покрытие"):
+            self.assertIn(f"«{sec}»", output)
+        for basis in ("`живая проба`", "`исходник зависимости (<тег>)`", "`док платформы`"):
+            self.assertIn(basis, rev_doc)
         self.assertIn("--diff-digest", output)
-        self.assertIn("M <= 15", output)
-        self.assertIn("M > 15", output)
         self.assertIn("sha256=", output)
         self.assertIn("не прочитаны:", output)
-        reviewer_full = kit_text(os.path.join(AGENTS, "reviewer.md"))
-        self.assertRegex(reviewer_full, r"do not\s+load `gauntlet/subagents\.md` in full")
-        gather = chapter(os.path.join(AGENTS, "reviewer.md"), "Gather evidence first")
-        self.assertIn("--verify-green gauntletFast", gather)
-        self.assertIn("--diff-digest", gather)
-        self.assertIn("gauntlet/tools/prose_check.py", gather)
-        self.assertIn("gauntlet/tools/symbol_map.py", gather)
-        self.assertIn("<base_worktree>/gauntlet/hooks/stop_gate.py", gather)
-        self.assertIn("<base_worktree>/gauntlet/tools/{prose_check,symbol_map}.py --repo <head_worktree>", gather)
-        self.assertNotRegex(gather, r"stop_gate\.py[^\n.]*--repo")
-        self.assertIn("acceptance.inputs", gather)
-        self.assertIn("test.inputs", gather)
-        self.assertIn("30 KB", gather)
-        self.assertIn("diff -U15", gather)
-        self.assertNotIn("stat -c", gather)
+        cc_rev = kit_text(os.path.join(AGENTS, "reviewer.md"))
+        for tool_ref in ("stop_gate.py --diff-digest", "prose_check.py", "symbol_map.py", "report_check.py --reviewer --checklist"):
+            self.assertIn(tool_ref, cc_rev)
         self.assertIn("--diff-digest", kit_text(CORE))
         self.assertIn("gauntlet/tools/symbol_map.py", kit_text(CORE))
         self.assert_core_has_card("4.5")
 
-    def test_the_hardener_quotes_the_gate_lines_before_and_after_and_the_mutant_each_test_kills(self):
-        final = chapter(os.path.join(AGENTS, "hardener.md"), "Final message")
-        self.assertIn("the mutant it kills", final)
-        # the mutant it kills: for each test added or sharpened, not for some
-        kills = " ".join(p for p in paragraphs(final) if "the mutant it kills" in p)
-        self.assertRegex(kills, r"\b(?:[Ee]ach|[Ee]very) test\b", "the hardener is not asked for each test's mutant")
-        # before and after: what names the gate's summary lines asks for them from the first run and from the last run
-        # (a label «Before and after» over the last run alone is not both)
-        gate = " ".join(p for p in paragraphs(final) if "`PIT summary: …`" in p)
-        self.assertTrue(gate, f"the hardener's Final message does not name the `PIT summary: …` line:\n{final}")
-        self.assertRegex(gate, r"\bfirst run\b", "the hardener is not asked for the gate lines of its first run")
-        self.assertRegex(gate, r"\blast run\b", "the hardener is not asked for the gate lines of its last run")
-        named = re.findall(r"`([\w ]+): …`", final)
-        self.assertIn("PIT summary", named)
-        # the lines are the ones the gate prints: the main agent compares them with the gate's own output
-        tools = os.path.join(kit.kit(), "gauntlet", "tools")
-        printed = "".join(
-            kit.read(os.path.join(d, f))
-            for d, _, names in sorted(os.walk(tools))
-            for f in sorted(names) if f.endswith(".java")
-        )
-        self.assertEqual([line for line in named if f'"{line}: ' not in printed], [])
+    def test_reviewer_checklist_and_catalogue_include_15_risk_classes_and_appsec(self):
+        risks = kit_text("gauntlet/risks.md")
+        chk = re.sub(r"\s+", " ", kit_text("gauntlet/roles/reviewer-checklist.md"))
+        for sec_cls in ("risk-authz", "risk-injection-io", "risk-secrets-pii"):
+            self.assertIn(f"## {sec_cls} —", risks)
+            self.assertIn(f"`{sec_cls}`", chk)
+        self.assert_core_has_card("4.2")
         self.assert_core_has_card("4.5")
 
-    def test_a_specifier_assumption_names_a_source_for_the_build_s_version(self):
-        final = chapter(os.path.join(AGENTS, "specifier.md"), "Final message")
-        self.assertRegex(final, r"card 4\.2 of\s+gauntlet/subagents\.md")
-        self.assertIn("verbatim quote", final)
-        self.assert_core_has_card("4.2")
-
-    def test_the_reviewer_gives_a_verdict_on_every_risk_class_of_the_map_and_every_waiver(self):
-        # 5.1, contract item 6 and answer 14.4: the classes of gauntlet/risks.md the map of the change names, the
-        # waivers of risk-waivers.txt and the classes without a trace in the code each get a verdict
-        reviewer = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "reviewer.md")))
-        for needle in ("12. **Risk classes of the map** (`gauntlet/risks.md`)",
-                       '`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py" --base <base>`',
-                       "`risk-waivers.txt`", "the `riskCensus` table of the gate log", "A verdict on every class of the map",
-                       "not only the execution of the line", "otherwise «не закрыт» - a `major` «дефект»",
-                       "A verdict on every waiver", "otherwise «отклонён» - a `major` «дефект» that needs a tagged test",
-                       "The classes without a trace in the code"):
-            self.assertIn(needle, reviewer)
-        shape = first_fence(chapter(os.path.join(AGENTS, "reviewer.md"), OUTPUT)) or ""
-        self.assertRegex(shape, r"(?m)^Риски: <класс> <path>:<line> - закрыт <test> \| не закрыт \| отказ принят \| "
-                                r"отказ отклонён; ")
-        self.assertRegex(shape, r"(?m)^Без следа в коде: <класс> - <verdict>; …$")
-        self.assertLess(shape.index("Риски:"), shape.index("Осмотрено:"))
-
-
-    def test_the_agy_reviewer_gives_the_same_risk_verdicts_as_the_reviewer_of_claude_code(self):
-        # 5.1, contract item 9 and answer 14.4: the same map command, waivers, verdicts and lines in both roles
+    def test_all_three_vendor_reviewer_agents_align_on_unified_daily_contract(self):
         cc = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "reviewer.md")))
         agy = re.sub(r"\s+", " ", kit_text(os.path.join(AGY_AGENTS, "reviewer", "agent.md")))
-        command = '`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py" --base <base>`'
-        for text in (cc, agy):
-            for needle in (command, "`--module <module>`", "`risk-waivers.txt`", "`riskCensus`", "«закрыт»",
-                           "«не закрыт»", "«принят»", "«отклонён»", "`major`"):
+        grok = re.sub(r"\s+", " ", kit_text("gauntlet/adapters/grok/project/.cursor/agents/reviewer.md"))
+        for text in (cc, agy, grok):
+            for needle in ("`gauntlet/roles/reviewer.md`", "`gauntlet/roles/reviewer-checklist.md`",
+                           "`gauntlet/config/role-policy.md`", "report_check.py --reviewer",
+                           "живая проба", "исходник зависимости (<тег>)", "док платформы"):
                 self.assertIn(needle, text)
-        for needle in ("5. Классы риска (`gauntlet/risks.md`, п. 12 роли)", "Вердикт по каждому классу карты",
-                       "а не только выполнение строки", "Вердикт по каждому отказу", "нужен тест с меткой",
-                       "Классы без следа в коде из каталога", "строки `Риски:` и `Без следа в коде:` формы роли"):
-            self.assertIn(needle, agy)
+            self.assertNotIn("GAUNTLET_MODE", text)
 
 class Route(unittest.TestCase):
     """subagents.route: one list of values in the core (section 5), in gauntlet.properties and in the method."""
@@ -395,8 +340,7 @@ class PreCheckByRisk(unittest.TestCase):
     def test_card_4_2_is_skipped_only_on_verified_registry_entries_of_the_build_s_coordinates(self):
         item = self.item_2_6()
         for text in ("`--query`", "`./gradlew dependencies`", "`project.*` и `gate.java.version`",
-                     "не засчитываются", "в журнал приёмки", "`--verify` всего реестра — уборка",
-                     "пропуску 4.2 для других утверждений они не мешают"):
+                     "не засчитываются", "в журнал приёмки"):
             self.assertIn(text, item)
         self.assertNotIn("`docs_registry.py --verify` с кодом `0`", item)
         card = re.sub(r"\s+", " ", core_section(4).split("### 4.3.", 1)[0].split("### 4.2.", 1)[1])
@@ -406,39 +350,22 @@ class PreCheckByRisk(unittest.TestCase):
         self.assertIn("`--verify` всего реестра — уборка", card)
         self.assertIn("пропуску 4.2 для других утверждений они не мешают", card)
         self.assertNotIn("проходит `--verify` с кодом `0`", card)
-        self.assertNotIn("подтверждённая через `docs_registry.py --query`, повторный запуск", card)
 
-    def test_the_low_class_runs_the_map_and_the_critic_as_one_checker_card(self):
+    def test_the_low_medium_and_high_classes_scale_precheck_and_review(self):
         item = self.item_2_6()
         low = item.split("*низкий*", 1)[1].split("*средний*", 1)[0]
-        for text in ("без новых контрактов фреймворка", "не больше 5 файлов", "4.1 (с выводом `symbol_map.py`)",
-                     "критик 4.3 — одной карточкой `checker`"):
+        for text in ("без смены поведения", "не больше 5 файлов", "4.1 (с выводом `symbol_map.py`)",
+                     "критик 4.3 — одной карточкой `precheck-card`"):
             self.assertIn(text, low)
-        self.assertIn("ревьюер шага проверяет классификацию", item)
-        # the medium and the high class are as they were
-        self.assertIn("*средний* — поведение со спецификацией: одно опровержение списком для несущих гарантий;", item)
-        self.assertIn("плюс 4.9–4.11 по предмету, до трёх опровержений по группам.", item)
-
-    def test_the_class_reaches_the_reviewer_who_checks_it(self):
-        """The core says the reviewer of the step checks the classification: then the class and its reason must reach
-        the reviewer (the session prompt of appendix D, step 7 of the kit's CLAUDE.md) and the role must check it."""
-        reviewer = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "reviewer.md")))
-        self.assertIn("**Risk class of the step** (given in your prompt with its reason", reviewer)
-        self.assertIn("more than 5 files is misclassified", reviewer)
-        prompt = re.sub(r"\s+", " ", kit.read(kit.METHOD).split("## Приложение D.", 1)[1])
-        self.assertIn("- Класс риска шага: <низкий | средний | высокий> — <причина", prompt)
-        claude = re.sub(r"\s+", " ", kit_text("gauntlet/PROCESS.md"))
-        step_7 = claude.split("7. **Ревью.**", 1)[1].split("8. **Финал.**", 1)[0]
-        self.assertIn("класс риска шага с причиной — в его промпт", step_7)
-        self.assertIn("координатор пишет класс и причину в промпт сессии", self.item_2_6())
+        self.assertIn("*средний* — изменение поведения: одно опровержение списком для несущих гарантий;", item)
+        for text in ("плюс 4.9–4.11 по предмету", "до трёх опровержений по группам",
+                     "второе чтение карточки 4.14", "внешнее пост-PR ревью моделью другого вендора",
+                     "параллельный `tester`"):
+            self.assertIn(text, item)
 
     def test_project_versions_are_reference_values_everywhere(self):
-        """project.* of gauntletInfo are values written in gauntlet.properties: rule 12 and the cards 4.2 and 4.9 say
-        so like item 2.6 does - none of them offers project.* as a version the build resolved."""
-        claude = re.sub(r"\s+", " ", kit_text("gauntlet/PROCESS.md"))
-        rule_12 = claude.split("12. **Сверяйся с официальной документацией версии из сборки**", 1)[1].split("13. **", 1)[0]
-        self.assertIn("разрешённые версии — `./gradlew dependencies`", rule_12)
-        self.assertIn("`project.*` в `gauntletInfo` — ориентиры из `gauntlet.properties`", rule_12)
+        rules = re.sub(r"\s+", " ", kit_text("gauntlet/RULES.md"))
+        self.assertIn("версии — `./gradlew dependencies`, API сверяй с документацией версии и укажи источник", rules)
         cards = re.sub(r"\s+", " ", core_section(4))
         card_4_2 = cards.split("### 4.2.", 1)[1].split("### 4.3.", 1)[0]
         self.assertIn("не `project.*` из `./gradlew gauntletInfo`: это ориентиры, записанные в `gauntlet.properties`", card_4_2)
@@ -451,57 +378,41 @@ class PreCheckByRisk(unittest.TestCase):
         for text in ("`docs_registry.py`", "`--query`", "`./gradlew dependencies`",
                      "`project.*` и `gate.java.version`", "`--verify` всего реестра — уборка",
                      "пропуску 4.2 для других утверждений они не мешают",
-                     "«низкий»", "одной карточкой `checker`", "ревьюер шага проверяет классификацию"):
+                     "«низкий»", "одной карточкой `precheck-card`", "ревьюер шага проверяет классификацию"):
             self.assertIn(text, item)
         self.assertNotIn("`--verify` с кодом 0", item)
 
 
 class RolePolicyAndLoggedRuns(unittest.TestCase):
-    """Revision 4.15: every role reads gauntlet/config/role-policy.md when the project has one - it only tightens the
-    kit's rules -, and the gate runs of the hardener and of step 8 go through stop_gate.py --run-logged."""
+    """5.5.0: every agent definition reads gauntlet/config/role-policy.md (which only tightens kit rules), and gate runs
+    go through stop_gate.py --run-logged."""
 
     def test_every_role_reads_the_project_role_policy_and_the_stricter_rule_wins(self):
         for name in sorted(os.listdir(os.path.join(kit.kit(), AGENTS))):
             text = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, name)))
             with self.subTest(role=name):
-                self.assertIn("If `gauntlet/config/role-policy.md` exists, read it", text)
-                self.assertIn("It can only tighten the kit's rules", text)
-                self.assertIn("the stricter rule wins", text)
+                self.assertIn("`gauntlet/config/role-policy.md`", text)
+                self.assertIn("Ослабить правила набора он не может", text)
+                self.assertIn("действует более строгое правило", text)
         reference = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md"))
         self.assertIn("Правила для кодера (основной сессии) проект держит в своих `CLAUDE.md`", reference)
         self.assertNotIn("gauntlet/config/role-policy.md", kit.read(kit.BUNDLE).split("## Файлы", 1)[0])
 
-    def test_the_hardener_and_step_8_run_the_gate_through_run_logged(self):
-        hardener = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "hardener.md")))
-        self.assertIn("--run-logged mutationGate --timeout 3300", hardener)
-        self.assertNotIn("./gradlew mutationGate > /tmp/mutation-gate.log", hardener)
-        claude = re.sub(r"\s+", " ", kit_text("gauntlet/PROCESS.md"))
-        step_8 = claude.split("8. **Финал.**", 1)[1].split("### Отчёт", 1)[0]
-        self.assertIn("--run-logged gauntlet --timeout 0", step_8)
-        self.assertIn("`run_in_background`", step_8)
-        self.assertIn("без циклов ожидания", step_8)
-        self.assertIn("отчёт и PR — только после результата прогона", step_8)
-        self.assertNotIn("ход не заканчивай до конца прогона", claude)
-        self.assertNotIn("Ход не заканчивай, пока идёт прогон", claude)
-        self.assertNotIn("./gradlew gauntlet --continue", step_8)
+    def test_executor_and_reference_run_gates_through_run_logged(self):
+        executor = re.sub(r"\s+", " ", kit_text("gauntlet/roles/executor.md"))
+        self.assertIn("stop_gate.py", executor)
+        self.assertIn("--run-logged", executor)
+        self.assertIn("recordMutationProbe", executor)
         reference = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md"))
         self.assertIn("`run_in_background`", reference)
         self.assertNotIn("дождись его завершения до конца хода", reference)
         self.assertNotIn("Ход не заканчивай, пока идёт прогон гейтов", reference)
-        self.assertIn("Qwen Code, `QWEN.md`", reference)
+        self.assertIn("`QWEN.md`", reference)
         self.assertIn("Лог — только файл вне репозитория", reference)
-        self.assertIn("`sizing:` в строке статуса `SessionStart`", reference)
-        core = re.sub(r"\s+", " ", kit_text(CORE))
-        self.assertIn("по своему прогону `mutationGate` через `stop_gate.py --run-logged`", core)
-        self.assertNotIn("по своему `./gradlew mutationGate`", core)
+        self.assertIn("`gauntlet/hooks/host_sizing.py`", reference)
         method = kit.read(kit.METHOD)
         self.assertNotIn("< 24 КБ — без обрезки", method)
         self.assertNotIn("строго до 24 000 байт**", method)
-
-    def test_the_boundary_of_what_goes_to_the_coordinator_is_as_it_was(self):
-        claude = re.sub(r"\s+", " ", kit_text("gauntlet/PROCESS.md"))
-        self.assertIn("«ответьте здесь» (выбор спецификации/критериев/рисков шага) или «переслать координатору» "
-                      "(план вне шага, набор и allowlist'ы, соседние сервисы, долг вне шага, лимиты;", claude)
 
 
 AGY_AGENTS = os.path.join("gauntlet", "adapters", "antigravity", "project", ".agents", "agents")
@@ -513,17 +424,7 @@ class BlindPanelLessons(unittest.TestCase):
     def flat(self, rel):
         return re.sub(r"\s+", " ", kit_text(rel))
 
-    def test_specifier_cards_4_1_and_4_3_and_string_length_convention(self):
-        spec_cc = self.flat(os.path.join(AGENTS, "specifier.md"))
-        spec_agy = self.flat(os.path.join(AGY_AGENTS, "specifier", "agent.md"))
-        for needle in ("wrong JSON type", "empty string", "detail", "field name", "same key concurrently",
-                       "retry after failure of the first", "code points", "unless the ТЗ states another unit",
-                       "outside the BMP"):
-            self.assertIn(needle, spec_cc)
-        for needle in ("неверный JSON-тип", "пустая строка", "`detail` с именем поля", "тот же ключ одновременно",
-                       "повтор после отказа первого", "кодовых точках", "если ТЗ не задаёт другую единицу", "вне BMP"):
-            self.assertIn(needle, spec_agy)
-        self.assertNotIn("с указанием, где имя поля", spec_agy)
+    def test_cards_4_1_and_4_3_and_string_length_convention(self):
         cards = re.sub(r"\s+", " ", core_section(4))
         card_4_1 = cards.split("### 4.1.", 1)[1].split("### 4.2.", 1)[0]
         card_4_3 = cards.split("### 4.3.", 1)[1].split("### 4.4.", 1)[0]
@@ -535,12 +436,14 @@ class BlindPanelLessons(unittest.TestCase):
         for doc in (card_4_3, critic_agy):
             for needle in ("ошибок полей", "гонок", "второго хранилища"):
                 self.assertIn(needle, doc)
+        for sec_cls in ("risk-authz", "risk-injection-io", "risk-secrets-pii"):
+            self.assertIn(sec_cls, card_4_3)
         ref = self.flat("gauntlet/REFERENCE.md")
         doc_sec = ref.split("### Документация модуля и эксплуатационные таблицы", 1)[1].split("### Закрытый", 1)[0]
         for needle in ("кодовых точках", "если ТЗ не задаёт другую единицу"):
             self.assertIn(needle, doc_sec)
 
-    def test_two_stores_shared_files_and_thread_waiting_timings(self):
+    def test_two_stores_shared_files_and_reviewer_rules(self):
         props = kit_text(PROPERTIES)
         self.assertEqual(re.findall(r"(?m)^shared\.files=(.*)$", props), [""])
         m = re.search(r"(?m)((?:^#.*\n)+)^shared\.files=", props)
@@ -551,22 +454,12 @@ class BlindPanelLessons(unittest.TestCase):
         self.assertIn("`shared.files`", ref)
         for needle in ("два хранилища", "сбоем второго", "компенсация, порядок операций или транзакция"):
             self.assertIn(needle, ref)
-        rev_cc = self.flat(os.path.join(AGENTS, "reviewer.md"))
-        rev_agy = self.flat(os.path.join(AGY_AGENTS, "reviewer", "agent.md"))
-        hard_cc = self.flat(os.path.join(AGENTS, "hardener.md"))
-        hard_agy = self.flat(os.path.join(AGY_AGENTS, "hardener", "agent.md"))
-        for needle in ("two stores", "failure of the second", "compensation", "shared.files", "affected endpoints",
-                       "Thread.sleep", "get(", "minor", "major"):
-            self.assertIn(needle, rev_cc)
-        for needle in ("два хранилища", "сбоем второго", "shared.files", "затронутых эндпоинтов",
-                       "Thread.sleep", "get(", "minor", "major"):
-            self.assertIn(needle, rev_agy)
-        for needle in ("No `Thread.sleep`", "latches, barriers or Awaitility (with a timeout)", "get("):
-            self.assertIn(needle, hard_cc)
-        self.assertNotIn("minor", hard_cc)
-        for needle in ("Никаких `Thread.sleep`", "защёлки, барьеры или Awaitility с таймаутом", "get("):
-            self.assertIn(needle, hard_agy)
-        self.assertNotIn("minor", hard_agy)
+        rev_role = self.flat("gauntlet/roles/reviewer.md")
+        rev_chk = self.flat("gauntlet/roles/reviewer-checklist.md")
+        for needle in ("живая проба", "исходник зависимости (<тег>)", "док платформы", "minor", "major", "blocker"):
+            self.assertIn(needle, rev_role)
+        for needle in ("ненулевой эффект", "до > после", "risk-authz", "risk-injection-io", "risk-secrets-pii"):
+            self.assertIn(needle, rev_chk)
 
 
 AGY_COORDINATOR = os.path.join("gauntlet", "adapters", "antigravity", "coordinator.md")
@@ -592,12 +485,10 @@ class Revision421(unittest.TestCase):
                      "SHA и итог по гейтам", "`module=`", "для каждой охраняемой сборки", "`--module <m>`",
                      "по модулям", "код выхода 2 выбора модуля — ошибка команды, не красный гейт"):
             self.assertIn(text, start)
-        agy = flat(kit_text(AGY_COORDINATOR)).split("## 1. Цикл одной задачи", 1)[0]
-        for text in ('GAUNTLET_GRADLE_ARGS="-Pgauntlet.scope=all"', "--run-logged gauntlet --timeout 0",
-                     "шаг гигиены первым шагом серии", "«долг базы принят»", "SHA и итогом по гейтам",
-                     "`module=`", "для каждой охраняемой сборки", "`--module <m>`",
-                     "по модулям", "код выхода 2 выбора модуля — ошибка команды, не красный гейт"):
-            self.assertIn(text, agy)
+        coord = flat(kit_text("gauntlet/roles/coordinator.md"))
+        for text in ("`gauntlet (scope=all)` основной ветки", "карточка гигиены",
+                     "`gauntlet -Pgauntlet.scope=all` на голове базы"):
+            self.assertIn(text, coord)
 
     def test_item_2_the_coordinator_keeps_the_registry_from_step_1(self):
         cards = flat(core_section(4))
@@ -610,15 +501,10 @@ class Revision421(unittest.TestCase):
         self.assertIn("только по новым несущим утверждениям", card_4_4)
         item_2_6 = flat(core_section(2).split("6. **Масштаб по риску.**", 1)[1].split("\n7. ", 1)[0])
         for doc in (item_2_6, flat(method_item("8.3", 2) or "")):
-            self.assertIn("ведёт с шага 1", doc)
             self.assertIn("только по утверждениям без `VALID`-записи", doc)
             self.assertIn("только по новым несущим утверждениям", doc)
-        agy = flat(kit_text(AGY_COORDINATOR))
-        for text in ("`verified-docs.md` (п. 4.2) ведёт координатор с шага 1", "при приёмке отчёта",
-                     "только по утверждениям без `VALID`-записи", "только по новым несущим утверждениям",
-                     "`--verify` всего реестра — уборка", "пропуску 4.2 для других утверждений они не мешают"):
-            self.assertIn(text, agy)
-        self.assertNotIn("`docs_registry.py --verify` с кодом `0`", agy)
+        coord = flat(kit_text("gauntlet/roles/coordinator.md"))
+        self.assertIn("`<registry.dir>/verified-docs.md`", coord)
 
     def test_item_3_the_session_echoes_the_task_line_and_the_coordinator_checks_it(self):
         prompt = flat(kit.read(kit.METHOD).split("## Приложение D.", 1)[1].split("## Приложение E.", 1)[0])
@@ -628,11 +514,6 @@ class Revision421(unittest.TestCase):
         item_4 = flat(method_item("8.3", 4) or "")
         for text in ("«Задача: <тема>, оценка <N> ч»", "сверяет", "промпт не дошёл", "передать промпт заново"):
             self.assertIn(text, item_4)
-        agy = flat(kit_text(AGY_COORDINATOR))
-        cycle = agy.split("## 1. Цикл одной задачи", 1)[1].split("## 2.", 1)[0]
-        for text in ("«Задача: <тема>, оценка <N> ч»", "промпт не дошёл", "передать промпт заново"):
-            self.assertIn(text, cycle)
-        self.assertIn("строка «Задача: <тема>, оценка <N> ч» остаётся рядом с ним", agy.split("## 4.", 1)[1])
 
     def test_item_4_a_card_never_edits_tracked_files_and_hands_a_patch(self):
         rule_6 = flat(core_section(1).split("6. **Без правок", 1)[1].split("\n7. ", 1)[0])
@@ -643,49 +524,28 @@ class Revision421(unittest.TestCase):
             self.assertIn("`diff -u`", doc)
             self.assertIn("`git apply`", doc)
         self.assertIn("ни в рабочем дереве, ни в копии", rule_6)
-        checker = flat(kit_text(os.path.join(AGENTS, "checker.md")))
-        for text in ("You never edit a tracked file", "`diff -u`", "`git apply`"):
-            self.assertIn(text, checker)
+        pcard = flat(kit_text(os.path.join(AGY_AGENTS, "precheck-card", "agent.md")))
+        for text in ("отслеживаемые файлы не правятся", "`diff -u`", "`git apply`"):
+            self.assertIn(text, pcard)
 
-    def test_item_5_the_hardener_exits_fast_on_a_green_start(self):
-        cc = flat(kit_text(os.path.join(AGENTS, "hardener.md")))
-        self.assertIn("**Fast exit on a green start.**", cc)
-        fast = cc.split("**Fast exit on a green start.**", 1)[1].split("## Rules", 1)[0]
-        for text in ("If your first `mutationGate` run is clean (0 `SURVIVED`, 0 `NO_COVERAGE`, 0 `RUN_ERROR`) "
-                     "and your first `gherkinMutation` run prints `Gherkin mutation: OK` with no `GHERKIN LOOKUP` line",
-                     "step definitions of the changed features", "every parameter is used", "rule 7",
-                     "latches or Awaitility, no `Thread.sleep`", "no manual hunt for mutants"):
-            self.assertIn(text, fast)
-        agy = flat(kit_text(os.path.join(AGY_AGENTS, "hardener", "agent.md")))
-        self.assertIn("**Быстрый выход при зелёном старте.**", agy)
-        fast = agy.split("**Быстрый выход при зелёном старте.**", 1)[1].split(" 6. ", 1)[0]
-        for text in ("Если первый `mutationGate` чистый (0 `SURVIVED`, 0 `NO_COVERAGE`, 0 `RUN_ERROR`) "
-                     "и первый `gherkinMutation` даёт `Gherkin mutation: OK` без строк `GHERKIN LOOKUP`",
-                     "step-определения изменённых фич", "каждый параметр используется", "правило 7",
-                     "защёлки или Awaitility, без `Thread.sleep`", "Ручной поиск мутантов сверх этого не нужен"):
-            self.assertIn(text, fast)
+    def test_item_5_coordinator_enforces_journal_cap_and_final_sha_tester_stage_2(self):
+        coord = flat(kit_text("gauntlet/roles/coordinator.md"))
+        for text in ("`journal.md < 46 КБ`", "именно на финальном SHA головы PR",
+                     "перезапусти этап 2 на актуальном SHA", "`-Ppit.changedMainOnly=true`"):
+            self.assertIn(text, coord)
 
-    def test_item_6_a_second_reviewer_of_another_model_is_recommended_for_the_high_class(self):
+    def test_item_6_external_vendor_review_is_required_for_the_high_class(self):
         item_2_6 = flat(core_section(2).split("6. **Масштаб по риску.**", 1)[1].split("\n7. ", 1)[0])
-        for text in ("Второго ревьюера другой модели", "для шагов класса «высокий»", "— включить",
-                     "для «низкий» и «средний» — по решению человека, по умолчанию без него", "Решение человека — в плане",
-                     "внешний ревьюер на PR"):
+        for text in ("второе чтение карточки 4.14", "внешнее пост-PR ревью моделью другого вендора",
+                     "параллельный `tester`"):
             self.assertIn(text, item_2_6)
-        turbo = flat(kit_text(CORE).split("### Режим Турбо", 1)[1].split("## 6.", 1)[0])
-        self.assertIn("рекомендует его по классу риска (п. 2.6) — для «высокий» включить", turbo)
-        self.assertIn("Турбо: on (grok, reviewer=on|off) | off", turbo)
-        self.assertIn("только при `reviewer=on` из промпта", turbo)
-        self.assertIn("`Турбо: on (grok, reviewer=off)`", turbo)
-        prompt = flat(kit.read(kit.METHOD).split("## Приложение D.", 1)[1].split("## Приложение E.", 1)[0])
-        self.assertIn("- Турбо: on (grok, reviewer=on|off) | off", prompt)
+        self.assertNotIn("### Режим Турбо", kit_text(CORE))
         item_32 = flat(method_item("1.1", 32) or "")
         item_2 = flat(method_item("8.3", 2) or "")
         for doc in (item_32, item_2):
             self.assertIn("для шагов класса «высокий»", doc)
             self.assertIn("по умолчанию без него", doc)
             self.assertIn("внешний ревьюер на PR", doc)
-        agy = flat(kit_text(AGY_COORDINATOR)).split("## 1. Цикл одной задачи", 1)[1].split(" 3. ", 1)[0]
-        self.assertIn("для шага класса «высокий» рекомендуй человеку внешнего ревьюера на PR", agy)
 
     def test_item_7_invisible_characters_are_named_by_code_and_inserted_from_a_script(self):
         env = flat(kit_text("gauntlet/REFERENCE.md").split("## 1. ", 1)[1].split("## 2. ", 1)[0])
@@ -698,37 +558,23 @@ class Revision421(unittest.TestCase):
 
 
 class Revision422WaitingProseTest(unittest.TestCase):
-    """Revision 4.22.0, item 1: background --run-logged waiting rules in CLAUDE.md, REFERENCE.md and hardener.md."""
+    """Revision 4.22.0 / 5.5.0: background --run-logged waiting rules in REFERENCE.md and method Appendix C."""
 
-    def test_claude_md_reference_and_hardener_state_waiting_rules(self):
-        claude = re.sub(r"\s+", " ", kit_text("gauntlet/PROCESS.md"))
-        for needle in ("`run_in_background`", "`nohup`", "`&`", "основной агент: закончи ход",
-                       "сабагент ждёт свой прогон, не заканчивая ход", "уведомления",
-                       "`tail -F`", "`sleep`", "`specifier`, `hardener`, `reviewer` — на переднем плане",
-                       "отчёт и PR — только после результата прогона"):
-            self.assertIn(needle, claude)
+    def test_reference_and_method_state_waiting_rules(self):
         ref = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md").split("## 1. ", 1)[1].split("## 2. ", 1)[0])
         for needle in ("`run_in_background`", "`nohup`", "`tail -F | grep`", "`sleep`",
-                       "на переднем плане: результат приходит в том же вызове",
-                       "`exit code:`", "в выводе самой фоновой задачи",
-                       "Итог шага (коммит финала, отчёт, PR, «готово») — только после результата прогона.",
+                       "`exit code: …`", "Read-only сабагентов (`reviewer`, `precheck-*`, `review-repro`)",
+                       "Итог работы (коммит финала, отчёт, PR, «готово») — только после завершения прогона гейтов.",
                        "не больше `3` раз на одном дереве", "отпуски считаются по сессии и дереву",
                        "на другом дереве счёт начинается с `1`", "и конец прогона счёт не сбрасывают",
                        "`CLAUDE_ENV_FILE`", "`session_id`",
                        "хук проверяет дерево обычным путём", "засчитывает зелёный результат этого дерева",
                        "иначе запускает Gradle сам", "Сообщение отпуска говорит то же и Gradle не обещает.",
-                       "`NOT done`", "дождаться результата прогона всё равно нужно"):
+                       "`NOT done`"):
             self.assertIn(needle, ref)
-        self.assertGreaterEqual(ref.count("`--max-attempts`"), 2)
         self.assertNotIn("удерживает ход до конца прогона", ref)
-        self.assertNotIn("счётчик сбрасывают", ref)             # 11.1: no green result ends the count of releases
-        self.assertNotIn("или свой прогон Gradle", ref)         # 11.3: a green result of the tree counts first
-        hardener = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "hardener.md")))
-        for needle in ("do not end your turn while it runs", "`--max-attempts`", "2 for `hardener`",
-                       "`NOT done`", "still must wait for the run's result",
-                       "`run_in_background`", "`nohup`", "`exit code:`", "not to the Gradle log"):
-            self.assertIn(needle, hardener)
-        self.assertNotIn("until the run ends", hardener)
+        self.assertNotIn("счётчик сбрасывают", ref)
+        self.assertNotIn("или свой прогон Gradle", ref)
         app_c = re.sub(r"\s+", " ", kit.read(kit.METHOD).split("## Приложение C.", 1)[1].split("## Приложение D.", 1)[0])
         self.assertNotIn("Фоновый прогон дожидаться до конца хода либо запускать в копии рабочего дерева", app_c)
         for needle in ("`stop_gate.py --run-logged`", "`run_in_background`", "блокировку файла живости"):

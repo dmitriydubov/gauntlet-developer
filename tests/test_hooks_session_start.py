@@ -58,7 +58,8 @@ class BaseRef(unittest.TestCase):
             with self.subTest(line=line):
                 r, fetched, bytecode = self.session_start(line)
                 self.assertEqual(r.returncode, 0, r.stderr)
-                self.assertIn("[gauntlet] active - scope: changed vs origin/release;", r.stdout)
+                self.assertIn("[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletQuick;", r.stdout)
+                self.assertIn("\nscope: changed vs origin/release;", r.stdout)
                 self.assertTrue(fetched, "the hook fetched another branch than baseRef names:\n" + r.stdout)
                 self.assertEqual(bytecode, [])          # reading the setting leaves nothing in gauntlet/
 
@@ -67,7 +68,8 @@ class BaseRef(unittest.TestCase):
         for line in ("baseRef=origin/release\nbaseRef=", "baseRef=origin/release\nbaseRef", "# baseRef: origin/x"):
             with self.subTest(line=line):
                 r, fetched, _ = self.session_start(line)
-                self.assertIn("[gauntlet] active - scope: changed vs origin/main;", r.stdout)
+                self.assertIn("[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletQuick;", r.stdout)
+                self.assertIn("\nscope: changed vs origin/main;", r.stdout)
                 self.assertFalse(fetched)
 
 
@@ -164,7 +166,7 @@ class BaseRefForms(unittest.TestCase):
                 out, fetched = self.session_start(clone)
                 self.assertEqual(fetched, [f"fetch --quiet {remote} +refs/heads/release:{full}"])
                 self.assertTrue(self.merge_base(clone, full), out)
-                self.assertIn(f"[gauntlet] active - scope: changed vs {base};", out)
+                self.assertIn(f"\nscope: changed vs {base};", out)
 
     def test_the_warning_names_the_fetch_that_works(self):
         for number, (base, remote, full) in enumerate(self.FORMS):
@@ -172,12 +174,12 @@ class BaseRefForms(unittest.TestCase):
                 clone = self.clone(f"local-{number}", base, remote)
                 out, fetched = self.session_start(clone, cloud=False)           # no cloud session: nothing is fetched
                 self.assertEqual(fetched, [])
-                self.assertIn(f"[gauntlet] WARNING: cannot find the merge base of HEAD and {base}, so the scoped "
+                self.assertIn(f"\nWARNING: cannot find the merge base of HEAD and {base}, so the scoped "
                               f"checks will fail. Run 'git fetch {remote} +refs/heads/release:{full}' (after 'git "
                               f"fetch --unshallow {remote}' in a shallow clone) or use -Pgauntlet.scope=all.", out)
                 hint = out.split("Run '", 1)[1].split("'", 1)[0]
                 self.assertEqual(kit.run(hint.split(), cwd=clone).code, 0)      # the command as the hook wrote it
-                self.assertIn(f"[gauntlet] active - scope: changed vs {base};", self.session_start(clone, cloud=False)[0])
+                self.assertIn(f"\nscope: changed vs {base};", self.session_start(clone, cloud=False)[0])
 
     def test_a_base_the_remote_does_not_have_is_a_warning_with_that_remote(self):
         for number, (base, remote, full) in enumerate(self.FORMS):
@@ -195,14 +197,14 @@ class BaseRefForms(unittest.TestCase):
                 clone = self.clone(f"main-{number}", base)
                 out, fetched = self.session_start(clone)
                 self.assertEqual(fetched, [])
-                self.assertIn(f"[gauntlet] active - scope: changed vs {base};", out)
+                self.assertIn(f"\nscope: changed vs {base};", out)
         for number, base in enumerate(("nowhere", "refs/heads/nowhere", "refs/tags/v1", "gone/main",
                                        "refs/remotes/gone/main")):
             with self.subTest(baseRef=base):                                    # no branch here, and no remote for it
                 clone = self.clone(f"none-{number}", base)
                 out, fetched = self.session_start(clone)
                 self.assertEqual(fetched, [])
-                self.assertIn(f"[gauntlet] WARNING: cannot find the merge base of HEAD and {base}, so the scoped "
+                self.assertIn(f"\nWARNING: cannot find the merge base of HEAD and {base}, so the scoped "
                               f"checks will fail. No configured remote holds {base} (a local branch, or a name git "
                               f"cannot place here), so there is nothing to fetch: check baseRef in "
                               f"gauntlet/config/gauntlet.properties and the remotes of this clone (in a shallow "
@@ -215,7 +217,7 @@ class BaseRefForms(unittest.TestCase):
         out, fetched = self.session_start(clone)
         self.assertEqual(fetched, ["fetch --quiet origin +refs/heads/release:refs/remotes/origin/release"])
         self.assertTrue(self.merge_base(clone, "refs/remotes/origin/release"), out)
-        self.assertIn("[gauntlet] active - scope: changed vs origin/release;", out)
+        self.assertIn("\nscope: changed vs origin/release;", out)
 
     def test_one_python_start_reads_and_places_the_base(self):
         for number, base in enumerate(("refs/remotes/origin/release", "up/stream/release", "main")):

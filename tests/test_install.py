@@ -15,17 +15,24 @@ import unittest
 import kit
 
 P = '"$CLAUDE_PROJECT_DIR/gauntlet/hooks/'          # how the kit itself spells a hook script
-# 4.x: the hook script itself; 5.0: the same call behind the mode check (gauntlet/hooks/mode.sh)
+# 4.x: bare python3 calls; 5.0..5.4: behind gauntlet/hooks/mode.sh; 5.5.0: unwrapped python3 -I -B unified daily hooks
 OLD_GUARD = f'python3 {P}guard.py"'
 OLD_FAST = f'python3 {P}stop_gate.py" --task gauntletFast --max-attempts 3 --timeout 1700'
 OLD_MUTATION = f'python3 {P}stop_gate.py" --task mutationGate --max-attempts 2 --timeout 3300'
 OLD_REPORT_CHECK_HOOK = 'python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --hook'
 OLD_SESSION_START = f'bash {P}session_start.sh"'
 MODE = f'bash {P}mode.sh" '
-GUARD, FAST, MUTATION, REPORT_CHECK_HOOK = (MODE + c for c in (OLD_GUARD, OLD_FAST, OLD_MUTATION, OLD_REPORT_CHECK_HOOK))
-SESSION_START = OLD_SESSION_START + " --mode"
+MODE_GUARD, MODE_FAST, MODE_MUTATION, MODE_REPORT_CHECK_HOOK = (
+    MODE + c for c in (OLD_GUARD, OLD_FAST, OLD_MUTATION, OLD_REPORT_CHECK_HOOK)
+)
+MODE_SESSION_START = OLD_SESSION_START + " --mode"
+GUARD = f'python3 -I -B {P}guard.py"'
+QUICK = f'python3 -I -B {P}stop_gate.py" --task gauntletQuick --max-attempts 3 --timeout 1700'
+REPORT_CHECK_HOOK = 'python3 -I -B "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --hook'
+SESSION_START = OLD_SESSION_START
+SUBAGENT_MATCHER = "^(reviewer|precheck-[a-z0-9-]+|review-repro|gauntlet-card-[a-z0-9-]+)$"
 PRETOOL_HOOKS = [("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None), ("^SubagentHandback$", REPORT_CHECK_HOOK, 60)]
-SUBAGENT_HOOKS = [("^hardener$", MUTATION, 7200), ("^checker$", REPORT_CHECK_HOOK, 60)]
+SUBAGENT_HOOKS = [(SUBAGENT_MATCHER, REPORT_CHECK_HOOK, 60)]
 # the guarded builds as the Stop hook resolves them after the install (its MODULES; [] = the build at the root)
 HOOK_MODULES = ("import importlib.util, json, sys\n"
                 "sys.dont_write_bytecode = True\n"
@@ -102,19 +109,20 @@ class FreshInstall(InstallCase):
         s = p.settings()
         self.assertIs(s["disableAllHooks"], False)
         self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
-        self.assertEqual(p.hooks("Stop"), [(None, FAST, 1800)])
+        self.assertEqual(p.hooks("Stop"), [(None, QUICK, 1800)])
         self.assertEqual(p.hooks("SubagentStop"), SUBAGENT_HOOKS)
         self.assertIn("Bash(gh pr merge:*)", s["permissions"]["deny"])
-        for rel in (".claude/agents/hardener.md", ".claude/agents/reviewer.md", ".claude/agents/specifier.md",
-                    ".claude/agents/checker.md", ".github/workflows/gauntlet.yml"):
+        for rel in (".claude/agents/reviewer.md", ".github/workflows/gauntlet.yml"):
             self.assertTrue(os.path.isfile(p.path(rel)), rel)
+        for retired in (".claude/agents/hardener.md", ".claude/agents/specifier.md", ".claude/agents/checker.md"):
+            self.assertFalse(os.path.exists(p.path(retired)), retired)
         self.assertTrue(os.access(p.path("gauntlet/tools/prose_check.py"), os.X_OK))
         self.assertTrue(os.access(p.path("gauntlet/tools/symbol_map.py"), os.X_OK))
         self.assertTrue(os.access(p.path("gauntlet/tools/docs_registry.py"), os.X_OK))
-        self.assertTrue(os.access(p.path("gauntlet/tools/risk_map.py"), os.X_OK))
+        self.assertTrue(os.access(p.path("gauntlet/tools/probe_scope.py"), os.X_OK))
         self.assertTrue(os.access(p.path("gauntlet/tools/report_check.py"), os.X_OK))
         self.assertIn("Bash(python3 gauntlet/tools/symbol_map.py:*)", s["permissions"]["allow"])
-        self.assertIn("Bash(python3 gauntlet/tools/risk_map.py:*)", s["permissions"]["allow"])
+        self.assertIn("Bash(python3 gauntlet/tools/probe_scope.py:*)", s["permissions"]["allow"])
         self.assertIn("Bash(python3 gauntlet/tools/docs_registry.py:*)", s["permissions"]["allow"])
         self.assertEqual(kit.read(p.path("CLAUDE.md")), "@gauntlet/RULES.md\n")
         self.assertEqual(p.hooks("SessionStart"), [(None, SESSION_START, 180)])
@@ -122,31 +130,25 @@ class FreshInstall(InstallCase):
         self.assertFalse(os.path.exists(p.path("gauntlet/ci")))
 
     def test_a_fresh_install_is_light_and_has_the_keys_of_the_coordinator_without_values(self):
-        # 5.4.0, contract section 15: the template carries profile=light and the keys of sections 6.1, 7.1 and 9
-        # without values; the coordinator asks the human for them
         p = self.project(modules="core")
         self.assertEqual(p.install().code, 0)
         settings = kit.read(p.path("gauntlet/config/gauntlet.properties"))
         self.assertEqual(re.findall(r"(?m)^profile=.*$", settings), ["profile=light"])
         for key in KitUpdateFrom531.NEW_KEYS:
             self.assertEqual(re.findall(r"(?m)^" + re.escape(key) + r"=.*$", settings), [key + "="], key)
-        self.assertTrue(os.path.isfile(p.path("gauntlet/hooks/check_profile.py")))
-        r = kit.run([sys.executable, "-B", p.path("gauntlet/hooks/check_profile.py"), "--module", "core"], cwd=p.root)
-        self.assertEqual((r.code, r.out.strip()), (0, "light"), r)
+        self.assertFalse(os.path.exists(p.path("gauntlet/hooks/check_profile.py")))
+        self.assertTrue(os.path.isfile(p.path("gauntlet/tools/SecurityGate.java")))
 
     def test_outer_timeouts_grow_with_the_number_of_modules(self):
-        expected = {"core": (1800, 7200), "core,adapter": (3500, 7200), "core,adapter,web": (5200, 10500)}
-        for modules, (stop, subagent) in expected.items():
+        expected = {"core": 1800, "core,adapter": 3500, "core,adapter,web": 5200}
+        for modules, stop in expected.items():
             with self.subTest(modules=modules):
                 with tempfile.TemporaryDirectory() as tmp:
                     p = Project(tmp, modules=modules)
                     self.assertEqual(p.install().code, 0)
                     self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
                     self.assertEqual(p.hooks("Stop")[0][2], stop)
-                    self.assertEqual(p.hooks("SubagentStop"), [
-                        ("^hardener$", MUTATION, subagent),
-                        ("^checker$", REPORT_CHECK_HOOK, 60),
-                    ])
+                    self.assertEqual(p.hooks("SubagentStop"), SUBAGENT_HOOKS)
 
     def test_not_a_gradle_project_is_refused(self):
         p = self.project(build=False)
@@ -164,12 +166,10 @@ class FreshInstall(InstallCase):
         self.assertFalse(os.path.exists(p.path(".github")))
 
     def test_a_missing_file_of_5_0_is_refused_before_any_change(self):
-        # contract 14.12: the hooks call mode.sh, the root CLAUDE.md imports RULES.md - without them the settings
-        # would be live and broken
-        for rel in ("gauntlet/hooks/mode.sh", "gauntlet/hooks/session_start.sh", "gauntlet/RULES.md",
-                    "gauntlet/REFACTOR.md", "gauntlet/roles/coordinator.md", "gauntlet/roles/executor.md",
+        for rel in ("gauntlet/hooks/session_start.sh", "gauntlet/RULES.md",
+                    "gauntlet/roles/coordinator.md", "gauntlet/roles/executor.md",
                     "gauntlet/roles/reviewer.md", "gauntlet/roles/reviewer-checklist.md", "gauntlet/roles/tester.md",
-                    "gauntlet/hooks/check_profile.py", "gauntlet/hooks/diff_digest.py",
+                    "gauntlet/hooks/diff_digest.py",
                     "gauntlet/templates/task-card.md", "gauntlet/templates/pr-body.md",
                     "gauntlet/templates/test-report.md", "gauntlet/templates/tester-report.md",
                     "gauntlet/templates/CODEOWNERS"):
@@ -180,8 +180,9 @@ class FreshInstall(InstallCase):
                 self.assert_refused_before_any_change(p, r, f"{rel} is missing - incomplete kit unpack? Nothing was changed.")
 
     def test_a_missing_file_of_5_1_is_refused_before_any_change(self):
-        # contract 14.5: the rules and the gates send the agent to the risk catalogue and the risk map
-        for rel in ("gauntlet/risks.md", "gauntlet/tools/risk_map.py"):
+        for rel in ("gauntlet/risks.md", "gauntlet/tools/probe_scope.py",
+                    "gauntlet/tools/SecurityGate.java", "gauntlet/config/security-allowlist.txt",
+                    "gauntlet/gradle/security.gradle"):
             with self.subTest(missing=rel):
                 p = Project(tempfile.mkdtemp(dir=self.tmp.name))
                 os.remove(p.path(rel))
@@ -189,8 +190,7 @@ class FreshInstall(InstallCase):
                 self.assert_refused_before_any_change(p, r, f"{rel} is missing - incomplete kit unpack? Nothing was changed.")
 
     def test_a_missing_file_of_5_2_is_refused_before_any_change(self):
-        # 5.2.0, contract 13.3: refactor.md is a required kit file; missing it refuses before any change
-        rel = "gauntlet/adapters/antigravity/refactor.md"
+        rel = "gauntlet/adapters/antigravity/agy_hooks.py"
         p = Project(tempfile.mkdtemp(dir=self.tmp.name))
         os.remove(p.path(rel))
         r = p.install()
@@ -561,15 +561,16 @@ class KitUpdate(InstallCase):
     RULES_5_2_0 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "kit-5.2.0", "gauntlet",
                                "RULES.md")
     # 5.4.0: gauntlet/prompts of 5.0 is gone from the kit (its text lives in gauntlet/roles/), so it is not removed here
-    FIVE_ZERO = ("gauntlet/RULES.md", "gauntlet/REFACTOR.md", "gauntlet/hooks/mode.sh",
-                 "gauntlet/templates/CODEOWNERS", "gauntlet/templates/task-card.md", "gauntlet/templates/pr-body.md",
-                 "gauntlet/tools/kit_update.py", "gauntlet/PROCESS.md")
+    FIVE_ZERO = ("gauntlet/RULES.md", "gauntlet/templates/CODEOWNERS", "gauntlet/templates/task-card.md",
+                 "gauntlet/templates/pr-body.md", "gauntlet/tools/kit_update.py", "gauntlet/tools/SecurityGate.java",
+                 "gauntlet/config/security-allowlist.txt", "gauntlet/gradle/security.gradle",
+                 "gauntlet/tools/probe_scope.py")
     KIT_NEW = "scope=changed\n"
     KIT_OLD = "scope=changed\n# 4.22: a line the new revision dropped\n"
-    AGY_LINE = '        ("shared", "read_file", {"Path": os.path.join(project, "gauntlet/CLAUDE.md")}, "allow"),\n'
-    AGY_OWN = '        ("shared", "read_file", {"Path": os.path.join(project, "docs/orders/README.md")}, "allow"),\n'
-    SOURCES_LINE = "задаются в `gauntlet/CLAUDE.md` («Предметная область»): `<module>/CLAUDE.md` и каталог документов проекта"
-    SOURCES_OWN = SOURCES_LINE.replace("и каталог документов проекта", "и каталог `docs/orders/`; и каталог документов проекта")
+    AGY_LINE = "Part of the Antigravity adapter (gauntlet/adapters/antigravity/agy_hooks.py). Owned by the human like the rest of\n"
+    AGY_OWN = "Project note: orders service Antigravity hook overlay.\n"
+    SOURCES_LINE = "Spring Boot 4.0.7, при установке таблица приводится к версиям своей сборки); при обновлении BOM сверяй по новой версии.\n"
+    SOURCES_OWN = SOURCES_LINE + "Проект: документация контура заказов — `docs/orders/`.\n"
 
     def setUp(self):
         super().setUp()
@@ -584,8 +585,6 @@ class KitUpdate(InstallCase):
                 rel = os.path.relpath(os.path.join(d, n), self.FIXTURE)
                 os.makedirs(os.path.dirname(os.path.join(self.old, rel)), exist_ok=True)
                 shutil.copyfile(os.path.join(d, n), os.path.join(self.old, rel))
-        # the project as 4.22 left it, with what rvl-online made its own: two guarded builds, a module overlay, the
-        # domain sources, lines next to the renamed name, a path filter and an environment in the workflow, a hook
         self.root = os.path.join(self.tmp.name, "project")
         for top in ("gauntlet", ".claude", ".github"):
             shutil.copytree(os.path.join(self.old, top), os.path.join(self.root, top))
@@ -597,16 +596,15 @@ class KitUpdate(InstallCase):
         kit.write(self.path(".claude/settings.json"), json.dumps(settings, indent=2))
         self.edit(self.path("gauntlet/CLAUDE.md"), "<каталог документов проекта, например `project_docs/*.pdf`; заполняется при установке>",
                   "`docs/orders/*.pdf`")
-        self.edit(self.path("gauntlet/REFERENCE.md"), "## 4. Источники документации\n",
-                  "## 4. Источники документации\n\nПроект: контур заказов.\n")
+        self.edit(self.path("gauntlet/REFERENCE.md"), "### Сверка `Осмотрено` ревьюера (к шагу 7)\n",
+                  "### Сверка `Осмотрено` ревьюера (к шагу 7)\n\nПроект: контур заказов.\n")
         self.edit(self.path("gauntlet/SOURCES.md"), self.SOURCES_LINE, self.SOURCES_OWN)
         self.edit(self.path("gauntlet/adapters/antigravity/agy_hooks.py"), self.AGY_LINE, self.AGY_LINE + self.AGY_OWN)
         self.edit(self.path("gauntlet/config/gauntlet.properties"), "crap.threshold=8\n", "crap.threshold=6\n")
         self.edit(self.path("gauntlet/config/gauntlet.properties"), "\nmodule=\n", "\nmodule=orders,payments\n")
         kit.write(self.path("gauntlet/config/orders/gauntlet.properties"), "pit.threads=2\n")
-        self.edit(self.path(".github/workflows/gauntlet.yml"), "name: gauntlet\n\non:\n  pull_request:\n",
-                  "name: gauntlet\n\nenv:\n  ORG_GRADLE_PROJECT_publicRepositories: 'true'\n\non:\n  pull_request:\n"
-                  "    paths: ['orders/**', 'payments/**', 'gauntlet/**']\n")
+        self.edit(self.path(".github/workflows/gauntlet.yml"), "\njobs:\n",
+                  "\nenv:\n  ORG_GRADLE_PROJECT_publicRepositories: 'true'\n\njobs:\n")
 
     def path(self, rel):
         return os.path.join(self.root, rel)
@@ -653,15 +651,14 @@ class KitUpdate(InstallCase):
             self.assertEqual(kit.run(["git", *args], cwd=self.root).code, 0)
         r = self.stage()
         self.assertEqual(r.code, 0, r)
-        self.assertIn("  gauntlet/CLAUDE.md (renamed in the new kit)\n"
-                      "    referred to in AGENTS.md, orders/CLAUDE.md\n", r.out)
-        # the root CLAUDE.md is a file of the kit: install.sh rewrites its import line
-        self.assertNotIn("referred to in AGENTS.md, CLAUDE.md", r.out)
+        self.assertIn("  gauntlet/CLAUDE.md\n"
+                      "    referred to in .claude/agents/checker.md, .claude/agents/hardener.md, "
+                      ".claude/agents/specifier.md, AGENTS.md, orders/CLAUDE.md\n", r.out)
+        self.assertNotIn("referred to in .claude/agents/checker.md, .claude/agents/hardener.md, "
+                         ".claude/agents/specifier.md, AGENTS.md, CLAUDE.md", r.out)
         self.assertNotIn("docs/notes.md", r.out)
 
     def test_5_2_2_r6_stage_names_the_references_to_every_file_the_new_kit_lacks(self):
-        # contract 16.7 (Astra-3 40 on PR #39): 53643aa looked for references only to the files of gauntlet/ the project
-        # still had - gauntlet/CLAUDE.md deleted already, a role of the old kit in .claude/ left in place: no line
         kit.write(os.path.join(self.old, ".claude/agents/legacy.md"), "# a role of the old kit\n")
         kit.write(self.path(".claude/agents/legacy.md"), "# a role of the old kit\n")
         os.remove(self.path("gauntlet/CLAUDE.md"))
@@ -673,7 +670,8 @@ class KitUpdate(InstallCase):
         self.assertEqual(r.code, 0, r)
         self.assertIn("Not in the new kit, still referred to:\n", r.out)
         self.assertIn("  .claude/agents/legacy.md (left in place)\n    referred to in orders/CLAUDE.md\n", r.out)
-        self.assertIn("  gauntlet/CLAUDE.md (not in the project)\n    referred to in orders/CLAUDE.md\n", r.out)
+        self.assertIn("  gauntlet/CLAUDE.md (not in the project)\n    referred to in .claude/agents/checker.md, "
+                      ".claude/agents/hardener.md, .claude/agents/specifier.md, orders/CLAUDE.md\n", r.out)
 
     def test_the_update_keeps_what_the_project_made_its_own(self):
         update = self.update()
@@ -684,25 +682,20 @@ class KitUpdate(InstallCase):
         self.assertIn({"matcher": "Write", "hooks": [hook("./format.sh")]}, settings["hooks"]["PostToolUse"])
         commands = [h["command"] for g in settings["hooks"]["PreToolUse"] for h in g["hooks"]]
         self.assertEqual(commands, [GUARD, REPORT_CHECK_HOOK])
-        # contract 16.3: the exact outcome on the files of 4.22 - each changed file merged, nothing in conflict
         for line in ("  merged gauntlet/REFERENCE.md", "  merged gauntlet/SOURCES.md",
                      "  merged gauntlet/adapters/antigravity/agy_hooks.py", "  merged gauntlet/config/gauntlet.properties",
                      "  merged gauntlet/ci/gauntlet.yml", "  known  .github/workflows/gauntlet.yml (install.sh replaces it "
                      "in place)"):
             self.assertIn(line, update.out)
-        for role in ("specifier", "hardener", "reviewer", "checker"):
+        for role in ("reviewer",):
             self.assertIn(f"  staged gauntlet/claude/agents/{role}.md (.claude/agents/{role}.md is the stock version of the "
                           f"installed kit)", update.out)
             self.assertIn(f"  updated .claude/agents/{role}.md", r.out)
         self.assertNotIn("conflict", update.out)
-        # contract 18.10: 4.22 had no rules file, the update adds the template - nothing to copy by hand
         self.assertNotIn("has no section", update.out)
-        # the project's lines, with the renamed file spelled as this revision spells it
         self.assertIn("Проект: контур заказов.", kit.read(self.path("gauntlet/REFERENCE.md")))
-        sources = kit.read(self.path("gauntlet/SOURCES.md"))
-        self.assertIn(self.SOURCES_OWN.replace("gauntlet/CLAUDE.md", "gauntlet/PROCESS.md"), sources)
-        agy = kit.read(self.path("gauntlet/adapters/antigravity/agy_hooks.py"))
-        self.assertIn(self.AGY_LINE.replace("gauntlet/CLAUDE.md", "gauntlet/PROCESS.md") + self.AGY_OWN, agy)
+        self.assertIn(self.SOURCES_OWN, kit.read(self.path("gauntlet/SOURCES.md")))
+        self.assertIn(self.AGY_LINE + self.AGY_OWN, kit.read(self.path("gauntlet/adapters/antigravity/agy_hooks.py")))
         for rel in ("gauntlet/REFERENCE.md", "gauntlet/SOURCES.md", "gauntlet/adapters/antigravity/agy_hooks.py",
                     "gauntlet/config/gauntlet.properties"):
             self.assertNotIn("gauntlet/CLAUDE.md", kit.read(self.path(rel)), rel)
@@ -711,21 +704,14 @@ class KitUpdate(InstallCase):
         self.assertIn("\nmodule=orders,payments\n", properties)
         self.assertEqual(kit.read(self.path("gauntlet/config/orders/gauntlet.properties")), "pit.threads=2\n")
         workflow = kit.read(self.path(".github/workflows/gauntlet.yml"))
-        self.assertIn("    paths: ['orders/**', 'payments/**', 'gauntlet/**']\n", workflow)
         self.assertIn("  ORG_GRADLE_PROJECT_publicRepositories: 'true'\n", workflow)
-        # contract 15.2: the project's lines of the 4.x process file are merged into gauntlet/PROCESS.md; the old file
-        # stays for the owner, who moves its project parts to RULES.md and deletes it
-        self.assertIn("`docs/orders/*.pdf`", kit.read(self.path("gauntlet/PROCESS.md")))
-        self.assertNotIn("gauntlet/CLAUDE.md", kit.read(self.path("gauntlet/PROCESS.md")))
-        self.assertIn("  merged gauntlet/PROCESS.md (from gauntlet/CLAUDE.md)", update.out)
-        self.assertIn("  gauntlet/CLAUDE.md (renamed in the new kit)", update.out)
+        self.assertIn("  gauntlet/CLAUDE.md", update.out)
         self.assertTrue(os.path.exists(self.path("gauntlet/CLAUDE.md")))
-        for rel in ("gauntlet/RULES.md", "gauntlet/hooks/mode.sh", "gauntlet/tools/kit_update.py"):
+        self.assertFalse(os.path.exists(self.path("gauntlet/PROCESS.md")))
+        for rel in ("gauntlet/RULES.md", "gauntlet/tools/kit_update.py", "gauntlet/tools/SecurityGate.java"):
             self.assertEqual(kit.read(self.path(rel)), kit.read(os.path.join(self.new, rel)), rel)
-        # contract 16.2: the roles of the installed kit are stock - install.sh replaces them in place, no *.gauntlet.new
-        for role in ("specifier", "hardener", "reviewer", "checker"):
-            rel = f".claude/agents/{role}.md"
-            self.assertEqual(kit.read(self.path(rel)), kit.read(os.path.join(self.new, rel)), rel)
+        self.assertEqual(kit.read(self.path(".claude/agents/reviewer.md")),
+                         kit.read(os.path.join(self.new, ".claude/agents/reviewer.md")))
         self.assertEqual(glob.glob(os.path.join(self.root, "**", "*.gauntlet.new"), recursive=True), [])
         self.assertEqual(kit.read(self.path("CLAUDE.md")), "# Сервис заказов\n\n@gauntlet/RULES.md\n")
         self.assertFalse(os.path.exists(self.path("gauntlet/claude")))
@@ -759,13 +745,12 @@ class KitUpdate(InstallCase):
         # 5.4.0, contract section 6: «Тексты» is a new section of the template
         self.assertIn("gauntlet/RULES.md has no section «Тексты» of the new revision", r.out)
         self.assertEqual(r.out.count("has no section"), 2, r)
-        for name, where in (("Готово", "its text is in gauntlet/roles/executor.md, section «Готово»"),
+        for name, where in (("Готово", "its text is in gauntlet/roles/executor.md"),
                             ("Вопросы владельцу", "the new revision calls it «Вопросы человеку»")):
             self.assertIn(f"gauntlet/RULES.md: section «{name}» is not in the new revision's template - {where}", r.out)
-        self.assertNotIn("section «Классы риска» is not in", r.out)              # 5.0 has no such section
+        self.assertNotIn("section «Классы риска» is not in", r.out)
 
     def test_rules_with_every_section_of_the_template_get_no_note(self):
-        # contract 18.10: a section is found by its title, whatever its number
         rules = re.sub(r"(?m)^## \d+\. ", "## ", kit.read(os.path.join(self.new, "gauntlet/RULES.md")))
         kit.write(self.path("gauntlet/RULES.md"), rules)
         r = self.update()
@@ -774,11 +759,6 @@ class KitUpdate(InstallCase):
         self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), rules)
 
     def test_rules_of_5_2_0_get_changed_section_note_for_done_item_4(self):
-        # 5.2.1 R1 (12.5, Astra add 2): upgrading from 5.2.0 keeps gauntlet/RULES.md untouched, and --stage prints a
-        # targeted hint naming a changed section and the changed template lines, omitting the hint once the project's
-        # file already has the updated items. 5.4.0: «Готово» is no section of the template any more (contract
-        # section 4) - the changed section of this upgrade is «Жёсткие правила», whose rule 4 got the clause of the
-        # check profile; «Готово», «Классы риска» and «Вопросы владельцу» are named as sections the template dropped.
         old_520 = os.path.join(self.tmp.name, "kit-5.2.0")
         shutil.copytree(self.new, old_520, ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copyfile(self.RULES_5_2_0, os.path.join(old_520, "gauntlet/RULES.md"))
@@ -791,25 +771,23 @@ class KitUpdate(InstallCase):
         r = self.kit_update("--stage", stage_520, "--old", old_520, "--new", self.new)
         self.assertEqual(r.code, 0, r)
         self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), rules_520)
-        # 5.4.0, contract section 3: the template names «Вопросы человеку» - the one section 5.2.0 has under another name
         self.assertIn("has no section «Вопросы человеку»", r.out)
-        self.assertIn("has no section «Тексты»", r.out)                  # 5.4.0, contract section 6
+        self.assertIn("has no section «Тексты»", r.out)
         self.assertEqual(r.out.count("has no section"), 2, r)
         template = os.path.join(self.new, "gauntlet/RULES.md")
         tpl_lines = kit.read(template).splitlines()
-        rule4 = next(n for n, line in enumerate(tpl_lines, 1) if line.startswith("4. **TDD**"))
-        rule4_end = rule4
-        while rule4_end < len(tpl_lines) and tpl_lines[rule4_end].startswith(" "):
-            rule4_end += 1
-        span = f"line {rule4}" if rule4 == rule4_end else f"lines {rule4}-{rule4_end}"
+        rule9 = next(n for n, line in enumerate(tpl_lines, 1) if line.startswith("9. **Без секретов"))
+        rule9_end = rule9
+        while rule9_end < len(tpl_lines) and tpl_lines[rule9_end].startswith(" "):
+            rule9_end += 1
+        span = f"line {rule9}" if rule9 == rule9_end else f"lines {rule9}-{rule9_end}"
         self.assertIn("section «Жёсткие правила» changed", r.out)
         self.assertIn(template, r.out)
         self.assertIn(span, r.out)
-        self.assertIn("в профиле проверок `strict`", r.out)
+        self.assertIn("securityGate", r.out)
         for name in ("Готово", "Классы риска", "Вопросы владельцу"):
             self.assertIn(f"gauntlet/RULES.md: section «{name}» is not in the new revision's template", r.out)
 
-        # Once the project copies the updated template (even without section numbers), the hints disappear.
         new_rules = re.sub(r"(?m)^## \d+\. ", "## ", kit.read(template)).replace(
             "<2–4 строки: что делает сервис, для кого, главные интеграции.>",
             "Сервис заказов: приём, оплата и выдача заказов магазина.",
@@ -822,8 +800,6 @@ class KitUpdate(InstallCase):
         self.assertNotIn("is not in the new revision's template", r2.out)
 
     def test_13_4_stage_with_5_2_0_rules_succeeds_under_c_locale_without_isolated_flag(self):
-        # 5.2.1 R2 (13.4, Astra R2 #7): INSTALL.md runs kit_update.py without -I; under LC_ALL=C
-        # PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 printing Cyrillic hints for 5.2.0 RULES.md must not raise UnicodeEncodeError.
         old_520 = os.path.join(self.tmp.name, "kit-5.2.0-c")
         shutil.copytree(self.new, old_520, ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copyfile(self.RULES_5_2_0, os.path.join(old_520, "gauntlet/RULES.md"))
@@ -838,8 +814,8 @@ class KitUpdate(InstallCase):
         out = p.stdout.decode("utf-8", "replace")
         self.assertEqual(p.returncode, 0, out)
         self.assertNotIn("UnicodeEncodeError", out)
-        self.assertIn("section «Жёсткие правила» changed", out)          # 5.4.0: «Готово» left the template
-        self.assertIn("в профиле проверок `strict`", out)
+        self.assertIn("section «Жёсткие правила» changed", out)
+        self.assertIn("securityGate", out)
         self.assertIn("section «Классы риска» is not in the new revision's template", out)
 
     def test_14_3_apply_hint_preserves_cyrillic_path_and_quotes_args_under_c_locale(self):
@@ -910,22 +886,17 @@ class KitUpdate(InstallCase):
         self.assertEqual(surrogate_probe.stderr, "/tmp/этап\n".encode("utf-8"))
         self.assertFalse(os.path.exists(os.path.join(self.new, "gauntlet/tools/__pycache__")))
 
-    RENAME_LINE = "- **Запуск гейтов (к разделу «Гейты» `gauntlet/CLAUDE.md`)**. При заданном `module`"
+    REF_ANCHOR = "### Проектные правила ролей\n"
 
     def test_a_line_that_differs_only_by_the_renamed_file_merges(self):
-        # contract 16.1: the project edited a line where the new kit only renamed gauntlet/CLAUDE.md
-        self.edit(self.path("gauntlet/REFERENCE.md"), self.RENAME_LINE,
-                  self.RENAME_LINE.replace("При заданном", "В монорепозитории заказов модуль задан всегда. При заданном"))
+        self.edit(self.path("gauntlet/REFERENCE.md"), self.REF_ANCHOR,
+                  self.REF_ANCHOR + "\nВ монорепозитории заказов модуль задан всегда.\n")
         r = self.update()
         self.assertEqual(r.code, 0, r)
         self.assertIn("  merged gauntlet/REFERENCE.md", r.out)
-        self.assertIn("- **Запуск гейтов (к разделу «Гейты» `gauntlet/PROCESS.md`)**. В монорепозитории заказов модуль "
-                      "задан всегда.", kit.read(self.path("gauntlet/REFERENCE.md")))
+        self.assertIn("В монорепозитории заказов модуль задан всегда.", kit.read(self.path("gauntlet/REFERENCE.md")))
 
     def test_a_conflict_is_staged_with_markers_and_applied_once_resolved(self):
-        # contract 16.1: a real conflict of content: --stage changes nothing and names the stage and the next command;
-        # the owner resolves it in the stage, --apply refuses while a marker is left and then moves the stage in
-        # the installed revision had a line the new one dropped, and the project rewrote the same line
         self.edit(os.path.join(self.old, "gauntlet/config/gauntlet.properties"), self.KIT_NEW, self.KIT_OLD)
         self.edit(self.path("gauntlet/config/gauntlet.properties"), self.KIT_NEW, self.KIT_NEW + "# the project's line\n")
         before = self.tree()
@@ -959,11 +930,10 @@ class KitUpdate(InstallCase):
         self.assertEqual(self.tree(), before)
 
     def test_a_role_and_a_workflow_the_project_changed_are_merged_and_replaced_in_place(self):
-        # contract 16.2: the project's own lines in a role and in gauntlet.yml survive the update, no *.gauntlet.new
-        self.edit(self.path(".github/workflows/gauntlet.yml"), "on:\n  pull_request:\n",
-                  "on:\n  pull_request:\n    paths: ['orders/**', 'gauntlet/**']\n")
+        self.edit(self.path(".github/workflows/gauntlet.yml"), "  cancel-in-progress: true\n",
+                  "  cancel-in-progress: true\n# project: orders-workflow\n")
         reviewer = self.path(".claude/agents/reviewer.md")
-        kit.write(reviewer, kit.read(reviewer) + "\nOrders: check the idempotency key of every payment call.\n")
+        self.edit(reviewer, "model: inherit\n", "model: inherit\n# project: orders-idempotency-check\n")
         r = self.update()
         self.assertEqual(r.code, 0, r)
         self.assertIn("  known  .claude/agents/reviewer.md (install.sh replaces it in place)", r.out)
@@ -971,10 +941,10 @@ class KitUpdate(InstallCase):
         self.assertEqual(install.code, 0, install)
         self.assertIn("updated .claude/agents/reviewer.md", install.out)
         self.assertEqual(glob.glob(os.path.join(self.root, "**", "*.gauntlet.new"), recursive=True), [])
-        self.assertIn("    paths: ['orders/**', 'gauntlet/**']\n", kit.read(self.path(".github/workflows/gauntlet.yml")))
+        self.assertIn("# project: orders-workflow\n", kit.read(self.path(".github/workflows/gauntlet.yml")))
         role = kit.read(reviewer)
-        self.assertIn("Orders: check the idempotency key of every payment call.", role)
-        self.assertIn("gauntlet/PROCESS.md", role)
+        self.assertIn("# project: orders-idempotency-check\n", role)
+        self.assertIn("gauntlet/roles/reviewer.md", role)
         self.assertNotIn("gauntlet/CLAUDE.md", role)
 
     def test_a_file_the_new_kit_dropped_is_listed_not_deleted(self):
@@ -995,7 +965,9 @@ class KitUpdateFrom531(InstallCase):
     # the files of 5.3.1 as its bundle shipped them (tests/fixtures/kit-5.3.1); the rest of the old kit is this
     # revision's without the files 5.4.0 added
     FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "kit-5.3.1")
-    NEW_IN_5_4_0 = ("gauntlet/hooks/check_profile.py", "gauntlet/hooks/diff_digest.py", "gauntlet/prose-rules.md",
+    NEW_IN_5_4_0 = ("gauntlet/tools/SecurityGate.java", "gauntlet/config/security-allowlist.txt",
+                    "gauntlet/gradle/security.gradle", "gauntlet/tools/probe_scope.py",
+                    "gauntlet/hooks/diff_digest.py", "gauntlet/prose-rules.md",
                     "gauntlet/prose-documents.md", "gauntlet/roles/coordinator.md", "gauntlet/roles/executor.md",
                     "gauntlet/roles/reviewer.md", "gauntlet/roles/reviewer-checklist.md", "gauntlet/roles/tester.md",
                     "gauntlet/templates/git-conventions.md", "gauntlet/templates/navigation.md",
@@ -1069,13 +1041,7 @@ class KitUpdateFrom531(InstallCase):
             self.assertRegex(settings, r"(?m)^" + re.escape(line) + "$")
         for key in self.NEW_KEYS:
             self.assertRegex(settings, r"(?m)^" + re.escape(key) + "=$", key)
-        # no profile: the check profile of every build is strict, the gate of 5.3.1
-        for module in ("orders", "payments"):
-            r = kit.run([sys.executable, "-B", self.path("gauntlet/hooks/check_profile.py"), "--module", module],
-                        cwd=self.root)
-            self.assertEqual((r.code, r.out.strip()), (0, "strict"), r)
-        self.assertIn("gauntlet/config/gauntlet.properties: no check profile (profile) - the project stays strict", out)
-        self.assertIn("for light add profile=light by hand", out)
+        self.assertNotIn("profile=strict is removed", out)
         listed = re.search(r"new keys without values - ([^:]+):", out)
         self.assertIsNotNone(listed, out)
         self.assertEqual(listed.group(1).split(", "), list(self.NEW_KEYS))
@@ -1108,8 +1074,9 @@ class KitUpdateFrom531(InstallCase):
         # 5.3.1 template is no line next to them, so the three-way merge adds them without a conflict.
         path = self.path("gauntlet/config/gauntlet.properties")
         settings = kit.read(path)
-        keys = re.findall(r"(?m)^([a-z][\w.]*)=(.*)$", settings)
-        self.assertGreaterEqual(len(keys), 30)
+        kept = set(re.findall(r"(?m)^([a-z][\w.]*)=", kit.read(os.path.join(self.new, "gauntlet/config/gauntlet.properties"))))
+        keys = [(k, v) for k, v in re.findall(r"(?m)^([a-z][\w.]*)=(.*)$", settings) if k in kept]
+        self.assertGreaterEqual(len(keys), 25)
         for key, value in keys:
             with self.subTest(key=key):
                 own = re.sub(r"(?m)^" + re.escape(key) + "=.*$", lambda m: f"{key}={value}-project", settings, count=1)
@@ -1133,9 +1100,9 @@ class KitUpdateFrom531(InstallCase):
             self.assertIn(where, line)
         self.assertIn("has no section «Тексты»", out)
         self.assertIn("has no section «Вопросы человеку»", out)
-        self.assertIn("section «Проект» changed", out)                         # the line of the role
-        self.assertIn("section «Жёсткие правила» changed", out)                # rule 4: the clause of the profile
-        self.assertIn("в профиле проверок `strict`", out)
+        self.assertIn("section «Проект» changed", out)
+        self.assertIn("section «Жёсткие правила» changed", out)
+        self.assertIn("securityGate", out)
 
 
 class KitRevision(InstallCase):
@@ -1266,21 +1233,23 @@ class KitRevision(InstallCase):
         self.assertEqual(r_before.code, 1, r_before)
         self.assertIn("DIFF GEMINI.md", r_before.out)
         self.assertIn("selftest skipped", r_before.out)
-        for rel in hook_rels:
+        new_hook_rels = (".agents/hooks.json", ".agents/agents/reviewer/hooks.json")
+        for rel in new_hook_rels:
             self.assertIn(f"DIFF {rel}", r_before.out)
 
-        # Owner copies project/ into root: GEMINI.md shrinks and all 4 root hooks.json switch to 5.2 PreToolUse wrapper
+        # Owner replaces root GEMINI.md and .agents/ from project/: GEMINI.md <= 8 KB and active hooks.json use wrapper
         proj_tpl = os.path.join(proj, "gauntlet/adapters/antigravity/project")
         shutil.copyfile(os.path.join(proj_tpl, "GEMINI.md"), os.path.join(proj, "GEMINI.md"))
-        shutil.copytree(os.path.join(proj_tpl, ".agents"), os.path.join(proj, ".agents"), dirs_exist_ok=True)
+        shutil.rmtree(os.path.join(proj, ".agents"))
+        shutil.copytree(os.path.join(proj_tpl, ".agents"), os.path.join(proj, ".agents"))
         self.assertLessEqual(os.path.getsize(os.path.join(proj, "GEMINI.md")), 8000)
         self.assertEqual(kit.read(os.path.join(proj, "GEMINI.md")), kit.read(os.path.join(proj_tpl, "GEMINI.md")))
-        self.assertTrue(os.path.isfile(os.path.join(proj, "gauntlet/adapters/antigravity/refactor.md")))
-        for rel in hook_rels:
-            raw_52 = kit.read(os.path.join(proj, rel))
-            self.assertEqual(raw_52, kit.read(os.path.join(proj_tpl, rel)), rel)
-            self.assertNotEqual(raw_52, kit.read(os.path.join(old_proj_tpl, rel)), rel)
-            doc = json.loads(raw_52)
+        self.assertFalse(os.path.exists(os.path.join(proj, "gauntlet/adapters/antigravity/refactor.md")))
+        for rel in new_hook_rels:
+            raw_new = kit.read(os.path.join(proj, rel))
+            self.assertEqual(raw_new, kit.read(os.path.join(proj_tpl, rel)), rel)
+            self.assertNotEqual(raw_new, kit.read(os.path.join(old_proj_tpl, rel)), rel)
+            doc = json.loads(raw_new)
             pre_cmds = [h["command"] for grp in doc.values() for m in grp.get("PreToolUse", []) for h in m.get("hooks", [])]
             self.assertTrue(pre_cmds, rel)
             for cmd in pre_cmds:
@@ -1295,35 +1264,61 @@ class KitRevision(InstallCase):
         self.assertIn("verify: PASSED", r_ver.out)
         self.assertIn("selftest: PASSED", r_ver.out)
         self.assertIn("daily selftest: PASSED", r_ver.out)
-        self.assertIn("pre-tool wrapper (refactor): PASSED", r_ver.out)
         self.assertIn("pre-tool wrapper (daily): PASSED", r_ver.out)
 
 
 class UpgradeFrom4(InstallCase):
-    """5.0 over a 4.x install: the hooks behind the mode check, the rules of daily work in the root CLAUDE.md."""
+    """5.5.0 over a 4.x or 5.0..5.4 install: unwrapped unified daily hooks and @gauntlet/RULES.md in root CLAUDE.md."""
 
     def settings_of_4_22(self):
-        """.claude/settings.json as 4.22 shipped it: this kit's file without the mode check."""
-        text = kit.read(os.path.join(kit.kit(), ".claude", "settings.json"))
-        text = text.replace(MODE.replace('"', '\\"'), "").replace('session_start.sh\\" --mode"', 'session_start.sh\\""')
-        old = json.loads(text)
-        commands = [h["command"] for groups in old["hooks"].values() for g in groups for h in g["hooks"]]
-        self.assertEqual(sorted(commands), sorted([OLD_SESSION_START, OLD_GUARD, OLD_REPORT_CHECK_HOOK, OLD_FAST,
-                                                   OLD_MUTATION, OLD_REPORT_CHECK_HOOK]))
-        return old
+        return {
+            "disableAllHooks": False,
+            "hooks": {
+                "SessionStart": [{"hooks": [hook(OLD_SESSION_START, timeout=180)]}],
+                "PreToolUse": [
+                    {"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash", "hooks": [hook(OLD_GUARD)]},
+                    {"matcher": "^SubagentHandback$", "hooks": [hook(OLD_REPORT_CHECK_HOOK, timeout=60)]},
+                ],
+                "Stop": [{"hooks": [hook(OLD_FAST, timeout=1800)]}],
+                "SubagentStop": [
+                    {"matcher": "^hardener$", "hooks": [hook(OLD_MUTATION, timeout=7200)]},
+                    {"matcher": "^checker$", "hooks": [hook(OLD_REPORT_CHECK_HOOK, timeout=60)]},
+                ],
+            },
+            "permissions": {"allow": [], "deny": []},
+        }
 
-    def test_the_4_22_hooks_are_replaced_by_the_wrapped_ones_without_a_second_copy(self):
-        p = self.project()
-        p.settings(self.settings_of_4_22())
-        self.assertEqual(p.install().code, 0)
-        self.assertEqual(p.hooks("SessionStart"), [(None, SESSION_START, 180)])
-        self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
-        self.assertEqual(p.hooks("Stop"), [(None, FAST, 1800)])
-        self.assertEqual(p.hooks("SubagentStop"), SUBAGENT_HOOKS)
-        self.assertEqual(p.settings(), json.loads(kit.read(os.path.join(kit.kit(), ".claude", "settings.json"))))
+    def settings_of_5_4(self):
+        return {
+            "disableAllHooks": False,
+            "hooks": {
+                "SessionStart": [{"hooks": [hook(MODE_SESSION_START, timeout=180)]}],
+                "PreToolUse": [
+                    {"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash", "hooks": [hook(MODE_GUARD)]},
+                    {"matcher": "^SubagentHandback$", "hooks": [hook(MODE_REPORT_CHECK_HOOK, timeout=60)]},
+                ],
+                "Stop": [{"hooks": [hook(MODE_FAST, timeout=1800)]}],
+                "SubagentStop": [
+                    {"matcher": "^hardener$", "hooks": [hook(MODE_MUTATION, timeout=7200)]},
+                    {"matcher": "^checker$", "hooks": [hook(MODE_REPORT_CHECK_HOOK, timeout=60)]},
+                ],
+            },
+            "permissions": {"allow": [], "deny": []},
+        }
+
+    def test_the_4_22_and_5_4_hooks_are_replaced_by_5_5_unwrapped_ones_without_a_second_copy(self):
+        for label, prior in (("4.22", self.settings_of_4_22()), ("5.4", self.settings_of_5_4())):
+            with self.subTest(prior=label), tempfile.TemporaryDirectory() as tmp:
+                p = Project(tmp)
+                p.settings(prior)
+                self.assertEqual(p.install().code, 0)
+                self.assertEqual(p.hooks("SessionStart"), [(None, SESSION_START, 180)])
+                self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
+                self.assertEqual(p.hooks("Stop"), [(None, QUICK, 1800)])
+                self.assertEqual(p.hooks("SubagentStop"), SUBAGENT_HOOKS)
+                self.assertEqual(p.settings(), json.loads(kit.read(os.path.join(kit.kit(), ".claude", "settings.json"))))
 
     def test_an_existing_rules_file_is_not_overwritten(self):
-        # the rules of daily work belong to the owner: install.sh never writes gauntlet/RULES.md
         p = self.project()
         kit.write(p.path("gauntlet/RULES.md"), "# Правила проекта\n")
         kit.write(p.path("CLAUDE.md"), "@gauntlet/CLAUDE.md\n")
@@ -1333,12 +1328,9 @@ class UpgradeFrom4(InstallCase):
         self.assertEqual(kit.read(p.path("CLAUDE.md")), "@gauntlet/RULES.md\n")
         self.assertIn("updated CLAUDE.md (@gauntlet/CLAUDE.md -> @gauntlet/RULES.md)", r.out)
 
-    def test_step_0_moves_the_4_22_hooks_behind_the_mode_check(self):
-        # contract 14.3: under the hooks of 4.22 the guard refuses a write to gauntlet/ before install.sh of 5.0 has
-        # moved them behind mode.sh; step 0 runs install.sh with the guard off (terminal or GAUNTLET_GUARD=off), then
-        # the daily session may write the rules of the project
+    def test_unified_daily_guard_stays_on_after_upgrade_without_mode_sh(self):
         p = self.project()
-        p.settings(self.settings_of_4_22())
+        p.settings(self.settings_of_5_4())
         event = {"session_id": "s", "hook_event_name": "PreToolUse", "tool_name": "Write", "cwd": p.root,
                  "tool_input": {"file_path": p.path("gauntlet/RULES.md"), "content": "# Правила\n"}}
 
@@ -1354,13 +1346,10 @@ class UpgradeFrom4(InstallCase):
                         out.append((r.returncode, r.stdout.strip()))
             return out
 
-        before = decisions()
-        self.assertTrue(any(code == 2 or '"deny"' in out for code, out in before), before)
-        self.assertTrue(all(code == 0 and '"deny"' not in out for code, out in decisions(GAUNTLET_GUARD="off")))
-        r = p.install()                                     # step 0
+        r = p.install()
         self.assertEqual(r.code, 0, r)
-        self.assertEqual(decisions(), [(0, "")])
-        self.assertTrue(any('"deny"' in out for _, out in decisions(GAUNTLET_MODE="refactor")))
+        self.assertTrue(any('"deny"' in out for _, out in decisions()))
+        self.assertTrue(all(code == 0 and '"deny"' not in out for code, out in decisions(GAUNTLET_GUARD="off")))
 
     def test_the_import_line_of_4_x_is_replaced_and_every_other_line_stays(self):
         cases = {
@@ -1420,7 +1409,6 @@ class UpgradeFrom4(InstallCase):
 class Upgrade(InstallCase):
 
     def test_installed_hooks_are_refreshed_in_place(self):
-        # what revision 4.2 installed: the SubagentStop budget was 3600 s and checker report_check --hook was absent
         p = self.project()
         p.settings({"hooks": {
             "PreToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash", "hooks": [hook(OLD_GUARD)]}],
@@ -1429,22 +1417,19 @@ class Upgrade(InstallCase):
             "SubagentStop": [{"matcher": "^hardener$", "hooks": [hook(OLD_MUTATION, timeout=3600)]}]}})
         self.assertEqual(p.install().code, 0)
         self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
-        self.assertEqual(p.hooks("Stop"), [(None, FAST, 1800)])
+        self.assertEqual(p.hooks("Stop"), [(None, QUICK, 1800)])
         self.assertEqual(p.hooks("SubagentStop"), SUBAGENT_HOOKS)
 
     def test_combined_group_splits_into_distinct_matchers_in_both_orders(self):
         cases = (
-            ("SubagentStop", [hook(OLD_MUTATION, timeout=3600), hook(OLD_REPORT_CHECK_HOOK, timeout=60)],
-             [("^hardener$", MUTATION, 7200), ("^checker$", REPORT_CHECK_HOOK, 60)]),
-            ("SubagentStop", [hook(OLD_REPORT_CHECK_HOOK, timeout=60), hook(OLD_MUTATION, timeout=3600)],
-             [("^checker$", REPORT_CHECK_HOOK, 60), ("^hardener$", MUTATION, 7200)]),
             ("PreToolUse", [hook(OLD_GUARD), hook(OLD_REPORT_CHECK_HOOK, timeout=30)],
              [("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None), ("^SubagentHandback$", REPORT_CHECK_HOOK, 60)]),
             ("PreToolUse", [hook(OLD_REPORT_CHECK_HOOK, timeout=30), hook(OLD_GUARD)],
              [("^SubagentHandback$", REPORT_CHECK_HOOK, 60), ("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None)]),
         )
         for event, combined, expected in cases:
-            for initial_matcher in (None, "^(hardener|checker)$", "^checker$", "^hardener$"):
+            for initial_matcher in (None, "^(hardener|checker)$", "^SubagentHandback$",
+                                    "Edit|Write|MultiEdit|NotebookEdit|Bash"):
                 with self.subTest(event=event, initial_matcher=initial_matcher, first=combined[0]["command"]), \
                         tempfile.TemporaryDirectory() as tmp:
                     p = Project(tmp)
@@ -1514,16 +1499,15 @@ class Upgrade(InstallCase):
                 self.assertNotIn("args", entry)
 
         sub_entries = [entry for grp in s["SubagentStop"] for entry in grp["hooks"]]
-        managed_sub = {entry["command"]: entry for entry in sub_entries if entry.get("command") in (MUTATION, REPORT_CHECK_HOOK)}
-        self.assertEqual(len(managed_sub), 2, sub_entries)
+        managed_sub = {entry["command"]: entry for entry in sub_entries if entry.get("command") == REPORT_CHECK_HOOK}
+        self.assertEqual(len(managed_sub), 1, sub_entries)
         self.assertEqual(managed_sub[REPORT_CHECK_HOOK].get("onFailure"), "block")
-        self.assertNotIn("onFailure", managed_sub[MUTATION])
         for entry in managed_sub.values():
             self.assertNotIn("async", entry)
             self.assertNotIn("args", entry)
         self.assertIn(user_run, sub_entries)
         self.assertIn(user_inline, sub_entries)
-        self.assertEqual(len(sub_entries), 4, sub_entries)
+        self.assertEqual(len(sub_entries), 3, sub_entries)
 
     def test_permissions_are_united_and_the_user_s_rules_stay(self):
         p = self.project()
@@ -1539,12 +1523,13 @@ class Upgrade(InstallCase):
         p = self.project()
         kit.write(p.path(".claude/agents/reviewer.md"), "my reviewer\n")
         kit.write(p.path(".github/workflows/gauntlet.yml"), "name: mine\n")
-        shutil.copy(p.path("gauntlet/claude/agents/hardener.md"), p.path(".claude/agents/hardener.md"))
+        os.makedirs(p.path(".github/workflows"), exist_ok=True)
+        shutil.copy(p.path("gauntlet/ci/gauntlet-kit.yml"), p.path(".github/workflows/gauntlet-kit.yml"))
         r = p.install()
         self.assertEqual(r.code, 0, r)
         self.assertEqual(kit.read(p.path(".claude/agents/reviewer.md")), "my reviewer\n")
         self.assertTrue(os.path.isfile(p.path(".claude/agents/reviewer.md.gauntlet.new")))
-        self.assertFalse(os.path.exists(p.path(".claude/agents/hardener.md.gauntlet.new")))
+        self.assertFalse(os.path.exists(p.path(".github/workflows/gauntlet-kit.yml.gauntlet.new")))
         self.assertEqual(kit.read(p.path(".github/workflows/gauntlet.yml")), "name: mine\n")
         self.assertTrue(os.path.isfile(p.path(".github/workflows/gauntlet.yml.gauntlet.new")))
 
@@ -1588,30 +1573,28 @@ class UserHooksStayUntouched(InstallCase):
                     f"{form} > /tmp/guard.log"], GUARD)
 
     def test_stop_gate_followed_by_another_command(self):
-        for form in (OLD_MUTATION, MUTATION):
+        for form in (OLD_FAST, MODE_FAST, QUICK):
             with self.subTest(form=form):
-                self.assert_kept("SubagentStop", [f"{form}; ./tools/audit", f"{form} --profile ci"], MUTATION,
-                                 matcher="^hardener$")
+                self.assert_kept("Stop", [f"{form}; ./tools/audit", f"{form} --profile ci"], QUICK)
 
     def test_report_check_non_hook_and_compound_commands_stay_untouched(self):
         self.assert_kept("SubagentStop", [
             'python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --run /tmp/card.md',
             f"{OLD_REPORT_CHECK_HOOK} && ./tools/audit",
             f"{OLD_REPORT_CHECK_HOOK} --json",
+            f"{MODE_REPORT_CHECK_HOOK} && ./tools/audit",
             f"{REPORT_CHECK_HOOK} && ./tools/audit",
             f"{REPORT_CHECK_HOOK} --json",
             'python3 "$CLAUDE_PROJECT_DIR/legacy-gauntlet/tools/report_check.py" --hook',
-        ], REPORT_CHECK_HOOK, matcher="^checker$")
+        ], REPORT_CHECK_HOOK, matcher=SUBAGENT_MATCHER)
 
     def test_operator_glued_to_an_option_value_is_a_compound_command(self):
-        # shlex reads `3300&&./tools/audit` as ONE word: it is no timeout, and the user's auditor must survive
-        for form in (OLD_MUTATION, MUTATION):
+        for form in (OLD_FAST, MODE_FAST, QUICK):
             with self.subTest(form=form):
-                self.assert_kept("SubagentStop", [f"{form}&&./tools/audit", f"{form}&", f"{form}>/tmp/gate.log",
-                                                  f"{form}2>&1"], MUTATION, matcher="^hardener$")
+                self.assert_kept("Stop", [f"{form}&&./tools/audit", f"{form}&", f"{form}>/tmp/gate.log",
+                                          f"{form}2>&1"], QUICK)
 
     def test_second_stop_gate_hook_with_another_task(self):
-        # one script, several purposes: the user's own tasks are not the kit's gauntletFast hook
         integration = f'python3 {P}stop_gate.py" --task integrationTest --timeout 1200'
         contract = f'python3 {P}stop_gate.py" --task=contractTest --timeout=900'
         p = self.project()
@@ -1619,34 +1602,34 @@ class UserHooksStayUntouched(InstallCase):
             hook(f'python3 {P}stop_gate.py" --task gauntletFast --timeout 1500', timeout=1600),
             hook(integration, timeout=1300), hook(contract, timeout=1000)]}]}})
         self.assertEqual(p.install().code, 0)
-        self.assertEqual(p.hooks("Stop"), [(None, FAST, 1800), (None, integration, 1300), (None, contract, 1000)])
+        self.assertEqual(p.hooks("Stop"), [(None, QUICK, 1800), (None, integration, 1300), (None, contract, 1000)])
 
     def test_managed_hook_leaves_a_mixed_group_with_a_broader_matcher(self):
         auditor = "./tools/audit-subagent"
         p = self.project()
         p.settings({"hooks": {"SubagentStop": [{"matcher": "^(hardener|reviewer)$",
-                                                 "hooks": [hook(auditor), hook(OLD_MUTATION, timeout=3600)]}]}})
+                                                 "hooks": [hook(auditor), hook(OLD_REPORT_CHECK_HOOK, timeout=30)]}]}})
         self.assertEqual(p.install().code, 0)
         self.assertEqual(p.hooks("SubagentStop"), [("^(hardener|reviewer)$", auditor, None), *SUBAGENT_HOOKS])
 
     def test_kit_hook_held_twice_runs_once_and_the_user_s_own_repeats_stay(self):
-        # Stop ran the gate twice per stop when the user's file held the kit's hook twice
         user, old = "./tools/audit-stop", f'python3 {P}stop_gate.py" --task gauntletFast --timeout 1500'
         cases = (
-            ("Stop", [{"hooks": [hook(FAST)]}, {"hooks": [hook(old, timeout=1600)]}], [(None, FAST, 1800)]),
-            ("Stop", [{"hooks": [hook(OLD_FAST)]}, {"hooks": [hook(FAST)]}], [(None, FAST, 1800)]),
-            ("Stop", [{"hooks": [hook(FAST), hook(FAST)]}], [(None, FAST, 1800)]),
-            ("Stop", [{"hooks": [hook(user), hook(FAST)]}, {"hooks": [hook(FAST)]}],
-             [(None, user, None), (None, FAST, 1800)]),
+            ("Stop", [{"hooks": [hook(QUICK)]}, {"hooks": [hook(old, timeout=1600)]}], [(None, QUICK, 1800)]),
+            ("Stop", [{"hooks": [hook(OLD_FAST)]}, {"hooks": [hook(MODE_FAST)]}], [(None, QUICK, 1800)]),
+            ("Stop", [{"hooks": [hook(QUICK), hook(QUICK)]}], [(None, QUICK, 1800)]),
+            ("Stop", [{"hooks": [hook(user), hook(MODE_FAST)]}, {"hooks": [hook(QUICK)]}],
+             [(None, user, None), (None, QUICK, 1800)]),
             ("Stop", [{"hooks": [hook(user)]}, {"hooks": [hook(user)]}],
-             [(None, user, None), (None, user, None), (None, FAST, 1800)]),
-            ("SubagentStop", [{"matcher": "^(hardener|reviewer)$", "hooks": [hook(user), hook(MUTATION)]},
-                              {"matcher": "^hardener$", "hooks": [hook(OLD_MUTATION, timeout=3600)]}],
+             [(None, user, None), (None, user, None), (None, QUICK, 1800)]),
+            ("SubagentStop", [{"matcher": "^(hardener|reviewer)$", "hooks": [hook(user), hook(MODE_REPORT_CHECK_HOOK)]},
+                              {"matcher": "^checker$", "hooks": [hook(OLD_REPORT_CHECK_HOOK, timeout=30)]}],
              [("^(hardener|reviewer)$", user, None), *SUBAGENT_HOOKS]),
-            ("SubagentStop", [{"matcher": "^checker$", "hooks": [
-                hook(REPORT_CHECK_HOOK, timeout=60),
-                hook("python3 gauntlet/tools/report_check.py --hook", timeout=30)]}],
-             [("^checker$", REPORT_CHECK_HOOK, 60), ("^hardener$", MUTATION, 7200)]),
+            ("SubagentStop", [{"matcher": "^hardener$", "hooks": [hook(OLD_MUTATION, timeout=3600)]},
+                              {"matcher": "^checker$", "hooks": [
+                                  hook(REPORT_CHECK_HOOK, timeout=60),
+                                  hook("python3 gauntlet/tools/report_check.py --hook", timeout=30)]}],
+             SUBAGENT_HOOKS),
         )
         for event, groups, expected in cases:
             with self.subTest(groups=groups), tempfile.TemporaryDirectory() as tmp:
@@ -1803,11 +1786,10 @@ class SymbolicLinks(InstallCase):
 
     def test_missing_managed_sources_are_refused_before_any_change(self):
         for missing in ("gauntlet/ci/gauntlet.yml", "gauntlet/ci/gauntlet-kit.yml",
-                        "gauntlet/claude/settings.json", "gauntlet/claude/agents/specifier.md",
-                        "gauntlet/claude/agents/hardener.md", "gauntlet/claude/agents/reviewer.md",
-                        "gauntlet/claude/agents/checker.md", "gauntlet/tools/report_check.py",
-                        "gauntlet/tools/prose_check.py", "gauntlet/tools/symbol_map.py",
-                        "gauntlet/tools/docs_registry.py"):
+                        "gauntlet/claude/settings.json", "gauntlet/claude/agents/reviewer.md",
+                        "gauntlet/tools/report_check.py", "gauntlet/tools/prose_check.py",
+                        "gauntlet/tools/symbol_map.py", "gauntlet/tools/docs_registry.py",
+                        "gauntlet/tools/probe_scope.py", "gauntlet/tools/SecurityGate.java"):
             with self.subTest(missing=missing), tempfile.TemporaryDirectory() as tmp:
                 p = Project(tmp)
                 os.remove(p.path(missing))
@@ -1846,7 +1828,6 @@ class SymbolicLinks(InstallCase):
         self.assertEqual(r1.code, 0, r1)
         self.assertFalse(os.path.exists(os.path.join(proj, ".claude", ".gauntlet-manifest.json")))
 
-        # Overlay 4.8.0 kit onto the clean 4.7.2 installation and run install.sh
         shutil.rmtree(os.path.join(proj, "gauntlet"))
         staged_480 = kit.copy_kit(os.path.join(self.tmp.name, "staged-480"))
         shutil.move(os.path.join(staged_480, "gauntlet"), os.path.join(proj, "gauntlet"))
@@ -1855,8 +1836,7 @@ class SymbolicLinks(InstallCase):
         r2 = kit.run(["bash", "gauntlet/install.sh"], cwd=proj)
         self.assertEqual(r2.code, 0, r2)
         for managed in (".github/workflows/gauntlet.yml", ".github/workflows/gauntlet-kit.yml",
-                        ".claude/agents/specifier.md", ".claude/agents/hardener.md",
-                        ".claude/agents/reviewer.md", ".claude/agents/checker.md"):
+                        ".claude/agents/reviewer.md"):
             self.assertEqual(kit.read(os.path.join(proj, managed)), kit.read(os.path.join(kit.kit(), managed)), managed)
             self.assertFalse(os.path.exists(os.path.join(proj, managed + ".gauntlet.new")), managed)
         self.assertTrue(os.path.isfile(os.path.join(proj, ".claude", ".gauntlet-manifest.json")))
@@ -1866,13 +1846,13 @@ class SymbolicLinks(InstallCase):
         self.assertEqual(p.install().code, 0)
         self.assertTrue(os.path.isfile(p.path(".claude/.gauntlet-manifest.json")))
 
-        # User customizes reviewer.md, while hardener.md and gauntlet.yml remain untouched v1 copies
+        # User customizes reviewer.md, while gauntlet.yml and gauntlet-kit.yml remain untouched v1 copies
         kit.write(p.path(".claude/agents/reviewer.md"), "my custom reviewer\n")
 
         # Simulate upgrading to a new kit release (v2)
         p.restore_sources()
         kit.write(p.path("gauntlet/ci/gauntlet.yml"), "name: gauntlet-v2\n")
-        kit.write(p.path("gauntlet/claude/agents/hardener.md"), "# hardener v2\n")
+        kit.write(p.path("gauntlet/ci/gauntlet-kit.yml"), "name: gauntlet-kit-v2\n")
         kit.write(p.path("gauntlet/claude/agents/reviewer.md"), "# reviewer v2\n")
         r = p.install()
         self.assertEqual(r.code, 0, r)
@@ -1880,10 +1860,10 @@ class SymbolicLinks(InstallCase):
         # Unmodified managed files are refreshed in place with no .gauntlet.new leftover
         self.assertEqual(kit.read(p.path(".github/workflows/gauntlet.yml")), "name: gauntlet-v2\n")
         self.assertFalse(os.path.exists(p.path(".github/workflows/gauntlet.yml.gauntlet.new")))
-        self.assertEqual(kit.read(p.path(".claude/agents/hardener.md")), "# hardener v2\n")
-        self.assertFalse(os.path.exists(p.path(".claude/agents/hardener.md.gauntlet.new")))
+        self.assertEqual(kit.read(p.path(".github/workflows/gauntlet-kit.yml")), "name: gauntlet-kit-v2\n")
+        self.assertFalse(os.path.exists(p.path(".github/workflows/gauntlet-kit.yml.gauntlet.new")))
         self.assertIn("  updated .github/workflows/gauntlet.yml\n", r.out)
-        self.assertIn("  updated .claude/agents/hardener.md\n", r.out)
+        self.assertIn("  updated .github/workflows/gauntlet-kit.yml\n", r.out)
 
         # User-edited reviewer.md is preserved and v2 lands alongside it as .gauntlet.new
         self.assertEqual(kit.read(p.path(".claude/agents/reviewer.md")), "my custom reviewer\n")
@@ -1929,8 +1909,7 @@ class SymbolicLinks(InstallCase):
                 r2 = kit.run(["bash", "gauntlet/install.sh"], cwd=proj)
                 self.assertEqual(r2.code, 0, r2)
                 for managed in (".github/workflows/gauntlet.yml", ".github/workflows/gauntlet-kit.yml",
-                                ".claude/agents/specifier.md", ".claude/agents/hardener.md",
-                                ".claude/agents/reviewer.md", ".claude/agents/checker.md"):
+                                ".claude/agents/reviewer.md"):
                     self.assertEqual(kit.read(os.path.join(proj, managed)),
                                      kit.read(os.path.join(kit.kit(), managed)), managed)
                     self.assertFalse(os.path.exists(os.path.join(proj, managed + ".gauntlet.new")), managed)
@@ -1975,8 +1954,7 @@ class SymbolicLinks(InstallCase):
                 r2 = kit.run(["bash", "gauntlet/install.sh"], cwd=proj)
                 self.assertEqual(r2.code, 0, r2)
                 for managed in (".github/workflows/gauntlet.yml", ".github/workflows/gauntlet-kit.yml",
-                                ".claude/agents/specifier.md", ".claude/agents/hardener.md",
-                                ".claude/agents/reviewer.md", ".claude/agents/checker.md"):
+                                ".claude/agents/reviewer.md"):
                     self.assertEqual(kit.read(os.path.join(proj, managed)),
                                      kit.read(os.path.join(kit.kit(), managed)), managed)
                     self.assertFalse(os.path.exists(os.path.join(proj, managed + ".gauntlet.new")), managed)
@@ -2025,8 +2003,7 @@ class SymbolicLinks(InstallCase):
                 r2 = kit.run(["bash", "gauntlet/install.sh"], cwd=proj)
                 self.assertEqual(r2.code, 0, r2)
                 for managed in (".github/workflows/gauntlet.yml", ".github/workflows/gauntlet-kit.yml",
-                                ".claude/agents/specifier.md", ".claude/agents/hardener.md",
-                                ".claude/agents/reviewer.md", ".claude/agents/checker.md"):
+                                ".claude/agents/reviewer.md"):
                     self.assertEqual(kit.read(os.path.join(proj, managed)),
                                      kit.read(os.path.join(kit.kit(), managed)), managed)
                     self.assertFalse(os.path.exists(os.path.join(proj, managed + ".gauntlet.new")), managed)
@@ -2071,8 +2048,7 @@ class SymbolicLinks(InstallCase):
                 r2 = kit.run(["bash", "gauntlet/install.sh"], cwd=proj)
                 self.assertEqual(r2.code, 0, r2)
                 for managed in (".github/workflows/gauntlet.yml", ".github/workflows/gauntlet-kit.yml",
-                                ".claude/agents/specifier.md", ".claude/agents/hardener.md",
-                                ".claude/agents/reviewer.md", ".claude/agents/checker.md"):
+                                ".claude/agents/reviewer.md"):
                     self.assertEqual(kit.read(os.path.join(proj, managed)),
                                      kit.read(os.path.join(kit.kit(), managed)), managed)
                     self.assertFalse(os.path.exists(os.path.join(proj, managed + ".gauntlet.new")), managed)
@@ -2119,8 +2095,7 @@ class SymbolicLinks(InstallCase):
                 r2 = kit.run(["bash", "gauntlet/install.sh"], cwd=proj)
                 self.assertEqual(r2.code, 0, r2)
                 for managed in (".github/workflows/gauntlet.yml", ".github/workflows/gauntlet-kit.yml",
-                                ".claude/agents/specifier.md", ".claude/agents/hardener.md",
-                                ".claude/agents/reviewer.md", ".claude/agents/checker.md"):
+                                ".claude/agents/reviewer.md"):
                     self.assertEqual(kit.read(os.path.join(proj, managed)),
                                      kit.read(os.path.join(kit.kit(), managed)), managed)
                     self.assertFalse(os.path.exists(os.path.join(proj, managed + ".gauntlet.new")), managed)
@@ -2167,8 +2142,7 @@ class SymbolicLinks(InstallCase):
                 r2 = kit.run(["bash", "gauntlet/install.sh"], cwd=proj)
                 self.assertEqual(r2.code, 0, r2)
                 for managed in (".github/workflows/gauntlet.yml", ".github/workflows/gauntlet-kit.yml",
-                                ".claude/agents/specifier.md", ".claude/agents/hardener.md",
-                                ".claude/agents/reviewer.md", ".claude/agents/checker.md"):
+                                ".claude/agents/reviewer.md"):
                     self.assertEqual(kit.read(os.path.join(proj, managed)),
                                      kit.read(os.path.join(kit.kit(), managed)), managed)
                     self.assertFalse(os.path.exists(os.path.join(proj, managed + ".gauntlet.new")), managed)
@@ -2177,14 +2151,14 @@ class SymbolicLinks(InstallCase):
 
 
 class ProcessFile(InstallCase):
-    """Contract 15.2: the process file is gauntlet/PROCESS.md - a name Claude Code does not load by itself, so the kit
-    needs no claudeMdExcludes and leaves the project's own patterns as they are."""
+    """5.5.0: neither gauntlet/CLAUDE.md nor gauntlet/PROCESS.md ships in the kit; the kit needs no claudeMdExcludes
+    and leaves the project's own patterns as they are."""
 
     def test_the_template_has_no_exclusion(self):
         settings = json.loads(kit.read(os.path.join(kit.kit(), ".claude", "settings.json")))
         self.assertNotIn("claudeMdExcludes", settings)
         self.assertFalse(os.path.exists(os.path.join(kit.kit(), "gauntlet", "CLAUDE.md")))
-        self.assertTrue(os.path.isfile(os.path.join(kit.kit(), "gauntlet", "PROCESS.md")))
+        self.assertFalse(os.path.exists(os.path.join(kit.kit(), "gauntlet", "PROCESS.md")))
 
     def test_a_fresh_install_writes_no_exclusion_and_keeps_the_project_s(self):
         p = self.project()
@@ -2230,8 +2204,8 @@ class ReadmeInstallSteps(unittest.TestCase):
         r = self.run_steps()
         self.assertEqual(r.code, 0, r)
         self.assertEqual(kit.read(os.path.join(self.root, "CLAUDE.md")), "# Service\n\nOur own notes.\n")
-        for path in ("gauntlet/claude/settings.json", "gauntlet/claude/agents/hardener.md", "gauntlet/ci/gauntlet.yml",
-                     "gauntlet/ci/gauntlet-kit.yml", "gauntlet/hooks/mode.sh", "gauntlet/RULES.md"):
+        for path in ("gauntlet/claude/settings.json", "gauntlet/claude/agents/reviewer.md", "gauntlet/ci/gauntlet.yml",
+                     "gauntlet/ci/gauntlet-kit.yml", "gauntlet/tools/SecurityGate.java", "gauntlet/RULES.md"):
             self.assertTrue(os.path.isfile(os.path.join(self.root, path)), path)
         self.assertTrue(os.access(os.path.join(self.root, "gauntlet/install.sh"), os.X_OK))
         env = dict(os.environ, GAUNTLET_CODEOWNER="@service-owner")
@@ -2405,72 +2379,42 @@ class PublicRepoPolicyNoticeTests(InstallCase):
         self.assertIn("If this repository is public", rb.out)
 
 
-class RiskBaselineNoticeTests(InstallCase):
-    """5.2.1, contract section 7: kit_update.py --apply prints the risk baseline step when the baseline is empty
-    or missing, and omits it once populated (root build and monorepo modules)."""
+class StrictProfileRetirementNoticeTests(InstallCase):
+    """5.5.0: kit_update.py --stage warns when retired profile=strict remains in gauntlet.properties,
+    and omits the warning when profile=light or no profile key is set."""
 
-    def _run_apply(self, proj, sub):
+    def _run_stage(self, proj, sub):
         old_dir = kit.copy_kit(os.path.join(sub, "old"))
         new_dir = kit.copy_kit(os.path.join(sub, "new"))
         stage_dir = os.path.join(sub, "stage")
         tool = [sys.executable, os.path.join(new_dir, "gauntlet/tools/kit_update.py")]
-        rs = kit.run(tool + ["--stage", stage_dir, "--old", old_dir, "--new", new_dir, "--project", proj.root])
-        self.assertEqual(rs.code, 0, rs)
-        return kit.run(tool + ["--apply", stage_dir, "--project", proj.root])
+        return kit.run(tool + ["--stage", stage_dir, "--old", old_dir, "--new", new_dir, "--project", proj.root])
 
-    def test_kit_update_apply_prints_baseline_step_only_when_empty_or_missing(self):
-        # 1. Root build with default empty (comments-only) risk-baseline.txt -> prints step
+    def test_kit_update_stage_warns_only_when_profile_is_strict(self):
+        expected_warn = (
+            "gauntlet/config/gauntlet.properties: profile=strict is removed in 5.5.0 - "
+            "remove profile=strict (or set profile=light) by hand"
+        )
+
+        # 1. Default profile=light -> no strict retirement warning
         sub1 = tempfile.mkdtemp(dir=self.tmp.name)
         proj1 = Project(sub1)
         self.assertEqual(proj1.install().code, 0)
-        r1 = self._run_apply(proj1, tempfile.mkdtemp(dir=self.tmp.name))
+        r1 = self._run_stage(proj1, tempfile.mkdtemp(dir=self.tmp.name))
         self.assertEqual(r1.code, 0, r1)
-        self.assertIn("gauntlet/config/risk-baseline.txt", r1.out)
-        self.assertIn("./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue", r1.out)
-        self.assertIn("python3 gauntlet/tools/risk_map.py --baseline", r1.out)
+        self.assertNotIn("profile=strict is removed", r1.out)
 
-        # 2. Root build with populated baseline -> omits step
-        sub2 = tempfile.mkdtemp(dir=self.tmp.name)
-        proj2 = Project(sub2)
-        self.assertEqual(proj2.install().code, 0)
-        kit.write(proj2.path("gauntlet/config/risk-baseline.txt"),
-                  "# comment\nrisk-time\tsrc/main/java/A.java\tInstant.now()\n")
-        r2 = self._run_apply(proj2, tempfile.mkdtemp(dir=self.tmp.name))
+        # 2. Omitted profile key -> no strict retirement warning
+        kit.drop_profile(proj1.root)
+        r2 = self._run_stage(proj1, tempfile.mkdtemp(dir=self.tmp.name))
         self.assertEqual(r2.code, 0, r2)
-        self.assertNotIn("risk_map.py --baseline", r2.out)
+        self.assertNotIn("profile=strict is removed", r2.out)
 
-        # 3. Monorepo: core populated, adapter missing -> prints step only for adapter (--module adapter)
-        sub3 = tempfile.mkdtemp(dir=self.tmp.name)
-        proj3 = Project(sub3, modules="core,adapter")
-        self.assertEqual(proj3.install().code, 0)
-        kit.write(proj3.path("gauntlet/config/core/risk-baseline.txt"),
-                  "risk-time\tsrc/main/java/A.java\tInstant.now()\n")
-        r3 = self._run_apply(proj3, tempfile.mkdtemp(dir=self.tmp.name))
+        # 3. Legacy profile=strict -> prints explicit removal warning
+        kit.set_property(proj1.root, "profile", "strict")
+        r3 = self._run_stage(proj1, tempfile.mkdtemp(dir=self.tmp.name))
         self.assertEqual(r3.code, 0, r3)
-        self.assertIn("gauntlet/config/adapter/risk-baseline.txt", r3.out)
-        self.assertIn("python3 gauntlet/tools/risk_map.py --baseline --module adapter", r3.out)
-        self.assertNotIn("gauntlet/config/core/risk-baseline.txt", r3.out)
-
-        # Populate adapter too -> omits step completely
-        kit.write(proj3.path("gauntlet/config/adapter/risk-baseline.txt"),
-                  "risk-time\tsrc/main/java/B.java\tInstant.now()\n")
-        r4 = self._run_apply(proj3, tempfile.mkdtemp(dir=self.tmp.name))
-        self.assertEqual(r4.code, 0, r4)
-        self.assertNotIn("risk_map.py --baseline", r4.out)
-
-        # 4. 12.1 (Astra add 1): multiline Java Properties `module=core,\n  ./adapter` sees both modules & normalizes
-        sub5 = tempfile.mkdtemp(dir=self.tmp.name)
-        proj5 = Project(sub5, modules="core,adapter")
-        self.assertEqual(proj5.install().code, 0)
-        props_path = proj5.path("gauntlet/config/gauntlet.properties")
-        kit.write(props_path, kit.read(props_path).replace("module=core,adapter", "module=core,\\\n  ./adapter"))
-        kit.write(proj5.path("gauntlet/config/core/risk-baseline.txt"),
-                  "risk-time\tsrc/main/java/A.java\tInstant.now()\n")
-        r5 = self._run_apply(proj5, tempfile.mkdtemp(dir=self.tmp.name))
-        self.assertEqual(r5.code, 0, r5)
-        self.assertIn("gauntlet/config/adapter/risk-baseline.txt", r5.out)
-        self.assertIn("python3 gauntlet/tools/risk_map.py --baseline --module adapter", r5.out)
-        self.assertNotIn("gauntlet/config/core/risk-baseline.txt", r5.out)
+        self.assertIn(expected_warn, r3.out)
 
 
 class RulesProposalAndInstallWarningTests(InstallCase):
@@ -2611,6 +2555,45 @@ class RulesProposalAndInstallWarningTests(InstallCase):
         self.assertEqual(manifest["kit"]["revision"], expected_rev)
         self.assertEqual(manifest["kit"]["bundle_sha256"], hashlib.sha256(cur_raw).hexdigest())
         self.assertFalse(os.path.exists(os.path.join(proj, "gauntlet/claude/bundle.json")))
+
+    def test_5_5_0_kit_update_notices_and_leftover_gherkin_java_tolerance(self):
+        old_sha = "16c86478ccc8125fd101a55b4ecf2392dec8cc14"
+        old_bundle = os.path.join(self.tmp.name, "old-544-bundle.md")
+        r_show = subprocess.run(["git", "-C", kit.REPO, "show", f"{old_sha}:gauntlet-kit-bundle.md"],
+                                stdout=subprocess.PIPE, check=True)
+        with open(old_bundle, "wb") as f:
+            f.write(r_show.stdout)
+        old_unpacked = kit.unpack(old_bundle, os.path.join(self.tmp.name, "old-544-kit"))
+        proj = os.path.join(self.tmp.name, "proj-544")
+        shutil.copytree(old_unpacked, proj)
+        kit.write(os.path.join(proj, "gauntlet/config/risk-baseline.txt"), "risk-tx src/main/java/A.java # debt\n")
+        updater = os.path.join(kit.kit(), "gauntlet/tools/kit_update.py")
+
+        stage_imp = os.path.join(self.tmp.name, "stage-550-implicit")
+        r_imp = kit.run([sys.executable, "-B", updater, "--stage", stage_imp, "--old", old_unpacked,
+                         "--new", kit.kit(), "--project", proj])
+        self.assertEqual(r_imp.code, 0, r_imp)
+        self.assertIn("risk-baseline.txt", r_imp.out)
+        self.assertIn("Not in the new kit, left in place", r_imp.out)
+        self.assertNotIn("profile=strict is removed", r_imp.out)
+
+        props = os.path.join(proj, "gauntlet/config/gauntlet.properties")
+        kit.write(props, kit.read(props) + "\nprofile=strict\n")
+        kit.write(os.path.join(proj, "gauntlet/config/core/gauntlet.properties"), "profile=strict\n")
+        stage_strict = os.path.join(self.tmp.name, "stage-550-strict")
+        r_strict = kit.run([sys.executable, "-B", updater, "--stage", stage_strict, "--old", old_unpacked,
+                            "--new", kit.kit(), "--project", proj])
+        self.assertEqual(r_strict.code, 0, r_strict)
+        self.assertIn("gauntlet/config/gauntlet.properties: profile=strict is removed in 5.5.0", r_strict.out)
+        self.assertIn("gauntlet/config/core/gauntlet.properties: profile=strict is removed in 5.5.0", r_strict.out)
+        r_apply = kit.run([sys.executable, "-B", updater, "--apply", stage_strict, "--project", proj])
+        self.assertEqual(r_apply.code, 0, r_apply)
+        self.assertIn("git rm --", r_apply.out)
+        self.assertTrue(os.path.isfile(os.path.join(proj, "gauntlet/tools/gherkin/GherkinVerdict.java")))
+        feats = os.path.join(proj, "features")
+        os.makedirs(feats, exist_ok=True)
+        r_gm = kit.run(["java", os.path.join(proj, "gauntlet/tools/GherkinMutator.java"), "no-skipped", feats])
+        self.assertEqual(r_gm.code, 0, r_gm)
 
 
 if __name__ == "__main__":

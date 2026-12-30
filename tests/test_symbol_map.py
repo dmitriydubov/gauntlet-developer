@@ -330,7 +330,7 @@ class KafkaConsumer : Pricing {
         guard = os.path.join(kit.kit(), "gauntlet", "hooks", "guard.py")
         env = dict(os.environ, CLAUDE_PROJECT_DIR=self.repo)
         env.pop("GAUNTLET_GUARD", None)
-        for role in ("reviewer", "checker"):
+        for role in ("reviewer", "precheck-card"):
             for cmd in (
                 'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py" --endpoints',
                 "python3 -I -B gauntlet/tools/symbol_map.py --symbol Pricing",

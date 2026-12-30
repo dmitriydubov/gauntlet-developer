@@ -27,19 +27,14 @@ class GrokDraftTests(unittest.TestCase):
         for rel in (
             ("gauntlet", "hooks", "guard.py"),
             ("gauntlet", "hooks", "stop_gate.py"),
-            ("gauntlet", "hooks", "check_profile.py"),       # 5.4.0: the modules of stop_gate.py (contract,
-            ("gauntlet", "hooks", "diff_digest.py"),         # edition 9)
+            ("gauntlet", "hooks", "diff_digest.py"),
             ("gauntlet", "tools", "report_check.py"),
-            ("gauntlet", "PROCESS.md"),
+            ("gauntlet", "RULES.md"),
             ("gauntlet", "SOURCES.md"),
             (".claude", "agents", "reviewer.md"),
-            (".claude", "agents", "hardener.md"),
-            (".claude", "agents", "specifier.md"),
-            (".claude", "agents", "checker.md"),
         ):
             src = os.path.join(unpacked, *rel)
-            # the unfrozen draft still reads the process file of 4.x under its old name (kit 5.0: gauntlet/PROCESS.md)
-            dst = os.path.join(self.project, *(("gauntlet", "CLAUDE.md") if rel == ("gauntlet", "PROCESS.md") else rel))
+            dst = os.path.join(self.project, *(("gauntlet", "CLAUDE.md") if rel == ("gauntlet", "RULES.md") else rel))
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy2(src, dst)
 

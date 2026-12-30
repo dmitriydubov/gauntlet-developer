@@ -59,23 +59,23 @@ deny = [
 
 ## 2. Проектные хуки `.grok/hooks/gauntlet.json` и проверка установки
 
-Если шаблоны адаптера ещё не установлены в репозиторий, скопируйте `14` файлов из `gauntlet/adapters/grok/project/` в корень отдельным PR и проверьте установку:
+Ни `gauntlet/install.sh`, ни агенты не копируют шаблоны в корень проекта. Человек устанавливает `12` файлов из `gauntlet/adapters/grok/project/` отдельным PR и проверяет их:
 
 ```bash
 cp -R gauntlet/adapters/grok/project/. .
 env -u GAUNTLET_GUARD python3 -I -B gauntlet/adapters/grok/grok_hooks.py verify
 ```
 
-Ожидаемый итог: код `0`, строка `14 root files match project/ byte for byte` и четыре строки `selftest (...): PASSED`.
+Ожидаемый итог: код `0`, строка `12 root files match project/ byte for byte` и две строки `selftest (...): PASSED`.
 
 Подтвердите доверие рабочей копии (`grok --trust` при запуске или slash-команда `/hooks-trust` внутри сессии), чтобы активировать проектные `.grok/config.toml` и `.grok/hooks/gauntlet.json`.
 
 Файл `.grok/hooks/gauntlet.json` подключает четыре события CLI через `gauntlet/adapters/grok/grok_hooks.py`:
 
-- `SessionStart` — записывает `.git/gauntlet-hook/grok-session-status.txt` (режим `daily`/`refactor`, профиль, `docker:`, UTC-метку `written:`);
-- `PreToolUse` — работает за fail-closed `sh`-обёрткой (`"failClosed": true`) и отклоняет правку файлов набора, конфигов агентов, запрещённые формы `git`, `gh pr merge`, создание новых `.feature` в `daily`, `Move`/`Rename`, явный `model` у сабагентов и неразрешённые типы сабагентов;
-- `SubagentStop` — проверяет `mutationGate` у `hardener` в `refactor`, форму отчёта `reviewer` через `report_check.py` и разделы/доказательства остальных `READ_ONLY_AGENTS` (до `2` возвратов);
-- `Stop` — в режиме `daily` маршрутизирует ветку `test/*` (правки только в `src/test/`) на `blackboxStyleGate`, профиль `light` на `gauntletQuick`, профиль `strict` и `refactor` на `gauntletFast`, а также блокирует раннее завершение хода при активных `backgroundTasks` (`subagent` или `gradlew` / `stop_gate.py --run-logged`).
+- `SessionStart` — записывает `.git/gauntlet-hook/grok-session-status.txt` (единый режим `daily`, `docker:`, UTC-метку `written:`);
+- `PreToolUse` — работает за fail-closed `sh`-обёрткой (`"failClosed": true`) и отклоняет правку файлов набора, конфигов агентов, запрещённые формы `git`, `gh pr merge`, создание новых `.feature`, `Move`/`Rename`, явный `model` у сабагентов и неразрешённые типы сабагентов;
+- `SubagentStop` — проверяет форму отчёта `reviewer` через `report_check.py` и разделы/доказательства остальных `READ_ONLY_AGENTS` (до `2` возвратов) с записью принятого отчёта в `.git/gauntlet-hook/`;
+- `Stop` — маршрутизирует ветку `test/*` (правки только в `src/test/`) на `blackboxStyleGate`, основную разработку на `gauntletQuick` (при изменённых `.feature` — на `gauntletFast`), проверяет свежесть штампа `accepted-reviewer.json` и блокирует раннее завершение хода при активных `backgroundTasks` (`subagent` или `gradlew` / `stop_gate.py --run-logged`).
 
 ## 3. Интерактивный запуск ролей и `/context-window`
 
@@ -86,7 +86,7 @@ env -u GAUNTLET_GUARD python3 -I -B gauntlet/adapters/grok/grok_hooks.py verify
 | Тестировщик (`tester`) | `grok --trust -m grok-4.7 --effort xhigh` | `256k` (или `500k` на крупных модулях) |
 | Ревьюер (`reviewer`), шаг 8, `4.14` | `grok --trust -m grok-4.7 --effort xhigh` | `500k` (команда `/context-window`) |
 
-Модель `composer-2.5` (`grok --trust -m composer-2.5`, окно `200k`) допускается только для мелких правок документов низкого риска. Для полного процесса `refactor` запускайте команды таблицы с префиксом `GAUNTLET_MODE=refactor`.
+Модель `composer-2.5` (`grok --trust -m composer-2.5`, окно `200k`) допускается только для мелких правок документов низкого риска.
 
 Сразу после старта сессии `reviewer`, шага 8 или чтения карточки `4.14` переключите окно контекста с `256k` на `500k`:
 

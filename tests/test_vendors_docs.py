@@ -102,7 +102,7 @@ class VendorsDocsCatalogue(unittest.TestCase):
             "grok-build/cli.md",
             "grok-build/mac-reviewer.md",
             "claude-code/README.md",
-            "5.4.4",
+            "5.5.0",
         ):
             self.assertIn(needle, text, f"docs/vendors/README.md misses {needle!r}")
         for target in ("antigravity/cli.md", "grok-build/cloud.md", "grok-build/desktop.md", "grok-build/cli.md"):
@@ -123,6 +123,8 @@ class VendorsDocsCatalogue(unittest.TestCase):
             "mirror.gcr.io/library/postgres:16.10-alpine",
             "Shallow clone: OFF",
             "Staleness threshold: 0",
+            "This Mac",
+            "Active build",
             "Inherit",
             "queue",
             "accepted-reviewer.json",
@@ -189,10 +191,10 @@ class VendorsDocsCatalogue(unittest.TestCase):
             "usageIndicators",
             "statusLine",
             "transcript_full.jsonl",
-            "agy_card_check.py",
             "report_check.py --run",
         ):
             self.assertIn(needle, text, f"{rel} misses {needle!r}")
+        self.assertNotIn("agy_card_check.py", text)
 
     def test_antigravity_cloud_doc_covers_projects_env_domains_and_operations(self):
         text = self.texts["docs/vendors/antigravity/cloud.md"]
@@ -281,7 +283,8 @@ class VendorsDocsCatalogue(unittest.TestCase):
             "gauntlet-admin",
             "Default",
             ".claude/settings.json",
-            "checker.md",
+            "reviewer.md",
+            "gauntlet/subagents.md",
             ".claude/",
             "CLAUDE.md",
             "../antigravity/cloud.md",

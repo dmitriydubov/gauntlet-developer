@@ -461,7 +461,7 @@ class ProseCheckTest(unittest.TestCase):
         guard_py = os.path.join(self.repo, "gauntlet", "hooks", "guard.py")
         clean_env = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
         clean_env["CLAUDE_PROJECT_DIR"] = self.repo
-        for role in ("reviewer", "checker"):
+        for role in ("reviewer", "precheck-card"):
             for ok_cmd in (
                 'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py" --base main',
                 "python3 -I -B gauntlet/tools/prose_check.py README.md",

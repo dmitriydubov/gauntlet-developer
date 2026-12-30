@@ -842,21 +842,9 @@ dependencies {
     gauntletCpd files('libs/dummy.jar')
 }
 apply from: 'gauntlet/gauntlet.gradle'
-tasks.named('gherkinMutants') {
-    doLast {
-        int idx = args.indexOf('--verified-cache')
-        if (idx >= 0 && idx + 1 < args.size()) {
-            println "VERIFIED_CACHE_FILE=" + new File(args[idx + 1]).name
-        }
-    }
-}
 """,
             )
             kit.write(os.path.join(repo, "settings.gradle"), "rootProject.name = 'probe'\n")
-            kit.write(
-                os.path.join(repo, "src/acceptanceTest/resources/features/sample.feature"),
-                "# language: ru\nФункция: Проба\n  Структура сценария: Плюс\n    Дано число <x>\n    Примеры:\n      | x |\n      | 1 |\n",
-            )
             git(repo, "add", "-A")
             git(repo, "commit", "-q", "-m", "base")
 
@@ -884,50 +872,28 @@ tasks.named('gherkinMutants') {
                         self.assertIn("gauntlet: pit.threads", r_bad.out)
                         self.assertIn("must be a positive integer (>= 1)", r_bad.out)
 
-                # 2. Baseline stamp without -Pgauntlet.pitThreads vs with -Pgauntlet.pitThreads=7:
-                #    pitThreads resolves to 7 while gherkinMutants --verified-cache <envStamp>.tsv stays IDENTICAL!
-                r_base = run_gradle("gauntletInfo", "gherkinMutants", "-x", "acceptanceTest", "-Pgauntlet.scope=all")
+                # 2. Baseline pit.threads without vs with -Pgauntlet.pitThreads=7
+                r_base = run_gradle("gauntletInfo", "-Pgauntlet.scope=all")
                 self.assertEqual(r_base.code, 0, r_base)
                 self.assertIn("pit.threads=4", r_base.out)
-                stamp_base = [l.split("=", 1)[1] for l in r_base.out.splitlines() if l.startswith("VERIFIED_CACHE_FILE=")][0]
-                # Seed a verified-features TSV file under stamp_base and ensure -Pgauntlet.pitThreads=7 does NOT wipe it
-                vf_file = os.path.join(repo, "build", "gherkin-mutation", "verified-features", stamp_base)
-                kit.write(vf_file, "# verified\n")
 
-                r_pit7 = run_gradle("gauntletInfo", "gherkinMutants", "-x", "acceptanceTest",
-                                    "-Pgauntlet.scope=all", "-Pgauntlet.pitThreads=7")
+                r_pit7 = run_gradle("gauntletInfo", "-Pgauntlet.scope=all", "-Pgauntlet.pitThreads=7")
                 self.assertEqual(r_pit7.code, 0, r_pit7)
                 self.assertIn("pit.threads=7", r_pit7.out)
-                stamp_pit7 = [l.split("=", 1)[1] for l in r_pit7.out.splitlines() if l.startswith("VERIFIED_CACHE_FILE=")][0]
-                self.assertEqual(stamp_base, stamp_pit7,
-                                 "-Pgauntlet.pitThreads must not invalidate gherkinMutation verified-features envStamp")
-                self.assertTrue(os.path.isfile(vf_file), "verified-features/<envStamp>.tsv was wiped by -Pgauntlet.pitThreads")
 
-                # 3. Manual override exceeding safe memory ceiling (computed cap + 1, independent of host RAM) logs WARNING
                 hs_script = os.path.join(repo, "gauntlet", "hooks", "host_sizing.py")
-                r_cap = kit.run([sys.executable, "-I", "-B", hs_script, "--project-dir", repo, "--json"], env=base_env())
-                self.assertEqual(r_cap.code, 0, r_cap)
-                mem_cap = json.loads(r_cap.out)["budgets"]["memory_cap_gherkin_shards"]
-                over_shards = max(1, mem_cap + 1)
-                r_warn = run_gradle("gherkinMutants", "-x", "acceptanceTest",
-                                    "-Pgauntlet.scope=all", f"-Pgauntlet.gherkinShards={over_shards}")
-                self.assertEqual(r_warn.code, 0, r_warn)
-                self.assertIn(f"gauntlet: WARNING: gherkin.shards={over_shards}", r_warn.out)
 
-                # 4. Host profile in <git-common-dir>/gauntlet-hook/host.properties is picked up in a linked git worktree,
+                # 3. Host profile in <git-common-dir>/gauntlet-hook/host.properties is picked up in a linked git worktree,
                 #    printed by gauntletInfo, and ignored when CI=true
                 wt = os.path.join(tmp, "wt-gradle")
                 git(repo, "worktree", "add", "-q", "-b", "feat/wt", wt, "main")
-                kit.write(os.path.join(repo, ".git", "gauntlet-hook", "host.properties"),
-                          "gherkin.shards=2\npit.threads=9\n")
+                kit.write(os.path.join(repo, ".git", "gauntlet-hook", "host.properties"), "pit.threads=9\n")
                 r_wt = run_gradle("gauntletInfo", cwd=wt)
                 self.assertEqual(r_wt.code, 0, r_wt)
-                self.assertIn("gherkin.shards=2", r_wt.out)
                 self.assertIn("pit.threads=9", r_wt.out)
 
                 r_ci = run_gradle("--no-daemon", "gauntletInfo", cwd=wt, extra_env={"GITHUB_ACTIONS": "true"})
                 self.assertEqual(r_ci.code, 0, r_ci)
-                self.assertIn("gherkin.shards=1", r_ci.out)
                 self.assertIn("pit.threads=4", r_ci.out)
 
                 # 5. When both alias (gauntlet.pitThreads) and canonical key (pit.threads) appear in the same host.properties
@@ -952,28 +918,22 @@ tasks.named('gherkinMutants') {
                 #    and composite `includeBuild` must honour root CLI -P flags via rootGradle.
                 kit.write(
                     os.path.join(guh, "gradle.properties"),
-                    "gauntlet.gherkinShards=99\ngauntlet.pitThreads=99\ngauntlet.gherkinSlowTop=not-a-number\n"
-                    "gherkin.shards=88\npit.threads=88\n",
+                    "gauntlet.pitThreads=99\ngauntlet.gherkinSlowTop=not-a-number\npit.threads=88\n",
                 )
-                kit.write(os.path.join(repo, ".git", "gauntlet-hook", "host.properties"),
-                          "gherkin.shards=2\npit.threads=9\n")
+                kit.write(os.path.join(repo, ".git", "gauntlet-hook", "host.properties"), "pit.threads=9\n")
                 r_guh_host = run_gradle("gauntletInfo", cwd=wt)
                 self.assertEqual(r_guh_host.code, 0, r_guh_host)
-                self.assertIn("gherkin.shards=2", r_guh_host.out)
                 self.assertIn("pit.threads=9", r_guh_host.out)
-                self.assertNotIn("gherkin.shards=99", r_guh_host.out)
                 self.assertNotIn("pit.threads=99", r_guh_host.out)
 
                 r_guh_cli = run_gradle(
                     "gauntletInfo",
-                    "-Pgauntlet.gherkinShards=3",
                     "-Pgauntlet.pitThreads=6",
                     "-Pgauntlet.gherkinSlowTop=",
                     cwd=wt,
                     extra_env={"GITHUB_ACTIONS": "true"},
                 )
                 self.assertEqual(r_guh_cli.code, 0, r_guh_cli)
-                self.assertIn("gherkin.shards=3", r_guh_cli.out)
                 self.assertIn("pit.threads=6", r_guh_cli.out)
 
                 r_bad_slow = run_gradle("gauntletInfo", "-Pgauntlet.gherkinSlowTop=abc", cwd=wt)
@@ -988,13 +948,11 @@ tasks.named('gherkinMutants') {
                 included_name = os.path.basename(repo)
                 r_comp = run_gradle(
                     f":{included_name}:gauntletInfo",
-                    "-Pgauntlet.gherkinShards=3",
                     "-Pgauntlet.pitThreads=6",
                     cwd=comp_dir,
                     extra_env={"GITHUB_ACTIONS": "true"},
                 )
                 self.assertEqual(r_comp.code, 0, r_comp)
-                self.assertIn("gherkin.shards=3", r_comp.out)
                 self.assertIn("pit.threads=6", r_comp.out)
 
                 r_comp_bad = run_gradle(f":{included_name}:gauntletInfo", "-Pgauntlet.pitThreads=abc", cwd=comp_dir)
@@ -1004,22 +962,7 @@ tasks.named('gherkinMutants') {
                 os.remove(os.path.join(repo, ".git", "gauntlet-hook", "host.properties"))
                 r_guh_default = run_gradle("gauntletInfo")
                 self.assertEqual(r_guh_default.code, 0, r_guh_default)
-                self.assertIn("gherkin.shards=1", r_guh_default.out)
                 self.assertIn("pit.threads=4", r_guh_default.out)
-
-                # 7. Updating build/gauntlet/gherkin-feature-timings.tsv must NOT alter computeMutantEnvStamp
-                kit.write(vf_file, "# verified\n")
-                kit.write(
-                    os.path.join(repo, "build", "gauntlet", "gherkin-feature-timings.tsv"),
-                    "src/acceptanceTest/resources/features/sample.feature\t12.500000\t3\n",
-                )
-                r_timings = run_gradle("gherkinMutants", "-x", "acceptanceTest", "-Pgauntlet.scope=all")
-                self.assertEqual(r_timings.code, 0, r_timings)
-                stamp_timings = [l.split("=", 1)[1] for l in r_timings.out.splitlines() if l.startswith("VERIFIED_CACHE_FILE=")][0]
-                self.assertEqual(stamp_base, stamp_timings,
-                                 "gherkin-feature-timings.tsv must not alter computeMutantEnvStamp")
-                self.assertTrue(os.path.isfile(vf_file),
-                                "verified-features/<envStamp>.tsv must survive gherkin-feature-timings.tsv updates")
             finally:
                 subprocess.run(
                     [gradle_bin, "--stop"],

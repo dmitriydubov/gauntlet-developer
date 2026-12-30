@@ -111,21 +111,21 @@ class Rules(IntegrityCase):
         self.assertEqual(self.rules(), ["B4"])
 
     def test_5_2_2_a_risk_task_of_the_kit_is_a_gauntlet_task(self):
-        # 5.2.2, contract section 5 (Astra on rvl-online#359): `tasks.named('riskProbes') { include ... }` left the
-        # probe NO-SOURCE with "Integrity check: OK". A build script that reaches for a risk task touches a gate (B4)
-        for task in ("riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbeClasses", "riskProbes"):
+        # 5.2.2 / 5.5.0: riskProbes, riskProbeClasses, securityGate, recordMutationProbe, and security.allowlist are protected (B4)
+        for task in ("securityGate", "recordMutationProbe", "riskProbeClasses", "riskProbes"):
             with self.subTest(task=task):
                 self.file("build.gradle", APPLY + f"tasks.named('{task}') {{ description = 'x' }}\n")
                 self.assertEqual(self.rules(), ["B4"])
+        self.file("build.gradle", APPLY + "tasks.getByName('securityGate') { args = ['--allowlist', 'custom.txt'] }\n")
+        self.assertEqual(self.rules(), ["B4"])
 
     def test_5_2_2_a_filter_or_a_switch_on_a_risk_task_is_a_finding(self):
         cases = {
             "Astra's filter": ("tasks.named('riskProbes') { include '**/*IntegrationTest.class' }", ["B4", "B2"]),
-            "a filter by the accessor": ("riskProbes { include '**/*IntegrationTest.class' }", ["B2"]),
-            "the risk tests filtered": ("riskTest { exclude '**/OrdersTest*' }", ["B2"]),
-            "the risk scenarios filtered": ("riskAcceptanceTest { filter { excludeTestsMatching '*x*' } }", ["B2"]),
-            "the census switched off": ("tasks.named('riskCensus') { onlyIf { false } }", ["B4", "B1"]),
-            "the probes switched off": ("riskProbes { enabled = false }", ["B1"]),
+            "a filter by the accessor": ("riskProbes { include '**/*IntegrationTest.class' }", ["B4", "B2"]),
+            "securityGate switched off": ("tasks.named('securityGate') { onlyIf { false } }", ["B4", "B1"]),
+            "recordMutationProbe switched off": ("tasks.named('recordMutationProbe') { enabled = false }", ["B4", "B1"]),
+            "the probes switched off": ("riskProbes { enabled = false }", ["B4", "B1"]),
         }
         for what, (line, rules) in cases.items():
             with self.subTest(what):
@@ -137,19 +137,20 @@ class Rules(IntegrityCase):
         # and tasks.matching { } - a filter or a switch there is the same finding as on tasks.named('<task>');
         # 1285d9b reported none of these forms
         for task in ("riskProbes", "test"):
+            b4 = ["B4"] if task == "riskProbes" else []
             cases = {
                 "withType, name == in a condition": (f"tasks.withType(Test).configureEach {{ if (name == '{task}') "
-                                                     "{ include '**/Foo.class' } }", ["B2"]),
+                                                     "{ include '**/Foo.class' } }", ["B2"] + b4),
                 "matching on it.name": (f"tasks.matching {{ it.name == '{task}' }}.configureEach "
-                                        "{ include '**/Foo.class' }", ["B2"]),
+                                        "{ include '**/Foo.class' }", ["B2"] + b4),
                 "configureEach, the literal first, Groovy's enabled false": (
-                    f"tasks.configureEach {{ if ('{task}' == name) {{ enabled false }} }}", ["B1"]),
+                    f"tasks.configureEach {{ if ('{task}' == name) {{ enabled false }} }}", ["B1"] + b4),
                 "configureEach, enabled = false": (
-                    f"tasks.configureEach {{ if (it.name == '{task}') {{ enabled = false }} }}", ["B1"]),
+                    f"tasks.configureEach {{ if (it.name == '{task}') {{ enabled = false }} }}", ["B1"] + b4),
                 "matching, onlyIf": (f"tasks.matching {{ it.name == '{task}' }}.configureEach {{ onlyIf {{ false }} }}",
-                                     ["B1"]),
+                                     ["B1"] + b4),
                 "withType, the tags of JUnit": (f"tasks.withType(Test).configureEach {{ if (name == '{task}') "
-                                                "{ useJUnitPlatform { excludeTags 'slow' } } }", ["B2"]),
+                                                "{ useJUnitPlatform { excludeTags 'slow' } } }", ["B2"] + b4),
             }
             for what, (line, rules) in cases.items():
                 with self.subTest(task=task, form=what):
@@ -180,7 +181,7 @@ class Rules(IntegrityCase):
                 ("tasks.configureEach { if (it.name == 'jar') enabled false }", ["B1"]),
                 # 13: return in the predicate names the gate task all the same
                 ("tasks.matching { return it.name == 'riskProbes' }.configureEach { exclude '**/Return.class' }",
-                 ["B2"]),
+                 ["B2", "B4"]),
                 # 14: || with a condition of another kind
                 ("tasks.configureEach { if (name == 'test' || project.hasProperty('allTests')) "
                  "{ exclude '**/Foo.class' } }", ["B2"]),
@@ -211,7 +212,7 @@ class Rules(IntegrityCase):
                 ("tasks.configureEach { if (Boolean.valueOf(name == 'jar')) { enabled = false } }", ["B1"]),
                 ("tasks.withType(Test).configureEach { if ('test' == name) { include '**/Foo.class' } }", ["B2"]),
                 ("tasks.configureEach { if ('jar' == name) { enabled = false } }", ["B1"]),
-                ("tasks.matching { 'riskProbes' == it.name }.configureEach { include '**/Foo.class' }", ["B2"]),
+                ("tasks.matching { 'riskProbes' == it.name }.configureEach { include '**/Foo.class' }", ["B2", "B4"]),
                 ("tasks.configureEach { if ('x' + 'jar' == name) { enabled = false } }", ["B1"]),
                 ("tasks.configureEach { if (name == 'jar' || project.name == 'app') { enabled = false } }", ["B1"]),
                 ("tasks.configureEach { if (it.name == 'jar' || someFlag) { enabled = false } }", ["B1"]),
@@ -1237,7 +1238,7 @@ class TestSelection(IntegrityCase):
         for name, script in self.B2.items():
             with self.subTest(name):
                 self.file("build.gradle", APPLY + script + "\n")
-                self.assertEqual(self.rules(), ["B2"])
+                self.assertEqual(self.rules(), ["B2", "B4"] if "acceptanceTest" in script else ["B2"])
 
     def test_the_patterns_of_anything_else_are_free(self):
         for name, script in self.FREE.items():
@@ -1354,6 +1355,71 @@ class AllowlistPathsWithSpaces(IntegrityCase):
         self.assertIn("INTEGRITY F1 features/два слова.feature:4", r.out)
         self.assertNotIn("INTEGRITY T1 ", r.out)
         self.assertNotIn("INTEGRITY M1 ", r.out)
+
+
+class B4TaskAccessors550(IntegrityCase):
+    """5.5.0 (decisions 1a, R2-1a, R3-1a..3a): B4 catches direct, bare Groovy command, collection, getTasks(), path and
+    Kotlin accessors while exempting gauntletHome, JavaExec args and pure reports { } blocks."""
+
+    def test_b4_catches_task_accessors_and_bare_gate_blocks_without_false_positive_in_strings(self):
+        for form in (
+            "tasks.securityGate { actions.clear() }",
+            "tasks['securityGate'].onlyIf { false }",
+            "tasks.findByName('recordMutationProbe')?.enabled = false",
+            "tasks.getAt('blackboxStyleGate').actions.clear()",
+            "tasks.getByPath(':core:securityGate').doFirst { }",
+            "getTasks().named('securityGate') { }",
+            "project.getTasks().getByName('securityGate').doFirst { }",
+            "tasks.configureEach { if (name == 'securityGate') { args = ['--scope', 'changed'] } }",
+            "tasks.configureEach { args '--x' }",
+            "tasks.matching { it.name == 'securityGate' }.configureEach { }",
+            "tasks.matching { true }.configureEach { executable 'true' }",
+            "tasks.withType(Exec).configureEach { executable 'true' }",
+            "tasks.all { if (name == 'crapGate') { } }",
+            "tasks.named { it == 'securityGate' }.configure { }",
+            "securityGate { doFirst { } }",
+            "def stop = {}\nsecurityGate.doFirst stop",
+            "securityGate.setEnabled false",
+            "securityGate.configure off",
+            "securityGate.dependsOn 'x'",
+            "recordMutationProbe.onlyIf { false }",
+            "jacocoTestReport { doLast { file('x').text = 'y' } }",
+            "jacocoTestReport.doLast { }",
+            "jacocoTestReport { reports { xml.required = true }\ndoLast { } }",
+            "tasks.withType(JacocoReport).configureEach { doLast { } }",
+            "gradle.sharedServices.registrations.findByName('GauntletTaskJournal')",
+            "svc.kitDone(':securityGate')",
+            "svc.kitSkip(':securityGate', true, true, 'x')",
+            "reg.parameters.kitDir.set(projectDir)",
+        ):
+            with self.subTest(form=form):
+                self.file("build.gradle", APPLY + form + "\n")
+                self.assertIn("B4", self.rules())
+        for kts in (
+            'tasks.withType<Exec>().configureEach { executable = "true" }',
+            "val securityGate by tasks.getting { }",
+            "val securityGate by getTasks().getting { }",
+        ):
+            with self.subTest(kts=kts):
+                self.file("build.gradle.kts", kts + "\n")
+                self.assertIn("B4", self.rules())
+                os.remove(os.path.join(self.root, "build.gradle.kts"))
+        self.file("build.gradle", APPLY)
+        self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\ntasks.withType<JacocoReport> { reports { xml.required.set(true) } }\n')
+        self.assertEqual(self.rules(), [])
+        os.remove(os.path.join(self.root, "build.gradle.kts"))
+        for clean in (
+            "ext.note = 'tasks.securityGate { } and securityGate.onlyIf'",
+            "def gauntletHome = file('gauntlet')\nprintln(gauntletHome.path)",
+            "jacocoTestReport {\n    reports {\n        xml.required = true\n        html.required.set(false)\n    }\n}",
+            "tasks.withType(JacocoReport).configureEach { reports { xml.required = true } }",
+            "tasks.withType(Checkstyle).configureEach { reports { html.required = false } }",
+            "tasks.withType(JavaExec).configureEach { args '--spring.profiles.active=dev' }",
+            "tasks.withType(JavaExec).configureEach { args = ['--x'] }",
+        ):
+            with self.subTest(clean=clean):
+                self.file("build.gradle", APPLY + clean + "\n")
+                self.assertEqual(self.rules(), [])
 
 
 if __name__ == "__main__":

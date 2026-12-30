@@ -1,4 +1,4 @@
-# Решения по правкам ревизий 4.2–5.4.4
+# Решения по правкам ревизий 4.2–5.5.0
 
 Почему каждая правка сделана именно так. Сами файлы набора и инструкции намеренно кратки и нейтральны к
 проекту (это дистрибутив эталона); мотивация и разбор альтернатив живут здесь, чтобы будущий сопровождающий
@@ -6862,3 +6862,79 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   отсутствия `blocker`/`major` при `VERDICT: APPROVED`. Отвергнуто: запрещать методы в Java `record` статическим AST-фильтром
   в `StandardsGate.java` (ложные падения на валидных `record` и пропуск вложенных синтетических сигнатур) или ослаблять
   `mutationGate` в CI.
+
+## Ревизия 5.5.0: единый профиль `daily`, удаление легаси-подсистем, контур безопасности `securityGate` и усиления по итогам парного замера `5.4.4`
+
+- **5.5.0.1. Единый четырёхролевой профиль `daily` и удаление 31 легаси-файла (пакеты A–D).**
+  Два живых парных замера (`5.4.3` и `5.4.4`, `docs/drafts/antigravity/benchmarks/results-5.4.4.md`) показали, что связка
+  карточки задачи с двойным чтением `4.14`, параллельного независимого `tester`, кросс-вендорного `reviewer`,
+  `gauntletQuick` + `riskProbes` и ночного `mutationGate` даёт `0` дефектов бизнес-логики на обоих полюсах (включая
+  Grok Build `Inherit + fast` с `0 blocker / 0 major` с первого раунда внешнего ревью), тогда как легаси-подсистемы
+  (`profile=strict` с JUnit-переписью `riskCensus`/`GauntletRiskListener`/`risk_map.py`/`risk-baseline.txt`, режим
+  `refactor` со `specifier`/`hardener`/`checker` и `agy_card_check.py`, `turbo.py` и `gherkinMutation` с
+  `parity-run`/`parity`) увеличивали бандл на `~630 КБ` и создавали раздвоение правил в ролях и хуках. В `5.5.0` удалён
+  `31` файл; регрессионные `acceptanceTest` и `acceptanceCheck` (`GherkinMutator.java no-skipped`) сохранены для
+  проектов с существующими `.feature` (при этом `GherkinMutator.java` и `gauntlet.gradle` компилируют явный белый список
+  из `17` активных `.java`-инструментов `5.5.0`, чтобы оставшиеся на диске старые файлы до `git rm` не ломали
+  компиляцию); `profile=light` или пустой/опущенный `profile=` оставлен совместимым no-op (с единым откатом пустого
+  модульного оверлея к общему `gauntlet.properties` и снятием UTF-8 BOM), а устаревший `profile=strict` и неизвестные
+  значения отклоняются fail-closed в `stop_gate.py`, `gauntlet.gradle` и `gauntlet.yml`. `kit_update.py` сохраняет
+  безопасный контракт перечисления выведенных файлов (`Not in the new kit, left in place` + готовая подсказка
+  `git rm -- ...`, без автоудаления) и печатает уведомления миграции для `profile=strict` (включая модульные оверлеи и конфликт слияния),
+  перехода с неявного `profile=` старых наборов и вывода `risk-baseline.txt`. Отвергнуто: тихо игнорировать
+  `profile=strict` или удалять `acceptanceTest`/`acceptanceCheck` для живых `.feature`.
+- **5.5.0.2. Встроенный безусловный контур безопасности кода и артефактов `securityGate` + 3 класса AppSec.**
+  Проверки `standards.sast=on` и `standards.supplyChain=on` подтверждают наличие внешних CI-воркфлоу, но не блокируют
+  прикладные и конфигурационные уязвимости локально на `Stop` и в `gauntletQuick` до открытия PR. В `5.5.0` добавлены
+  `gauntlet/tools/SecurityGate.java`, `gauntlet/gradle/security.gradle` (`DefaultTask` с прямым `ProcessBuilder`, не
+  подпадающая под `tasks.withType(Exec)`, со `StackWalker`-проверкой подлинности вызова `kitDone`/`kitSkip` из `gauntlet/`
+  по неизменяемому `SourceFile` собственного кадра `GauntletTaskJournal` в `journal.gradle` без мутабельного параметра
+  `kitDir`, с фиксацией `root`/`gradleVersion` через `finalizeValue()` и `WARN`-логированием ошибок сверки путей против
+  досрочного `StopExecutionException` и подделки метки из скрипта сборки для всех `MUST_EXECUTE`-гейтов) и корневой файл
+  человека `<repo>/gauntlet/config/[<модуль>/]security-allowlist.txt` (`<RULE_ID> <path-or-glob> # <причина>`, fail-closed,
+  без симлинков и без масок с подстановочным первым сегментом вроде `*`/`**`/`**/*`/`**/*.yaml`/`{**}`, с отклонением
+  локального `<модуль>/gauntlet/config/…`, запретом повторных CLI-опций и расширенным правилом `B4` `IntegrityCheck.java` на
+  прямые, голые без скобок, `getTasks()`, `GauntletTaskJournal`/`kitDone`/`kitSkip`/`kitDir`, коллекционные
+  `configureEach`/`matching`/`withType`/`all`, путевые `getByPath` и Kotlin `by tasks.getting` аксессоры при освобождении
+  узкого `withType(JavaExec)` от `args` и чистого блока `reports { … }` в голом `jacocoTestReport` и
+  `withType(JacocoReport|Checkstyle|Pmd)`). Безусловная задача `securityGate` в `gauntletQuick`, `gauntletFast` и `gauntlet`
+  сканирует полный срез `Dockerfile`/`Containerfile`/`.dockerignore` (включая heredoc BuildKit, многопарные/пробельные `ENV`
+  и числовой `USER <uid>:<gid>`), манифестов K8s/Helm в YAML и JSON (`Pod`, `Deployment`, `StatefulSet`, `DaemonSet`,
+  `ReplicaSet`, `Job`, `CronJob`, `ConfigMap`, flow-стиль YAML/JSON и поконтейнерный `securityContext`/`limits.memory` в
+  модуле, корне репозитория и неохраняемых подпроектах вне `module=`, с полнофайловым 1-к-1 надзором контейнерных и K8s
+  YAML/JSON-файлов любых кавычек `kind` в `stop_gate.py`), `src/main/resources` Spring Boot (включая flow-Actuator и
+  `#---`/`!---` в `.properties`) и всех `openapi*.y*ml` при `standards.apiLint=on` (`maxItems` у массивов и
+  `maxLength`/`enum`/`pattern`/фиксированный `format` у строковых query-параметров), а также SAST-инварианты `src/main/java`
+  (`SEC_JAVA_*` с двухконтурным отслеживанием склеек для известных SQL-приёмников и приёмник-зависимым отсечением не-SQL
+  `.update`/`.execute`/`.query`, проверкой XXE-защиты на всём окне жизни фабрики без отката в `false` и без переприсвоения
+  параметра хелпера, проверкой таймаутов именно на возвращаемой фабрике `RestTemplate`, привязкой межфайловых хелперов к
+  типу получателя, цепочке `extends` и целевому классу `import static`, и учётом приведений/скобок в утечках ошибок БД;
+  доработаны регрессионные тесты `test_security_gate_and_record_mutation_probe_in_gauntlet_quick`,
+  `test_b4_catches_task_accessors_and_bare_gate_blocks_without_false_positive_in_strings`,
+  `test_5_5_0_nested_delivery_files_wake_stop_uncommitted_committed_and_across_modules` и
+  `test_5_5_0_round4_sqli_noliteral_xxe_constants_dbleak_and_configmap` для покрытия этих обходов). Семантические классы
+  добавлены в `gauntlet/risks.md`, `task-card.md`, `reviewer-checklist.md` и `tester.md` (`risk-authz`, `risk-injection-io`,
+  `risk-secrets-pii`; итого `15` классов), а расчёт области HTTP-проб `riskProbes` выделен в `gauntlet/tools/probe_scope.py`.
+  Отвергнуто: тянуть внешние сканеры с сетевыми базами внутрь локального `Stop` или разрешать агенту пополнять
+  `security-allowlist.txt`.
+- **5.5.0.3. Автоматизация `recordMutationProbe` и `checkstyleBlackbox`/`pmdBlackbox` в `gauntletQuick` и `gauntletFast`.**
+  В замере `5.4.4` ручной шаг `executor.md` по запуску `:pitest -Ppit.changedMainOnly=true` на Java `record` с новым
+  методом (`PriceLine#of`) и проверка стиля `blackbox/` в основной ветке зависели от дисциплины исполнителя (оба
+  пропуска всплыли только на шаге `10` координатора / в ревью). В `5.5.0` `checkstyleBlackbox`, `pmdBlackbox` и задача
+  `recordMutationProbe` (байткодовое обнаружение изменённых подклассов `java/lang/Record` с бэкстопом
+  `requireChangedClasses()` и проверкой `0` неразрешённых `RUN_ERROR` через `PitSummary.java`) встроены прямо в граф
+  `gauntletQuick` и `gauntletFast`. Отвергнуто: гонять полный `mutationGate` на каждый локальный `gauntletQuick`.
+- **5.5.0.4. Усиление оракулов `reviewer`, `§4.14`, `coordinator`, `guard.py` и `report_check.py` по итогам `5.4.4` и `Astra 6.3 Ultra`.**
+  Самодиагностика `Astra 6.3 Ultra` (`docs/drafts/antigravity/benchmarks/astra-ultra-pr54-forensics.md`) и парный замер
+  `5.4.4` выявили пять точечных зазоров: смешение живых проб и чтения документации под единой формулировкой уверенности,
+  vacuous-тесты (`AC-22` чистки на одной строке истории), расхождение имён метрик и схемы ответа между параллельными
+  `executor` и `tester`, локальные правки карточки после `4.14` без сквозной перепроверки остальных `AC` и отсутствие
+  узкого разрешения на запись отчётов `tester` в `<registry.dir>/`. В `5.5.0`: `reviewer.md` требует явную метку опоры
+  доказательства (`живая проба` / `исходник зависимости (<тег>)` / `док платформы`), а `reviewer-checklist.md` —
+  проверку непустого эффекта каждого теста и пробы `Astra 6.3 Ultra`; `subagents.md §4.14` дополнен 3 проверками (схема
+  `200 OK` + имена/теги метрик, лимиты модуля/`<модуль>/CLAUDE.md` и сквозная перепроверка «один вход → один исход»
+  после локальной правки); `coordinator.md` ограничивает `journal.md < 46 КБ` и требует Этап 2 `tester` на финальном SHA
+  головы PR; `guard.py` разрешает `tester` запись строго в `<registry.dir>/tasks/*-tester.md` и
+  `<registry.dir>/release-*.md` (безусловно закрывая `src/main` даже при `registry.dir` под `src`); `stop_gate.py` и
+  `jvm.gradle` делают `.strip()`/`.trim()` на `JAVA_HOME` и `GAUNTLET_GATE_JAVA_HOME`; `report_check.py` отклоняет дубли
+  номеров строк чек-листа и поддерживает закавыченные внутренние и двойные бэктики в `- команда:` и `опровергло бы:`.

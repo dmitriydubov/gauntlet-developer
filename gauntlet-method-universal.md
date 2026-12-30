@@ -1,18 +1,19 @@
 # Метод Gauntlet: агентная разработка с детерминированными гейтами качества
 
-> Область действия. Для Claude Code с ревизии 5.0 метод не применяется: ежедневная работа идёт по
-> `gauntlet/RULES.md` и файлам ролей `gauntlet/roles/` (с 5.4.0: координатор, исполнитель, ревьюер, тестировщик),
-> рефакторинг — по `gauntlet/REFACTOR.md`, установка — по `gauntlet/INSTALL.md` из бандла (`gauntlet/README.md` бандла, разделы 1 и 6).
-> Для Antigravity (`gauntlet/adapters/antigravity/`) с ревизии 5.2 ежедневная работа идёт в `daily` по
-> `gauntlet/RULES.md` и короткому `GEMINI.md` с облегчённым guard и Stop-хуком, а полный процесс метода действует в
-> режиме `refactor` (`GAUNTLET_MODE=refactor`, `gauntlet/adapters/antigravity/refactor.md`). С ревизии 5.4.2 рядом с
-> ним поставляется нативный адаптер резервной связки Grok Build (`gauntlet/adapters/grok/`, `Grok Build.app` и `grok`
-> CLI). Протокол `start` остаётся способом установки на стек, отличный от эталонного.
+> Область действия. Для Claude Code с ревизии 5.0 метод не применяется: ежедневная работа идёт в едином профиле `daily`
+> по `gauntlet/RULES.md` и файлам ролей `gauntlet/roles/` (`coordinator`, `executor`, `reviewer`, `tester`), установка —
+> по `gauntlet/INSTALL.md` из бандла (`gauntlet/README.md` бандла, разделы 1 и 6). Для Antigravity
+> (`gauntlet/adapters/antigravity/`) с ревизии 5.2 ежедневная работа идёт в `daily` по `gauntlet/RULES.md`, ролям и
+> короткому `GEMINI.md` с guard и ролевым Stop-хуком; рядом с ним с 5.4.2 поставляется нативный адаптер резервной связки
+> Grok Build (`gauntlet/adapters/grok/`: `Grok Build.app`, `Cloud Agents` и `grok` CLI). В ревизии 5.5.0 легаси-профиль
+> `strict`, режимы `refactor`/`Турбо` и движок `gherkinMutation` удалены, а в `gauntletQuick`/`gauntletFast` включён
+> безусловный контур безопасности кода и артефактов `securityGate`. Протокол `start` остаётся способом установки на стек,
+> отличный от эталонного.
 
 Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS-фронтенд и Node,
-другие) в Claude Code, облачные и локальные сессии. Ревизия 5.4.4, 2026-12-26. Источник: эталонный набор
+другие) в Claude Code, облачные и локальные сессии. Ревизия 5.5.0, 2026-12-27. Источник: эталонный набор
 `gauntlet/` (Java 21, Gradle, Spring Boot 4), обкатанный на реальном проекте, и бандл `gauntlet-kit-bundle.md` ревизии
-5.4.4. Имён, пакетов и предметной области эталонного проекта здесь нет: предметную область нового проекта `start`
+5.5.0. Имён, пакетов и предметной области эталонного проекта здесь нет: предметную область нового проекта `start`
 определяет по его репозиторию.
 
 Термины. «Многоагентный прогон» — несколько сабагентов, запущенных координатором параллельно (инструмент
@@ -20,7 +21,7 @@ workflow, если он есть в сессии и человек разреш�
 С CI-workflow он не связан.
 
 Документ рассчитан на двух читателей: человека (разделы 1–7) и Claude (раздел 8, протокол). Полная хронология ревизий
-1 … 5.4.4 с таблицами размеров файлов вынесена в `CHANGELOG.md`, разбор инженерных решений и отвергнутых альтернатив —
+1 … 5.5.0 с таблицами размеров файлов вынесена в `CHANGELOG.md`, разбор инженерных решений и отвергнутых альтернатив —
 в `docs/decisions.md` (в контекст сессии протокола история ревизий не загружается).
 
 **Как запустить в новом проекте.** Нужны два файла, оба самодостаточны, доступ к чужим репозиториям
@@ -274,7 +275,7 @@ merge PR. Ставит задачи. Всё остальное делает аг
     (`gate.java.version`); локальный путь — `GAUNTLET_GATE_JAVA_HOME`/`-Pgauntlet.gateJavaHome` вне git,
     не повод менять Java приложения или его toolchain. Toolchain разрешается только при выполнении гейта:
     обычные `help`/`classes` не требуют gate-JDK.
-27. **Маршрут сабагентов.** Карточку только для чтения исполняют свои сабагенты (в Claude Code — роль `checker`),
+27. **Маршрут сабагентов.** Карточку только для чтения исполняют свои сабагенты (роль `precheck-card`),
     CLI другого вендора без интерактива, в режиме только для чтения и в отдельной копии репозитория (`agy` — при
     установленном адаптере `gauntlet/adapters/antigravity/`, когда `agy_hooks.py verify` завершается с кодом 0 и
     `agy -p "/hooks"` в копии показывает группу хуков набора), или агент другого вендора через
@@ -936,56 +937,42 @@ fail-closed и сверяются каждую ночь в `gauntlet parity`, а
 
 ```
 gauntlet/
-  RULES.md                правила ежедневной работы Claude Code и Antigravity (5.0 / 5.2, ≤ 6 000 символов), импортируется корневым CLAUDE.md и читается в daily agy
-  REFACTOR.md             режим refactor Claude Code (5.0): включение, источник долга, порядок, границы PR
-  PROCESS.md              ядро процесса и жёстких правил для агентов (< 22 КБ: с разделами проекта — без обрезки в любом CLI);
-                          режим refactor (Claude Code и Antigravity)
-  roles/                  coordinator.md, executor.md, reviewer.md, reviewer-checklist.md, tester.md — файлы ролей (5.4.0)
-  prose-rules.md          правила русских текстов документов и prose-documents.md — виды документов и словарь (5.4.0)
-  templates/              task-card.md, pr-body.md, CODEOWNERS; с 5.4.0 — шаблоны передачи series-plan.md, registry.md,
-                          navigation.md, task-report.md, project-review.md, tester-report.md
+  RULES.md                правила ежедневной работы (≤ 6 000 символов), импортируется корневым CLAUDE.md и читается во всех ролях daily
+  roles/                  coordinator.md, executor.md, reviewer.md, reviewer-checklist.md, tester.md — файлы ролей
+  prose-rules.md          правила русских текстов документов и prose-documents.md — виды документов и словарь
+  templates/              task-card.md, pr-body.md, CODEOWNERS, git-conventions.md, series-plan.md, registry.md,
+                          navigation.md, task-report.md, project-review.md, test-report.md, tester-report.md
   REFERENCE.md            справочник по требованию: самонастройка среды, рабочий контур, документация модуля и диагностики гейтов
   SOURCES.md              таблица официальных источников по технологиям и правила сверки версий (выборка через rg/grep)
+  risks.md                каталог 15 классов риска (включая AppSec risk-authz, risk-injection-io, risk-secrets-pii)
   README.md               как это выглядит для человека, гейты, три слоя защиты, установка, ограничения
-  INSTALL.md              что делает Claude в первой сессии, чтобы вживить набор в проект
+  INSTALL.md              что делает агент в первой сессии, чтобы вживить набор в проект, и трёхстороннее обновление
   install.sh              переносит claude/ → .claude/, ci/ → workflow, ставит CODEOWNERS, добавляет @gauntlet/RULES.md
-  subagents.md            правило тщательности, приёмка отчётов, формат отчёта, карточки сабагентов и их маршрут —
-                          общее для всех вендоров
-  run.sh                  единственная точка входа гейтов в новом стеке (в эталоне Java — gauntlet.gradle + модули в gradle/*.gradle, включая standards.gradle для standardsGate)
+  subagents.md            правило тщательности, приёмка отчётов, формат отчёта, карточки 4.1–4.14 и их маршрут
+  run.sh                  единственная точка входа гейтов в новом стеке (в эталоне Java — gauntlet.gradle + gradle/*.gradle,
+                          включая standards.gradle и security.gradle)
   config/
-    gauntlet.properties   spec.approval, subagents.route, subagents.turbo*, module=, scope, baseRef, basePackage/paths, exclude, пороги,
-                          версии инструментов (каталог источников технологий — SOURCES.md, предметная область — в CLAUDE.md)
+    gauntlet.properties   subagents.route, module=, scope, baseRef, basePackage/paths, exclude, пороги, стандарты standards.*,
+                          версии инструментов (каталог источников технологий — SOURCES.md)
     architecture.*        компоненты и разрешённые рёбра, forbidden, fail.on.cycles
     <style-config>        checkstyle.xml | ruff.toml + pylintrc + complexipy | eslint.gauntlet.config.js
     <antipattern-config>  pmd-ruleset.xml | pylintrc | eslint sonarjs
-    prose.properties      пороги длины, словарь проекта и исключения для prose_check.py (5.4.1)
-    integrity-allowlist.txt, crap-allowlist.txt, pit-runerror-allowlist.txt (мутанты, на которых упал прогон
-                          тестов: строку заносит человек, прочитав тесты)
+    prose.properties      пороги длины, словарь проекта и исключения для prose_check.py
+    risks.properties      включения и исключения проб riskProbes (файл человека)
+    integrity-allowlist.txt, security-allowlist.txt, crap-allowlist.txt, pit-runerror-allowlist.txt (файлы человека)
     <module>/             оверлей модуля монорепо
-  tools/                  integrity, StandardsGate.java (standardsGate), size_gate, crap_gate, dry_gate, gherkin_mutator,
-                          mutation_summary — на языке стека; report_check.py (Python 3, сверка отчётов сабагентов,
-                          ревьюера `--reviewer --checklist` и SubagentStop-хук роли checker): цитаты сверяет на любом
-                          стеке, а из команд стека повторяет только javap (включая `-cp` по кэшу Gradle), prose_check.py и
-                          symbol_map.py — остальные помечает «не перезапускалась» и выходит с кодом 3, а не 0;
-                          prose_check.py (Python 3, read-only проверка документации контура по правилу 15, относительных
-                          Markdown-ссылок, правил П1–П26 и конфига prose.properties); symbol_map.py (Python 3, read-only индекс
-                          пакетов, символов, вызовов и точек входа Java/Kotlin); docs_registry.py (Python 3, read-only
-                          сверка реестра фактов 4.2 verified-docs.md против версий сборки gauntletInfo/dependencies);
-                          turbo.py (Python 3, режим Турбо: карточки только для чтения и второй ревьюер параллельно
-                          в CLI другого вендора, приёмка через report_check.py); kit_update.py (Python 3 и git,
-                          5.0: обновление установленного набора — трёхстороннее слияние с прежним бандлом, запуск из
-                          нового бандла, INSTALL.md, «Обновление набора»);
-                          в Java-эталоне также tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory}.java (SPI
-                          пометодного сужения мутаций PIT)
+  tools/                  integrity, StandardsGate.java (standardsGate), SecurityGate.java (securityGate), size_gate, crap_gate,
+                          dry_gate, GherkinMutator.java (no-skipped), mutation_summary — на языке стека; report_check.py
+                          (Python 3, сверка отчётов сабагентов `--run` и ревьюера `--reviewer --checklist`); prose_check.py
+                          (Python 3, read-only проверка документации контура и П1–П26); symbol_map.py (Python 3, индекс
+                          Java/Kotlin); docs_registry.py (Python 3, сверка verified-docs.md); probe_scope.py (Python 3,
+                          выбор эндпоинтов для riskProbes); ci_status.py (Python 3, статус CI); kit_update.py (Python 3 и git,
+                          обновление набора, INSTALL.md, «Обновление набора»); tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory}.java
   archtest/               ArchUnit-тест | import-linter контракты | dependency-cruiser config
-  hooks/                  guard.py, stop_gate.py, session_start.sh, docker_pause_shim.py, host_sizing.py, selftest.py (Python 3). В эталоне в них
-                          зашиты ./gradlew, пути src/main, src/test, src/acceptanceTest, build/ и BUILD_FILES
-                          Gradle; при start их выносят в gauntlet.properties (раздел 8.1, шаг 2, п. 1)
-  templates/              конфигурация приёмки стека, пример фичи
-  adapters/antigravity/   адаптер Google Antigravity (agy_hooks.py, agy_card_check.py, refactor.md, coordinator.md,
-                          settings.permissions.json и шаблоны корня project/{GEMINI.md,.agents/**}, включая 9-й агент precheck-card)
-  claude/, ci/            только до установки: settings.json, agents/*.md (specifier, hardener, reviewer, checker),
-                          workflow
+  hooks/                  guard.py, stop_gate.py, diff_digest.py, session_start.sh, docker_pause_shim.py, host_sizing.py, selftest.py
+  adapters/antigravity/   адаптер Google Antigravity (agy_hooks.py, settings.permissions.json и шаблоны project/{GEMINI.md,.agents/**})
+  adapters/grok/          адаптер Grok Build (grok_hooks.py и шаблоны project/{AGENTS.md,.cursor/**,.grok/**})
+  claude/, ci/            только до установки: settings.json, agents/reviewer.md, workflow
 ```
 
 Что меняется от стека к стеку: `run.sh`, конфиги инструментов, `tools/` (порты одних и тех же алгоритмов, кроме
@@ -1093,76 +1080,42 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
 нейтральные шаблоны (`com.example.service`, `adapter`, `shared-lib`, пример фичи про скидку).
 
 1. Скопировать из распакованного бандла `hooks/`, `install.sh`, `subagents.md`, `tools/report_check.py`, `tools/prose_check.py`,
-   `tools/symbol_map.py`, `tools/docs_registry.py`, `tools/turbo.py`, `tools/ci_status.py`, `adapters/antigravity/`,
-   `.claude/settings.json` и `.claude/agents/*.md` (в новом наборе — в `gauntlet/claude/`),
+   `tools/symbol_map.py`, `tools/docs_registry.py`, `tools/probe_scope.py`, `tools/ci_status.py`, `adapters/antigravity/`,
+   `adapters/grok/`, `.claude/settings.json` и `.claude/agents/reviewer.md` (в новом наборе — в `gauntlet/claude/`),
    `.github/workflows/gauntlet.yml` и `gauntlet-kit.yml` (в `gauntlet/ci/`), структуру `config/` и пустые
    allowlist'ы — и адаптировать: как есть они привязаны к Gradle.
    - `stop_gate.py`: `BUILD_FILES` — все наблюдаемые пути, а не только файлы сборки: код, тесты, приёмка,
-     манифесты и lock-файлы (пример FastAPI: `app`, `tests`, `acceptance`, `pyproject.toml`, `uv.lock`;
-     пример Vite: `src`, `tests`, `package.json`, `package-lock.json`, `vite.config.ts`, `vitest.config.ts`,
-     `tsconfig*.json`). Вызов `./gradlew` — на `run.sh` по контракту п. 2; `REPORT_DIRS` и `INTERESTING` —
-     под отчёты стека; `log_file` — от `paths.build`, а не от `build`.
+     манифесты, `Dockerfile` и манифесты деплоя. Вызов `./gradlew` — на `run.sh` по контракту п. 2; `REPORT_DIRS` и
+     `INTERESTING` — под отчёты стека; `log_file` — от `paths.build`, а не от `build`.
    - `guard.py`: `TEST_CODE`, `src/main`, `build/`, `.gradle/` — из `paths.*` в `gauntlet.properties`.
-     Тестовый код задаётся каталогами и масками: `paths.test=tests/,acceptance/steps/,src/**/*.test.ts,
-     src/**/*.test.tsx,src/**/*.spec.ts` (Python: `tests/,acceptance/steps/,**/test_*.py`); каталог фич —
-     `acceptance.features=acceptance/features`, он в `paths.test` не входит (его пишет только specifier).
-     Hardener пишет только файлы под масками, продакшен-код (всё под `paths.main`, что не попало под
-     маски) закрыт для него и в Edit, и в shell. В `selftest.py` проверить: hardener пишет
-     `src/foo.test.ts` и `acceptance/steps/x.ts` — можно, `src/foo.ts` и `acceptance/features/x.feature` —
-     нельзя. Можно и иначе: договориться с человеком, что тесты лежат только в `tests/`.
-     `HUMAN_OWNED`: вместо `.github/workflows/gauntlet.yml` и `gauntlet-kit.yml` — файлы CI платформы человека
-     (`.gitlab-ci.yml`, `Jenkinsfile` и т. п.); в `selftest.py` проверить, что их правка отклоняется.
-   - `stop_gate.py`: `GATE_TASKS` и `TASK_LINE` — под задачи гейта стека и строку, которой сборщик называет
-     выполненную задачу; без такой строки — маркер, который печатает последний шаг `run.sh`.
-   - `install.sh`: проверку Gradle-проекта и `gauntlet.gradle` заменить на манифест стека и `run.sh` (сохраняя
-     preflight для `report_check.py`/`prose_check.py`/`symbol_map.py`/`docs_registry.py` и распознавание `gauntlet/tools/report_check.py --hook` без
-     масштабирования его 60-секундного таймаута).
-   - `settings.json`: `Bash(./gradlew:*)` и statusMessage — на `gauntlet/run.sh`; `SubagentStop` для `^checker$`
-     (`report_check.py --hook`) остаётся без изменений.
-   - `subagents.md`: команды и пути Gradle (`./gradlew gauntletInfo`, `dependencies`, `mutationGate`, `--tests`,
-     `.gradle/gauntlet-build.lock`) — на команды стека и `run.sh`; `tools/report_check.py`, `tools/prose_check.py`,
-     `tools/symbol_map.py` и `tools/docs_registry.py` (Python 3 и git; в `prose_check.py` исключение приёмки `src/acceptanceTest` подстраивается
-     под `paths.acceptance`) переносятся как есть.
-   - `adapters/antigravity/`: команды и пути Gradle в `project/GEMINI.md`, `refactor.md`, `coordinator.md`,
-     `settings.permissions.json` и `project/.agents/agents/*/agent.md` адаптируются под стек вместе с набором (`run.sh`
-     вместо `./gradlew`, пути стека вместо `src/main`/`src/test`/`~/.gradle`, задачи гейта стека в `agy_hooks.py`); при
-     `start` и в `install.sh` корневые файлы адаптера в корень проекта не ставятся — их копирует сам человек из
-     `project/` своим PR (`cp` + `agy_hooks.py verify`).
-   - Файлы 5.0 и 5.4.0: `RULES.md`, `REFACTOR.md`, `hooks/mode.sh`, `roles/*.md`,
-     `templates/CODEOWNERS`, `templates/task-card.md`, `templates/pr-body.md` переносятся с адаптацией команд под стек:
-     `./gradlew gauntletFast`, `./gradlew mutationGate`, `./gradlew dependencies` и `-Pgauntlet.scope=all` — на
-     `gauntlet/run.sh` и команды зависимостей стека; лимиты размера в разделе «Жёсткие правила» `RULES.md` — из
-     конфигов стека.
-     `mode.sh` и проверка режима в `session_start.sh` (`--mode`) переносятся как есть; шаблон `CODEOWNERS` — по
-     `HUMAN_OWNED` адаптированного `guard.py` (файлы CI платформы человека вместо workflow GitHub).
-   - Файлы 5.1, контур рисков: `risks.md`, `config/risks.properties`, `config/risk-baseline.txt`, `tools/risk_map.py`,
-     `gradle/risks.gradle`, `risk/GauntletRiskListener.java`, `risk/probe/*.java`. Классы `risks.md` с идентификаторами,
-     закрытиями, пробами и вопросами ревьюеру переносятся как есть; триггеры каждого класса переписываются под стек
-     вместе с правилами `risk_map.py`. В `risk_map.py` под стек адаптируются правила триггеров (`CODE_RULES`,
-     `SQL_RULES`, `PROPS_RULES` и разбор методов: записи через репозитории, `@Transactional`, выборки без предела,
-     контракт эндпоинтов), корни исходников (`src/main/java/`, `src/main/resources/`) — из `paths.main`, чтение схемы и
-     монотонных столбцов (`CREATE TABLE`, `ALTER TABLE` в `.sql`) — по миграциям стека, метки тестов метрики
-     (`JUNIT_TAG`, `GHERKIN_TAG`, `src/test/`, `src/acceptanceTest/`) — по `paths.test`. Пример FastAPI и SQLAlchemy:
-     `session.begin()` вместо `@Transactional`, `.order_by(` вместо `ORDER BY` в строке запроса, `Decimal(` вместо
-     `new BigDecimal(`, миграции Alembic вместо `schema.sql`, метка `@pytest.mark.risk("risk-storage")` вместо
-     `@Tag("risk-storage")`. Перепись `--census` переносится как есть: она читает записи тестов с метками (строка на
-     тест: статус, метки через запятую, источник, имя через табуляцию; статус прошедшего — `SUCCESSFUL`) и отчёт
-     покрытия этих тестов. Записи вместо `GauntletRiskListener` пишет плагин раннера стека (`conftest.py` у pytest,
-     reporter у Vitest), а `read_coverage` и `executed` читают отчёт покрытия стека (Cobertura XML у `coverage.py`,
-     `lcov` у Vitest и Jest) вместо XML JaCoCo. Пробу `riskProbes` портировать на тестовый клиент стека (`TestClient`
-     FastAPI, `supertest`) с порядком движка эталона: маршруты приложения, которые задел дифф, корректный запрос,
-     граничные значения по типам полей тела, бюджет `risk.probe.budgetMs` с ожиданием ответа не дольше бюджета и 1 с,
-     дубль корректного запроса, ошибки БД через обработчики приложения. `riskCensus` и `riskProbes` входят в
-     `run.sh gauntletFast` после тестов и в `GATE_TASKS` `stop_gate.py`. Если пробу не удалось портировать, её отключает
-     только человек (`risk.probes=off` с причиной), и отчёт `start` это называет. Шаблон базового списка
-     `config/risk-baseline.txt` переносится без записей; порт пробы при `scope=all` сверяет находки со списком по
-     классу, методу и пути маршрута и пишет файл долга `risk-debt.txt` в формате эталона.
+     Роль `tester` пишет только файлы под масками `paths.test` и отчёты `<registry.dir>/tasks/*-tester.md` и `<registry.dir>/release-*.md`, продакшен-код (`paths.main`)
+     и создание новых `.feature` закрыты и в Edit/Write, и в shell; роли `reviewer`, `precheck-*` и `review-repro` —
+     только чтение. `HUMAN_OWNED`: вместо `.github/workflows/gauntlet.yml` и `gauntlet-kit.yml` — файлы CI платформы
+     человека (`.gitlab-ci.yml`, `Jenkinsfile` и т. п.); в `selftest.py` проверить, что их правка отклоняется.
+   - `stop_gate.py`: `GATE_TASKS` — под задачи гейта стека (включая `securityGate`, `standardsGate`, `riskProbes`).
+   - `install.sh` и `settings.json`: проверку Gradle-проекта и `gauntlet.gradle` заменить на манифест стека и `run.sh`
+     (сохраняя preflight Python-инструментов и `Bash(./gradlew:*)` → `gauntlet/run.sh`).
+   - `subagents.md`, `adapters/antigravity/` и `adapters/grok/`: команды и пути Gradle (`./gradlew gauntletInfo`,
+     `dependencies`, `mutationGate`, `--tests`, `src/main`/`src/test`) адаптируются под стек вместе с набором (`run.sh`
+     вместо `./gradlew`); при `start` и в `install.sh` корневые шаблоны адаптеров из `project/` в корень проекта не
+     ставятся — их копирует сам человек своим PR (`cp` + `verify`).
+   - Файлы 5.0–5.5.0: `RULES.md`, `roles/*.md`, `templates/CODEOWNERS`, `templates/task-card.md`, `templates/pr-body.md`
+     переносятся с адаптацией команд под стек: `./gradlew gauntletFast`, `./gradlew gauntletQuick`, `./gradlew mutationGate`,
+     `./gradlew dependencies` и `-Pgauntlet.scope=all` — на `gauntlet/run.sh` и команды зависимостей стека; лимиты
+     размера в разделе «Жёсткие правила» `RULES.md` — из конфигов стека; шаблон `CODEOWNERS` — по `HUMAN_OWNED`
+     адаптированного `guard.py`.
+   - Контур безопасности и рисков (5.1–5.5.0): `risks.md` (15 классов), `config/risks.properties`,
+     `config/security-allowlist.txt`, `tools/probe_scope.py`, `tools/SecurityGate.java`, `risk/probe/*.java`. Каталог
+     `risks.md` и формат `security-allowlist.txt` (`<RULE_ID> <путь> # <причина>`) переносятся как есть; правила
+     `SecurityGate` (`Dockerfile`/`.dockerignore`, K8s/Helm `securityContext`, секреты/конфиги окружения, SAST запросов,
+     инъекций, криптографии, утечек сущностей и `DataAccessException`, таймаутов HTTP-клиентов) и пробу `riskProbes`
+     портировать на анализатор и тестовый клиент стека (`TestClient` FastAPI, `supertest`), включив `securityGate` и
+     `riskProbes` в `run.sh gauntletQuick` / `gauntletFast` и в `GATE_TASKS` `stop_gate.py`.
 
    Не переносить: значения `module`, `basePackage`, `acceptance.glue` и версии инструментов из
    `gauntlet.properties` (шаблоны), корневой `CLAUDE.md` бандла (шаблон). Java-часть (`gauntlet.gradle`,
-   `gradle/*.gradle`, `checkstyle.xml`, `pmd-ruleset.xml`, `archtest/`, `tools/*.java`, `tools/gherkin/*.java`,
-   `tools/pit/*.java`, `risk/*.java`, `risk/probe/*.java`, `census/*.java`, `templates/acceptanceTest/java`) — только
-   образец для порта.
+   `gradle/*.gradle`, `checkstyle.xml`, `pmd-ruleset.xml`, `archtest/`, `tools/*.java`,
+   `tools/pit/*.java`, `risk/probe/*.java`, `census/*.java`) — только образец для порта.
 2. Написать `gauntlet/run.sh` — единственную точку входа гейтов. Контракт: `run.sh <gauntletFast|mutationGate|
    gherkinMutation|gauntlet> [--continue] [--skip-acceptance]`, прочие аргументы игнорируются. Вызывается из
    каталога модуля по пути `$CLAUDE_PROJECT_DIR/gauntlet/run.sh`. Делает то, что в Java делает
@@ -1261,7 +1214,7 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
 среде, результат первого прогона. Отдельной сессии установки нет. После мержа пользователь Claude Code
 переходит к работе по карточке задачи (`daily`: карточку готовит координатор по `gauntlet/roles/coordinator.md`,
 исполнитель работает по `gauntlet/roles/executor.md` и `gauntlet/RULES.md`), пользователь Antigravity — в `daily` (карточка координатора, `gauntlet/RULES.md`
-и короткий `GEMINI.md`; в `scan` и полный процесс — с `GAUNTLET_MODE=refactor`). `INSTALL.md` остаётся для подключения
+и короткий `GEMINI.md`), пользователь Grok Build — в `daily` (`AGENTS.md` и `.cursor/hooks.json` / `.grok/hooks/gauntlet.json`). `INSTALL.md` остаётся для подключения
 новых модулей.
 
 ### 8.2. `scan` — контекст и инструкция по настройке
@@ -1323,12 +1276,10 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
 4. **Закладки с промптами**: `https://claude.ai/code?repositories=<owner>/<repo>&prompt=<текст>` для
    типовых запусков (новая задача от основной ветки, разбор инцидента, продолжение шага плана).
 5. **Проверка установки**: новая сессия от основной ветки печатает в Claude Code строку `daily` — `[gauntlet]
-   daily - rules: gauntlet/RULES.md; gate: ./gradlew gauntletFast; guard and stop hook: off (GAUNTLET_MODE=refactor
-   turns them on)` (с `GAUNTLET_MODE=refactor` — `guard: on; stop hook: on`), в Antigravity пишет в
+   daily - rules: gauntlet/RULES.md; gate: ./gradlew gauntletFast; guard and stop hook: off`, в Antigravity пишет в
    `.git/gauntlet-hook/agy-session-status.txt` строку `daily` — `[gauntlet] daily - rules: gauntlet/RULES.md; gate:
-   gauntletFast; guard: daily; stop: gauntletFast` (с `GAUNTLET_MODE=refactor` — `[gauntlet] refactor - process:
-   gauntlet/PROCESS.md and gauntlet/adapters/antigravity/refactor.md; hooks: full`); гейты `gauntletFast` зелёные на
-   текущем коде.
+   gauntletFast; guard: daily; stop: gauntletFast`, в Grok Build — в `.git/gauntlet-hook/grok-session-status.txt`;
+   гейты `gauntletFast` зелёные на текущем коде.
 6. **Известные ловушки контура** (из скана и из опыта): окончания строк (CRLF в репозитории против LF у
    инструментов записи), rate limit реестров (повторы с паузой), single-branch/shallow клоны и
    merge-base, вложенные классы и глобы исключений, мутанты на логирующих методах, тесты с ожиданиями без
@@ -1393,7 +1344,7 @@ Docker поднят): выкат требует зелёного `gauntlet (scop
    несущим утверждениям шага. При классе
    риска «низкий»
    (шаг без спецификации, без новых контрактов фреймворка, не больше 5 файлов) карта кода с выводом `symbol_map.py` и
-   критик идут одной карточкой `checker`; класс и причина — в плане, ревьюер шага проверяет классификацию
+   критик идут одной карточкой `precheck-card`; класс и причина — в плане, ревьюер шага проверяет классификацию
    (`gauntlet/subagents.md`, п. 2.6). Результат и журнал приёмки отчётов (с выводом `docs_registry.py`) — в файл рядом с
    планом. Для задачи выбора
    значения или версии пред-проверка даёт таблицу решений (тип события × наблюдаемый исход), атакованную критиком
@@ -1484,19 +1435,14 @@ cp -r kit-src kit-clean` и правит только `kit-clean`. Список 
 
 С ревизии 3 очистка — скрипт `clean_kit.py`, который лежит у сопровождающего эталона рядом с бандлом: `python3 clean_kit.py
 kit-src kit-old kit-clean`, где `kit-old` — распакованный прежний бандл. Из него берутся обобщённые
-`README.md`, `INSTALL.md`, `gauntlet.properties`, `architecture.properties`, корневой `CLAUDE.md`, с ревизии 5.0
-нейтральные шаблоны `gauntlet/RULES.md` и `gauntlet/PROCESS.md` (в эталоне эти файлы после установки стали проектными:
-описание сервиса, модулей, интеграций и документов предметной области) и с ревизии 5.1 шаблоны
-`gauntlet/config/risks.properties` и `gauntlet/config/risk-baseline.txt` без ключей и записей (в эталоне в них ключи
-классов риска и долг старого кода эталонного проекта), и в них переносятся правки новой ревизии. Если в прежнем бандле
-файла ещё нет (`RULES.md` — до 5.0, `risks.properties` и `risk-baseline.txt` — до 5.1) или он под прежним именем
-(`PROCESS.md` — `gauntlet/CLAUDE.md` до 5.0), шаблон — тот же файл бандла ревизии 5.0.0 (файлов 5.1 — ревизии 5.1.0)
-из `gauntlet-developer`. Остальные файлы (включая
-`gauntlet/REFERENCE.md`, `gauntlet/SOURCES.md`, модульные `gauntlet/gradle/*.gradle`,
-`gauntlet/tools/gherkin/*.java`, `gauntlet/tools/pit/*.java` и `gauntlet/tools/docs_registry.py`)
-берутся из `kit-src` и правятся заменами. Каждая замена обязана найтись ровно один раз, иначе скрипт останавливается:
-так устаревшая замена не проходит молча, когда набор изменился. После правок набора в эталоне скрипт
-правится вместе с ним.
+`README.md`, `INSTALL.md`, `gauntlet.properties`, `architecture.properties`, корневой `CLAUDE.md` — заменить шаблоном (`# <проект>`, описание модулей, `@gauntlet/RULES.md`), нейтральный шаблон
+`gauntlet/RULES.md` (в эталоне он после установки стал проектным: описание сервиса, модулей и документов предметной области)
+и шаблоны `gauntlet/config/risks.properties` и `gauntlet/config/security-allowlist.txt` без ключей и записей, и в них переносятся
+правки новой ревизии. Остальные файлы (включая `gauntlet/REFERENCE.md`, `gauntlet/SOURCES.md`, модульные
+`gauntlet/gradle/*.gradle`, `gauntlet/tools/SecurityGate.java`, `gauntlet/tools/pit/*.java` и
+`gauntlet/tools/docs_registry.py`) берутся из `kit-src` и правятся заменами. Каждая замена обязана найтись ровно один раз,
+иначе скрипт останавливается: так устаревшая замена не проходит молча, когда набор изменился. После правок набора в эталоне
+скрипт правится вместе с ним.
 
 Бандл снимают с ревизии, где смержены все правки набора. Если правка набора ещё в открытом PR, до его мержа
 `REV` — ветка этого PR, иначе пересборка из `origin/main` молча её потеряет.
@@ -1642,11 +1588,11 @@ crap.threshold=8              dry.minimumTokens=60     dry.ignoreIdentifiers=tru
 pit.testStrengthThreshold=100   pit.coverageThreshold=80   pit.excludedGroups=no-mutate   pit.maxMutationsPerFile=100   (в других стеках — те же значения под префиксом инструмента)
 style: method ≤ 25 lines, params ≤ 4, CC ≤ 3, NPath ≤ 20, file ≤ 300 lines, nested if ≤ 2, fan-out ≤ 20, magic numbers, braces
 antipatterns: god class, methods per class ≤ 12, cognitive complexity < 10, raw/swallowed exceptions, resources, threads, naming
-acceptance: 0 skipped; gherkin mutation: 0 survivors
+acceptance: 0 skipped; securityGate: 0 unwaived SEC_* findings; recordMutationProbe: 0 RUN_ERROR
 exclude.classes=*Application,*MapperImpl,*Config,*Configuration,*Properties,*Repository*   (Java-пример; в других стеках — аналоги bootstrap/config/repository)
 ```
 
-Источники документации задаются не здесь, а разделом «Источники документации» в `gauntlet/PROCESS.md` (предметная область)
+Источники документации задаются не здесь, а разделом «Источники документации» в `gauntlet/RULES.md` (предметная область)
 и файлом `gauntlet/SOURCES.md` (технологии, раздел 4а этого документа): так их находит каждая сессия и каждая роль.
 
 ## Приложение B. Сетевой доступ облачного окружения

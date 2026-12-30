@@ -3,6 +3,157 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.5.0 — 2026-12-27
+
+Переход на единый четырёхролевой профиль `daily`, удаление 31 легаси-файла набора (`profile=strict` и переписи
+`riskCensus`/`risk_map.py`/`risk-baseline.txt`, режима `refactor` со `specifier`/`hardener`/`checker` и
+`agy_card_check.py`, `turbo.py` и движка `gherkinMutation` с `parity-run`/`parity`), встраивание безусловного контура
+прикладной и артефактной безопасности `securityGate` и усиления по итогам парного живого замера `5.4.4` и
+криминалистики ревью `Astra 6.3 Ultra` (`docs/drafts/kit-5.4.0/contract.md`, редакция 12; в манифесте `124` файла: `+4`
+новых, `−31` удалённый; `3764` проверок `selftest.py`).
+
+### Единый профиль `daily`, удаление легаси-подсистем, `securityGate` и усиления `5.4.4` / `Astra 6.3 Ultra`
+
+- **Единый профиль `daily` и удаление легаси-подсистем (пакеты A–D)**: удалены `profile=strict` (`check_profile.py`,
+  `GauntletRiskListener.java`, `risk-baseline.txt`, `risk_map.py`, задачи `riskListener`/`riskTest`/`riskAcceptanceTest`/
+  `riskCoverage`/`riskCensus`, `risk-waivers.txt`), режим `refactor` (`PROCESS.md`, `REFACTOR.md`, `hooks/mode.sh`,
+  `adapters/antigravity/{refactor.md,coordinator.md,agy_card_check.py}`, сабагенты `specifier`/`hardener`/`checker`),
+  `tools/turbo.py` и движок `gherkinMutation` (`gherkin-tasks.gradle`, `gherkin-env.gradle`, 7 файлов `tools/gherkin/*.java`,
+  `templates/acceptanceTest/**` и задания `parity-run`/`parity` в `gauntlet.yml`) при сохранении регрессионных
+  `acceptanceTest` и `acceptanceCheck` (`GherkinMutator.java no-skipped`). Ключ `profile=light` (или пустой /
+  опущенный `profile`) оставлен совместимым no-op; `profile=strict` и неизвестные значения отклоняются fail-closed в
+  `stop_gate.py` и `gauntlet.gradle`, `kit_update.py` перечисляет выведенные файлы (`Not in the new kit, left in place`)
+  с готовой подсказкой `git rm -- ...` и уведомлениями по `profile`/`risk-baseline.txt`, а `gauntlet.gradle` и
+  `GherkinMutator.java` компилируют белый список из 17 активных Java-инструментов `5.5.0`.
+- **Контур безопасности `securityGate` и классы AppSec**: добавлены `gauntlet/tools/SecurityGate.java`,
+  `gauntlet/gradle/security.gradle` (`DefaultTask` через `ProcessBuilder`, изолированная от `tasks.withType(Exec)` и
+  защищённая от досрочного `StopExecutionException` и подделки из скрипта сборки `StackWalker`-проверкой подлинности
+  вызова `kitDone`/`kitSkip` из `gauntlet/` по неизменяемому `SourceFile` собственного кадра `GauntletTaskJournal` без
+  мутабельного `kitDir` и с `finalizeValue()` параметров для всех `MUST_EXECUTE`-гейтов) и корневой файл человека
+  `<repo>/gauntlet/config/[<module>/]security-allowlist.txt` (с обязательным конкретным ведущим сегментом пути без масок
+  `**`/`*`/`**/*.yaml`/`{**}`, охраняемый расширенным правилом `B4` `IntegrityCheck.java` для прямых, голых без скобок,
+  `getTasks()`, `GauntletTaskJournal`/`kitDone`/`kitSkip`/`kitDir`, коллекционных `configureEach`/`matching`/`withType`/`all`,
+  путевых `getByPath` и Kotlin `by tasks.getting` форм при освобождении узкого `withType(JavaExec)` от `args` и чистого
+  блока `reports { … }` в голом `jacocoTestReport` и `withType(JacocoReport|Checkstyle|Pmd)`); безусловная задача
+  `securityGate` в `gauntletQuick`, `gauntletFast` и `gauntlet` сканирует модульные, корневые и неохраняемые вне `module=`
+  `Dockerfile`/`Containerfile`/`.dockerignore` (`SEC_DOCKER_*`, включая BuildKit heredoc `RUN <<EOF`), манифесты K8s/Helm
+  в YAML и JSON (`SEC_K8S_*`, включая `Pod`/`ReplicaSet`, flow-YAML/JSON и поконтейнерный `securityContext`/`limits.memory`,
+  с полнофайловым 1-к-1 надзором контейнерных и K8s YAML/JSON-файлов в `stop_gate.py`), конфигурацию Spring Boot и OpenAPI
+  (`SEC_ASM_*`, включая flow-Actuator, `#---`/`!---` в `.properties`, `maxItems` массивов и `maxLength`/`enum`/`pattern`/`format`
+  строковых query-параметров при `standards.apiLint=on`) и SAST-инварианты `src/main/java` (`SEC_JAVA_*`, включая проверку
+  всего окна жизни фабрики XXE без отката в `false`, проверку таймаута на возвращаемой фабрике `RestTemplate` и привязку
+  межфайловых хелперов к типу получателя, цепочке `extends` и целевому классу `import static`); в `gauntlet/risks.md`,
+  `task-card.md`, `reviewer-checklist.md` и `tester.md` добавлены `risk-authz`, `risk-injection-io` и `risk-secrets-pii`
+  (`15` классов), а область HTTP-проб `riskProbes` вынесена в `gauntlet/tools/probe_scope.py`.
+- **Замыкание находок замера `5.4.4` и `Astra 6.3 Ultra`**: в `gauntletQuick` и `gauntletFast` включены
+  `checkstyleBlackbox`, `pmdBlackbox` и автоматический байткодовый зонд `recordMutationProbe` (`0` неразрешённых
+  `PIT RUN_ERROR` на изменённых подклассах `java.lang.Record`); в `reviewer.md` и `reviewer-checklist.md` добавлены
+  обязательная метка опоры доказательства (`живая проба` / `исходник зависимости (<тег>)` / `док платформы`), проверка
+  непустоты эффекта тестов и пробы `Astra 6.3 Ultra`; в `subagents.md §4.14` добавлены 3 проверки карточки (точная
+  JSON-схема `200 OK` и имена/теги метрик, лимиты модуля/`<модуль>/CLAUDE.md` и сквозная перепроверка «один вход → один
+  исход» после локальных правок); в `coordinator.md` закреплены предел `journal.md < 46 КБ` и сверка Этапа 2 `tester` с
+  финальным SHA головы PR; в `guard.py` запись отчётов `tester` сужена до `<registry.dir>/tasks/*-tester.md` и
+  `<registry.dir>/release-*.md`; в `stop_gate.py` и `jvm.gradle` добавлены `.strip()`/`.trim()` для `JAVA_HOME` и
+  `GAUNTLET_GATE_JAVA_HOME`; в `report_check.py` поддержаны закавыченные внутренние и двойные бэктики в `- команда:` /
+  `- опровергло бы:` и отклоняются дубли номеров строк чек-листа `1..30`.
+
+### Удалённые файлы бандла (31 файл)
+
+- `.claude/agents/checker.md`, `.claude/agents/hardener.md`, `.claude/agents/specifier.md`;
+- `gauntlet/PROCESS.md`, `gauntlet/REFACTOR.md`, `gauntlet/hooks/mode.sh`, `gauntlet/hooks/check_profile.py`;
+- `gauntlet/adapters/antigravity/agy_card_check.py`, `gauntlet/adapters/antigravity/coordinator.md`,
+  `gauntlet/adapters/antigravity/refactor.md`, `gauntlet/adapters/antigravity/project/.agents/agents/{hardener,specifier}/*`,
+  `gauntlet/adapters/grok/project/.cursor/agents/{hardener,specifier}.md`;
+- `gauntlet/config/risk-baseline.txt`, `gauntlet/risk/GauntletRiskListener.java`, `gauntlet/tools/risk_map.py`,
+  `gauntlet/tools/turbo.py`;
+- `gauntlet/gradle/gherkin-env.gradle`, `gauntlet/gradle/gherkin-tasks.gradle`,
+  `gauntlet/templates/acceptanceTest/**`,
+  `gauntlet/tools/gherkin/{GherkinBytecode,GherkinGenerator,GherkinGlue,GherkinGlueImpact,GherkinShardRunner,GherkinValues,GherkinVerdict}.java`.
+
+### Удалённые тестовые модули дистрибутива (9 файлов)
+
+- `tests/test_agy_card_check.py` (выведен `agy_card_check.py`); `tests/test_check_profile.py` (выведен `check_profile.py`,
+  отказ на `profile=strict` покрыт `test_hooks_stop_gate.py` и `test_gradle_e2e.py`); `tests/test_modes.py` (выведены
+  `mode.sh` и `GAUNTLET_MODE=refactor`); `tests/test_turbo.py` (выведен `turbo.py`);
+- `tests/test_risk_baseline.py`, `tests/test_risk_census.py`, `tests/test_risk_map.py`, `tests/test_risk_metric.py`,
+  `tests/test_risk_waivers.py` (выведены `risk-baseline.txt`, `GauntletRiskListener.java`, `risk_map.py` и `riskCensus`;
+  каталог `risks.md` и динамические HTTP-зонды `riskProbes` остаются под `test_risk_catalogue.py` и `test_risk_probes.py`).
+
+### Размеры затронутых и новых файлов бандла
+
+| Файл | Было (5.4.4) | Стало (5.5.0) |
+|---|---|---|
+| `.claude/agents/reviewer.md` | 19447 | 2973 |
+| `.claude/settings.json` | 4735 | 4171 |
+| `.github/workflows/gauntlet.yml` | 61412 | 30796 |
+| `gauntlet/INSTALL.md` | 45853 | 16758 |
+| `gauntlet/README.md` | 242239 | 24504 |
+| `gauntlet/REFERENCE.md` | 106174 | 82545 |
+| `gauntlet/RULES.md` | 9219 | 8977 |
+| `gauntlet/SOURCES.md` | 16978 | 16917 |
+| `gauntlet/adapters/antigravity/README.md` | 72196 | 10743 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 73001 | 55790 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-card/agent.md` | 4431 | 4266 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` | 4325 | 4210 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` | 5376 | 5259 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` | 4882 | 4725 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` | 4562 | 4447 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` | 4061 | 3946 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 8785 | 3549 |
+| `gauntlet/adapters/antigravity/project/.agents/hooks.json` | 7466 | 7467 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 7937 | 7061 |
+| `gauntlet/adapters/antigravity/settings.permissions.json` | 4486 | 4495 |
+| `gauntlet/adapters/grok/README.md` | 20913 | 11991 |
+| `gauntlet/adapters/grok/grok_hooks.py` | 47908 | 46233 |
+| `gauntlet/adapters/grok/project/.cursor/agents/precheck-card.md` | 4447 | 4342 |
+| `gauntlet/adapters/grok/project/.cursor/agents/precheck-critic.md` | 4260 | 4168 |
+| `gauntlet/adapters/grok/project/.cursor/agents/precheck-framework.md` | 4944 | 4850 |
+| `gauntlet/adapters/grok/project/.cursor/agents/precheck-mapper.md` | 4735 | 4643 |
+| `gauntlet/adapters/grok/project/.cursor/agents/precheck-refuter.md` | 4438 | 4346 |
+| `gauntlet/adapters/grok/project/.cursor/agents/review-repro.md` | 3982 | 3890 |
+| `gauntlet/adapters/grok/project/.cursor/agents/reviewer.md` | 6967 | 3447 |
+| `gauntlet/adapters/grok/project/.cursor/hooks.json` | 3731 | 3309 |
+| `gauntlet/adapters/grok/project/.cursor/rules/gauntlet.mdc` | 1422 | 1298 |
+| `gauntlet/adapters/grok/project/.grok/hooks/gauntlet.json` | 2751 | 2265 |
+| `gauntlet/adapters/grok/project/AGENTS.md` | 7920 | 7339 |
+| `gauntlet/config/gauntlet.properties` | 17465 | 14221 |
+| `gauntlet/config/integrity-allowlist.txt` | 1782 | 1182 |
+| `gauntlet/config/risks.properties` | 2114 | 1215 |
+| `gauntlet/config/security-allowlist.txt` | — | 528 |
+| `gauntlet/gauntlet.gradle` | 29600 | 28040 |
+| `gauntlet/gradle/checks.gradle` | 19895 | 19012 |
+| `gauntlet/gradle/journal.gradle` | 8054 | 13480 |
+| `gauntlet/gradle/jvm.gradle` | 26270 | 12960 |
+| `gauntlet/gradle/risks.gradle` | 29968 | 17419 |
+| `gauntlet/gradle/security.gradle` | — | 9132 |
+| `gauntlet/hooks/guard.py` | 310660 | 308980 |
+| `gauntlet/hooks/selftest.py` | 310801 | 296150 |
+| `gauntlet/hooks/session_start.sh` | 12523 | 7957 |
+| `gauntlet/hooks/stop_gate.py` | 124571 | 124324 |
+| `gauntlet/install.sh` | 43607 | 44454 |
+| `gauntlet/risks.md` | 23767 | 23487 |
+| `gauntlet/roles/coordinator.md` | 16244 | 15756 |
+| `gauntlet/roles/executor.md` | 10008 | 7725 |
+| `gauntlet/roles/reviewer-checklist.md` | 7851 | 8385 |
+| `gauntlet/roles/reviewer.md` | 11768 | 10546 |
+| `gauntlet/roles/tester.md` | 7750 | 7775 |
+| `gauntlet/subagents.md` | 102395 | 80293 |
+| `gauntlet/templates/pr-body.md` | 3733 | 3152 |
+| `gauntlet/templates/task-card.md` | 7177 | 6431 |
+| `gauntlet/tools/GherkinMutator.java` | 18773 | 17436 |
+| `gauntlet/tools/IntegrityCheck.java` | 84390 | 84613 |
+| `gauntlet/tools/SecurityGate.java` | — | 84614 |
+| `gauntlet/tools/gherkin/GherkinCensus.java` | 10800 | 12927 |
+| `gauntlet/tools/gherkin/GherkinCli.java` | 5105 | 2255 |
+| `gauntlet/tools/gherkin/GherkinIo.java` | 22845 | 22577 |
+| `gauntlet/tools/gherkin/GherkinParser.java` | 11764 | 11373 |
+| `gauntlet/tools/gherkin/GherkinSlowest.java` | 12528 | 4719 |
+| `gauntlet/tools/gherkin/GherkinStreams.java` | 33660 | 33269 |
+| `gauntlet/tools/kit_update.py` | 42675 | 42299 |
+| `gauntlet/tools/probe_scope.py` | — | 61744 |
+| `gauntlet/tools/prose_check.py` | 83251 | 83296 |
+| `gauntlet/tools/report_check.py` | 174011 | 174301 |
+
 ## Ревизия 5.4.4 — 2026-12-26
 
 Облачный контур резервной платформы Grok Build (`Cloud Agents` + режим `Projects`) и закрытие находок парного живого

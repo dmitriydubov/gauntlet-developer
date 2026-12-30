@@ -4818,6 +4818,48 @@ class NestedDeliveryWatchedPaths(HookCase):
         finally:
             sg.MODULES = before
 
+    def test_5_5_1_verify_green_guarded_projects_and_red_run_logged_clears_last_green(self):
+        sg = kit.stop_gate()
+        j = [{"journal": 1, "run": "r1", "gradle": "8.14.3", "root": "/repo", "guarded": [":api:", ":lib:"]}]
+        for t in sg.gate_tasks("gauntletQuick"):
+            j.append({"run": "r1", "task": f":lib:{t}", "outcome": "EXECUTED"})
+        j.append({"run": "r1", "end": True, "tasks": len(j) - 1})
+        self.assertIn(":api:gauntletQuick", sg.not_run("gauntletQuick", j))
+        self.assertEqual(sg.not_run(":lib:gauntletQuick", j), [])
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        p = Project(self.tmp.name)
+        kit.write(os.path.join(p.root, "gradlew"), green_gradlew())
+        os.chmod(os.path.join(p.root, "gradlew"), 0o755)
+        kit.write(os.path.join(p.root, "src/main/java/A.java"), "class A {}\n")
+        self.assertEqual(p.stop(first=True).returncode, 0)
+        state = os.path.join(p.root, ".git/gauntlet-hook")
+        self.assertTrue(os.path.isfile(os.path.join(state, "last-green-gauntletFast")))
+        self.assertTrue(kit.read(os.path.join(state, "s-main.last-stop")).endswith("|approved|ok"))
+        log_ok = os.path.join(self.tmp.name, "ok.log")
+        r_ok = kit.run([sys.executable, "-B", os.path.join(p.root, "gauntlet/hooks/stop_gate.py"),
+                        "--run-logged", "gauntletFast", "--log", log_ok], cwd=p.root)
+        self.assertEqual(r_ok.code, 0, r_ok)
+        stamp_file = sg.logged_green_file(state, "gauntletFast", ".")
+        doc = json.loads(kit.read(stamp_file))
+        doc.pop("journal", None)
+        kit.write(stamp_file, json.dumps(doc))
+        r_vg = kit.run([sys.executable, "-B", os.path.join(p.root, "gauntlet/hooks/stop_gate.py"),
+                        "--verify-green", "gauntletFast", "--log", log_ok], cwd=p.root)
+        self.assertEqual(r_vg.code, 1, r_vg)
+        self.assertNotIn("KeyError", r_vg.out)
+
+        kit.write(os.path.join(p.root, "gradlew"), RED_GRADLEW)
+        os.chmod(os.path.join(p.root, "gradlew"), 0o755)
+        log_red = os.path.join(self.tmp.name, "red.log")
+        r_red = kit.run([sys.executable, "-B", os.path.join(p.root, "gauntlet/hooks/stop_gate.py"),
+                         "--run-logged", "gauntletFast", "--log", log_red], cwd=p.root)
+        self.assertNotEqual(r_red.code, 0)
+        self.assertFalse(os.path.exists(os.path.join(state, "last-green-gauntletFast")))
+        self.assertFalse(os.path.exists(os.path.join(state, "s-main.last-stop")))
+        self.assertEqual(p.stop(first=True).returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

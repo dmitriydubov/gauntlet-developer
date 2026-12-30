@@ -1421,6 +1421,12 @@ class B4TaskAccessors550(IntegrityCase):
                 self.file("build.gradle", APPLY + clean + "\n")
                 self.assertEqual(self.rules(), [])
 
+    def test_5_5_1_b4_catches_guarded_projects_journal_parameter(self):
+        self.file("build.gradle", APPLY + "reg.parameters.guardedProjects.set([':'])\n")
+        self.assertIn("B4", self.rules())
+        self.file("build.gradle", APPLY + "ext.note = 'guardedProjects stayed intact'\n")
+        self.assertEqual(self.rules(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

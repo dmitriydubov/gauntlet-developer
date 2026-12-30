@@ -47,6 +47,7 @@ class CodexHooksTest(unittest.TestCase):
         for rel in (
             ("gauntlet", "hooks", "guard.py"),
             ("gauntlet", "hooks", "stop_gate.py"),
+            ("gauntlet", "hooks", "stop_journal.py"),
             ("gauntlet", "tools", "report_check.py"),      # the reviewer's report: the adapter delegates to it
             ("gauntlet", "CLAUDE.md"),
             ("gauntlet", "SOURCES.md"),
@@ -857,6 +858,8 @@ class CodexHooksTest(unittest.TestCase):
             os.makedirs(os.path.dirname(sg_dst), exist_ok=True)
             os.makedirs(os.path.dirname(rc_dst), exist_ok=True)
             shutil.copy2(sg_src, sg_dst)
+            shutil.copy2(os.path.join(kit.kit(), "gauntlet", "hooks", "stop_journal.py"),
+                         os.path.join(ws_git, "gauntlet", "hooks", "stop_journal.py"))
             shutil.copy2(os.path.join(kit.kit(), "gauntlet", "tools", "report_check.py"), rc_dst)
             subprocess.run(["git", "init", "-q"], cwd=ws_git, check=True)
             subprocess.run(["git", "checkout", "-qb", "main"], cwd=ws_git, check=True)

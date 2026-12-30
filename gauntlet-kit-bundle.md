@@ -64,7 +64,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet.yml` (30796 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (16758 байт)
-- `gauntlet/README.md` (24504 байт)
+- `gauntlet/README.md` (24556 байт)
 - `gauntlet/REFERENCE.md` (82545 байт)
 - `gauntlet/RULES.md` (8977 байт)
 - `gauntlet/SOURCES.md` (16917 байт)
@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/security-allowlist.txt` (528 байт)
 - `gauntlet/gauntlet.gradle` (28282 байт)
 - `gauntlet/gradle/checks.gradle` (19012 байт)
-- `gauntlet/gradle/journal.gradle` (13480 байт)
+- `gauntlet/gradle/journal.gradle` (14562 байт)
 - `gauntlet/gradle/jvm.gradle` (12960 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
@@ -117,18 +117,18 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/pit.gradle` (29668 байт)
 - `gauntlet/gradle/risks.gradle` (17419 байт)
 - `gauntlet/gradle/scope.gradle` (23900 байт)
-- `gauntlet/gradle/security.gradle` (9132 байт)
+- `gauntlet/gradle/security.gradle` (9318 байт)
 - `gauntlet/gradle/standards.gradle` (20517 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/diff_digest.py` (9285 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (309951 байт)
+- `gauntlet/hooks/guard.py` (310495 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (296150 байт)
+- `gauntlet/hooks/selftest.py` (296665 байт)
 - `gauntlet/hooks/session_start.sh` (7957 байт)
-- `gauntlet/hooks/stop_gate.py` (81653 байт)
-- `gauntlet/hooks/stop_journal.py` (43710 байт)
-- `gauntlet/install.sh` (45561 байт)
+- `gauntlet/hooks/stop_gate.py` (82962 байт)
+- `gauntlet/hooks/stop_journal.py` (43937 байт)
+- `gauntlet/install.sh` (45712 байт)
 - `gauntlet/prose-documents.md` (13503 байт)
 - `gauntlet/prose-rules.md` (29835 байт)
 - `gauntlet/risk/probe/Endpoints.java` (13618 байт)
@@ -144,7 +144,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/roles/coordinator.md` (15756 байт)
 - `gauntlet/roles/executor.md` (7725 байт)
 - `gauntlet/roles/reviewer-checklist.md` (8385 байт)
-- `gauntlet/roles/reviewer.md` (10546 байт)
+- `gauntlet/roles/reviewer.md` (11548 байт)
 - `gauntlet/roles/tester.md` (7775 байт)
 - `gauntlet/subagents.md` (80293 байт)
 - `gauntlet/templates/CODEOWNERS` (1163 байт)
@@ -165,7 +165,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/SecurityGate.java` (10678 байт)
 - `gauntlet/tools/StandardsGate.java` (77342 байт)
-- `gauntlet/tools/TestCensus.java` (77280 байт)
+- `gauntlet/tools/TestCensus.java` (78873 байт)
 - `gauntlet/tools/ci_status.py` (54445 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (12927 байт)
@@ -176,7 +176,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinParser.java` (11373 байт)
 - `gauntlet/tools/gherkin/GherkinSlowest.java` (4719 байт)
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33269 байт)
-- `gauntlet/tools/integrity/IntegrityCli.java` (21186 байт)
+- `gauntlet/tools/integrity/IntegrityCli.java` (21202 байт)
 - `gauntlet/tools/integrity/IntegrityLexer.java` (14908 байт)
 - `gauntlet/tools/integrity/IntegritySource.java` (48521 байт)
 - `gauntlet/tools/kit_update.py` (44146 байт)
@@ -187,7 +187,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/report_check.py` (174301 байт)
 - `gauntlet/tools/security/SecurityArtifacts.java` (34470 байт)
 - `gauntlet/tools/security/SecurityCli.java` (14712 байт)
-- `gauntlet/tools/security/SecurityJavaSast.java` (35427 байт)
+- `gauntlet/tools/security/SecurityJavaSast.java` (37474 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 
 ## Файлы
@@ -1422,7 +1422,7 @@ Window` / `Cloud Agents` / `grok` CLI). Вы отвечаете за требо�
    `python3 -B gauntlet/tools/report_check.py --reviewer --checklist <отчёт>`.
 5. Зелёный CI и `VERDICT: APPROVED` — нажимаете merge. Агент никогда не мержит сам (`gh pr merge` запрещён).
 
-## 2. Состав (`124` файла в манифесте бандла)
+## 2. Состав (`131` файл в манифесте бандла)
 
 ```
 gauntlet/
@@ -1442,14 +1442,14 @@ gauntlet/
                           integrity-allowlist.txt, security-allowlist.txt, crap-allowlist.txt,
                           pit-runerror-allowlist.txt, risks.properties, prose.properties (и config/<module>/)
   tools/                  IntegrityCheck, StandardsGate, SecurityGate, TestCensus, CrapGate, DryGate, PitSummary,
-                          GherkinMutator (no-skipped) + tools/gherkin/* и tools/pit/* (Java);
+                          GherkinMutator (no-skipped) + tools/gherkin/*, tools/pit/*, tools/security/* и tools/integrity/* (Java);
                           report_check.py, prose_check.py, symbol_map.py, docs_registry.py, probe_scope.py,
                           kit_update.py, ci_status.py (Python 3 stdlib)
   archtest/               ArchUnit-тест, читающий config/architecture.properties
   risk/probe/             движок riskProbes (граничные входы через MockMvc и проба обработчика ошибок БД)
   census/                 GauntletCensusListener.java (слушатель JUnit Platform для testCensus)
   hooks/                  guard.py, stop_gate.py, session_start.sh, docker_pause_shim.py, host_sizing.py,
-                          diff_digest.py, selftest.py
+                          diff_digest.py, stop_journal.py, selftest.py
   templates/              task-card.md, pr-body.md, series-plan.md, registry.md, navigation.md, task-report.md,
                           project-review.md, test-report.md, tester-report.md, git-conventions.md, CODEOWNERS
   adapters/antigravity/   адаптер Google Antigravity (13 файлов: agy_hooks.py, settings.permissions.json, project/**)
@@ -1566,8 +1566,8 @@ judge …`.
 
 - Поддерживаемые значения `subagents.route` в `config/gauntlet.properties` — `ask`, `own`, `agy`, `grok`; маршруты
   `codex`, `kimi` и `qwen` заморожены (явное значение даёт отказ по п. 5.4 `gauntlet/subagents.md`).
-- Ревизия `5.5.0` проверена полным набором модульных и интеграционных тестов дистрибутива (`tests/run.py` и Gradle E2E
-  `tests/test_gradle_e2e.py`), самопроверками `hooks/selftest.py`, 3764 проверок, `agy_hooks.py selftest` и
+- Ревизия `5.5.1` проверена полным набором модульных и интеграционных тестов дистрибутива (`tests/run.py` и Gradle E2E
+  `tests/test_gradle_e2e.py`), самопроверками `hooks/selftest.py`, 3770 проверок, `agy_hooks.py selftest` и
   `grok_hooks.py selftest`, а также парными прогонами связок Antigravity (Gemini 4 Neon/Helium/Carbon) и Grok Build (`Grok 4.7`).
 
 ## 9. Ограничения
@@ -7838,6 +7838,7 @@ tasks.register('pmdBlackbox', JavaExec) {
 // services, and a service of an included build got the events of the whole tree too - every task twice; on Gradle
 // 8.2.1 it was even closed before the end of the build (contract 5.3.1, section 12).
 
+import org.gradle.api.provider.ListProperty
 import org.gradle.build.event.BuildEventsListenerRegistry
 import org.gradle.tooling.events.FinishEvent
 import org.gradle.tooling.events.OperationCompletionListener
@@ -7853,6 +7854,7 @@ abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.P
     interface Params extends BuildServiceParameters {
         Property<String> getRoot()
         Property<String> getGradleVersion()
+        ListProperty<String> getGuardedProjects()
     }
 
     private final String run = UUID.randomUUID().toString()
@@ -7880,7 +7882,12 @@ abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.P
             } catch (Throwable ignored) {
                 return
             }
-            write([journal: 1, gradle: parameters.gradleVersion.get(), root: parameters.root.get()])
+            def startRec = [journal: 1, gradle: parameters.gradleVersion.get(), root: parameters.root.get()]
+            def gp = parameters.guardedProjects.orNull
+            if (gp) {
+                startRec.guarded = gp
+            }
+            write(startRec)
         }
         if (channel == null) {
             return
@@ -8076,11 +8083,26 @@ abstract class GauntletTaskJournalPlugin {
             }
             return
         }
+        def rootProj = project.gradle.rootProject
+        def sp = project.gradle.startParameter
+        def targetDir = (sp.projectDir ?: sp.currentDir ?: rootProj.projectDir).canonicalFile
         def journal = services.registerIfAbsent('GauntletTaskJournal', GauntletTaskJournal) {
-            parameters.root.set(project.gradle.rootProject.projectDir.canonicalPath)
+            parameters.root.set(rootProj.projectDir.canonicalPath)
             parameters.root.finalizeValue()
             parameters.gradleVersion.set(project.gradle.gradleVersion)
             parameters.gradleVersion.finalizeValue()
+        }
+        project.gradle.projectsEvaluated { g ->
+            def rp = g.rootProject
+            def selected = rp.allprojects.find { it.projectDir.canonicalFile == targetDir } ?: rp
+            def guarded = selected.allprojects
+                    .findAll { it.tasks.names.contains('gauntletScope') }
+                    .collect { (it.path == ':' ? ':' : "${it.path}:").toString() }
+            def reg = g.sharedServices.registrations.findByName('GauntletTaskJournal')
+            if (reg != null) {
+                reg.parameters.guardedProjects.set(guarded)
+                reg.parameters.guardedProjects.finalizeValue()
+            }
         }
         registry.onTaskCompletion(journal)
     }
@@ -10592,6 +10614,7 @@ tasks.register('securityGate') {
     description = 'Application, Dockerfile, Kubernetes/Helm and Spring Boot ASM security gate (gauntlet/tools/SecurityGate.java).'
     dependsOn 'gauntletScope'
     mustRunAfter 'integrityCheck', 'standardsGate'
+    notCompatibleWithConfigurationCache('gauntlet tasks read the project at execution time')
     outputs.upToDateWhen { false }
     doLast {
         def gateBin = gateJavaBin()
@@ -10683,6 +10706,7 @@ tasks.register('recordMutationProbe') {
     description = 'Runs targeted PIT on changed Java records and verifies 0 unallowed RUN_ERROR mutants (5.5.0).'
     dependsOn 'gauntletScope', 'classes', 'testClasses'
     mustRunAfter 'test'
+    notCompatibleWithConfigurationCache('gauntlet tasks read the project at execution time')
     outputs.upToDateWhen { false }
     onlyIf { task ->
         if (!pit.applied) {
@@ -12967,7 +12991,7 @@ def _docker_subcommand(dwords):
         if csub is None or csub in COMPOSE_SAFE_SUBS:
             return None, None
         if csub == "cp":
-            return "cp", dwords[i:]
+            return ("compose:cp", (cpre, dwords[i:])) if _docker_cp_writes_container(dwords[i:]) else ("cp", dwords[i:])
         return f"compose:{csub}", (cpre, dwords[i:])
     sub, _ = next_sub(DOCKER_GLOBAL_VAL_OPTS)
     if sub in ("play", "stack"):
@@ -12992,7 +13016,7 @@ def _docker_subcommand(dwords):
         if csub is None or csub in COMPOSE_SAFE_SUBS:
             return None, None
         if csub == "cp":
-            return "cp", dwords[i:]
+            return ("compose:cp", (cpre, dwords[i:])) if _docker_cp_writes_container(dwords[i:]) else ("cp", dwords[i:])
         return f"compose:{csub}", (cpre, dwords[i:])
     return None, None
 
@@ -13268,19 +13292,33 @@ def _docker_mounts(run_args):
     return mounts
 
 
-def _docker_cp_targets(cp_args):
-    pos = []
-    after_dd = False
-    for a in cp_args:
+def _docker_cp_positionals(cp_args):
+    pos, i, after_dd = [], 0, False
+    while i < len(cp_args):
+        a = cp_args[i]
+        i += 1
         if not after_dd and a == "--":
             after_dd = True
+            continue
+        if not after_dd and a == "--index" and i < len(cp_args):
+            i += 1
             continue
         if not after_dd and a.startswith("-") and a != "-":
             continue
         pos.append(a)
+    return pos
+
+
+def _docker_cp_targets(cp_args):
+    pos = _docker_cp_positionals(cp_args)
     if len(pos) >= 2 and ":" in pos[0] and ":" not in pos[1] and pos[1] != "-":
         return [pos[1]]
     return []
+
+
+def _docker_cp_writes_container(cp_args):
+    pos = _docker_cp_positionals(cp_args)
+    return len(pos) < 2 or ":" in pos[1]
 
 
 def _docker_build_outputs(build_args):
@@ -21572,7 +21610,11 @@ def review_round_3_guard_tests(repo):
                         "docker compose -f compose-kit.yml up -d --output /tmp/x.yml",
                         "docker-compose -f compose-kit.yml up -d -o /tmp/x.yml",
                         "docker compose cp web:/x gauntlet/hooks/x.py", "docker-compose cp web:/x gauntlet/hooks/x.py",
-                        "podman-compose cp web:/x gauntlet/hooks/x.py"):
+                        "podman-compose cp web:/x gauntlet/hooks/x.py",
+                        "docker compose cp --index 1 web:/x gauntlet/hooks/x.py",
+                        "docker compose -f compose-kit.yml cp payload.py web:/kit/x",
+                        "docker-compose -f compose-kit.yml cp payload.py web:/kit/x",
+                        "podman-compose -f compose-kit.yml cp payload.py web:/kit/x"):
             expect_deny(repo, f"compose file: {command}", "main", "Bash", command=command)
         for texts, command in ((("unexpanded variables",), "docker compose -f compose-var.yml up -d"),
                                (("daemon socket",), "docker compose -f compose-sock.yml up -d"),
@@ -21589,6 +21631,8 @@ def review_round_3_guard_tests(repo):
                         "docker compose -f compose-out.yml run --rm web true",
                         f"docker compose -f compose-out.yml run --rm -v ./{M}build/tmp:/t web true",
                         f"docker compose cp web:/x {M}build/out/x", f"docker-compose cp web:/x {M}build/out/x",
+                        "docker compose -f compose-kit-ro.yml cp payload.py web:/tmp/x",
+                        "docker compose -f compose-out.yml cp payload.py web:/out/x",
                         "podman kube down pod.yml", "podman kube generate web", "docker", "podman-compose",
                         "docker-compose --debug rm -f $(docker ps -aq)"):
             expect_allow(repo, f"compose file control: {command}", "main", "Bash", command=command)
@@ -24271,12 +24315,16 @@ def run_logged(task, log_arg, module_arg=None, timeout=1700):
                                                 journal=(jpath, raw, journal))
                 except OSError as e:
                     sys.stderr.write(f"gauntlet: cannot write the stamp {sp_abs}: {e}. The run does not count\n")
+                    if state:
+                        clear_hook_green_marks(state, module, turn, task)
                     sys.stdout.write("\n".join(logged_summary_lines(output, 2)) + "\n")
                     sys.stdout.flush()
                     return 2
+                ret = 0 if code == 0 else (code if code > 0 else 1)
                 if payload and own and environment == gradle_environment(module):
                     settle_stamps(state, module, turn, held, own, dict(payload, environment=environment))
-                ret = 0 if code == 0 else (code if code > 0 else 1)
+                elif state and (ret != 0 or not is_green_gate_output(task, code, output, journal)):
+                    clear_hook_green_marks(state, module, turn, task)
                 sys.stdout.write("\n".join(logged_summary_lines(output, ret)) + "\n")
                 sys.stdout.flush()
                 return ret
@@ -24422,6 +24470,28 @@ def settle_stamps(state, module, turn, held, own, fresh):
                     pass
 
 
+def clear_hook_green_marks(state, module, turn, task):
+    """After a red --run-logged, drop the Stop hook's own last-green and approved|ok marks for the tasks this run
+    covers or is covered by, unless a later --run-logged of the same build already overtook this run's turn."""
+    with stamp_lock(state) as locked:
+        if locked and turn and read(stamp_turn_file(state, module)) != turn:
+            return
+        for related in covering_tasks(task) + covered_tasks(task):
+            clean = related.rsplit(":", 1)[-1]
+            remove(os.path.join(state, "last-green-" + safe(clean)))
+            if clean != related:
+                remove(os.path.join(state, "last-green-" + safe(related)))
+        try:
+            names = os.listdir(state)
+        except OSError:
+            names = ()
+        for name in names:
+            if name.endswith(".last-stop"):
+                p = os.path.join(state, name)
+                if read(p).endswith("|approved|ok"):
+                    remove(p)
+
+
 def end_turn(state, module, turn):
     """A run that writes no stamp - red, or one no stamp can bind - gives its turn mark up, when it still holds it."""
     with stamp_lock(state) as locked:
@@ -24509,9 +24579,9 @@ def verify_green(task, log_arg=None, module_arg=None):
             if raw is None or hashlib.sha256(raw).hexdigest() != log_sha:
                 continue
             jp = candidate + ".journal.jsonl"
-            jraw = _read_candidate_log(jp, uid, nofollow_parent=nofollow_parent) if stamp["journal"] == jp else None
+            jraw = _read_candidate_log(jp, uid, nofollow_parent=nofollow_parent) if stamp.get("journal") == jp else None
             journal, why = read_journal(jraw or b"", 0, os.path.join(real_top, module))
-            if (not why and hashlib.sha256(jraw).hexdigest() == stamp["journal_sha256"]
+            if (jraw is not None and not why and hashlib.sha256(jraw).hexdigest() == stamp.get("journal_sha256")
                     and is_green_gate_output(covering, 0, raw.decode("utf-8", "replace"), journal)):
                 print(f"gauntlet: verified green {clean_task} log for {module} ({candidate})")
                 return 0
@@ -25113,6 +25183,11 @@ def not_run(task, journal, excluded=()):
     kit_skipped = {r["kitSkip"] for r in journal if "kitSkip" in r and (r.get("tree") or r.get("rootBuild"))}
     own = ":" + task[:len(task) - len(names[0])].lstrip(":") if ":" in task else ""
     ran, guarded = ({own: set()}, {own}) if own else ({}, set())
+    if not own and journal:
+        for p in journal[0].get("guarded") or ():
+            if isinstance(p, str) and p.startswith(":") and p.endswith(":"):
+                guarded.add(p)
+                ran.setdefault(p, set())
     for r in (r for r in journal if "task" in r):
         path, outcome = r["task"], r["outcome"]
         name = path.rsplit(":", 1)[-1]
@@ -25771,6 +25846,8 @@ for required in gauntlet/claude/settings.json gauntlet/claude/agents/reviewer.md
                 gauntlet/gradle/security.gradle gauntlet/risks.md gauntlet/hooks/session_start.sh gauntlet/RULES.md \
                 gauntlet/roles/coordinator.md gauntlet/roles/executor.md gauntlet/roles/reviewer.md \
                 gauntlet/roles/reviewer-checklist.md gauntlet/roles/tester.md gauntlet/hooks/diff_digest.py \
+                gauntlet/hooks/stop_journal.py gauntlet/tools/security/SecurityCli.java \
+                gauntlet/tools/integrity/IntegrityCli.java \
                 gauntlet/templates/task-card.md gauntlet/templates/pr-body.md gauntlet/templates/test-report.md \
                 gauntlet/templates/tester-report.md gauntlet/templates/CODEOWNERS \
                 gauntlet/adapters/antigravity/agy_hooks.py gauntlet/adapters/grok/grok_hooks.py; do
@@ -29839,7 +29916,8 @@ PR по `gauntlet/templates/pr-body.md`: критерии, гейты, «Рев�
 
 ## Работа
 
-1. Составь список файлов диффа. Дифф читай целиком, по диапазонам.
+1. Составь список файлов диффа. Дифф читай целиком, по диапазонам; при крупном диффе режь его пофайлово и читай от
+   малых к крупным (`wc -l *.diff | sort -n`), чтобы не терять внимание на хвосте списка.
 2. Новый файл — в диффе. Изменённый файл продукта и тест из «Критерий → тест» PR открой целиком; остальные тесты — по
    диффу.
 3. Построй по коду таблицу писателей: таблица БД или состояние в памяти — писатель `файл:строка` — кто его запускает.
@@ -29849,13 +29927,17 @@ PR по `gauntlet/templates/pr-body.md`: критерии, гейты, «Рев�
 
 Запуск адресный: сначала тесты исполнителя на пути находки, затем своя проба. Полные гейты — только при незелёном CI.
 После PR пробы из своей копии убирай до конца хода, текст и вывод приводи в отчёте. В сессии файлы не пишешь, только
-запускаешь готовые тесты и команды; находку без готового теста ставь не выше major с командой запуска.
+запускаешь готовые тесты и команды; находку без готового теста ставь не выше major с командой запуска. При
+делегировании осей сабагентам не теряй живые обходы при сворачивании сводки: каждый воспроизведённый обход сабагента
+(`rc=0` на запрещённом входе) перенеси в отчёт с командой запуска либо явно сними в «Отброшенных гипотезах».
 
 ### Исходы
 
 - «Дефект» — код делает не то, что требует карточка, правило человека или закреплённое поведение.
 - «Правило» — поведение, которого карточка не решает; неоднозначность постановки; решение или принятый риск карточки с
-  неверной по коду посылкой. Приведи варианты и не выбирай за человека.
+  неверной по коду посылкой. Кандидат на обход проверки или спорный стык с базой сверяй A/B-пробой на базе и голове:
+  если вход так же проходит на базе и карточка его не трогала — это «правило», а не регрессия диффа. Приведи варианты и
+  не выбирай за человека.
 - «Не проверено» — гипотеза без пути достижения или без источника. Назови запуск, который её решит.
 - Решение и принятый риск карточки — не дефект, пока верна их посылка. Посылку сверяй с таблицей писателей и кодом.
 - Отброшенную гипотезу запиши вместе с чтением или входом, который её снял. Слова «вне рамок постановки»,
@@ -29913,7 +29995,7 @@ Residual risks: <что — почему — чем грозит>
 ```
 
 При N < M допиши `; не прочитаны: <пути>`. Число M и пути бери из `python3 gauntlet/hooks/stop_gate.py --diff-digest
-<база> --list`. При M > 15 и N = M строка может быть короче: `файлы диффа M из M (sha256=<16 hex> по stop_gate.py --diff-digest <база>)`.
+<база> --list`. При M > 15 и N = M строка может быть короче: `Осмотрено: файлы диффа M из M (sha256=<16 hex> по stop_gate.py --diff-digest <база>)`.
 
 Дальше разделы: «Чек-лист», «Находки», «Правила», «Отброшенные гипотезы», «Не проверено», «Риски решений карточки»,
 «Покрытие».
@@ -34917,8 +34999,9 @@ import java.util.stream.Stream;
  * round in test JVMs of its own: the last record of a node, the files read in the order their workers started, is
  * its outcome.
  *
- * <p>T9 (contract 7.2): a build script - the files IntegrityCheck reads - or the code of a task's source sets names the
- * census channel (its directory, its system properties, the listener's class). Only the kit's listener writes it.
+ * <p>T9 (contract 7.2, 5.3.1): a build script - the files IntegrityCheck reads - or the code of a task's source sets
+ * names the census channel (its directory, its system properties, the listener's class) or the journal of task outcomes
+ * (gradle/journal.gradle: GAUNTLET_TASK_JOURNAL, GauntletTaskJournal). Only the kit writes them.
  *
  * <p>What counts as a test method follows the discovery of the test frameworks (checked on Gradle 8.14.3), and errs
  * on the side of counting less: a method counted that the framework never runs would be a red no fix can clear.
@@ -34926,7 +35009,7 @@ import java.util.stream.Stream;
  * or {@code @ParameterizedTest}, not static, private or abstract (a factory returns a value, the others void),
  * visible in the class: its own, a superclass's or a default method of an interface among the scanned classes, unless
  * a method of a nearer class with the same signature hides it; the class is top-level or static nested, or an inner
- * class marked {@code @Nested} in such a class, and is not abstract or private. Its record is the node with its unique
+ * class marked {@code @Nested} declared in or inherited by such a class, and is not abstract or private. Its record is the node with its unique
  * id: [engine:junit-jupiter]/[class:C], [nested-class:N] for each nesting, then [method:m(T)], [test-template:m(T)]
  * or [test-factory:m(T)], the parameter types as Class.getName() gives them, separated by ", ". A dynamic test does
  * not prove a method: its source is whatever the test code says. JUnit 4 through the vintage engine: a public void
@@ -35050,8 +35133,15 @@ public class TestCensus {
         }
     }
 
-    /** A test method the task must run: the concrete class that runs it, the method, the class declaring it. */
-    record Expected(ClassFile test, Method method, ClassFile declaring, Framework framework) {
+    /** A test method the task must run: the concrete class that runs it, its source owner, the method, declaring class, and Jupiter class key. */
+    record Expected(ClassFile test, ClassFile source, Method method, ClassFile declaring, Framework framework, String jupiterPath) {
+        Expected(ClassFile test, Method method, ClassFile declaring, Framework framework) {
+            this(test, test, method, declaring, framework, null);
+        }
+
+        String ownerKey() {
+            return jupiterPath != null ? jupiterPath : test.name();
+        }
     }
 
     /** An allowlist entry: a path glob, a rule, and for the census's rules the method it names (null: the file). */
@@ -35229,7 +35319,7 @@ public class TestCensus {
                     }
                 }
                 Set<String> owners = new HashSet<>();
-                expected.forEach(e -> owners.add(e.test().name()));
+                expected.forEach(e -> owners.add(e.ownerKey()));
                 counts.add(task.name() + " " + ran + "/" + expected.size() + " in " + owners.size()
                         + (owners.size() == 1 ? " class" : " classes"));
                 // a test source on disk that the compile task leaves out (a source-set or a compile-task exclude): it
@@ -35279,7 +35369,7 @@ public class TestCensus {
 
     static Finding finding(Task task, String rule, Expected e, Sources sources, Path projectDir, String why)
             throws IOException {
-        return new Finding(task.name(), rule, sources.path(e.test(), projectDir), e.method().name(), why);
+        return new Finding(task.name(), rule, sources.path(e.source(), projectDir), e.method().name(), why);
     }
 
     static int print(List<Finding> findings, List<String> problems, int allowed, List<String> counts, PrintStream out) {
@@ -35344,7 +35434,7 @@ public class TestCensus {
     static String judge(Expected e, Map<String, ClassFile> classes, Channel channel) {
         List<Node> nodes = new ArrayList<>();
         if (e.framework() == Framework.JUPITER) {
-            String key = jupiterClass(e.test(), classes) + "#";
+            String key = e.jupiterPath() + "#";
             String method = e.method().name() + "(" + e.method().parameterTypes() + ")";
             // JUnit 6 names a package-private method of a superclass in another package with the class declaring it,
             // <class>#<name>(<types>), next to a subclass method of the same signature (MethodSegmentResolver); JUnit 5
@@ -35372,9 +35462,8 @@ public class TestCensus {
             // and its own T7 or T8 is the one finding
             List<Node> classNodes = new ArrayList<>();
             if (e.framework() == Framework.JUPITER) {
-                for (ClassFile k = e.test(); k != null;
-                        k = k.nesting() == Nesting.MEMBER && !k.declared(STATIC) ? classes.get(k.outer()) : null) {
-                    classNodes.addAll(channel.jupiterClasses.getOrDefault(jupiterClass(k, classes), List.of()));
+                for (String p = e.jupiterPath(); p != null; p = p.contains("/") ? p.substring(0, p.lastIndexOf('/')) : null) {
+                    classNodes.addAll(channel.jupiterClasses.getOrDefault(p, List.of()));
                 }
             } else {
                 classNodes.addAll(channel.classSources.getOrDefault(e.framework().engine + "|" + e.test().binaryName(),
@@ -35422,7 +35511,7 @@ public class TestCensus {
         List<Finding> found = new ArrayList<>();
         for (Node node : channel.nodes.values()) {
             String rule = node.rule();
-            if (rule == null || rule.equals("T7") && channel.above(node, NOT_RUN) != null) {
+            if (rule == null || rule.equals("T7") && channel.above(node, OUTCOME_FINDINGS) != null) {
                 continue;
             }
             String detail = node.detail == null ? "" : node.detail.replaceAll("\\s+", " ").trim();
@@ -35825,14 +35914,21 @@ public class TestCensus {
     /** The test methods of the scanned classes, class by class in the order the classes were read. */
     static List<Expected> expected(Map<String, ClassFile> classes) {
         Set<String> ignoredPackages = new HashSet<>();
+        Map<String, List<ClassFile>> nestedByOuter = new HashMap<>();
         for (ClassFile c : classes.values()) {
             if (c.name().endsWith("/package-info") && c.annotations().contains(TESTNG_IGNORE)) {
                 ignoredPackages.add(c.packageName());
             }
+            if (c.nesting() == Nesting.MEMBER && !c.declared(STATIC) && concrete(c) && c.annotations().contains(NESTED)
+                    && c.outer() != null && c.simpleName() != null) {
+                nestedByOuter.computeIfAbsent(c.outer(), k -> new ArrayList<>()).add(c);
+            }
         }
         List<Expected> tests = new ArrayList<>();
         for (ClassFile c : classes.values()) {
-            jupiter(c, classes, tests);
+            if (concrete(c) && standalone(c)) {
+                jupiter(c, c, c, c.binaryName(), nestedByOuter, classes, tests, 0);
+            }
             junit4(c, classes, tests);
             testng(c, classes, ignoredPackages, tests);
         }
@@ -35854,24 +35950,32 @@ public class TestCensus {
         return c.nesting() == Nesting.TOP || c.declared(STATIC);
     }
 
-    /**
-     * Jupiter runs a top-level or static nested class, and an inner class marked @Nested when the class around it
-     * runs (Gradle passes no inner class itself: Jupiter finds it through the outer one).
-     */
-    static boolean jupiterContainer(ClassFile c, Map<String, ClassFile> classes, int depth) {
-        if (!concrete(c) || depth > 64) {
+    static boolean innerClassCycle(ClassFile m, Map<String, ClassFile> classes) {
+        if (m.nesting() != Nesting.MEMBER || m.declared(STATIC) || m.superName() == null) {
             return false;
         }
-        if (standalone(c)) {
-            return true;
+        Set<String> supers = new HashSet<>();
+        for (ClassFile s : superclasses(m, classes)) {
+            if (s != m) {
+                supers.add(s.name());
+            }
         }
-        ClassFile outer = classes.get(c.outer());
-        return c.annotations().contains(NESTED) && outer != null && jupiterContainer(outer, classes, depth + 1);
+        Set<String> seen = new HashSet<>();
+        for (String enc = m.outer(); enc != null && seen.add(enc); ) {
+            if (supers.contains(enc)) {
+                return true;
+            }
+            ClassFile ec = classes.get(enc);
+            enc = ec != null && ec.nesting() == Nesting.MEMBER ? ec.outer() : null;
+        }
+        return false;
     }
 
-    /** Every Jupiter test method the class runs: its own, its superclasses', its interfaces' defaults, nearest first. */
-    static void jupiter(ClassFile c, Map<String, ClassFile> classes, List<Expected> tests) {
-        if (!jupiterContainer(c, classes, 0)) {
+    /** Every Jupiter test method the container runs - its own, its superclasses', its interfaces' defaults, and @Nested classes. */
+    static void jupiter(ClassFile root, ClassFile source, ClassFile c, String path,
+                        Map<String, List<ClassFile>> nestedByOuter, Map<String, ClassFile> classes,
+                        List<Expected> tests, int depth) {
+        if (depth > 64) {
             return;
         }
         Map<String, Set<String>> nearer = new HashMap<>();
@@ -35879,15 +35983,26 @@ public class TestCensus {
         for (ClassFile k : chain) {
             for (Method m : k.methods()) {
                 if (!overridden(m, k.packageName(), nearer) && jupiterTest(m)) {
-                    tests.add(new Expected(c, m, k, Framework.JUPITER));
+                    tests.add(new Expected(c, source, m, k, Framework.JUPITER, path));
                 }
             }
         }
-        // default methods of the interfaces of the class and its superclasses, the most specific interface first
         for (ClassFile face : mostSpecificFirst(chain, classes)) {
             for (Method m : face.methods()) {
                 if (!overridden(m, face.packageName(), nearer) && jupiterTest(m)) {
-                    tests.add(new Expected(c, m, face, Framework.JUPITER));
+                    tests.add(new Expected(c, source, m, face, Framework.JUPITER, path));
+                }
+            }
+        }
+        if (innerClassCycle(c, classes)) {
+            return;
+        }
+        Set<String> seenNested = new HashSet<>();
+        for (ClassFile k : chain) {
+            for (ClassFile m : nestedByOuter.getOrDefault(k.name(), List.of())) {
+                if (seenNested.add(m.simpleName())) {
+                    ClassFile childSource = k == c && source == c ? m : root;
+                    jupiter(root, childSource, m, path + "/" + m.simpleName(), nestedByOuter, classes, tests, depth + 1);
                 }
             }
         }
@@ -40403,7 +40518,7 @@ public final class IntegrityCli {
                     + "|(?<!\\b(?:def|final|val|var|fun|void)\\s)(?<![\\w$.])(?!pitest\\b)" + B4_BARE
                     + "\\s*(?:\\{|\\.\\s*(?!class\\b)\\w+|\\()"
                     + "|\\bsharedServices\\b[^;\\r\\n]*[\"']GauntletTaskJournal[\"']"
-                    + "|\\b(?:GauntletTaskJournal|kitDone|kitSkip|kitDir)\\b", false,
+                    + "|\\b(?:GauntletTaskJournal|kitDone|kitSkip|kitDir|guardedProjects)\\b", false,
                     "build script touches a gauntlet task"),
             rule("B5", Kind.BUILD, "afterEvaluate|taskGraph|whenReady|beforeTask|projectsEvaluated", false,
                     "late build configuration can override the gauntlet"),
@@ -52396,7 +52511,7 @@ final class SecurityJavaSast {
                 Matcher rm = Pattern.compile("\\b" + Pattern.quote(v) + "\\s*=(?!=)").matcher(code);
                 rm.region(xml.end(), bEnd);
                 while (rm.find()) { if (!lit.get(rm.start())) { lifeEnd = rm.start(); break; } }
-                hardened = isVarXxeHardened(code, lit, v, xml.end(), lifeEnd, tC, fC, eC);
+                hardened = isVarXxeHardened(code, lit, v, xml.end(), lifeEnd, bEnd, tC, fC, eC);
             } else {
                 Matcher hm = Pattern.compile("(?:(?:[A-Za-z0-9_$]+\\.)*([A-Za-z_][A-Za-z0-9_]*)\\s*\\.\\s*)?\\b(?!return\\b|throw\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*\\(\\s*(?:[A-Za-z0-9_$.]+\\.)?$").matcher(pre);
                 if (hm.find()) {
@@ -52423,11 +52538,45 @@ final class SecurityJavaSast {
 
     static boolean isVarXxeHardened(String code, java.util.BitSet lit, String v, int from, int to,
                                     Set<String> tC, Set<String> fC, Set<String> eC) {
-        Matcher cm = Pattern.compile("\\b" + Pattern.quote(v) + "\\s*\\.\\s*(setFeature|setAttribute|setProperty|setExpandEntityReferences)\\s*\\(").matcher(code);
-        cm.region(from, Math.max(from, to));
+        return isVarXxeHardened(code, lit, v, from, to, to, tC, fC, eC);
+    }
+
+    static boolean isVarXxeHardened(String code, java.util.BitSet lit, String v, int from, int lifeEnd, int bEnd,
+                                    Set<String> tC, Set<String> fC, Set<String> eC) {
+        int end = Math.max(from, bEnd);
+        Map<String, List<int[]>> wins = new LinkedHashMap<>();
+        wins.computeIfAbsent(v, k -> new ArrayList<>()).add(new int[]{from, Math.max(from, lifeEnd)});
+        boolean added = true;
+        while (added) {
+            added = false;
+            for (Map.Entry<String, List<int[]>> e : new ArrayList<>(wins.entrySet())) {
+                Matcher am = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*=(?!=)\\s*(?:\\([^;{}()]*\\)\\s*|\\(\\s*)*\\b"
+                        + Pattern.quote(e.getKey()) + "\\b\\s*(?:\\)\\s*)*;").matcher(code);
+                for (int[] w : new ArrayList<>(e.getValue())) {
+                    am.region(w[0], end);
+                    while (am.find()) {
+                        if (lit.get(am.start()) || am.start() >= w[1]) continue;
+                        String al = am.group(1);
+                        int aStart = am.end(), aEnd = end;
+                        Matcher rm = Pattern.compile("\\b" + Pattern.quote(al) + "\\s*=(?!=)").matcher(code);
+                        rm.region(aStart, end);
+                        while (rm.find()) { if (!lit.get(rm.start())) { aEnd = rm.start(); break; } }
+                        int faEnd = aEnd;
+                        List<int[]> list = wins.computeIfAbsent(al, k -> new ArrayList<>());
+                        if (list.stream().noneMatch(x -> x[0] == aStart && x[1] == faEnd)) {
+                            list.add(new int[]{aStart, faEnd});
+                            added = true;
+                        }
+                    }
+                }
+            }
+        }
+        Matcher cm = Pattern.compile("(?:\\(\\s*\\([^;{}()]+\\)\\s*)?\\b([A-Za-z_][A-Za-z0-9_]*)\\b\\s*\\)?\\s*\\.\\s*(setFeature|setAttribute|setProperty|setExpandEntityReferences)\\s*\\(").matcher(code);
+        cm.region(from, end);
         boolean ok = false;
         while (cm.find()) {
-            if (lit.get(cm.start())) continue;
+            int pos = cm.start();
+            if (lit.get(pos) || wins.getOrDefault(cm.group(1), List.of()).stream().noneMatch(w -> pos >= w[0] && pos < w[1])) continue;
             int closeP = code.length(), d = 1, comma = -1;
             for (int i = cm.end(); i < code.length(); i++) {
                 if (lit.get(i)) continue;
@@ -52437,7 +52586,7 @@ final class SecurityJavaSast {
                 else if (c == ',' && d == 1 && comma < 0) comma = i;
             }
             String args = code.substring(cm.end(), closeP).trim();
-            if ("setExpandEntityReferences".equals(cm.group(1))) {
+            if ("setExpandEntityReferences".equals(cm.group(2))) {
                 if (!"false".equals(args)) return false;
                 ok = true;
                 continue;

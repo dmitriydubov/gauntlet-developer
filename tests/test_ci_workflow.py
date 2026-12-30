@@ -85,7 +85,7 @@ class Workspace:
         self.jdks = os.path.join(tmp, "jdks")
         os.makedirs(self.temp)
         os.makedirs(os.path.join(self.root, "gauntlet", "hooks"))
-        for name in ("stop_gate.py", "diff_digest.py"):
+        for name in ("stop_gate.py", "stop_journal.py", "diff_digest.py"):
             shutil.copy(os.path.join(kit.kit(), "gauntlet", "hooks", name), os.path.join(self.root, "gauntlet", "hooks"))
         kit.write(os.path.join(self.root, "gauntlet/config/gauntlet.properties"),
                   f"module={modules}\nbaseRef=origin/develop\nproject.java.version=17\ngate.java.version=21\n")

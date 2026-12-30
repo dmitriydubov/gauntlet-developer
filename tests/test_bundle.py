@@ -1380,6 +1380,12 @@ class RolesOfTheKit(unittest.TestCase):
             self.assertEqual(re.findall(r"RULES\.md`?,? (?:\(|раздела? )?«(?:Готово|Классы риска)»|"
                                         r"«(?:Готово|Классы риска)»\)? `?(?:gauntlet/)?RULES\.md", flat), [], rel)
 
+    def test_5_5_1_reviewer_role_includes_diff_sorting_ab_base_probe_and_subagent_retention(self):
+        work = self.flat("gauntlet/roles/reviewer.md", "Работа")
+        self.assert_all_in(("wc -l *.diff | sort -n", "A/B-пробой на базе и голове", "rc=0"), work)
+        form = self.flat("gauntlet/roles/reviewer.md", "Форма результата")
+        self.assertIn("`Осмотрено: файлы диффа M из M (sha256=<16 hex> по stop_gate.py --diff-digest <база>)`", form)
+
 
 class InstructionOfTheCoordinator(unittest.TestCase):
     """5.4.0, contract sections 7.7 and 6.3: the protocols start, scan and coordinate of the instruction (8.1-8.3) with

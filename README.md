@@ -192,11 +192,15 @@
 
 - **5.5.1 (2026-12-30)** — модульное разбиение файлов у потолка размера (`SecurityGate.java` → `tools/security/*`,
   `IntegrityCheck.java` → `tools/integrity/*`, `stop_gate.py` → `hooks/stop_journal.py`; `docs/drafts/kit-5.4.0/contract.md`,
-  редакция 12; в манифесте `131` файл),
-  бесконфликтная раскатка `kit_update.py` / `install.sh` (сквозной ключ `human.owned=` в `gauntlet.properties` для
-  `guard.py`, `gauntlet-kit.yml`, `CODEOWNERS` и `agy_hooks.py settings`, авто-очистка выбывших `Bash(...)`-правил в
-  `.claude/settings.json`, авто-проброс `remote.publicRepositories=true` и монорепо-`pfx` в адаптерах Antigravity и
-  Grok, предупреждения `kit_update.py --stage` по устаревшим ролям/файлам в `role-policy.md` и оверлеях модулей).
+  редакция 12; в манифесте `131` файл, `3770` проверок `selftest.py`), бесконфликтная раскатка `kit_update.py` /
+  `install.sh` (сквозной ключ `human.owned=` в `gauntlet.properties` для `guard.py`, `gauntlet-kit.yml`, `CODEOWNERS` и
+  `agy_hooks.py settings`, авто-очистка выбывших `Bash(...)`-правил в `.claude/settings.json`, авто-проброс
+  `remote.publicRepositories=true` и монорепо-`pfx` в адаптерах Antigravity и Grok, предупреждения `kit_update.py --stage`
+  по устаревшим ролям/файлам в `role-policy.md` и оверлеях модулей), закрытие технических хвостов (`guardedProjects` в
+  `journal.gradle` и `stop_journal.py` против `-x :sub:gauntlet*`, XXE-алиасы в `SecurityJavaSast.java`, унаследованные
+  `@Nested` и погашение дочерней `T7` под `T8` в `TestCensus.java`, `docker compose cp` в `guard.py`, сброс `last-green`
+  при красном `--run-logged` и `stamp.get("journal")` в `stop_gate.py`) и приёмы форензики `Claude Opus 5.5` в
+  `reviewer.md`.
 
 - **5.5.0 (2026-12-27)** — единый профиль `daily`, удаление 31 легаси-файла (`profile=strict` и переписи
   `riskCensus`/`risk_map.py`/`risk-baseline.txt`, режима `refactor` со `specifier`/`hardener`/`checker` и `agy_card_check.py`,

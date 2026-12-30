@@ -27,6 +27,7 @@ class GrokDraftTests(unittest.TestCase):
         for rel in (
             ("gauntlet", "hooks", "guard.py"),
             ("gauntlet", "hooks", "stop_gate.py"),
+            ("gauntlet", "hooks", "stop_journal.py"),
             ("gauntlet", "hooks", "diff_digest.py"),
             ("gauntlet", "tools", "report_check.py"),
             ("gauntlet", "RULES.md"),

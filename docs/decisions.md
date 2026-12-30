@@ -6952,8 +6952,9 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `sys.dont_write_bytecode = True`. Изменены существующие тесты `test_manifest_lists_exactly_the_unpacked_files`,
   `test_code_and_gradle_modules_stay_bounded`, `test_changelog_5_5_0_size_table_covers_every_changed_and_added_file_since_5_4_4`
   (`tests/test_bundle.py` — учёт `+7` новых модулей `124 -> 131`, сверка `activeSecurity`/`activeIntegrity` и фиксация
-  SHA релиза `5.5.0`) и `test_changed_only_when_the_bundle_s_integrity_check_changed` (`tests/test_diff.py` — отслеживание
-  `gauntlet/tools/integrity/*.java` в `trees.py`).
+  SHA релиза `5.5.0`), `test_changed_only_when_the_bundle_s_integrity_check_changed` (`tests/test_diff.py` — отслеживание
+  `gauntlet/tools/integrity/*.java` в `trees.py`) и выборочное копирование файлов хуков в фикстурах `tests/test_grok_draft.py`,
+  `tests/test_reviewer_verdict_parity.py`, `tests/test_ci_workflow.py` и `tests/test_codex_hooks.py` (`+stop_journal.py`).
 - **5.5.1.2. Бесконфликтная раскатка `kit_update.py` и `install.sh`.**
   Раскатка `5.5.0` на `medius`, `medsi-integration` и `rvl-online` показала четыре повторяющихся источника ручных
   правок: локальный форк `agy_hooks.py` (`sys.dont_write_bytecode`, откат `REPO_ROOT` в `selftest`, монорепо-префикс
@@ -6962,3 +6963,28 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   проектных `role-policy.md` и модульных оверлеях. Все четыре закрыты штатными механизмами набора (`human.owned=` в
   `gauntlet.properties`, фильтрация выбывших скриптов набора при объединении `permissions.allow`, проброс
   `remote.publicRepositories=true` и `pfx` в `agy_hooks.py`/`grok_hooks.py`, `role_policy_notes` в `kit_update.py --stage`).
+- **5.5.1.3. Закрытие технических хвостов журнала, XXE-алиасов, `TestCensus`, `guard.py` и `stop_gate.py`.**
+  По итогам Issue `#37` и `Residual risks` ревью `5.5.0` закрыты шесть узких лазеек: (1) в `journal.gradle` добавлен
+  финализируемый на `projectsEvaluated` параметр `guardedProjects` (список всех охраняемых подпроектов с `gauntletScope`
+  под выбранным каталогом сборки; охраняется `B4` в `IntegrityCli.java`), который пишется в стартовую запись журнала и
+  читается `stop_journal.py:not_run` на неквалифицированных задачах — исключение целого подпроекта (`-x :api:gauntletQuick`)
+  больше не даёт ложного зелёного вердикта по соседнему модулю; (2) в `SecurityJavaSast.java` окно жизни фабрики XXE
+  отслеживает локальные алиасы (`var alias = dbf`, приведения типов и цепочки присваиваний), закрывая откат
+  `alias.setFeature(..., false)`; (3) в `TestCensus.java` добавлен обход `@Nested`-классов, унаследованных от
+  суперклассов (с защитой от циклов внутренних классов и дедупликацией `simpleName` как в JUnit Jupiter 5/6), в
+  `outcomes()` дочерние `T7` гасятся под упавшим родителем `T8` (`OUTCOME_FINDINGS`, например `@BeforeClass` в TestNG с
+  `ignoreFailures = true`), а Javadoc дополнен ссылкой на журнал задач; (4) в `guard.py` копирование в сервис
+  `docker compose cp` (`docker-compose`, `podman-compose`, включая `--index N`) переведено на проверку монтирований
+  compose-файлов `compose:cp`; (5) в `stop_gate.py` красный `--run-logged` сбрасывает `last-green-*` и `*.last-stop`
+  (`|approved|ok`) самого хука `Stop` (`clear_hook_green_marks`), а `verify_green` читает `stamp.get("journal")` без
+  `KeyError`; (6) в `security.gradle` задачи `securityGate` и `recordMutationProbe` явно помечены
+  `notCompatibleWithConfigurationCache` (существующий e2e-тест
+  `test_security_gate_and_record_mutation_probe_in_gauntlet_quick` в `tests/test_gradle_e2e.py` дополнен шагом 6 с
+  проверкой `-x :sub:securityGate` и неизменяемости `guardedProjects`).
+- **5.5.1.4. Приёмы форензики `Claude Opus 5.5` в `reviewer.md` и разметка Linux-тестов `DockerPauseShim`.**
+  По форензике `docs/drafts/antigravity/benchmarks/opus-55-pr55-forensics.md` в `gauntlet/roles/reviewer.md` закреплены
+  пофайловая вычитка крупных диффов по возрастанию размера (`wc -l *.diff | sort -n`), обязательная A/B-проба на базе и
+  голове перед отнесением обхода к `## Правила` либо регрессии диффа, запрет потери живых обходов сабагентов (`rc=0`) при
+  сворачивании сводки и префикс `Осмотрено:` в короткой форме строки при `M > 15`. Класс `DockerPauseShim` в
+  `tests/test_hooks_session_start.py` помечен `@unittest.skipUnless(sys.platform.startswith("linux"), ...)` с объяснением
+  опоры на `/proc` и короткие пути `AF_UNIX`.

@@ -2878,6 +2878,23 @@ class EveryRole(GuardedProject):
             self.assertIsNotNone(self.guard.command_violation("main", f"echo x > {rel}", ctx, self.project))
         self.assertIsNone(self.guard.path_violation("main", "deploy/staging/app.yaml", ctx))
 
+    def test_5_5_1_docker_compose_cp_into_service_inspects_compose_mounts(self):
+        kit.write(os.path.join(self.project, "compose-kit.yml"), "services:\n  web:\n    volumes:\n      - ./gauntlet:/kit\n")
+        kit.write(os.path.join(self.project, "compose-ro.yml"), "services:\n  web:\n    volumes:\n      - ./gauntlet:/kit:ro\n")
+        ctx = self.guard.Context(self.project)
+        for cmd in (
+            "docker compose -f compose-kit.yml cp payload.py web:/kit/x",
+            "docker-compose -f compose-kit.yml cp --index 1 - web:/kit/x",
+            "podman-compose -f compose-kit.yml cp payload.py web:/kit/x",
+            "docker compose cp --index 1 web:/x gauntlet/hooks/x.py",
+        ):
+            self.assertIsNotNone(self.guard.command_violation("main", cmd, ctx, self.project), cmd)
+        for cmd in (
+            "docker compose -f compose-ro.yml cp payload.py web:/tmp/x",
+            "docker compose cp --index 1 web:/x build/out/x",
+        ):
+            self.assertIsNone(self.guard.command_violation("main", cmd, ctx, self.project), cmd)
+
 
 if __name__ == "__main__":
     unittest.main()

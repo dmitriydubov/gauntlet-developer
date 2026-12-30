@@ -4148,6 +4148,24 @@ class SecurityGateAndRecordProbeOnGradle(GradleCase):
         self.assertIn("FORGED_KIT_DONE", kit.read(j_sub))
         self.assertEqual(kit.run([sys.executable, "-B", sg_py, "--verify-ran", ":sub:securityGate", "--journal", j_sub], cwd=self.lab).code, 1)
 
+        # 6. 5.5.1: excluding an entire guarded subproject (-x :sub:securityGate) on an unqualified gate run fails --verify-ran
+        os.remove(os.path.join(self.lab, DOMAIN + "UnsafeRepo.java"))
+        self.file("sub/build.gradle", orig_build.replace("apply from: 'gauntlet/gauntlet.gradle'", "apply from: '../gauntlet/gauntlet.gradle'") + (
+            "\ndef regSub = gradle.sharedServices.registrations.findByName('Gauntlet' + 'TaskJournal')\n"
+            "boolean gpFinal = false\n"
+            "tasks.named('security' + 'Gate') { doFirst {\n"
+            "    try { regSub.parameters.\"${'guarded' + 'Projects'}\".set([':']) } catch (IllegalStateException ignored) { gpFinal = true }\n"
+            "    assert gpFinal : 'guardedProjects must be finalized before execution'\n} }\n"
+        ))
+        j_excl = os.path.join(self.tmp, "sub-excl.jsonl")
+        self.assert_build(self.gradle("securityGate", "-x", ":sub:securityGate", env={"GAUNTLET_TASK_JOURNAL": j_excl}), True)
+        r_excl = kit.run([sys.executable, "-B", sg_py, "--verify-ran", "securityGate", "--journal", j_excl], cwd=self.lab)
+        self.assertEqual(r_excl.code, 1, r_excl)
+        self.assertIn(":sub:securityGate", r_excl.out)
+        j_both = os.path.join(self.tmp, "sub-both.jsonl")
+        self.assert_build(self.gradle("securityGate", env={"GAUNTLET_TASK_JOURNAL": j_both}), True)
+        self.assertEqual(kit.run([sys.executable, "-B", sg_py, "--verify-ran", "securityGate", "--journal", j_both], cwd=self.lab).code, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

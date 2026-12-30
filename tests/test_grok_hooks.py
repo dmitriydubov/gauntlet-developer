@@ -716,6 +716,16 @@ class GrokStopAndReportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             mod.build_card(src_inside, out_root, None, "demo")
         self.assertTrue(marker.is_file(), "overlapping build_card must not delete source before failing")
+        for grok_rel in ("AGENTS.md", ".cursor", ".cursorignore", ".cursorindexingignore", ".grok"):
+            self.assertIn(grok_rel, mod.STRIP_RAW_PATHS)
+        d55 = pathlib.Path(self.tmp.name) / "m55"
+        (d55 / ".claude").mkdir(parents=True)
+        (d55 / ".claude/.gauntlet-manifest.json").write_text('{"revision": "5.5.1"}', encoding="utf-8")
+        self.assertEqual(mod._detect_kit_label(d55), "Gauntlet 5.5.1 (daily)")
+        d54 = pathlib.Path(self.tmp.name) / "m54"
+        (d54 / ".claude").mkdir(parents=True)
+        (d54 / ".claude/.gauntlet-manifest.json").write_text('{"revision": "5.4.4"}', encoding="utf-8")
+        self.assertEqual(mod._detect_kit_label(d54), "Gauntlet 5.4.4 (profile=light)")
 
     def test_agents_window_summary_transcript_and_nonzero_stop_gate_exit(self):
         p = GrokProject(os.path.join(self.tmp.name, "aw-repo"))

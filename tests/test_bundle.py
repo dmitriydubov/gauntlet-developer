@@ -131,11 +131,15 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        # 5.5.0: 151 - 31 retired files + 4 new files (SecurityGate.java, security.gradle, security-allowlist.txt, probe_scope.py) = 124
-        self.assertEqual(len(self.manifest), 124)
+        # 5.5.1: 124 + 7 split modules (3 security/*.java, 3 integrity/*.java, stop_journal.py) = 131
+        self.assertEqual(len(self.manifest), 131)
         for path in ("gauntlet/templates/test-report.md", "gauntlet/gradle/standards.gradle",
                      "gauntlet/tools/StandardsGate.java", "gauntlet/config/prose.properties",
                      "gauntlet/gradle/security.gradle", "gauntlet/tools/SecurityGate.java",
+                     "gauntlet/tools/security/SecurityCli.java", "gauntlet/tools/security/SecurityArtifacts.java",
+                     "gauntlet/tools/security/SecurityJavaSast.java", "gauntlet/tools/integrity/IntegrityCli.java",
+                     "gauntlet/tools/integrity/IntegritySource.java", "gauntlet/tools/integrity/IntegrityLexer.java",
+                     "gauntlet/hooks/stop_journal.py",
                      "gauntlet/config/security-allowlist.txt", "gauntlet/tools/probe_scope.py",
                      "gauntlet/hooks/diff_digest.py", "gauntlet/tools/ci_status.py", "gauntlet/RULES.md",
                      "gauntlet/risks.md", "gauntlet/config/risks.properties", "gauntlet/gradle/risks.gradle",
@@ -490,6 +494,7 @@ class BundleContainer(unittest.TestCase):
         self.assertEqual(gradle_oversized, {})
         # 5.3.1 (contract section 8): the hook lost the console's verdict and gained the journal's - no larger than this
         self.assertLessEqual(self.manifest["gauntlet/hooks/stop_gate.py"], 125_000)
+        self.assertLessEqual(self.manifest["gauntlet/hooks/stop_journal.py"], 85_000)
         gradle_src = kit.read(self.files["gauntlet/gauntlet.gradle"])
         m_tools = re.search(r"def activeTools = \[(.*?)\] as Set", gradle_src, re.S)
         self.assertIsNotNone(m_tools)
@@ -498,13 +503,18 @@ class BundleContainer(unittest.TestCase):
                         if p.startswith("gauntlet/tools/") and p.endswith(".java")
                         and not p.endswith("GauntletPitImpactInterceptorFactory.java")}
         self.assertEqual(listed_tools, packed_tools)
-        gm_src = kit.read(self.files["gauntlet/tools/GherkinMutator.java"])
-        m_gh = re.search(r"List<String> activeGherkin = List\.of\((.*?)\);", gm_src, re.S)
-        self.assertIsNotNone(m_gh)
-        listed_gh = set(re.findall(r'"([^"]+\.java)"', m_gh.group(1)))
-        packed_gh = {p[len("gauntlet/tools/gherkin/"):] for p in self.manifest
-                     if p.startswith("gauntlet/tools/gherkin/") and p.endswith(".java")}
-        self.assertEqual(listed_gh, packed_gh)
+        for entry_rel, list_var, subpkg in (
+            ("gauntlet/tools/GherkinMutator.java", "activeGherkin", "gherkin"),
+            ("gauntlet/tools/SecurityGate.java", "activeSecurity", "security"),
+            ("gauntlet/tools/IntegrityCheck.java", "activeIntegrity", "integrity"),
+        ):
+            src = kit.read(self.files[entry_rel])
+            m_list = re.search(rf"List<String> {list_var} = List\.of\((.*?)\);", src, re.S)
+            self.assertIsNotNone(m_list, entry_rel)
+            listed = set(re.findall(r'"([^"]+\.java)"', m_list.group(1)))
+            pfx = f"gauntlet/tools/{subpkg}/"
+            packed = {p[len(pfx):] for p in self.manifest if p.startswith(pfx) and p.endswith(".java")}
+            self.assertEqual(listed, packed, entry_rel)
 
     def test_run_py_strips_gauntlet_guard_and_stop_hook_from_environ(self):
         self.assertNotIn("GAUNTLET_GUARD", os.environ)
@@ -721,14 +731,18 @@ class RevisionMarks(unittest.TestCase):
 
     def test_changelog_5_5_0_size_table_covers_every_changed_and_added_file_since_5_4_4(self):
         released_5_4_4 = "16c86478ccc8125fd101a55b4ecf2392dec8cc14"
+        released_5_5_0 = "9d3b0d8a9aee234d2a68bbfccd6a8b15fd8304c0"
         r_bundle = subprocess.run(["git", "-C", kit.REPO, "show", f"{released_5_4_4}:gauntlet-kit-bundle.md"],
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        r_550 = subprocess.run(["git", "-C", kit.REPO, "show", f"{released_5_5_0}:gauntlet-kit-bundle.md"],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.assertEqual(0, r_bundle.returncode, r_bundle.stderr.decode("utf-8", "replace"))
-        old_bundle = r_bundle.stdout.decode("utf-8")
-        old_sizes, new_sizes = manifest(old_bundle), manifest(self.bundle)
+        self.assertEqual(0, r_550.returncode, r_550.stderr.decode("utf-8", "replace"))
+        old_bundle, b_550 = r_bundle.stdout.decode("utf-8"), r_550.stdout.decode("utf-8")
+        old_sizes, new_sizes = manifest(old_bundle), manifest(b_550)
         body_re = re.compile(r"^===== BEGIN FILE (.+?) =====\n(.*?)\n===== END FILE \1 =====$", re.S | re.M)
         old_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(old_bundle)}
-        new_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(self.bundle)}
+        new_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(b_550)}
         expected = {path: (str(old_sizes[path]) if path in old_sizes else "—", str(new_sizes[path]))
                     for path in sorted(new_sizes) if old_hashes.get(path) != new_hashes.get(path)}
         section = self.changelog.split("## Ревизия 5.5.0 ", 1)[1].split("\n## Ревизия ", 1)[0]
@@ -751,6 +765,22 @@ class RevisionMarks(unittest.TestCase):
         marker = "## Ревизия 5.4.4 — 2026-12-26".encode("utf-8")
         with open(os.path.join(kit.REPO, "CHANGELOG.md"), "rb") as f:
             self.assertEqual(f.read().split(marker, 1)[1], r_cl.stdout.split(marker, 1)[1])
+
+    def test_changelog_5_5_1_size_table_covers_every_changed_and_added_file_since_5_5_0(self):
+        released_5_5_0 = "9d3b0d8a9aee234d2a68bbfccd6a8b15fd8304c0"
+        r_old = subprocess.run(["git", "-C", kit.REPO, "show", f"{released_5_5_0}:gauntlet-kit-bundle.md"],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(0, r_old.returncode, r_old.stderr.decode("utf-8", "replace"))
+        old_bundle = r_old.stdout.decode("utf-8")
+        old_sizes, new_sizes = manifest(old_bundle), manifest(self.bundle)
+        body_re = re.compile(r"^===== BEGIN FILE (.+?) =====\n(.*?)\n===== END FILE \1 =====$", re.S | re.M)
+        old_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(old_bundle)}
+        new_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(self.bundle)}
+        expected = {path: (str(old_sizes[path]) if path in old_sizes else "—", str(new_sizes[path]))
+                    for path in sorted(set(old_sizes) | set(new_sizes)) if old_hashes.get(path) != new_hashes.get(path)}
+        section = self.changelog.split("## Ревизия 5.5.1 ", 1)[1].split("\n## Ревизия ", 1)[0]
+        rows = re.findall(r"^\| `(.+?)` \| (\d+|—) \| (\d+) \|$", section, re.M)
+        self.assertEqual({p: (old, new) for p, old, new in rows}, expected)
 
     def test_5_4_2_standards_gate_task_description_lists_api_lint_sast_and_supply_chain(self):
         gradle = kit.read(os.path.join(kit.kit(), "gauntlet", "gradle", "standards.gradle"))
@@ -1349,6 +1379,12 @@ class RolesOfTheKit(unittest.TestCase):
             self.assertEqual(re.findall(r"gauntlet/prompts/|`prompts/", flat), [], rel)
             self.assertEqual(re.findall(r"RULES\.md`?,? (?:\(|раздела? )?«(?:Готово|Классы риска)»|"
                                         r"«(?:Готово|Классы риска)»\)? `?(?:gauntlet/)?RULES\.md", flat), [], rel)
+
+    def test_5_5_1_reviewer_role_includes_diff_sorting_ab_base_probe_and_subagent_retention(self):
+        work = self.flat("gauntlet/roles/reviewer.md", "Работа")
+        self.assert_all_in(("wc -l *.diff | sort -n", "A/B-пробой на базе и голове", "rc=0"), work)
+        form = self.flat("gauntlet/roles/reviewer.md", "Форма результата")
+        self.assertIn("`Осмотрено: файлы диффа M из M (sha256=<16 hex> по stop_gate.py --diff-digest <база>)`", form)
 
 
 class InstructionOfTheCoordinator(unittest.TestCase):

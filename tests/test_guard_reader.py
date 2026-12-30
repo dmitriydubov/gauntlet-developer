@@ -2865,6 +2865,38 @@ class EveryRole(GuardedProject):
                 with self.subTest(agent=agent, allowed=command):
                     self.assertIsNone(self.judge(agent, command), command)
 
+    def test_5_5_1_human_owned_property_protects_project_ci_and_prefixes(self):
+        props = os.path.join(self.project, "gauntlet/config/gauntlet.properties")
+        kit.write(props, kit.read(props)
+                  + "\nhuman.owned = .//.gitlab-ci.yml, .//./ops.yml, deploy//prod/, /abs/ignored, ../bad, ./., .//, a/./b\n")
+        ctx = self.guard.Context(self.project)
+        self.assertIn(".gitlab-ci.yml", ctx.human_owned)
+        self.assertIn("ops.yml", ctx.human_owned)
+        self.assertIn("deploy/prod/", ctx.human_owned)
+        for bad in ("/abs/ignored", "../bad", ".", "a/b", "a/./b"):
+            self.assertNotIn(bad, ctx.human_owned)
+        for rel in (".gitlab-ci.yml", "ops.yml", "deploy/prod/app.yaml"):
+            self.assertIn("human-owned", self.guard.path_violation("main", rel, ctx) or "")
+            self.assertIsNotNone(self.guard.command_violation("main", f"echo x > {rel}", ctx, self.project))
+        self.assertIsNone(self.guard.path_violation("main", "deploy/staging/app.yaml", ctx))
+
+    def test_5_5_1_docker_compose_cp_into_service_inspects_compose_mounts(self):
+        kit.write(os.path.join(self.project, "compose-kit.yml"), "services:\n  web:\n    volumes:\n      - ./gauntlet:/kit\n")
+        kit.write(os.path.join(self.project, "compose-ro.yml"), "services:\n  web:\n    volumes:\n      - ./gauntlet:/kit:ro\n")
+        ctx = self.guard.Context(self.project)
+        for cmd in (
+            "docker compose -f compose-kit.yml cp payload.py web:/kit/x",
+            "docker-compose -f compose-kit.yml cp --index 1 - web:/kit/x",
+            "podman-compose -f compose-kit.yml cp payload.py web:/kit/x",
+            "docker compose cp --index 1 web:/x gauntlet/hooks/x.py",
+        ):
+            self.assertIsNotNone(self.guard.command_violation("main", cmd, ctx, self.project), cmd)
+        for cmd in (
+            "docker compose -f compose-ro.yml cp payload.py web:/tmp/x",
+            "docker compose cp --index 1 web:/x build/out/x",
+        ):
+            self.assertIsNone(self.guard.command_violation("main", cmd, ctx, self.project), cmd)
+
 
 if __name__ == "__main__":
     unittest.main()

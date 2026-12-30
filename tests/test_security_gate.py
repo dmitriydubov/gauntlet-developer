@@ -483,6 +483,36 @@ class SecurityGateTests(unittest.TestCase):
         kit.write(os.path.join(self.tmp, "package.json"), '{"name":"demo","version":"1.0.0"}\n')
         self.assertEqual(self.run_gate().code, 0)
 
+    def test_5_5_1_xxe_alias_rollback_and_cast_alias_are_detected(self):
+        for name, body in (
+            ("var_alias_rollback",
+             'package app;\nclass X { Object p() throws Exception {\n'
+             '    var dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance();\n'
+             '    dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);\n'
+             '    var alias = dbf;\n'
+             '    alias.setFeature("http://apache.org/xml/features/disallow-doctype-decl", false);\n'
+             '    return dbf;\n} }\n'),
+            ("cast_alias_rollback",
+             'package app;\nclass X { Object p() throws Exception {\n'
+             '    var dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance();\n'
+             '    dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);\n'
+             '    Object raw = dbf;\n'
+             '    ((javax.xml.parsers.DocumentBuilderFactory) raw).setFeature("http://apache.org/xml/features/disallow-doctype-decl", false);\n'
+             '    return dbf;\n} }\n'),
+        ):
+            with self.subTest(case=name):
+                kit.write(os.path.join(self.tmp, "src/main/java/app/X.java"), body)
+                r = self.run_gate()
+                self.assertEqual(r.code, 1, (name, r))
+                self.assertIn("SEC_JAVA_DESERIALIZATION_XXE", r.out)
+        kit.write(os.path.join(self.tmp, "src/main/java/app/X.java"),
+                  'package app;\nclass X { Object p() throws Exception {\n'
+                  '    var dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance();\n'
+                  '    var alias = dbf;\n'
+                  '    alias.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);\n'
+                  '    return dbf;\n} }\n')
+        self.assertEqual(self.run_gate().code, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

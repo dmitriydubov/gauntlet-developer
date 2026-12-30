@@ -1495,5 +1495,60 @@ class ChannelNamed(CensusCase):
         self.assertEqual(self.found(r, "T9"), {})
 
 
+class InheritedNestedAndFailedParent551(CensusCase):
+    def test_5_5_1_inherited_nested_methods_are_counted_and_t6_names_concrete_subclass(self):
+        self.project = os.path.join(self.work.name, "project551")
+        test_java = os.path.join(self.project, "src/test/java")
+        sources = [
+            kit.write(os.path.join(test_java, "base/AbstractContract.java"),
+                      "package base;\nimport org.junit.jupiter.api.*;\npublic abstract class AbstractContract {\n"
+                      "    @Nested class WhenEmpty { @Test void mustRun() { } }\n"
+                      "    @Nested class Shadowed { @Test void baseOnly() { } }\n}\n"),
+            kit.write(os.path.join(test_java, "api/OrderImplTest.java"),
+                      "package api;\nimport org.junit.jupiter.api.*;\npublic class OrderImplTest extends base.AbstractContract {\n"
+                      "    @Test void own() { }\n"
+                      "    @Nested class Shadowed { @Test void subOnly() { } }\n}\n"),
+        ]
+        self.classes = os.path.join(self.project, "build/classes/java/test")
+        self.javac(os.path.join(self.tmp, "stubs"), self.classes, sources)
+        rec = Records()
+        root = rec.node("[engine:junit-jupiter]", "", "C")
+        kl = rec.node(f"{root}/[class:api.OrderImplTest]", root, "C", "C api.OrderImplTest")
+        rec.finish(rec.node(f"{kl}/[method:own()]", kl, "T", "M api.OrderImplTest#own()"))
+        sh = rec.node(f"{kl}/[nested-class:Shadowed]", kl, "C", "C api.OrderImplTest$Shadowed")
+        rec.finish(rec.node(f"{sh}/[method:subOnly()]", sh, "T", "M api.OrderImplTest$Shadowed#subOnly()"))
+        rec.write(self.channel)
+        r_miss = self.census()
+        self.assertEqual(r_miss.code, 1, r_miss)
+        self.assertEqual(set(self.found(r_miss, "T6")), {("src/test/java/api/OrderImplTest.java", "mustRun")})
+        we = rec.node(f"{kl}/[nested-class:WhenEmpty]", kl, "C", "C base.AbstractContract$WhenEmpty")
+        rec.finish(rec.node(f"{we}/[method:mustRun()]", we, "T", "M base.AbstractContract$WhenEmpty#mustRun()"))
+        rec.write(self.channel)
+        r_ok = self.census()
+        self.assertEqual(r_ok.code, 0, r_ok)
+        self.assertIn("Test census: OK - test methods run (ran/compiled): test 3/3 in 3 classes", r_ok.out)
+
+    def test_5_5_1_failed_parent_container_suppresses_child_t7(self):
+        self.project = os.path.join(self.work.name, "testng551")
+        test_java = os.path.join(self.project, "src/test/java")
+        src = kit.write(os.path.join(test_java, "ng/BrokenSetupTest.java"),
+                        "package ng;\nimport org.testng.annotations.Test;\npublic class BrokenSetupTest {\n"
+                        "    @Test public void childSkipped() { }\n}\n")
+        self.classes = os.path.join(self.project, "build/classes/java/test")
+        self.javac(os.path.join(self.tmp, "stubs"), self.classes, [src])
+        rec = Records()
+        eng = rec.node("[engine:testng]", "", "C")
+        cls = rec.node(f"{eng}/[class:ng.BrokenSetupTest]", eng, "C", "C ng.BrokenSetupTest")
+        m = rec.node(f"{cls}/[method:childSkipped()]", cls, "T", "M ng.BrokenSetupTest#childSkipped()")
+        rec.skip(m, "skipped after @BeforeClass failure")
+        rec.finish(cls, "FAILED", "java.lang.IllegalStateException: setup failed")
+        rec.write(self.channel)
+        r = self.census()
+        self.assertEqual(r.code, 1, r)
+        self.assertEqual(set(self.found(r, "T8")), {("src/test/java/ng/BrokenSetupTest.java", None)})
+        self.assertEqual(self.found(r, "T7"), {})
+        self.assertEqual(self.found(r, "T6"), {})
+
+
 if __name__ == "__main__":
     unittest.main()

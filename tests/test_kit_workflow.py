@@ -459,6 +459,20 @@ class KitCheck(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(r.checkout, "src/main/java/Only.java")))
         self.assertEqual(kit.read(os.path.join(r.checkout, "gauntlet/config/gauntlet.properties")), "crap.threshold=8\n")
 
+    def test_project_human_owned_property_is_protected(self):
+        def add_gitlab_owned(work):
+            edit("gauntlet/config/gauntlet.properties",
+                 "crap.threshold=8\nhuman.owned=.//.gitlab-ci.yml, deploy//prod/, /abs/ignored, ../bad, ./., .//\n")(work)
+            edit(".gitlab-ci.yml", "stages: [test]\n")(work)
+            edit("deploy/prod/app.yml", "replicas: 2\n")(work)
+        self.origin.branch("gitlab-base", "main", add_gitlab_owned)
+        self.assert_green(self.check(edit("src/main/java/App.java", "class App { int ok; }\n"),
+                                     start="gitlab-base", base="gitlab-base"))
+        self.assert_red(self.check(edit(".gitlab-ci.yml", "stages: []\n"), start="gitlab-base", base="gitlab-base"),
+                        "modified     .gitlab-ci.yml")
+        self.assert_red(self.check(edit("deploy/prod/app.yml", "replicas: 0\n"), start="gitlab-base", base="gitlab-base"),
+                        "modified     deploy/prod/app.yml")
+
 
 class WorkflowText(unittest.TestCase):
     """What the workflow may do with the base repository's token: read, and never run the pull request."""

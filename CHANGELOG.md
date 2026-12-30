@@ -3,6 +3,65 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.5.1 — 2026-12-30
+
+Модульное разбиение трёх файлов у потолка размера (`SecurityGate.java`, `IntegrityCheck.java`, `stop_gate.py`;
+`docs/drafts/kit-5.4.0/contract.md`, редакция 12; в манифесте `131` файл: `+7` новых модулей; `3770` проверок
+`selftest.py`), встраивание бесконфликтной раскатки `kit_update.py` / `install.sh` по итогам раскатки `5.5.0` на три
+рабочих репозитория (`medius`, `medsi-integration`, `rvl-online`), закрытие технических хвостов Issue `#37` / ревью
+`5.5.0` и приёмы форензики `Claude Opus 5.5` в `reviewer.md`.
+
+- **Разбиение файлов у лимитов размера**: `gauntlet/tools/SecurityGate.java` (`84 614` → `10 678` Б) вынесен в пакет
+  `gauntlet.tools.security` (`SecurityCli.java`, `SecurityArtifacts.java`, `SecurityJavaSast.java`),
+  `gauntlet/tools/IntegrityCheck.java` (`84 613` → `10 830` Б) — в пакет `gauntlet.tools.integrity`
+  (`IntegrityCli.java`, `IntegritySource.java`, `IntegrityLexer.java`) с сохранением JEP-330 запуска без `-cp`, а
+  статусные и журнальные функции `gauntlet/hooks/stop_gate.py` (`124 324` → `82 962` Б) выделены в
+  `gauntlet/hooks/stop_journal.py` без записи байткода.
+- **Бесконфликтная раскатка**: добавлен ключ `human.owned=` в `gauntlet/config/gauntlet.properties` с единой
+  нормализацией путей (`//`, ведущий `./`) в `guard.py`, `.github/workflows/gauntlet-kit.yml`, `CODEOWNERS` в `install.sh`
+  и `agy_hooks.py settings` без форка 4 файлов набора; `install.sh` очищает выбывшие `Bash(...)`-допуски `5.4.x` из
+  `.claude/settings.json`; `agy_hooks.py` и `grok_hooks.py` поддерживают откат `REPO_ROOT` в `selftest` и проброс
+  `remote.publicRepositories=true` (а `agy_hooks.py` — ещё и монорепо-префикс `pfx` живого репозитория в `selftest`);
+  `kit_update.py --stage` регистронезависимо (`re.I`) проверяет `role-policy.md` и оверлеи модулей на ссылки к удалённым
+  ролям и файлам.
+- **Закрытие технических хвостов и приёмы ревью**: `journal.gradle` финализирует список охраняемых подпроектов
+  `guardedProjects` (охраняется `B4`, включая `getGuardedProjects`) и `stop_journal.py:not_run` ловит исключение целого подпроекта (`-x :sub:gauntlet*`);
+  `SecurityJavaSast.java` отслеживает локальные алиасы фабрики XXE против отката `alias.setFeature(..., false)`;
+  `TestCensus.java` обнаруживает унаследованные `@Nested`-классы (с защитой от циклов и дедупликацией `simpleName`) и
+  гасит дочерние `T7` под упавшим контейнером `T8`; `guard.py` проверяет монтирования compose-файлов на
+  `docker compose cp` в контейнер сервиса (`--index N`); `stop_gate.py` снимает `last-green-*` и `*.last-stop`
+  (`|approved|ok`) при красном `--run-logged` и читает `stamp.get("journal")` без `KeyError`; `security.gradle` явно
+  помечает `securityGate` и `recordMutationProbe` `notCompatibleWithConfigurationCache`; в `reviewer.md` закреплены
+  вычитка диффа от малых файлов к крупным (`wc -l *.diff | sort -n`), A/B-проба на базе, сохранение живых обходов
+  сабагентов (`rc=0`) и префикс `Осмотрено:`.
+
+| Файл | Было, Б | Стало, Б |
+|---|---:|---:|
+| `.github/workflows/gauntlet-kit.yml` | 11970 | 13697 |
+| `gauntlet/README.md` | 24504 | 24556 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 55790 | 56902 |
+| `gauntlet/adapters/grok/grok_hooks.py` | 46233 | 46775 |
+| `gauntlet/config/gauntlet.properties` | 14221 | 14478 |
+| `gauntlet/gauntlet.gradle` | 28040 | 28282 |
+| `gauntlet/gradle/journal.gradle` | 13480 | 14577 |
+| `gauntlet/gradle/security.gradle` | 9132 | 9318 |
+| `gauntlet/hooks/guard.py` | 308980 | 310587 |
+| `gauntlet/hooks/selftest.py` | 296150 | 296665 |
+| `gauntlet/hooks/stop_gate.py` | 124324 | 82962 |
+| `gauntlet/hooks/stop_journal.py` | — | 43937 |
+| `gauntlet/install.sh` | 44454 | 45992 |
+| `gauntlet/roles/reviewer.md` | 10546 | 11548 |
+| `gauntlet/tools/IntegrityCheck.java` | 84613 | 10830 |
+| `gauntlet/tools/SecurityGate.java` | 84614 | 10678 |
+| `gauntlet/tools/TestCensus.java` | 77280 | 78873 |
+| `gauntlet/tools/integrity/IntegrityCli.java` | — | 21231 |
+| `gauntlet/tools/integrity/IntegrityLexer.java` | — | 14908 |
+| `gauntlet/tools/integrity/IntegritySource.java` | — | 48521 |
+| `gauntlet/tools/kit_update.py` | 42299 | 44179 |
+| `gauntlet/tools/security/SecurityArtifacts.java` | — | 34470 |
+| `gauntlet/tools/security/SecurityCli.java` | — | 14712 |
+| `gauntlet/tools/security/SecurityJavaSast.java` | — | 37474 |
+
 ## Ревизия 5.5.0 — 2026-12-27
 
 Переход на единый четырёхролевой профиль `daily`, удаление 31 легаси-файла набора (`profile=strict` и переписи

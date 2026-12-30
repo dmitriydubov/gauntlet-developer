@@ -270,6 +270,8 @@ class BaseRefForms(unittest.TestCase):
                 self.assertEqual(gate.full_base_ref(base, run_git), guard.full_base_ref(clone, base))
 
 
+@unittest.skipUnless(sys.platform.startswith("linux"),
+                     "Linux-only: docker_pause_shim emulates cgroup freeze via /proc and short /tmp AF_UNIX paths")
 class DockerPauseShim(unittest.TestCase):
     """gauntlet/hooks/docker_pause_shim.py emulates pause/unpause via SIGSTOP/SIGCONT when CgroupDriver=none."""
 

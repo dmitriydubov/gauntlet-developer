@@ -17,14 +17,15 @@
   (`IntegrityCli.java`, `IntegritySource.java`, `IntegrityLexer.java`) с сохранением JEP-330 запуска без `-cp`, а
   статусные и журнальные функции `gauntlet/hooks/stop_gate.py` (`124 324` → `82 962` Б) выделены в
   `gauntlet/hooks/stop_journal.py` без записи байткода.
-- **Бесконфликтная раскатка**: добавлен ключ `human.owned=` в `gauntlet/config/gauntlet.properties` (подхватывается
-  `guard.py`, `.github/workflows/gauntlet-kit.yml`, `CODEOWNERS` в `install.sh` и `agy_hooks.py settings` без форка 4
-  файлов набора), `install.sh` очищает выбывшие `Bash(...)`-допуски `5.4.x` из `.claude/settings.json`, `agy_hooks.py`
-  и `grok_hooks.py` поддерживают монорепо-префикс в `selftest`, откат `REPO_ROOT` и проброс
-  `remote.publicRepositories=true`, а `kit_update.py --stage` проверяет `role-policy.md` и оверлеи модулей на ссылки к
-  удалённым ролям и файлам.
+- **Бесконфликтная раскатка**: добавлен ключ `human.owned=` в `gauntlet/config/gauntlet.properties` с единой
+  нормализацией путей (`//`, ведущий `./`) в `guard.py`, `.github/workflows/gauntlet-kit.yml`, `CODEOWNERS` в `install.sh`
+  и `agy_hooks.py settings` без форка 4 файлов набора; `install.sh` очищает выбывшие `Bash(...)`-допуски `5.4.x` из
+  `.claude/settings.json`; `agy_hooks.py` и `grok_hooks.py` поддерживают откат `REPO_ROOT` в `selftest` и проброс
+  `remote.publicRepositories=true` (а `agy_hooks.py` — ещё и монорепо-префикс `pfx` живого репозитория в `selftest`);
+  `kit_update.py --stage` регистронезависимо (`re.I`) проверяет `role-policy.md` и оверлеи модулей на ссылки к удалённым
+  ролям и файлам.
 - **Закрытие технических хвостов и приёмы ревью**: `journal.gradle` финализирует список охраняемых подпроектов
-  `guardedProjects` (охраняется `B4`) и `stop_journal.py:not_run` ловит исключение целого подпроекта (`-x :sub:gauntlet*`);
+  `guardedProjects` (охраняется `B4`, включая `getGuardedProjects`) и `stop_journal.py:not_run` ловит исключение целого подпроекта (`-x :sub:gauntlet*`);
   `SecurityJavaSast.java` отслеживает локальные алиасы фабрики XXE против отката `alias.setFeature(..., false)`;
   `TestCensus.java` обнаруживает унаследованные `@Nested`-классы (с защитой от циклов и дедупликацией `simpleName`) и
   гасит дочерние `T7` под упавшим контейнером `T8`; `guard.py` проверяет монтирования compose-файлов на
@@ -36,7 +37,7 @@
 
 | Файл | Было, Б | Стало, Б |
 |---|---:|---:|
-| `.github/workflows/gauntlet-kit.yml` | 11970 | 13358 |
+| `.github/workflows/gauntlet-kit.yml` | 11970 | 13697 |
 | `gauntlet/README.md` | 24504 | 24556 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 55790 | 56902 |
 | `gauntlet/adapters/grok/grok_hooks.py` | 46233 | 46775 |
@@ -44,19 +45,19 @@
 | `gauntlet/gauntlet.gradle` | 28040 | 28282 |
 | `gauntlet/gradle/journal.gradle` | 13480 | 14577 |
 | `gauntlet/gradle/security.gradle` | 9132 | 9318 |
-| `gauntlet/hooks/guard.py` | 308980 | 310495 |
+| `gauntlet/hooks/guard.py` | 308980 | 310587 |
 | `gauntlet/hooks/selftest.py` | 296150 | 296665 |
 | `gauntlet/hooks/stop_gate.py` | 124324 | 82962 |
 | `gauntlet/hooks/stop_journal.py` | — | 43937 |
-| `gauntlet/install.sh` | 44454 | 45712 |
+| `gauntlet/install.sh` | 44454 | 45992 |
 | `gauntlet/roles/reviewer.md` | 10546 | 11548 |
 | `gauntlet/tools/IntegrityCheck.java` | 84613 | 10830 |
 | `gauntlet/tools/SecurityGate.java` | 84614 | 10678 |
 | `gauntlet/tools/TestCensus.java` | 77280 | 78873 |
-| `gauntlet/tools/integrity/IntegrityCli.java` | — | 21202 |
+| `gauntlet/tools/integrity/IntegrityCli.java` | — | 21231 |
 | `gauntlet/tools/integrity/IntegrityLexer.java` | — | 14908 |
 | `gauntlet/tools/integrity/IntegritySource.java` | — | 48521 |
-| `gauntlet/tools/kit_update.py` | 42299 | 44146 |
+| `gauntlet/tools/kit_update.py` | 42299 | 44179 |
 | `gauntlet/tools/security/SecurityArtifacts.java` | — | 34470 |
 | `gauntlet/tools/security/SecurityCli.java` | — | 14712 |
 | `gauntlet/tools/security/SecurityJavaSast.java` | — | 37474 |

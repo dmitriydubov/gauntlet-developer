@@ -461,7 +461,8 @@ class KitCheck(unittest.TestCase):
 
     def test_project_human_owned_property_is_protected(self):
         def add_gitlab_owned(work):
-            edit("gauntlet/config/gauntlet.properties", "crap.threshold=8\nhuman.owned=./.gitlab-ci.yml, deploy/prod/\n")(work)
+            edit("gauntlet/config/gauntlet.properties",
+                 "crap.threshold=8\nhuman.owned=.//.gitlab-ci.yml, deploy//prod/, /abs/ignored, ../bad, ./., .//\n")(work)
             edit(".gitlab-ci.yml", "stages: [test]\n")(work)
             edit("deploy/prod/app.yml", "replicas: 2\n")(work)
         self.origin.branch("gitlab-base", "main", add_gitlab_owned)

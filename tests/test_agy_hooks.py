@@ -2383,7 +2383,7 @@ class AgyLiveJudgesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside_cwd:
             p = AgyProject(tmp)
             kit.set_property(p.root, "module", "core,adapter")
-            kit.set_property(p.root, "human.owned", ".gitlab-ci.yml")
+            kit.set_property(p.root, "human.owned", ".//.gitlab-ci.yml, deploy//prod/")
             kit.set_property(p.root, "remote.publicRepositories", "true")
             os.makedirs(p.path("core/src/main/java"), exist_ok=True)
             os.makedirs(p.path("adapter/src/main/java"), exist_ok=True)
@@ -2395,6 +2395,7 @@ class AgyLiveJudgesTests(unittest.TestCase):
             self.assertEqual(r_set.code, 0, r_set)
             deny = json.loads(r_set.out)["permissions"]["deny"]
             self.assertIn(f"write_file({os.path.abspath(p.root)}/.gitlab-ci.yml)", deny)
+            self.assertIn(f"write_file({os.path.abspath(p.root)}/deploy/prod/)", deny)
 
 
 if __name__ == "__main__":

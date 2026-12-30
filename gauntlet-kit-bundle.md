@@ -60,7 +60,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 
 - `.claude/agents/reviewer.md` (2973 байт)
 - `.claude/settings.json` (4171 байт)
-- `.github/workflows/gauntlet-kit.yml` (13358 байт)
+- `.github/workflows/gauntlet-kit.yml` (13697 байт)
 - `.github/workflows/gauntlet.yml` (30796 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (16758 байт)
@@ -122,13 +122,13 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/diff_digest.py` (9285 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (310495 байт)
+- `gauntlet/hooks/guard.py` (310587 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (296665 байт)
 - `gauntlet/hooks/session_start.sh` (7957 байт)
 - `gauntlet/hooks/stop_gate.py` (82962 байт)
 - `gauntlet/hooks/stop_journal.py` (43937 байт)
-- `gauntlet/install.sh` (45712 байт)
+- `gauntlet/install.sh` (45992 байт)
 - `gauntlet/prose-documents.md` (13503 байт)
 - `gauntlet/prose-rules.md` (29835 байт)
 - `gauntlet/risk/probe/Endpoints.java` (13618 байт)
@@ -176,10 +176,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinParser.java` (11373 байт)
 - `gauntlet/tools/gherkin/GherkinSlowest.java` (4719 байт)
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33269 байт)
-- `gauntlet/tools/integrity/IntegrityCli.java` (21202 байт)
+- `gauntlet/tools/integrity/IntegrityCli.java` (21231 байт)
 - `gauntlet/tools/integrity/IntegrityLexer.java` (14908 байт)
 - `gauntlet/tools/integrity/IntegritySource.java` (48521 байт)
-- `gauntlet/tools/kit_update.py` (44146 байт)
+- `gauntlet/tools/kit_update.py` (44179 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/probe_scope.py` (61744 байт)
@@ -473,29 +473,39 @@ jobs:
             exit 1
           fi
           for prop_rev in "$base" refs/gauntlet/base; do
+            ho_val=
+            ho_set=0
             while IFS= read -r pline || [ -n "$pline" ]; do
               pline=${pline#$'\xef\xbb\xbf'}
               pline=${pline%$'\r'}
               pline="${pline#"${pline%%[![:space:]]*}"}"
               case $pline in
                 '#'*|'!'*|'') continue ;;
-                human.owned=*|human.owned:*|human.owned[[:space:]]*)
+                human.owned=*|human.owned:*|human.owned[[:space:]]*|human.owned)
                   pval=${pline#human.owned}
                   pval="${pval#"${pval%%[![:space:]]*}"}"
-                  case $pval in [=:]*) pval=${pval#?} ;; *) continue ;; esac
-                  IFS=',' read -r -a raw_items <<< "$pval"
-                  for item in "${raw_items[@]}"; do
-                    item=${item//\\//}
-                    item="${item#"${item%%[![:space:]]*}"}"
-                    item="${item%"${item##*[![:space:]]}"}"
-                    while [[ $item == [.]/* ]]; do item=${item#[.]/}; done
-                    [[ -z $item || $item == /* || $item == . || $item == .. || $item == */[.][.]/* || $item == [.][.]/* || $item == */.. || $item == */[.]/* || $item == */. ]] && continue
-                    [[ $item == *[[:cntrl:]]* ]] && continue
-                    owned+=("$item")
-                  done
+                  case $pval in [=:]*) pval=${pval#?} ;; esac
+                  ho_val=$pval
+                  ho_set=1
                   ;;
               esac
             done < <(git cat-file -p "$prop_rev:gauntlet/config/gauntlet.properties" 2>/dev/null || true)
+            if [ "$ho_set" = 1 ]; then
+              IFS=',' read -r -a raw_items <<< "$ho_val"
+              for item in "${raw_items[@]}"; do
+                item=${item//\\//}
+                item="${item#"${item%%[![:space:]]*}"}"
+                item="${item%"${item##*[![:space:]]}"}"
+                [[ -z $item || $item == /* || $item == *'<'* || $item == *'>'* || $item == *[[:cntrl:]]* ]] && continue
+                while [[ $item == *//* ]]; do item=${item//\/\//\/}; done
+                trail=
+                [[ $item == */ ]] && trail=/
+                while [[ $item == [.]/* ]]; do item=${item#[.]/}; done
+                item=${item%/}
+                [[ -z $item || $item == . || $item == .. || $item == [.][.]/* || $item == */.. || $item == */. || $item == */[.][.]/* || $item == */[.]/* ]] && continue
+                owned+=("$item$trail")
+              done
+            fi
           done
           # Every path that differs, both ends of a rename, a deletion, a change of mode or type: --raw names them all.
           diff=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-kit.XXXXXX")
@@ -12265,11 +12275,14 @@ def human_owned_of(value):
             continue
         if any(ord(c) < 32 or ord(c) == 127 for c in raw):
             continue
+        while "//" in raw:
+            raw = raw.replace("//", "/")
         trail = "/" if raw.endswith("/") else ""
         while raw.startswith("./"):
             raw = raw[2:]
-        parts = [p for p in raw.strip("/").split("/") if p]
-        if not parts or any(p in (".", "..") for p in parts):
+        raw = raw.rstrip("/")
+        parts = raw.split("/") if raw else []
+        if not parts or any(p in ("", ".", "..") for p in parts):
             continue
         clean = "/".join(parts) + trail
         if clean not in items:
@@ -17931,7 +17944,7 @@ def read_properties(path):
     the same file with it): `key=value`, `key: value` and `key value`; `#` and `!` start a comment line."""
     props = {}
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:
             for line in f:
                 m = PROPERTY.match(line.strip())
                 if m and line.strip()[0] not in "#!":
@@ -26431,20 +26444,31 @@ for node in tree.body:
         continue
     owned = owned + value if isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Add) else value
 if os.path.isfile(props_path):
+    ho_val = None
     for raw_line in open(props_path, encoding="utf-8-sig", errors="replace"):
         ln = raw_line.strip()
         if not ln or ln[0] in "#!":
             continue
-        m_prop = re.match(r"^human\.owned\s*[=:]\s*(.*)$", ln)
+        m_prop = re.match(r"^human\.owned(?:\s*[=:]\s*|\s+)(.*)$", ln)
         if m_prop:
-            for entry in m_prop.group(1).split(","):
-                item = entry.strip().replace("\\", "/")
-                while item.startswith("./"):
-                    item = item[2:]
-                trail = "/" if item.endswith("/") else ""
-                parts = [p for p in item.strip("/").split("/") if p]
-                if item and not item.startswith("/") and parts and not any(p in (".", "..") for p in parts):
-                    owned.append("/".join(parts) + trail)
+            ho_val = m_prop.group(1).strip()
+        elif ln == "human.owned":
+            ho_val = ""
+    for entry in (ho_val or "").split(","):
+        raw = entry.strip().replace("\\", "/")
+        if not raw or raw.startswith("/") or "<" in raw or ">" in raw:
+            continue
+        if any(ord(c) < 32 or ord(c) == 127 for c in raw):
+            continue
+        while "//" in raw:
+            raw = raw.replace("//", "/")
+        trail = "/" if raw.endswith("/") else ""
+        while raw.startswith("./"):
+            raw = raw[2:]
+        raw = raw.rstrip("/")
+        parts = raw.split("/") if raw else []
+        if parts and not any(p in ("", ".", "..") for p in parts):
+            owned.append("/".join(parts) + trail)
 listed = {line.split()[0] for line in open(template, encoding="utf-8")
           if line.strip() and not line.lstrip().startswith("#")}
 named, unwritten = [], []
@@ -40518,7 +40542,7 @@ public final class IntegrityCli {
                     + "|(?<!\\b(?:def|final|val|var|fun|void)\\s)(?<![\\w$.])(?!pitest\\b)" + B4_BARE
                     + "\\s*(?:\\{|\\.\\s*(?!class\\b)\\w+|\\()"
                     + "|\\bsharedServices\\b[^;\\r\\n]*[\"']GauntletTaskJournal[\"']"
-                    + "|\\b(?:GauntletTaskJournal|kitDone|kitSkip|kitDir|guardedProjects)\\b", false,
+                    + "|\\b(?:GauntletTaskJournal|kitDone|kitSkip|kitDir|getKitDir|guardedProjects|getGuardedProjects)\\b", false,
                     "build script touches a gauntlet task"),
             rule("B5", Kind.BUILD, "afterEvaluate|taskGraph|whenReady|beforeTask|projectsEvaluated", false,
                     "late build configuration can override the gauntlet"),
@@ -42440,12 +42464,12 @@ RETIRED_POLICY_TOKENS = (
     ("specifier", r"\bspecifier\b"),
     ("hardener", r"\bhardener\b"),
     ("checker", r"\bchecker\b"),
-    ("gauntlet/PROCESS.md", r"gauntlet/PROCESS\.md"),
-    ("gauntlet/REFACTOR.md", r"gauntlet/REFACTOR\.md"),
+    ("gauntlet/PROCESS.md", r"(?:gauntlet/)?\bPROCESS\.md\b"),
+    ("gauntlet/REFACTOR.md", r"(?:gauntlet/)?\bREFACTOR\.md\b"),
     ("risk_map.py", r"\brisk_map\.py\b"),
     ("turbo.py", r"\bturbo\.py\b"),
     ("check_profile.py", r"\bcheck_profile\.py\b"),
-    ("mode.sh", r"gauntlet/hooks/mode\.sh"),
+    ("mode.sh", r"(?:gauntlet/hooks/)?\bmode\.sh\b"),
     ("agy_card_check.py", r"\bagy_card_check\.py\b"),
 )
 
@@ -42471,7 +42495,7 @@ def role_policy_notes(project, new):
         if not raw:
             continue
         text = raw.decode("utf-8-sig", "replace")
-        hits = [label for label, pat in RETIRED_POLICY_TOKENS if re.search(pat, text)]
+        hits = [label for label, pat in RETIRED_POLICY_TOKENS if re.search(pat, text, re.I)]
         if hits:
             notes.append(f"{rel}: still names retired 5.4.x role(s)/file(s) ({', '.join(hits)}) - kit_update.py does "
                          f"not overwrite project policy/overlay files; update by hand")

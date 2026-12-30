@@ -1422,9 +1422,14 @@ class B4TaskAccessors550(IntegrityCase):
                 self.assertEqual(self.rules(), [])
 
     def test_5_5_1_b4_catches_guarded_projects_journal_parameter(self):
-        self.file("build.gradle", APPLY + "reg.parameters.guardedProjects.set([':'])\n")
-        self.assertIn("B4", self.rules())
-        self.file("build.gradle", APPLY + "ext.note = 'guardedProjects stayed intact'\n")
+        for bad in (
+            "reg.parameters.guardedProjects.set([':'])",
+            "reg.parameters.getGuardedProjects().set([':'])",
+            "reg.parameters.getKitDir().set('/x')",
+        ):
+            self.file("build.gradle", APPLY + bad + "\n")
+            self.assertIn("B4", self.rules(), bad)
+        self.file("build.gradle", APPLY + "ext.note = 'guardedProjects and getGuardedProjects stayed intact'\n")
         self.assertEqual(self.rules(), [])
 
 

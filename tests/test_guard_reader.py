@@ -2867,13 +2867,15 @@ class EveryRole(GuardedProject):
 
     def test_5_5_1_human_owned_property_protects_project_ci_and_prefixes(self):
         props = os.path.join(self.project, "gauntlet/config/gauntlet.properties")
-        kit.write(props, kit.read(props) + "\nhuman.owned = ./.gitlab-ci.yml, deploy/prod/, /abs/ignored, ../bad\n")
+        kit.write(props, kit.read(props)
+                  + "\nhuman.owned = .//.gitlab-ci.yml, .//./ops.yml, deploy//prod/, /abs/ignored, ../bad, ./., .//, a/./b\n")
         ctx = self.guard.Context(self.project)
         self.assertIn(".gitlab-ci.yml", ctx.human_owned)
+        self.assertIn("ops.yml", ctx.human_owned)
         self.assertIn("deploy/prod/", ctx.human_owned)
-        self.assertNotIn("/abs/ignored", ctx.human_owned)
-        self.assertNotIn("../bad", ctx.human_owned)
-        for rel in (".gitlab-ci.yml", "deploy/prod/app.yaml"):
+        for bad in ("/abs/ignored", "../bad", ".", "a/b", "a/./b"):
+            self.assertNotIn(bad, ctx.human_owned)
+        for rel in (".gitlab-ci.yml", "ops.yml", "deploy/prod/app.yaml"):
             self.assertIn("human-owned", self.guard.path_violation("main", rel, ctx) or "")
             self.assertIsNotNone(self.guard.command_violation("main", f"echo x > {rel}", ctx, self.project))
         self.assertIsNone(self.guard.path_violation("main", "deploy/staging/app.yaml", ctx))

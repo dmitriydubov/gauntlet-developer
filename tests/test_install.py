@@ -2597,7 +2597,7 @@ class RulesProposalAndInstallWarningTests(InstallCase):
 
     def test_5_5_1_human_owned_codeowners_retired_allow_pruning_and_role_policy_notes(self):
         p = Project(self.tmp.name)
-        kit.set_property(p.root, "human.owned", ".gitlab-ci.yml, deploy/prod/")
+        kit.set_property(p.root, "human.owned", ".//.gitlab-ci.yml, deploy//prod/, /abs/ignored, ../bad, ./., .//")
         p.settings({
             "permissions": {
                 "allow": [
@@ -2616,6 +2616,8 @@ class RulesProposalAndInstallWarningTests(InstallCase):
         codeowners = kit.read(p.path(".github/CODEOWNERS"))
         self.assertIn("/.gitlab-ci.yml @team/sec\n", codeowners)
         self.assertIn("/deploy/prod/ @team/sec\n", codeowners)
+        self.assertNotIn("/abs/ignored", codeowners)
+        self.assertNotIn("..", codeowners)
         allow = p.settings()["permissions"]["allow"]
         self.assertIn("Bash(./tools/my-custom-check.sh)", allow)
         for retired in ("risk_map.py", "turbo.py", "check_profile.py", "mode.sh", "agy_card_check.py"):
@@ -2631,15 +2633,15 @@ class RulesProposalAndInstallWarningTests(InstallCase):
         proj = os.path.join(self.tmp.name, "proj-544-dirty")
         shutil.copytree(old_unpacked, proj)
         kit.write(os.path.join(proj, "gauntlet/config/role-policy.md"),
-                  "Follow gauntlet/PROCESS.md with specifier, hardener and checker.\n")
+                  "Use Specifier, Hardener and Checker.\n")
         kit.write(os.path.join(proj, "gauntlet/config/core/gauntlet.properties"),
-                  "# legacy risk_map.py and gauntlet/REFACTOR.md note\nbasePackage=com.example.core\n")
+                  "# legacy risk_map.py and PROCESS.md note\nbasePackage=com.example.core\n")
         stage_dir = os.path.join(self.tmp.name, "stage-551-dirty")
         updater = os.path.join(kit.kit(), "gauntlet/tools/kit_update.py")
         r_st = kit.run([sys.executable, "-B", updater, "--stage", stage_dir, "--old", old_unpacked,
                         "--new", kit.kit(), "--project", proj])
         self.assertEqual(r_st.code, 0, r_st)
-        self.assertIn("gauntlet/config/role-policy.md: still names retired 5.4.x role(s)/file(s)", r_st.out)
+        self.assertIn("gauntlet/config/role-policy.md: still names retired 5.4.x role(s)/file(s) (specifier, hardener, checker)", r_st.out)
         self.assertIn("gauntlet/config/core/gauntlet.properties: still names retired 5.4.x role(s)/file(s)", r_st.out)
 
 

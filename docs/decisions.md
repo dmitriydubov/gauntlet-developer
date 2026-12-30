@@ -6960,13 +6960,20 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   правок: локальный форк `agy_hooks.py` (`sys.dont_write_bytecode`, откат `REPO_ROOT` в `selftest`, монорепо-префикс
   `pfx` и проброс `remote.publicRepositories=true`), 4-файловый форк ради `.gitlab-ci.yml` в `HUMAN_OWNED`, остаточные
   правила `Bash(...risk_map.py...)` в `.claude/settings.json` после `install.sh` и упоминания снятых ролей/файлов в
-  проектных `role-policy.md` и модульных оверлеях. Все четыре закрыты штатными механизмами набора (`human.owned=` в
-  `gauntlet.properties`, фильтрация выбывших скриптов набора при объединении `permissions.allow`, проброс
-  `remote.publicRepositories=true` и `pfx` в `agy_hooks.py`/`grok_hooks.py`, `role_policy_notes` в `kit_update.py --stage`).
+  проектных `role-policy.md` и модульных оверлеях.  Все четыре закрыты штатными механизмами набора (`human.owned=` в `gauntlet.properties` с единой нормализацией `//` и
+  ведущего `./` во всех четырёх читателях: `guard.py`, `gauntlet-kit.yml`, `CODEOWNERS` в `install.sh` и
+  `agy_hooks.py settings`; фильтрация выбывших скриптов набора при объединении `permissions.allow`; проброс
+  `remote.publicRepositories=true` и отката `REPO_ROOT` в `agy_hooks.py`/`grok_hooks.py` плюс монорепо-`pfx` живого
+  репозитория в `agy_hooks.py selftest`; регистронезависимая `role_policy_notes` с `re.I` в `kit_update.py --stage`;
+  уточнены тесты `test_project_human_owned_property_is_protected`,
+  `test_5_5_1_human_owned_property_protects_project_ci_and_prefixes`,
+  `test_5_5_1_human_owned_codeowners_retired_allow_pruning_and_role_policy_notes`,
+  `test_5_5_1_monorepo_selftest_human_owned_settings_and_public_repositories` и
+  `test_5_5_1_b4_catches_guarded_projects_journal_parameter`).
 - **5.5.1.3. Закрытие технических хвостов журнала, XXE-алиасов, `TestCensus`, `guard.py` и `stop_gate.py`.**
   По итогам Issue `#37` и `Residual risks` ревью `5.5.0` закрыты шесть узких лазеек: (1) в `journal.gradle` добавлен
   финализируемый на `projectsEvaluated` параметр `guardedProjects` (список всех охраняемых подпроектов с `gauntletScope`
-  под выбранным каталогом сборки; охраняется `B4` в `IntegrityCli.java`), который пишется в стартовую запись журнала
+  под выбранным каталогом сборки; охраняется `B4` в `IntegrityCli.java` для `guardedProjects` и `getGuardedProjects`), который пишется в стартовую запись журнала
   многопроектных сборок (`gp != [':']`) и читается `stop_journal.py:not_run` на неквалифицированных задачах — исключение
   целого подпроекта (`-x :api:gauntletQuick`) больше не даёт ложного зелёного вердикта по соседнему модулю; (2) в `SecurityJavaSast.java` окно жизни фабрики XXE
   отслеживает локальные алиасы (`var alias = dbf`, приведения типов и цепочки присваиваний), закрывая откат

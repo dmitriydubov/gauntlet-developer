@@ -193,9 +193,10 @@
 - **5.5.1 (2026-12-30)** — модульное разбиение файлов у потолка размера (`SecurityGate.java` → `tools/security/*`,
   `IntegrityCheck.java` → `tools/integrity/*`, `stop_gate.py` → `hooks/stop_journal.py`; `docs/drafts/kit-5.4.0/contract.md`,
   редакция 12; в манифесте `131` файл, `3770` проверок `selftest.py`), бесконфликтная раскатка `kit_update.py` /
-  `install.sh` (сквозной ключ `human.owned=` в `gauntlet.properties` для `guard.py`, `gauntlet-kit.yml`, `CODEOWNERS` и
-  `agy_hooks.py settings`, авто-очистка выбывших `Bash(...)`-правил в `.claude/settings.json`, авто-проброс
-  `remote.publicRepositories=true` и монорепо-`pfx` в адаптерах Antigravity и Grok, предупреждения `kit_update.py --stage`
+  `install.sh` (сквозной ключ `human.owned=` с единой нормализацией `//` и `./` в `guard.py`, `gauntlet-kit.yml`,
+  `CODEOWNERS` и `agy_hooks.py settings`, авто-очистка выбывших `Bash(...)`-правил в `.claude/settings.json`, авто-проброс
+  `remote.publicRepositories=true` и отката `REPO_ROOT` в адаптерах Antigravity и Grok плюс монорепо-`pfx` в `selftest`
+  Antigravity, регистронезависимые предупреждения `kit_update.py --stage`
   по устаревшим ролям/файлам в `role-policy.md` и оверлеях модулей), закрытие технических хвостов (`guardedProjects` в
   `journal.gradle` и `stop_journal.py` против `-x :sub:gauntlet*`, XXE-алиасы в `SecurityJavaSast.java`, унаследованные
   `@Nested` и погашение дочерней `T7` под `T8` в `TestCensus.java`, `docker compose cp` в `guard.py`, сброс `last-green`

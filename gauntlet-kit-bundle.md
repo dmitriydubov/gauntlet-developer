@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/security-allowlist.txt` (528 байт)
 - `gauntlet/gauntlet.gradle` (28040 байт)
 - `gauntlet/gradle/checks.gradle` (19012 байт)
-- `gauntlet/gradle/journal.gradle` (12787 байт)
+- `gauntlet/gradle/journal.gradle` (13480 байт)
 - `gauntlet/gradle/jvm.gradle` (12960 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
@@ -126,7 +126,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (296150 байт)
 - `gauntlet/hooks/session_start.sh` (7957 байт)
-- `gauntlet/hooks/stop_gate.py` (124184 байт)
+- `gauntlet/hooks/stop_gate.py` (124324 байт)
 - `gauntlet/install.sh` (44454 байт)
 - `gauntlet/prose-documents.md` (13503 байт)
 - `gauntlet/prose-rules.md` (29835 байт)
@@ -160,9 +160,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (17436 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84606 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84613 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/SecurityGate.java` (83984 байт)
+- `gauntlet/tools/SecurityGate.java` (84614 байт)
 - `gauntlet/tools/StandardsGate.java` (77342 байт)
 - `gauntlet/tools/TestCensus.java` (77280 байт)
 - `gauntlet/tools/ci_status.py` (54445 байт)
@@ -7783,7 +7783,6 @@ abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.P
     interface Params extends BuildServiceParameters {
         Property<String> getRoot()
         Property<String> getGradleVersion()
-        Property<String> getKitDir()
     }
 
     private final String run = UUID.randomUUID().toString()
@@ -7855,16 +7854,25 @@ abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.P
     })()
 
     protected final boolean isAuthenticKitCaller() {
-        def kd = parameters.kitDir.orNull
-        if (!kd) {
-            return false
-        }
-        def prefix = kd.endsWith(File.separator) ? kd : (kd + File.separator)
         return java.lang.StackWalker.getInstance(java.lang.StackWalker.Option.RETAIN_CLASS_REFERENCE).walk { stream ->
+            String kd = null, prefix = null
             boolean sawKit = false, sawExec = false, foreign = false
             for (def fr : (Iterable) stream::iterator) {
                 def cls = fr.declaringClass
                 def cn = cls.name
+                if (cn == 'GauntletTaskJournal' && kd == null && fr.fileName) {
+                    def jf = new File(fr.fileName)
+                    if (jf.isAbsolute()) {
+                        try {
+                            kd = jf.canonicalFile.parentFile?.parentFile?.canonicalPath
+                            prefix = kd ? (kd.endsWith(File.separator) ? kd : (kd + File.separator)) : null
+                        } catch (IOException e) {
+                            org.gradle.api.logging.Logging.getLogger(GauntletTaskJournal).warn(
+                                    'gauntlet: journal source path check failed for {}: {}', fr.fileName, e.toString())
+                        }
+                    }
+                    continue
+                }
                 if (cn.startsWith('org.gradle.api.internal.tasks.execution.') && cn.endsWith('TaskExecuter')) {
                     sawExec = true
                     break
@@ -7876,7 +7884,7 @@ abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.P
                 }
                 def fn = fr.fileName
                 def cs = String.valueOf(cls.protectionDomain?.codeSource?.location)
-                if (!fn || cs.contains('/buildSrc/')) {
+                if (!kd || !prefix || !fn || cs.contains('/buildSrc/')) {
                     foreign = true
                     break
                 }
@@ -7901,7 +7909,9 @@ abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.P
                                             java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(canon)))
                         }
                     }
-                } catch (Throwable ignored) {
+                } catch (IOException | java.nio.file.InvalidPathException e) {
+                    org.gradle.api.logging.Logging.getLogger(GauntletTaskJournal).warn(
+                            'gauntlet: caller path check failed for {}: {}', fn, e.toString())
                     matchesKit = false
                 }
                 if (matchesKit) {
@@ -7911,7 +7921,7 @@ abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.P
                     break
                 }
             }
-            return sawKit && sawExec && !foreign
+            return kd != null && sawKit && sawExec && !foreign
         }
     }
 
@@ -7974,13 +7984,6 @@ abstract class GauntletTaskJournal implements BuildService<GauntletTaskJournal.P
 }
 
 abstract class GauntletTaskJournalPlugin {
-    private final String kitDir
-
-    @Inject
-    GauntletTaskJournalPlugin(String kitDir) {
-        this.kitDir = kitDir
-    }
-
     @Inject
     abstract BuildEventsListenerRegistry getRegistry()
 
@@ -8003,17 +8006,17 @@ abstract class GauntletTaskJournalPlugin {
             }
             return
         }
-        def kd = this.kitDir
         def journal = services.registerIfAbsent('GauntletTaskJournal', GauntletTaskJournal) {
-            parameters.root = project.gradle.rootProject.projectDir.canonicalPath
-            parameters.gradleVersion = project.gradle.gradleVersion
-            parameters.kitDir = kd
+            parameters.root.set(project.gradle.rootProject.projectDir.canonicalPath)
+            parameters.root.finalizeValue()
+            parameters.gradleVersion.set(project.gradle.gradleVersion)
+            parameters.gradleVersion.finalizeValue()
         }
         registry.onTaskCompletion(journal)
     }
 }
 
-project.objects.newInstance(GauntletTaskJournalPlugin, buildscript.sourceFile.parentFile.parentFile.canonicalPath).register(project)
+project.objects.newInstance(GauntletTaskJournalPlugin).register(project)
 
 // 5.3.1 (contract 3.4): the variable names the journal of one run. The code of the tests, the JVMs of the Gherkin
 // mutant shards and a Gradle a test starts do not get it: a child Gradle with it would write a second run into the file
@@ -23669,20 +23672,24 @@ def fallback_baseline():
     return merge_base or git("hash-object", "-t", "tree", os.devnull) or EMPTY_TREE
 
 
-K8S_JSON_KIND = re.compile(r'"kind"\s*:\s*"(?:Pod|Deployment|StatefulSet|DaemonSet|ReplicaSet|Job|CronJob|ConfigMap)"')
+K8S_JSON_KIND = re.compile(
+    r"""(?m)(?:^|[{,\s])["']?kind["']?\s*:\s*["']?(?:Pod|Deployment|StatefulSet|DaemonSet|ReplicaSet|Job|CronJob|ConfigMap)["']?(?=$|[\s,}\r\n#])"""
+)
 K8S_JSON_DIRS = {"k8s", "kubernetes", "manifests", "deploy", "deployment", "helm", "charts", "ops", "infra"}
+K8S_JSON_SKIP_PFX = (".", "docs/", "tests/", "node_modules/", "build/", "target/", "gauntlet/",
+                     "src/main/resources/", "src/test/", "src/acceptanceTest/")
+K8S_JSON_SKIP_SEG = tuple("/" + s for s in K8S_JSON_SKIP_PFX)
 
 
 def _is_k8s_json(p):
     low = p.lower()
     if (not low.endswith(".json") or low.endswith(".stamp.json") or "openapi" in low
-            or p.startswith((".", "docs/", "tests/", "node_modules/", "build/", "target/", "gauntlet/", "src/"))
-            or any(s in p for s in ("/.", "/docs/", "/tests/", "/node_modules/", "/build/", "/target/", "/gauntlet/", "/src/"))):
+            or p.startswith(K8S_JSON_SKIP_PFX) or any(s in p for s in K8S_JSON_SKIP_SEG)):
         return False
     if regular_file(p):
         try:
             with open(p, "r", encoding="utf-8", errors="replace") as f:
-                return bool(K8S_JSON_KIND.search(f.read(65536)))
+                return bool(K8S_JSON_KIND.search(f.read()))
         except OSError:
             return False
     return any(seg in K8S_JSON_DIRS for seg in low.split("/")[:-1])
@@ -32457,7 +32464,7 @@ public class IntegrityCheck {
                     + "|(?<!\\b(?:def|final|val|var|fun|void)\\s)(?<![\\w$.])(?!pitest\\b)" + B4_BARE
                     + "\\s*(?:\\{|\\.\\s*(?!class\\b)\\w+|\\()"
                     + "|\\bsharedServices\\b[^;\\r\\n]*[\"']GauntletTaskJournal[\"']"
-                    + "|\\b(?:GauntletTaskJournal|kitDone|kitSkip)\\b", false,
+                    + "|\\b(?:GauntletTaskJournal|kitDone|kitSkip|kitDir)\\b", false,
                     "build script touches a gauntlet task"),
             rule("B5", Kind.BUILD, "afterEvaluate|taskGraph|whenReady|beforeTask|projectsEvaluated", false,
                     "late build configuration can override the gauntlet"),
@@ -34155,14 +34162,12 @@ public final class SecurityGate {
             "SEC_JAVA_HTTP_NO_TIMEOUT"
     );
 
-    record AllowRule(String ruleId, String pattern, PathMatcher matcher) {
-    }
+    record AllowRule(String ruleId, String pattern, PathMatcher matcher) {}
+    record Finding(String ruleId, String path, int line, String detail) {}
 
-    record Finding(String ruleId, String path, int line, String detail) {
-    }
+    private SecurityGate() {}
 
-    private SecurityGate() {
-    }
+    static boolean has(String rx, String s) { return Pattern.compile(rx).matcher(s).find(); }
 
     public static void main(String[] args) {
         System.exit(run(args, utf8(FileDescriptor.out), utf8(FileDescriptor.err)));
@@ -34172,8 +34177,7 @@ public final class SecurityGate {
         return new PrintStream(new FileOutputStream(fd), true, StandardCharsets.UTF_8);
     }
 
-    static final Set<String> KNOWN_OPTS = Set.of(
-            "--root", "--repo", "--scope", "--scope-file", "--allowlist", "--api-lint");
+    static final Set<String> KNOWN_OPTS = Set.of("--root", "--repo", "--scope", "--scope-file", "--allowlist", "--api-lint");
 
     public static int run(String[] args, PrintStream out, PrintStream err) {
         Map<String, String> opts = new LinkedHashMap<>();
@@ -34287,9 +34291,7 @@ public final class SecurityGate {
 
     static boolean isBlanketGlob(String glob) {
         String trimmed = glob.trim().replaceAll("^/+", "");
-        if (trimmed.isEmpty()) {
-            return true;
-        }
+        if (trimmed.isEmpty()) return true;
         String first = trimmed.split("/", 2)[0];
         return first.isEmpty() || first.indexOf('*') >= 0 || first.indexOf('?') >= 0
                 || first.indexOf('[') >= 0 || first.indexOf('{') >= 0 || first.indexOf('}') >= 0;
@@ -34297,49 +34299,31 @@ public final class SecurityGate {
 
     static boolean isAllowed(Finding f, Path root, Path repo, List<AllowRule> allowlist) {
         Path abs = root.resolve(f.path()).normalize();
-        if (!Files.exists(abs) && Files.exists(repo.resolve(f.path()).normalize())) {
-            abs = repo.resolve(f.path()).normalize();
-        }
+        if (!Files.exists(abs) && Files.exists(repo.resolve(f.path()).normalize())) abs = repo.resolve(f.path()).normalize();
         String relRoot = abs.startsWith(root) ? relPath(root, abs) : relPath(repo, abs);
         String relRepo = abs.startsWith(repo) ? relPath(repo, abs) : relRoot;
         for (AllowRule r : allowlist) {
-            if (!r.ruleId().equals(f.ruleId())) {
-                continue;
-            }
-            if (r.pattern().equals(relRoot) || r.pattern().equals(relRepo)
-                    || r.matcher().matches(Path.of(relRoot)) || r.matcher().matches(Path.of(relRepo))) {
-                return true;
-            }
+            if (r.ruleId().equals(f.ruleId()) && (r.pattern().equals(relRoot) || r.pattern().equals(relRepo)
+                    || r.matcher().matches(Path.of(relRoot)) || r.matcher().matches(Path.of(relRepo)))) return true;
         }
         return false;
     }
 
     static Set<Path> loadScopeFiles(Path root, String scopeFile, String scope) throws IOException {
-        if ("all".equalsIgnoreCase(scope)) {
-            return null;
-        }
-        if (scopeFile == null || scopeFile.isBlank()) {
-            throw new IllegalArgumentException("--scope " + scope + " requires --scope-file");
-        }
+        if ("all".equalsIgnoreCase(scope)) return null;
+        if (scopeFile == null || scopeFile.isBlank()) throw new IllegalArgumentException("--scope " + scope + " requires --scope-file");
         Path p = Path.of(scopeFile);
-        if (!Files.isRegularFile(p)) {
-            throw new IllegalArgumentException("--scope-file does not exist: " + scopeFile);
-        }
+        if (!Files.isRegularFile(p)) throw new IllegalArgumentException("--scope-file does not exist: " + scopeFile);
         String raw = Files.readString(p, StandardCharsets.UTF_8);
         Set<Path> out = new HashSet<>();
-        String sep = raw.indexOf('\0') >= 0 ? "\0" : "\r?\n";
-        for (String item : raw.split(sep)) {
-            String trimmed = item.trim();
-            if (!trimmed.isEmpty()) {
-                Path candidate = Path.of(trimmed);
-                out.add((candidate.isAbsolute() ? candidate : root.resolve(candidate)).toAbsolutePath().normalize());
-            }
+        for (String item : raw.split(raw.indexOf('\0') >= 0 ? "\0" : "\r?\n")) {
+            String t = item.trim();
+            if (!t.isEmpty()) out.add((Path.of(t).isAbsolute() ? Path.of(t) : root.resolve(t)).toAbsolutePath().normalize());
         }
         return out;
     }
 
-    record DockerInstr(int line, String verb, String rest) {
-    }
+    record DockerInstr(int line, String verb, String rest) {}
 
     static final Pattern HEREDOC_OPEN = Pattern.compile("<<(-?)\\s*(?:'([^']+)'|\"([^\"]+)\"|([A-Za-z_][A-Za-z0-9_-]*))");
 
@@ -34351,18 +34335,13 @@ public final class SecurityGate {
         for (int i = 0; i < lines.size(); i++) {
             String t = lines.get(i).trim();
             if (cur.isEmpty()) {
-                if (t.isEmpty() || t.startsWith("#")) {
-                    continue;
-                }
+                if (t.isEmpty() || t.startsWith("#")) continue;
                 startLine = i + 1;
-            } else if (t.startsWith("#")) {
-                continue;
-            }
+            } else if (t.startsWith("#")) continue;
             if (t.endsWith("\\")) {
                 cur.append(t, 0, t.length() - 1).append(' ');
             } else {
-                cur.append(t);
-                String full = cur.toString().trim();
+                String full = cur.append(t).toString().trim();
                 cur.setLength(0);
                 int sp = findSpace(full);
                 String verb = (sp < 0 ? full : full.substring(0, sp)).toUpperCase(Locale.ROOT);
@@ -34374,10 +34353,7 @@ public final class SecurityGate {
                     String delim = hm.group(2) != null ? hm.group(2) : (hm.group(3) != null ? hm.group(3) : hm.group(4));
                     while (i + 1 < lines.size()) {
                         String rawNext = lines.get(++i);
-                        String cmp = stripTabs ? rawNext.stripLeading() : rawNext;
-                        if (cmp.stripTrailing().equals(delim)) {
-                            break;
-                        }
+                        if ((stripTabs ? rawNext.stripLeading() : rawNext).stripTrailing().equals(delim)) break;
                         body.append('\n').append(rawNext);
                     }
                 }
@@ -34497,21 +34473,11 @@ public final class SecurityGate {
         String rel = displayRel(root, repo, df);
         List<DockerInstr> instrs = parseDockerfile(df);
         List<Integer> fromIdx = new ArrayList<>();
-        for (int i = 0; i < instrs.size(); i++) {
-            if ("FROM".equals(instrs.get(i).verb())) {
-                fromIdx.add(i);
-            }
-        }
-        if (fromIdx.isEmpty()) {
-            return;
-        }
-        Map<String, String> args = new HashMap<>();
-        Map<String, String> stageBases = new HashMap<>();
-        int lastStageStart = fromIdx.get(fromIdx.size() - 1);
-        String finalResolvedBase = "";
-        int finalFromLine = instrs.get(lastStageStart).line();
-        String finalUser = null;
-        int finalUserLine = finalFromLine;
+        for (int i = 0; i < instrs.size(); i++) if ("FROM".equals(instrs.get(i).verb())) fromIdx.add(i);
+        if (fromIdx.isEmpty()) return;
+        Map<String, String> args = new HashMap<>(), stageBases = new HashMap<>();
+        int lastStageStart = fromIdx.get(fromIdx.size() - 1), finalFromLine = instrs.get(lastStageStart).line(), finalUserLine = finalFromLine;
+        String finalResolvedBase = "", finalUser = null;
         for (int i = 0; i < instrs.size(); i++) {
             DockerInstr in = instrs.get(i);
             boolean inFinal = i >= lastStageStart;
@@ -34519,38 +34485,25 @@ public final class SecurityGate {
                 parseArgOrEnv(in.rest(), args, rel, in.line(), findings);
             } else if ("ENV".equals(in.verb())) {
                 parseArgOrEnv(in.rest(), null, rel, in.line(), findings);
-                if (in.rest().contains("jdwp")) {
-                    findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, in.line(), "JDWP debug agent enabled in ENV"));
-                }
+                if (in.rest().contains("jdwp")) findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, in.line(), "JDWP debug agent enabled in ENV"));
             } else if ("FROM".equals(in.verb())) {
                 String[] tokens = in.rest().split("\\s+");
                 int idx = 0;
-                while (idx < tokens.length && tokens[idx].startsWith("--")) {
-                    idx++;
-                }
+                while (idx < tokens.length && tokens[idx].startsWith("--")) idx++;
                 String rawImg = idx < tokens.length ? expandVars(tokens[idx], args) : "";
-                String alias = (idx + 2 < tokens.length && "AS".equalsIgnoreCase(tokens[idx + 1]))
-                        ? tokens[idx + 2].toLowerCase(Locale.ROOT) : null;
+                String alias = (idx + 2 < tokens.length && "AS".equalsIgnoreCase(tokens[idx + 1])) ? tokens[idx + 2].toLowerCase(Locale.ROOT) : null;
                 String base = stageBases.getOrDefault(rawImg.toLowerCase(Locale.ROOT), rawImg);
-                if (alias != null) {
-                    stageBases.put(alias, base);
-                }
+                if (alias != null) stageBases.put(alias, base);
                 String lastSeg = rawImg.contains("/") ? rawImg.substring(rawImg.lastIndexOf('/') + 1) : rawImg;
                 if (!stageBases.containsKey(rawImg.toLowerCase(Locale.ROOT)) && !"scratch".equalsIgnoreCase(rawImg)
                         && (rawImg.endsWith(":latest") || (!lastSeg.contains(":") && !rawImg.contains("@sha256:")))) {
                     findings.add(new Finding("SEC_DOCKER_LATEST", rel, in.line(),
                             "FROM image '" + rawImg + "' must pin an immutable version tag or digest (not :latest/untagged)"));
                 }
-                if (inFinal) {
-                    finalResolvedBase = base;
-                    finalUser = null;
-                }
+                if (inFinal) { finalResolvedBase = base; finalUser = null; }
             } else {
                 checkDockerBodyInstruction(in, inFinal, rel, findings);
-                if (inFinal && "USER".equals(in.verb())) {
-                    finalUser = in.rest().trim();
-                    finalUserLine = in.line();
-                }
+                if (inFinal && "USER".equals(in.verb())) { finalUser = in.rest().trim(); finalUserLine = in.line(); }
             }
         }
         checkFinalDockerStage(rel, finalFromLine, finalResolvedBase, finalUser, finalUserLine, findings);
@@ -34561,37 +34514,23 @@ public final class SecurityGate {
         if ("ADD".equals(in.verb())) {
             findings.add(new Finding("SEC_DOCKER_ADD_OR_PIPE", rel, in.line(), "use COPY instead of ADD"));
         } else if ("RUN".equals(in.verb())) {
-            if (PIPE_TO_SHELL.matcher(in.rest()).find()) {
-                findings.add(new Finding("SEC_DOCKER_ADD_OR_PIPE", rel, in.line(), "piping curl/wget output to shell is forbidden"));
-            }
-            if (PRIVILEGED_RUN.matcher(in.rest()).find()) {
-                findings.add(new Finding("SEC_DOCKER_PRIVILEGED_CMD", rel, in.line(), "sudo, chmod 777 or setuid/setgid in RUN"));
-            }
+            if (PIPE_TO_SHELL.matcher(in.rest()).find()) findings.add(new Finding("SEC_DOCKER_ADD_OR_PIPE", rel, in.line(), "piping curl/wget output to shell is forbidden"));
+            if (PRIVILEGED_RUN.matcher(in.rest()).find()) findings.add(new Finding("SEC_DOCKER_PRIVILEGED_CMD", rel, in.line(), "sudo, chmod 777 or setuid/setgid in RUN"));
             if (inFinal && LOGIN_SHELL_USERADD.matcher(in.rest()).find()) {
-                findings.add(new Finding("SEC_DOCKER_LOGIN_SHELL", rel, in.line(),
-                        "runtime user must use /usr/sbin/nologin, /sbin/nologin or /bin/false"));
+                findings.add(new Finding("SEC_DOCKER_LOGIN_SHELL", rel, in.line(), "runtime user must use /usr/sbin/nologin, /sbin/nologin or /bin/false"));
             }
-            if (inFinal && Pattern.compile("\\bchown\\b[^;&|\\n]*(?:/app\\b|\\.jar\\b)").matcher(in.rest()).find()) {
+            if (inFinal && has("\\bchown\\b[^;&|\\n]*(?:/app\\b|\\.jar\\b)", in.rest())) {
                 findings.add(new Finding("SEC_DOCKER_WRITABLE_APP", rel, in.line(),
                         "do not RUN chown on /app or *.jar in final stage (keep runtime code read-only and avoid extra layer)"));
             }
         } else if ("EXPOSE".equals(in.verb())) {
             for (String p : in.rest().split("\\s+")) {
                 String port = p.split("/")[0];
-                if ("22".equals(port) || "5005".equals(port)) {
-                    findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, in.line(),
-                            "forbidden SSH/JDWP port exposed: " + p));
-                }
+                if ("22".equals(port) || "5005".equals(port)) findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, in.line(), "forbidden SSH/JDWP port exposed: " + p));
             }
         } else if (inFinal && ("ENTRYPOINT".equals(in.verb()) || "CMD".equals(in.verb()))) {
-            if (!in.rest().startsWith("[")) {
-                findings.add(new Finding("SEC_DOCKER_SHELL_ENTRYPOINT", rel, in.line(),
-                        in.verb() + " in final stage must use JSON exec form [\"...\"]"));
-            }
-            if (in.rest().contains("jdwp")) {
-                findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, in.line(),
-                        "JDWP debug agent enabled in " + in.verb()));
-            }
+            if (!in.rest().startsWith("[")) findings.add(new Finding("SEC_DOCKER_SHELL_ENTRYPOINT", rel, in.line(), in.verb() + " in final stage must use JSON exec form [\"...\"]"));
+            if (in.rest().contains("jdwp")) findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, in.line(), "JDWP debug agent enabled in " + in.verb()));
         }
     }
 
@@ -34627,9 +34566,7 @@ public final class SecurityGate {
 
     static void checkDockerignore(Path root, Path repo, Path df, String rel, List<Finding> findings) throws IOException {
         Path ignore = df.getParent().resolve(".dockerignore");
-        if (!Files.isRegularFile(ignore)) {
-            ignore = repo.resolve(".dockerignore");
-        }
+        if (!Files.isRegularFile(ignore)) ignore = repo.resolve(".dockerignore");
         if (!Files.isRegularFile(ignore)) {
             findings.add(new Finding("SEC_DOCKER_IGNORE", rel, 1, "missing .dockerignore next to Dockerfile"));
             return;
@@ -34639,8 +34576,7 @@ public final class SecurityGate {
         boolean hasGit = entries.stream().anyMatch(e -> e.equals(".git") || e.equals(".git/") || e.startsWith(".git*"));
         boolean hasEnv = entries.stream().anyMatch(e -> e.equals(".env") || e.startsWith(".env*") || e.equals("*.env"));
         if (!hasGit || !hasEnv) {
-            findings.add(new Finding("SEC_DOCKER_IGNORE", displayRel(root, repo, ignore), 1,
-                    ".dockerignore must exclude both .git and .env/.env*"));
+            findings.add(new Finding("SEC_DOCKER_IGNORE", displayRel(root, repo, ignore), 1, ".dockerignore must exclude both .git and .env/.env*"));
         }
     }
 
@@ -34648,30 +34584,21 @@ public final class SecurityGate {
 
     static void parseArgOrEnv(String rest, Map<String, String> argsOut, String rel, int line, List<Finding> findings) {
         String trimmed = rest.trim();
-        if (trimmed.isEmpty()) {
-            return;
-        }
-        int sp = findSpace(trimmed);
-        int eq = trimmed.indexOf('=');
+        if (trimmed.isEmpty()) return;
+        int sp = findSpace(trimmed), eq = trimmed.indexOf('=');
         if (eq < 0 || (sp > 0 && sp < eq)) {
-            String key = (sp < 0 ? trimmed : trimmed.substring(0, sp)).trim();
-            String val = sp < 0 ? "" : stripQuotes(trimmed.substring(sp + 1).trim());
-            recordArgOrEnvPair(key, val, argsOut, rel, line, findings);
+            recordArgOrEnvPair((sp < 0 ? trimmed : trimmed.substring(0, sp)).trim(),
+                    sp < 0 ? "" : stripQuotes(trimmed.substring(sp + 1).trim()), argsOut, rel, line, findings);
             return;
         }
         Matcher m = KV_PAIR.matcher(trimmed);
-        while (m.find()) {
-            recordArgOrEnvPair(m.group(1), stripQuotes(m.group(2).trim()), argsOut, rel, line, findings);
-        }
+        while (m.find()) recordArgOrEnvPair(m.group(1), stripQuotes(m.group(2).trim()), argsOut, rel, line, findings);
     }
 
     static void recordArgOrEnvPair(String key, String val, Map<String, String> argsOut, String rel, int line, List<Finding> findings) {
-        if (argsOut != null && !key.isEmpty()) {
-            argsOut.put(key, val);
-        }
+        if (argsOut != null && !key.isEmpty()) argsOut.put(key, val);
         if (SECRET_ENV_NAME.matcher(key).matches() && !val.isEmpty() && !val.startsWith("$")) {
-            findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, line,
-                    "hardcoded secret value in ARG/ENV '" + key + "'"));
+            findings.add(new Finding("SEC_DOCKER_SECRET_OR_DEBUG", rel, line, "hardcoded secret value in ARG/ENV '" + key + "'"));
         }
     }
 
@@ -34679,13 +34606,10 @@ public final class SecurityGate {
         Matcher m = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\\}|\\$([A-Za-z_][A-Za-z0-9_]*)").matcher(raw);
         StringBuilder sb = new StringBuilder();
         while (m.find()) {
-            String name = m.group(1) != null ? m.group(1) : m.group(3);
-            String def = m.group(2) != null ? m.group(2) : "";
-            String rep = args.getOrDefault(name, def);
+            String rep = args.getOrDefault(m.group(1) != null ? m.group(1) : m.group(3), m.group(2) != null ? m.group(2) : "");
             m.appendReplacement(sb, Matcher.quoteReplacement(rep));
         }
-        m.appendTail(sb);
-        return sb.toString();
+        return m.appendTail(sb).toString();
     }
 
     static final Pattern K8S_WORKLOAD_KIND = Pattern.compile(
@@ -34710,7 +34634,8 @@ public final class SecurityGate {
             String repoRel = relPath(repo, yml);
             String lowName = yml.getFileName().toString().toLowerCase(Locale.ROOT);
             if (repoRel.startsWith(".") || repoRel.contains("/.") || repoRel.startsWith("docs/") || repoRel.contains("/docs/")
-                    || rel.startsWith("src/main/resources/") || repoRel.contains("/src/main/resources/") || lowName.contains("openapi")) {
+                    || rel.startsWith("src/main/resources/") || repoRel.contains("/src/main/resources/")
+                    || lowName.contains("openapi") || lowName.endsWith(".stamp.json")) {
                 continue;
             }
             String content = Files.readString(yml, StandardCharsets.UTF_8);
@@ -34782,13 +34707,13 @@ public final class SecurityGate {
         List<String> containers = extractK8sContainerBlocks(doc);
         List<String> targets = containers.isEmpty() ? List.of(doc) : containers;
         Set<String> missing = new java.util.LinkedHashSet<>();
-        if (!Pattern.compile("(?im)(?:^|[\\s{,])[\"']?automountServiceAccountToken[\"']?\\s*:\\s*[\"']?false[\"']?\\b").matcher(doc).find()) {
+        if (!has("(?im)(?:^|[\\s{,])[\"']?automountServiceAccountToken[\"']?\\s*:\\s*[\"']?false[\"']?\\b", doc)) {
             missing.add("automountServiceAccountToken: false");
         }
-        if (!Pattern.compile("(?im)(?:^|[\\s{,])[\"']?runAsNonRoot[\"']?\\s*:\\s*[\"']?true[\"']?\\b").matcher(doc).find()) {
+        if (!has("(?im)(?:^|[\\s{,])[\"']?runAsNonRoot[\"']?\\s*:\\s*[\"']?true[\"']?\\b", doc)) {
             missing.add("runAsNonRoot: true");
         }
-        if (!Pattern.compile("(?is)[\"']?seccompProfile[\"']?\\s*:.*?[\"']?type[\"']?\\s*:\\s*[\"']?(?:RuntimeDefault|Localhost)[\"']?").matcher(doc).find()) {
+        if (!has("(?is)[\"']?seccompProfile[\"']?\\s*:.*?[\"']?type[\"']?\\s*:\\s*[\"']?(?:RuntimeDefault|Localhost)[\"']?", doc)) {
             missing.add("seccompProfile.type: RuntimeDefault");
         }
         boolean helmValuesMem = false;
@@ -34796,22 +34721,20 @@ public final class SecurityGate {
             Path chartRoot = yml.getParent() != null && "templates".equals(yml.getParent().getFileName().toString())
                     ? yml.getParent().getParent() : yml.getParent();
             if (chartRoot != null && Files.isRegularFile(chartRoot.resolve("values.yaml"))) {
-                String vals = Files.readString(chartRoot.resolve("values.yaml"), StandardCharsets.UTF_8);
-                helmValuesMem = Pattern.compile("(?is)[\"']?limits[\"']?\\s*:.*?[\"']?memory[\"']?\\s*:").matcher(vals).find();
+                helmValuesMem = has("(?is)[\"']?limits[\"']?\\s*:.*?[\"']?memory[\"']?\\s*:",
+                        Files.readString(chartRoot.resolve("values.yaml"), StandardCharsets.UTF_8));
             }
         }
         boolean anyMissingMem = false;
         for (String cBlock : targets) {
-            if (!Pattern.compile("(?im)(?:^|[\\s{,])[\"']?allowPrivilegeEscalation[\"']?\\s*:\\s*[\"']?false[\"']?\\b").matcher(cBlock).find()) {
+            if (!has("(?im)(?:^|[\\s{,])[\"']?allowPrivilegeEscalation[\"']?\\s*:\\s*[\"']?false[\"']?\\b", cBlock)) {
                 missing.add("allowPrivilegeEscalation: false");
             }
-            if (!Pattern.compile("(?im)(?:^|[\\s{,])[\"']?readOnlyRootFilesystem[\"']?\\s*:\\s*[\"']?true[\"']?\\b").matcher(cBlock).find()) {
+            if (!has("(?im)(?:^|[\\s{,])[\"']?readOnlyRootFilesystem[\"']?\\s*:\\s*[\"']?true[\"']?\\b", cBlock)) {
                 missing.add("readOnlyRootFilesystem: true");
             }
-            if (!K8S_DROP_ALL.matcher(cBlock).find()) {
-                missing.add("capabilities.drop: [ALL]");
-            }
-            if (!Pattern.compile("(?is)[\"']?limits[\"']?\\s*:.*?[\"']?memory[\"']?\\s*:").matcher(cBlock).find()
+            if (!K8S_DROP_ALL.matcher(cBlock).find()) missing.add("capabilities.drop: [ALL]");
+            if (!has("(?is)[\"']?limits[\"']?\\s*:.*?[\"']?memory[\"']?\\s*:", cBlock)
                     && !(helmValuesMem && cBlock.contains(".Values.resources"))) {
                 anyMissingMem = true;
             }
@@ -34968,17 +34891,17 @@ public final class SecurityGate {
                     }
                 }
             }
-            if (Pattern.compile("(?i)(?:show-details|showDetails|MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS)\\s*[:=]\\s*[\"']?always[\"']?\\b").matcher(doc).find()) {
+            if (has("(?i)(?:show-details|showDetails|MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS)\\s*[:=]\\s*[\"']?always[\"']?\\b", doc)) {
                 findings.add(new Finding("SEC_ASM_ACTUATOR_EXPOSURE", rel, 1,
                         "management.endpoint.health.show-details=always exposes internal topology"));
             }
-            if (Pattern.compile("(?i)(?:include-stacktrace|includeStacktrace)\\s*[:=]\\s*[\"']?always[\"']?\\b|(?i)(?:include-exception|includeException|show-sql|showSql)\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)").matcher(doc).find()
-                    || Pattern.compile("(?is)h2(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)console(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)enabled\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)").matcher(doc).find()
-                    || Pattern.compile("(?is)(?:swagger-ui|swaggerUi)(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)enabled\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)").matcher(doc).find()) {
+            if (has("(?i)(?:include-stacktrace|includeStacktrace)\\s*[:=]\\s*[\"']?always[\"']?\\b|(?i)(?:include-exception|includeException|show-sql|showSql)\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)", doc)
+                    || has("(?is)h2(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)console(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)enabled\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)", doc)
+                    || has("(?is)(?:swagger-ui|swaggerUi)(?:\\.|\\s*:\\s*(?:\\r?\\n\\s*)*)enabled\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)", doc)) {
                 findings.add(new Finding("SEC_ASM_DEBUG_SURFACE", rel, 1,
                         "debug/error surface enabled in non-test config (stacktrace=always, include-exception, show-sql, h2-console or swagger-ui=true)"));
             }
-            if (Pattern.compile("(?i)(?:validate-certificate|validateCertificate|verify-hostname|verifyHostname)\\s*[:=]\\s*[\"']?(?:false|no|off|0)[\"']?(?=$|\\s)|(?i)(?:insecure-trust-manager|insecureTrustManager|trust-all|trustAll)\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)").matcher(doc).find()) {
+            if (has("(?i)(?:validate-certificate|validateCertificate|verify-hostname|verifyHostname)\\s*[:=]\\s*[\"']?(?:false|no|off|0)[\"']?(?=$|\\s)|(?i)(?:insecure-trust-manager|insecureTrustManager|trust-all|trustAll)\\s*[:=]\\s*[\"']?(?:true|yes|on|1)[\"']?(?=$|\\s)", doc)) {
                 findings.add(new Finding("SEC_ASM_TLS_BYPASS", rel, 1,
                         "TLS certificate or hostname verification disabled in non-test config"));
             }
@@ -34988,39 +34911,25 @@ public final class SecurityGate {
     static void checkOpenApiBounds(String rel, String raw, List<Finding> findings) {
         String[] rawLines = raw.split("\\r?\\n", -1);
         for (int i = 0; i < rawLines.length; i++) {
-            String clean = rawLines[i].replaceAll("#.*$", "");
-            Matcher pm = Pattern.compile("^(\\s*)parameters\\s*:\\s*$").matcher(clean);
-            if (!pm.matches()) {
-                continue;
-            }
-            int baseIndent = pm.group(1).length();
+            Matcher pm = Pattern.compile("^(\\s*)parameters\\s*:\\s*$").matcher(rawLines[i].replaceAll("#.*$", ""));
+            if (!pm.matches()) continue;
+            int baseIndent = pm.group(1).length(), itemIndent = -1, itemStartLine = -1, j = i + 1;
             boolean isComponentsParams = false;
             for (int p = i - 1; p >= 0; p--) {
                 String prev = rawLines[p].replaceAll("#.*$", "");
                 if (prev.trim().isEmpty()) continue;
                 int pInd = 0;
                 while (pInd < prev.length() && prev.charAt(pInd) == ' ') pInd++;
-                if (pInd < baseIndent) {
-                    isComponentsParams = prev.trim().startsWith("components:");
-                    break;
-                }
+                if (pInd < baseIndent) { isComponentsParams = prev.trim().startsWith("components:"); break; }
             }
-            int itemIndent = -1;
-            int itemStartLine = -1;
             StringBuilder cur = null;
-            int j = i + 1;
             for (; j < rawLines.length; j++) {
                 String ln = rawLines[j].replaceAll("#.*$", "");
-                if (ln.trim().isEmpty()) {
-                    if (cur != null) cur.append('\n');
-                    continue;
-                }
+                if (ln.trim().isEmpty()) { if (cur != null) cur.append('\n'); continue; }
                 int ind = 0;
                 while (ind < ln.length() && ln.charAt(ind) == ' ') ind++;
                 String tr = ln.substring(ind);
-                if (ind < baseIndent || (ind == baseIndent && !tr.startsWith("-"))) {
-                    break;
-                }
+                if (ind < baseIndent || (ind == baseIndent && !tr.startsWith("-"))) break;
                 boolean startsItem = isComponentsParams
                         ? ((itemIndent < 0 && ind > baseIndent) || ind == itemIndent) && tr.matches("[A-Za-z0-9_.-]+\\s*:.*")
                         : tr.startsWith("-") && (itemIndent < 0 || ind == itemIndent);
@@ -35029,9 +34938,7 @@ public final class SecurityGate {
                     if (cur != null) inspectOpenApiParamBlock(rel, itemStartLine, cur.toString(), findings);
                     cur = new StringBuilder(ln);
                     itemStartLine = j + 1;
-                } else if (cur != null) {
-                    cur.append('\n').append(ln);
-                }
+                } else if (cur != null) cur.append('\n').append(ln);
             }
             if (cur != null) inspectOpenApiParamBlock(rel, itemStartLine, cur.toString(), findings);
             i = j - 1;
@@ -35039,20 +34946,17 @@ public final class SecurityGate {
     }
 
     static void inspectOpenApiParamBlock(String rel, int line, String block, List<Finding> findings) {
-        if (!Pattern.compile("(?m)(?:^|[\\s{,-])in\\s*:\\s*[\"']?query[\"']?\\b").matcher(block).find()) {
-            return;
-        }
+        if (!has("(?m)(?:^|[\\s{,-])in\\s*:\\s*[\"']?query[\"']?\\b", block)) return;
         Matcher nm = Pattern.compile("(?m)(?:^|[\\s{,-])name\\s*:\\s*[\"']?([A-Za-z0-9_.-]+)[\"']?(?=$|[\\s},])").matcher(block);
         String name = nm.find() ? nm.group(1) : "<query-param>";
-        if (Pattern.compile("(?m)(?:^|[\\s{,])type\\s*:\\s*[\"']?array[\"']?\\b").matcher(block).find()
-                && !Pattern.compile("(?m)(?:^|[\\s{,])maxItems\\s*:").matcher(block).find()) {
+        if (has("(?m)(?:^|[\\s{,])type\\s*:\\s*[\"']?array[\"']?\\b", block) && !has("(?m)(?:^|[\\s{,])maxItems\\s*:", block)) {
             findings.add(new Finding("SEC_ASM_OPENAPI_UNBOUNDED", rel, line,
                     "OpenAPI query array parameter '" + name + "' lacks maxItems bound"));
         }
-        if (Pattern.compile("(?m)(?:^|[\\s{,])type\\s*:\\s*[\"']?string[\"']?\\b").matcher(block).find()
-                && !Pattern.compile("(?m)(?:^|[\\s{,])type\\s*:\\s*[\"']?array[\"']?\\b").matcher(block).find()
-                && !Pattern.compile("(?m)(?:^|[\\s{,])(?:maxLength|enum|pattern|const)\\s*:").matcher(block).find()
-                && !Pattern.compile("(?im)(?:^|[\\s{,])format\\s*:\\s*[\"']?(?:uuid|date|date-time|time|duration|int32|int64|float|double|boolean|ipv4|ipv6)[\"']?\\b").matcher(block).find()) {
+        if (has("(?m)(?:^|[\\s{,])type\\s*:\\s*[\"']?string[\"']?\\b", block)
+                && !has("(?m)(?:^|[\\s{,])type\\s*:\\s*[\"']?array[\"']?\\b", block)
+                && !has("(?m)(?:^|[\\s{,])(?:maxLength|enum|pattern|const)\\s*:", block)
+                && !has("(?im)(?:^|[\\s{,])format\\s*:\\s*[\"']?(?:uuid|date|date-time|time|duration|int32|int64|float|double|boolean|ipv4|ipv6)[\"']?\\b", block)) {
             findings.add(new Finding("SEC_ASM_OPENAPI_UNBOUNDED", rel, line,
                     "OpenAPI query string parameter '" + name + "' lacks maxLength, enum, pattern or fixed format bound"));
         }
@@ -35069,6 +34973,7 @@ public final class SecurityGate {
         }
         Set<String> entitySimpleNames = new HashSet<>(), xxeOk = new HashSet<>(), xxeBad = new HashSet<>(),
                 rtOk = new HashSet<>(), rtBad = new HashSet<>();
+        Map<String, String> superOf = new java.util.HashMap<>();
         for (Path jf : allJava) {
             String code = stripJavaComments(Files.readString(jf, StandardCharsets.UTF_8));
             String fn = jf.getFileName().toString();
@@ -35076,14 +34981,14 @@ public final class SecurityGate {
             if (Pattern.compile("@(?:jakarta\\.persistence\\.|javax\\.persistence\\.)?Entity\\b").matcher(code).find()) {
                 entitySimpleNames.add(cls);
             }
-            indexJavaHelpers(cls, code, xxeOk, xxeBad, rtOk, rtBad);
+            indexJavaHelpers(cls, code, superOf, xxeOk, xxeBad, rtOk, rtBad);
         }
         for (Path jf : allJava) {
             Path norm = jf.toAbsolutePath().normalize();
             if (javaScope != null && !javaScope.contains(norm)) continue;
             String fn = jf.getFileName().toString();
             inspectJavaFile(relPath(root, jf), fn.substring(0, fn.length() - 5), Files.readString(jf, StandardCharsets.UTF_8),
-                    entitySimpleNames, xxeOk, xxeBad, rtOk, rtBad, findings);
+                    entitySimpleNames, superOf, xxeOk, xxeBad, rtOk, rtBad, findings);
         }
     }
 
@@ -35098,28 +35003,53 @@ public final class SecurityGate {
                     + "|(?i)\\bCipher\\.getInstance\\s*\\(\\s*\"AES\"\\s*[,)]");
     static final Pattern TLS_BYPASS_JAVA = Pattern.compile(
             "\\bNoopHostnameVerifier\\b|\\bTrustAllStrategy\\b|\\([A-Za-z0-9_\\s,]+\\)\\s*->\\s*true\\b");
-    static final Pattern RT_TIMEOUT_RE = Pattern.compile("set(?:Connect|Read|ConnectionRequest)Timeout|Duration\\.of|Timeout\\.of");
+    static final Pattern RT_SET_RE = Pattern.compile("\\.(?:(?:set|with)(?:Connect|Read|ConnectionRequest)Timeout|connectTimeout)\\s*\\(");
 
-    static void indexJavaHelpers(String cls, String code, Set<String> xxeOk, Set<String> xxeBad, Set<String> rtOk, Set<String> rtBad) {
+    static boolean isVarTimedOut(String pre, String v) {
+        Matcher sm = Pattern.compile("\\b" + Pattern.quote(v) + "\\s*(?:\\.\\s*set(?:Connect|Read|ConnectionRequest)Timeout\\s*\\(|=\\s*[^;=]*" + RT_SET_RE.pattern() + ")").matcher(pre);
+        int last = -1;
+        while (sm.find()) last = sm.end();
+        return last >= 0 && !Pattern.compile("\\b" + Pattern.quote(v) + "\\s*=(?!=)").matcher(pre).region(last, pre.length()).find();
+    }
+
+    static boolean isRtFactorySafe(String b) {
+        Matcher rm = Pattern.compile("\\breturn\\s+([^;]+);").matcher(b);
+        boolean any = false;
+        while (rm.find()) {
+            any = true;
+            String ex = rm.group(1).trim();
+            if (RT_SET_RE.matcher(ex).find()) continue;
+            Matcher vm = Pattern.compile("^(?:new\\s+[A-Za-z0-9_$.]+\\s*\\(\\s*)?([A-Za-z_][A-Za-z0-9_]*)\\s*\\)?$").matcher(ex);
+            if (!vm.find() || !isVarTimedOut(b.substring(0, rm.start()), vm.group(1))) return false;
+        }
+        return any;
+    }
+
+    static void indexJavaHelpers(String cls, String code, Map<String, String> superOf, Set<String> xxeOk, Set<String> xxeBad, Set<String> rtOk, Set<String> rtBad) {
+        String masked = maskStringLiterals(code);
+        Matcher ext = Pattern.compile("\\bclass\\s+([A-Z][A-Za-z0-9_]*)\\b[^{;]*?\\bextends\\s+(?:[a-z0-9_]+\\.)*([A-Z][A-Za-z0-9_]*)").matcher(masked);
+        while (ext.find()) superOf.put(ext.group(1), ext.group(2));
         java.util.BitSet lit = javaLiteralMask(code);
         Set<String> tC = new HashSet<>(), fC = new HashSet<>(), eC = new HashSet<>();
         collectXxeConsts(code, lit, tC, fC, eC);
         Matcher dm = Pattern.compile("\\b(?!if\\b|for\\b|while\\b|switch\\b|catch\\b|synchronized\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*\\(([^)]*)\\)\\s*(?:throws[^{]*)?\\{").matcher(code);
         while (dm.find()) {
             if (lit.get(dm.start())) continue;
-            String mn = dm.group(1);
             int mEnd = blockEnd(code, lit, dm.end());
-            List<String> keys = List.of(cls + "." + mn, mn);
-            Matcher pm = Pattern.compile("([A-Za-z_][A-Za-z0-9_]*)\\s*$").matcher(dm.group(2).split(",", 2)[0].trim());
+            String key = cls + "." + dm.group(1), body = maskStringLiterals(code.substring(dm.end(), mEnd));
+            Matcher pm = Pattern.compile("([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\[\\s*\\])*$").matcher(dm.group(2).split(",", 2)[0].trim());
             if (pm.find()) {
-                (isVarXxeHardened(code, lit, pm.group(1), dm.end(), mEnd, tC, fC, eC) ? xxeOk : xxeBad).addAll(keys);
+                String pv = pm.group(1);
+                boolean ok = !Pattern.compile("\\b" + Pattern.quote(pv) + "\\s*=(?!=)").matcher(body).find()
+                        && isVarXxeHardened(code, lit, pv, dm.end(), mEnd, tC, fC, eC);
+                (ok ? xxeOk : xxeBad).add(key);
             }
-            (RT_TIMEOUT_RE.matcher(maskStringLiterals(code.substring(dm.end(), mEnd))).find() ? rtOk : rtBad).addAll(keys);
+            (isRtFactorySafe(body) ? rtOk : rtBad).add(key);
         }
     }
 
-    static void inspectJavaFile(String rel, String cls, String raw, Set<String> entityNames, Set<String> xxeOk,
-                                Set<String> xxeBad, Set<String> rtOk, Set<String> rtBad, List<Finding> findings) {
+    static void inspectJavaFile(String rel, String cls, String raw, Set<String> entityNames, Map<String, String> superOf,
+                                Set<String> xxeOk, Set<String> xxeBad, Set<String> rtOk, Set<String> rtBad, List<Finding> findings) {
         String code = stripJavaComments(raw), masked = maskStringLiterals(code);
         checkJavaSqlInjection(rel, code, masked, findings);
         Matcher cmd = CMD_SPEL_JNDI.matcher(masked);
@@ -35127,7 +35057,7 @@ public final class SecurityGate {
             findings.add(new Finding("SEC_JAVA_CMD_SPEL_JNDI", rel, lineOfOffset(masked, cmd.start()),
                     "dangerous OS command, script, SpEL or JNDI execution sink: " + cmd.group().trim()));
         }
-        if (Pattern.compile("\\bRuntime\\b").matcher(masked).find()) {
+        if (has("\\bRuntime\\b", masked)) {
             Matcher rtExec = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*\\.\\s*exec\\s*\\(").matcher(masked);
             while (rtExec.find()) {
                 findings.add(new Finding("SEC_JAVA_CMD_SPEL_JNDI", rel, lineOfOffset(masked, rtExec.start()),
@@ -35139,24 +35069,23 @@ public final class SecurityGate {
             findings.add(new Finding("SEC_JAVA_DESERIALIZATION_XXE", rel, lineOfOffset(masked, deser.start()),
                     "unsafe Java/XML/polymorphic Jackson deserialization: " + deser.group().trim()));
         }
-        checkJavaXxe(rel, cls, code, xxeOk, xxeBad, findings);
+        checkJavaXxe(rel, cls, code, masked, superOf, xxeOk, xxeBad, findings);
         Matcher crypto = WEAK_CRYPTO.matcher(code);
         while (crypto.find()) {
             findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, lineOfOffset(code, crypto.start()),
                     "weak cryptographic hash or cipher algorithm: " + crypto.group().trim()));
         }
         if (masked.contains("NoopHostnameVerifier") || masked.contains("TrustAllStrategy")
-                || ((masked.contains("HostnameVerifier") || masked.contains("setHostnameVerifier"))
-                && TLS_BYPASS_JAVA.matcher(masked).find())
-                || Pattern.compile("void\\s+checkServerTrusted\\s*\\([^)]*\\)\\s*(?:throws[^{]*)?\\{\\s*\\}").matcher(masked).find()) {
+                || ((masked.contains("HostnameVerifier") || masked.contains("setHostnameVerifier")) && TLS_BYPASS_JAVA.matcher(masked).find())
+                || has("void\\s+checkServerTrusted\\s*\\([^)]*\\)\\s*(?:throws[^{]*)?\\{\\s*\\}", masked)) {
             findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, 1, "TLS certificate or HostnameVerifier validation bypass"));
         }
-        if (Pattern.compile("(?i)(?:token|secret|password|nonce|salt|otp|apikey|signingkey)").matcher(masked).find()
-                && Pattern.compile("\\bnew\\s+(?:java\\.util\\.)?Random\\s*\\(|\\bMath\\.random\\s*\\(|\\bThreadLocalRandom\\b").matcher(masked).find()) {
+        if (has("(?i)(?:token|secret|password|nonce|salt|otp|apikey|signingkey)", masked)
+                && has("\\bnew\\s+(?:java\\.util\\.)?Random\\s*\\(|\\bMath\\.random\\s*\\(|\\bThreadLocalRandom\\b", masked)) {
             findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, 1,
                     "non-cryptographic PRNG (Random/Math.random/ThreadLocalRandom) in security-sensitive class; use SecureRandom"));
         }
-        checkControllerAndAdviceAndHttp(rel, cls, masked, entityNames, rtOk, rtBad, findings);
+        checkControllerAndAdviceAndHttp(rel, cls, masked, entityNames, superOf, rtOk, rtBad, findings);
     }
 
     static java.util.BitSet javaLiteralMask(String code) {
@@ -35197,20 +35126,40 @@ public final class SecurityGate {
         }
     }
 
-    static boolean resolveCrossHelper(String qual, String cls, String src, String fn, Set<String> ok, Set<String> bad) {
-        if (qual != null) {
-            return Character.isUpperCase(qual.charAt(0))
-                    ? (ok.contains(qual + "." + fn) && !bad.contains(qual + "." + fn))
-                    : (ok.contains(fn) && !bad.contains(fn));
+    static boolean isClsHelperOk(String targetCls, String fn, Map<String, String> superOf, Set<String> ok, Set<String> bad) {
+        Set<String> seen = new HashSet<>();
+        for (String c = targetCls; c != null && seen.add(c); c = superOf.get(c)) {
+            String k = c + "." + fn;
+            if (ok.contains(k) || bad.contains(k)) return ok.contains(k) && !bad.contains(k);
         }
-        if (ok.contains(cls + "." + fn) || bad.contains(cls + "." + fn)) {
-            return ok.contains(cls + "." + fn) && !bad.contains(cls + "." + fn);
-        }
-        return Pattern.compile("\\bimport\\s+static\\b[^;]*(?:\\b" + Pattern.quote(fn) + "\\b|\\*)|\\bextends\\s+[A-Za-z_][A-Za-z0-9_$.]*").matcher(src).find()
-                && ok.contains(fn) && !bad.contains(fn);
+        return false;
     }
 
-    static void checkJavaXxe(String rel, String cls, String code, Set<String> xxeOk, Set<String> xxeBad, List<Finding> findings) {
+    static boolean resolveCrossHelper(String qual, String cls, String maskedSrc, String fn, Map<String, String> superOf,
+                                      Set<String> ok, Set<String> bad) {
+        if (qual != null) {
+            if ("this".equals(qual)) return isClsHelperOk(cls, fn, superOf, ok, bad);
+            if ("super".equals(qual)) return isClsHelperOk(superOf.get(cls), fn, superOf, ok, bad);
+            if (Character.isUpperCase(qual.charAt(0))) return isClsHelperOk(qual, fn, superOf, ok, bad);
+            Set<String> types = new HashSet<>();
+            Matcher dm = Pattern.compile("\\b([A-Z][A-Za-z0-9_]*)(?:<[^;{}]*>)?\\s+" + Pattern.quote(qual) + "\\b|\\b(?:var\\s+)?" + Pattern.quote(qual) + "\\s*=\\s*new\\s+(?:[a-z0-9_]+\\.)*([A-Z][A-Za-z0-9_]*)\\s*[<(]").matcher(maskedSrc);
+            while (dm.find()) types.add(dm.group(1) != null ? dm.group(1) : dm.group(2));
+            return !types.isEmpty() && types.stream().allMatch(t -> isClsHelperOk(t, fn, superOf, ok, bad));
+        }
+        if (isClsHelperOk(cls, fn, superOf, ok, bad)) return true;
+        Set<String> seen = new HashSet<>();
+        for (String cur = cls; cur != null && seen.add(cur); cur = superOf.get(cur)) {
+            if (bad.contains(cur + "." + fn)) return false;
+        }
+        Set<String> imps = new HashSet<>();
+        Matcher im = Pattern.compile("\\bimport\\s+static\\s+(?:[a-z0-9_]+\\.)*([A-Z][A-Za-z0-9_]*)\\s*\\.\\s*(?:" + Pattern.quote(fn) + "|\\*)\\s*;").matcher(maskedSrc);
+        while (im.find()) imps.add(im.group(1));
+        return !imps.isEmpty() && imps.stream().noneMatch(c -> bad.contains(c + "." + fn))
+                && imps.stream().anyMatch(c -> isClsHelperOk(c, fn, superOf, ok, bad));
+    }
+
+    static void checkJavaXxe(String rel, String cls, String code, String masked, Map<String, String> superOf,
+                             Set<String> xxeOk, Set<String> xxeBad, List<Finding> findings) {
         java.util.BitSet lit = javaLiteralMask(code);
         Set<String> tC = new HashSet<>(), fC = new HashSet<>(), eC = new HashSet<>();
         collectXxeConsts(code, lit, tC, fC, eC);
@@ -35232,7 +35181,7 @@ public final class SecurityGate {
             } else {
                 Matcher hm = Pattern.compile("(?:(?:[A-Za-z0-9_$]+\\.)*([A-Za-z_][A-Za-z0-9_]*)\\s*\\.\\s*)?\\b(?!return\\b|throw\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*\\(\\s*(?:[A-Za-z0-9_$.]+\\.)?$").matcher(pre);
                 if (hm.find()) {
-                    hardened = resolveCrossHelper(hm.group(1), cls, code, hm.group(2), xxeOk, xxeBad);
+                    hardened = resolveCrossHelper(hm.group(1), cls, masked, hm.group(2), superOf, xxeOk, xxeBad);
                 }
             }
             if (!hardened) {
@@ -35257,6 +35206,7 @@ public final class SecurityGate {
                                     Set<String> tC, Set<String> fC, Set<String> eC) {
         Matcher cm = Pattern.compile("\\b" + Pattern.quote(v) + "\\s*\\.\\s*(setFeature|setAttribute|setProperty|setExpandEntityReferences)\\s*\\(").matcher(code);
         cm.region(from, Math.max(from, to));
+        boolean ok = false;
         while (cm.find()) {
             if (lit.get(cm.start())) continue;
             int closeP = code.length(), d = 1, comma = -1;
@@ -35268,25 +35218,36 @@ public final class SecurityGate {
                 else if (c == ',' && d == 1 && comma < 0) comma = i;
             }
             String args = code.substring(cm.end(), closeP).trim();
-            if ("setExpandEntityReferences".equals(cm.group(1)) && "false".equals(args)) return true;
+            if ("setExpandEntityReferences".equals(cm.group(1))) {
+                if (!"false".equals(args)) return false;
+                ok = true;
+                continue;
+            }
             if (comma < 0) continue;
             String k = code.substring(cm.end(), comma).trim(), val = code.substring(comma + 1, closeP).trim();
             String kt = k.contains(".") && !k.startsWith("\"") ? k.substring(k.lastIndexOf('.') + 1).trim() : k;
-            if ("true".equals(val) && (k.contains("disallow-doctype-decl") || k.contains("secure-processing")
-                    || "FEATURE_SECURE_PROCESSING".equals(kt) || tC.contains(kt))) return true;
-            if ("false".equals(val) && (k.contains("external-general-entities") || k.contains("load-external-dtd")
-                    || k.contains("supportDTD") || k.contains("isSupportingExternalEntities")
-                    || "SUPPORT_DTD".equals(kt) || "IS_SUPPORTING_EXTERNAL_ENTITIES".equals(kt) || fC.contains(kt))) return true;
-            if ("\"\"".equals(val) && (k.contains("accessExternalDTD") || k.contains("accessExternalSchema")
-                    || "ACCESS_EXTERNAL_DTD".equals(kt) || "ACCESS_EXTERNAL_SCHEMA".equals(kt) || eC.contains(kt))) return true;
+            if (k.contains("disallow-doctype-decl") || k.contains("secure-processing")
+                    || "FEATURE_SECURE_PROCESSING".equals(kt) || tC.contains(kt)) {
+                if (!"true".equals(val)) return false;
+                ok = true;
+            } else if (k.contains("external-general-entities") || k.contains("external-parameter-entities")
+                    || k.contains("load-external-dtd") || k.contains("supportDTD") || k.contains("isSupportingExternalEntities")
+                    || "SUPPORT_DTD".equals(kt) || "IS_SUPPORTING_EXTERNAL_ENTITIES".equals(kt) || fC.contains(kt)) {
+                if (!"false".equals(val)) return false;
+                ok = true;
+            } else if (k.contains("accessExternalDTD") || k.contains("accessExternalSchema") || k.contains("accessExternalStylesheet")
+                    || "ACCESS_EXTERNAL_DTD".equals(kt) || "ACCESS_EXTERNAL_SCHEMA".equals(kt) || "ACCESS_EXTERNAL_STYLESHEET".equals(kt) || eC.contains(kt)) {
+                if (!"\"\"".equals(val)) return false;
+                ok = true;
+            }
         }
-        return false;
+        return ok;
     }
 
     static final String SPRING_WEB_ANN = "@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?";
 
     static void checkControllerAndAdviceAndHttp(String rel, String cls, String masked, Set<String> entityNames,
-                                                Set<String> rtOk, Set<String> rtBad, List<Finding> findings) {
+                                                Map<String, String> superOf, Set<String> rtOk, Set<String> rtBad, List<Finding> findings) {
         if (!entityNames.isEmpty() && Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?Controller\\b").matcher(masked).find()
                 && !Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?ControllerAdvice\\b").matcher(masked).find()) {
             Matcher mapping = Pattern.compile(SPRING_WEB_ANN + "(?:Get|Post|Put|Patch|Delete|Request)Mapping\\b[^{;]*?\\)").matcher(masked);
@@ -35333,12 +35294,11 @@ public final class SecurityGate {
             String hit = noTimeout.group().trim();
             if (noTimeout.group(1) != null) {
                 String ctorArg = noTimeout.group(1).trim();
-                if (ctorArg.matches("[A-Za-z_][A-Za-z0-9_]*")
-                        && Pattern.compile("\\b" + Pattern.quote(ctorArg) + "\\s*\\.\\s*set(?:Connect|Read|ConnectionRequest)Timeout\\s*\\(").matcher(masked).find()) {
+                if (ctorArg.matches("[A-Za-z_][A-Za-z0-9_]*") && isVarTimedOut(masked.substring(0, noTimeout.start()), ctorArg)) {
                     continue;
                 }
                 Matcher fm = Pattern.compile("^(?!new\\b)(?:(?:[A-Za-z0-9_$]+\\.)*([A-Za-z_][A-Za-z0-9_]*)\\s*\\.\\s*)?([A-Za-z_][A-Za-z0-9_]*)\\s*\\(").matcher(ctorArg);
-                if (fm.find() && resolveCrossHelper(fm.group(1), cls, masked, fm.group(2), rtOk, rtBad)) {
+                if (fm.find() && resolveCrossHelper(fm.group(1), cls, masked, fm.group(2), superOf, rtOk, rtBad)) {
                     continue;
                 }
             }
@@ -35464,19 +35424,13 @@ public final class SecurityGate {
 
     static String foldConstantsAndLiterals(String expr, Set<String> safeConsts) {
         String cur = expr;
-        for (String c : safeConsts) {
-            cur = cur.replaceAll("\\b" + Pattern.quote(c) + "\\b", "\"S\"");
-        }
+        for (String c : safeConsts) cur = cur.replaceAll("\\b" + Pattern.quote(c) + "\\b", "\"S\"");
         return foldStringLiterals(cur);
     }
 
     static String foldStringLiterals(String expr) {
-        String prev;
-        String cur = expr;
-        do {
-            prev = cur;
-            cur = cur.replaceAll("\"S\"\\s*\\+\\s*\"S\"", "\"S\"");
-        } while (!cur.equals(prev));
+        String prev, cur = expr;
+        do { prev = cur; cur = cur.replaceAll("\"S\"\\s*\\+\\s*\"S\"", "\"S\""); } while (!cur.equals(prev));
         return cur;
     }
 
@@ -35564,47 +35518,29 @@ public final class SecurityGate {
     static boolean isExcludedTree(Path root, Path file) {
         String rel = relPath(root, file);
         return rel.startsWith(".git/") || rel.startsWith("build/") || rel.contains("/build/")
-                || rel.startsWith("target/") || rel.contains("/target/")
-                || rel.startsWith(".gradle/") || rel.contains("/.gradle/")
-                || rel.startsWith("node_modules/") || rel.contains("/node_modules/")
-                || rel.startsWith("gauntlet/") || rel.contains("/gauntlet/")
-                || rel.startsWith("src/test/") || rel.contains("/src/test/")
-                || rel.startsWith("src/acceptanceTest/") || rel.contains("/src/acceptanceTest/")
+                || rel.startsWith("target/") || rel.contains("/target/") || rel.startsWith(".gradle/") || rel.contains("/.gradle/")
+                || rel.startsWith("node_modules/") || rel.contains("/node_modules/") || rel.startsWith("gauntlet/") || rel.contains("/gauntlet/")
+                || rel.startsWith("src/test/") || rel.contains("/src/test/") || rel.startsWith("src/acceptanceTest/") || rel.contains("/src/acceptanceTest/")
                 || rel.startsWith("tests/") || rel.contains("/tests/");
     }
 
     static String relPath(Path base, Path target) {
-        Path normBase = base.toAbsolutePath().normalize();
-        Path normTarget = target.toAbsolutePath().normalize();
-        return normTarget.startsWith(normBase)
-                ? normBase.relativize(normTarget).toString().replace('\\', '/')
-                : normTarget.toString().replace('\\', '/');
+        Path nb = base.toAbsolutePath().normalize(), nt = target.toAbsolutePath().normalize();
+        return (nt.startsWith(nb) ? nb.relativize(nt) : nt).toString().replace('\\', '/');
     }
 
     static String stripQuotes(String s) {
-        if (s.length() >= 2 && ((s.startsWith("\"") && s.endsWith("\"")) || (s.startsWith("'") && s.endsWith("'")))) {
-            return s.substring(1, s.length() - 1);
-        }
-        return s;
+        return s.length() >= 2 && ((s.startsWith("\"") && s.endsWith("\"")) || (s.startsWith("'") && s.endsWith("'"))) ? s.substring(1, s.length() - 1) : s;
     }
 
     static int findSpace(String s) {
-        for (int i = 0; i < s.length(); i++) {
-            if (Character.isWhitespace(s.charAt(i))) {
-                return i;
-            }
-        }
+        for (int i = 0; i < s.length(); i++) if (Character.isWhitespace(s.charAt(i))) return i;
         return -1;
     }
 
     static int lineOfOffset(String src, int offset) {
-        int line = 1;
-        int end = Math.min(offset, src.length());
-        for (int i = 0; i < end; i++) {
-            if (src.charAt(i) == '\n') {
-                line++;
-            }
-        }
+        int line = 1, end = Math.min(offset, src.length());
+        for (int i = 0; i < end; i++) if (src.charAt(i) == '\n') line++;
         return line;
     }
 }

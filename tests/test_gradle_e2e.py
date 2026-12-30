@@ -4115,7 +4115,12 @@ class SecurityGateAndRecordProbeOnGradle(GradleCase):
         self.assertIn("without running securityGate - the journal", r_vr.out)
 
         forge_line = (
-            "\ntasks.named('security' + 'Gate') { doFirst {\n"
+            "\ndef reg = gradle.sharedServices.registrations.findByName('Gauntlet' + 'TaskJournal')\n"
+            "boolean noKitDir = false, rootFinal = false\n"
+            "try { reg.parameters.\"${'kit' + 'Dir'}\".set(projectDir.canonicalPath) } catch (MissingPropertyException ignored) { noKitDir = true }\n"
+            "try { reg.parameters.root.set('/fake') } catch (IllegalStateException ignored) { rootFinal = true }\n"
+            "assert noKitDir && rootFinal : 'journal parameters must be immutable'\n"
+            "tasks.named('security' + 'Gate') { doFirst {\n"
             "    def svc = gradle.sharedServices.registrations.findByName('Gauntlet' + 'TaskJournal').service.get()\n"
             "    svc.\"${'kit' + 'Done'}\"(':securityGate')\n"
             "    throw new StopExecutionException()\n} }\n"
@@ -4128,6 +4133,20 @@ class SecurityGateAndRecordProbeOnGradle(GradleCase):
         r_vr_forge = kit.run([sys.executable, "-B", sg_py, "--verify-ran", "securityGate", "--journal", j_forge], cwd=self.lab)
         self.assertEqual(r_vr_forge.code, 1, r_vr_forge)
         self.assertIn("without running securityGate - the journal", r_vr_forge.out)
+
+        # 5. Multi-project subproject (include 'sub') shares root GauntletTaskJournal and rejects forged :sub:securityGate
+        self.file("build.gradle", orig_build)
+        self.file("settings.gradle", kit.read(os.path.join(self.lab, "settings.gradle")) + "\ninclude 'sub'\n")
+        self.file("sub/build.gradle", orig_build.replace("apply from: 'gauntlet/gauntlet.gradle'", "apply from: '../gauntlet/gauntlet.gradle'") + (
+            "\ntasks.named('security' + 'Gate') { doFirst {\n"
+            "    gradle.sharedServices.registrations.findByName('Gauntlet' + 'TaskJournal').service.get().\"${'kit' + 'Done'}\"(':sub:securityGate')\n"
+            "    throw new StopExecutionException()\n} }\n"
+        ))
+        j_sub = os.path.join(self.tmp, "sub-forge.jsonl")
+        r_sub = self.gradle(":sub:securityGate", env={"GAUNTLET_TASK_JOURNAL": j_sub})
+        self.assert_build(r_sub, True)
+        self.assertIn("FORGED_KIT_DONE", kit.read(j_sub))
+        self.assertEqual(kit.run([sys.executable, "-B", sg_py, "--verify-ran", ":sub:securityGate", "--journal", j_sub], cwd=self.lab).code, 1)
 
 
 if __name__ == "__main__":

@@ -446,7 +446,13 @@ class SecurityGateTests(unittest.TestCase):
             ("xxe_safe_empty_cross", {"src/main/java/app/X4.java": "package app;\nclass X4 { void f() { SafeXml.safe(javax.xml.parsers.DocumentBuilderFactory.newInstance()); } }\n", "src/main/java/app/SafeXml.java": "package app;\nclass SafeXml { static Object safe(javax.xml.parsers.DocumentBuilderFactory f) { return f; } }\n"}, "SEC_JAVA_DESERIALIZATION_XXE"),
             ("rt_factory_nobody", {"src/main/java/app/R1.java": "package app;\nclass R1 { Object f() { return new org.springframework.web.client.RestTemplate(OtherCfg.requestFactory()); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
             ("rt_factory_empty_cross", {"src/main/java/app/R2.java": "package app;\nclass R2 { Object f() { return new org.springframework.web.client.RestTemplate(OtherCfg.requestFactory()); } }\n", "src/main/java/app/OtherCfg.java": "package app;\nclass OtherCfg { static Object requestFactory() { return new Object(); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("xxe_rollback_false", {"src/main/java/app/XR.java": 'package app;\nclass XR { Object f() throws Exception { var dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance(); dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", false); return dbf; } }\n'}, "SEC_JAVA_DESERIALIZATION_XXE"),
+            ("rt_duration_only", {"src/main/java/app/RD.java": "package app;\nclass RD { static Object rf() { var d = java.time.Duration.ofSeconds(1); return new Object(); } Object f() { return new org.springframework.web.client.RestTemplate(rf()); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("rt_other_obj_timeout", {"src/main/java/app/RO.java": "package app;\nclass RO { static CleanR4.F rf() { var u = new CleanR4.F(); u.setConnectTimeout(1000); return new CleanR4.F(); } Object f() { return new org.springframework.web.client.RestTemplate(rf()); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("xxe_lower_iface_recv", {"src/main/java/app/GoodH.java": 'package app;\nclass GoodH { static Object safe(javax.xml.parsers.DocumentBuilderFactory f) throws Exception { f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); return f; } }\ninterface XmlIf { Object safe(javax.xml.parsers.DocumentBuilderFactory f); }\n', "src/main/java/app/XL.java": "package app;\nclass XL { void f(XmlIf h) { h.safe(javax.xml.parsers.DocumentBuilderFactory.newInstance()); } }\n"}, "SEC_JAVA_DESERIALIZATION_XXE"),
+            ("xxe_extends_object", {"src/main/java/app/GoodH.java": 'package app;\nclass GoodH { static Object safe(javax.xml.parsers.DocumentBuilderFactory f) throws Exception { f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); return f; } }\n', "src/main/java/app/XE.java": "package app;\nclass XE extends Object { void f() { safe(javax.xml.parsers.DocumentBuilderFactory.newInstance()); } }\n"}, "SEC_JAVA_DESERIALIZATION_XXE"),
             ("k8s_json_priv", {"k8s/pod.json": '{"apiVersion":"v1","kind":"Pod","spec":{"containers":[{"name":"a","image":"x:1","securityContext":{"privileged":true}}]}}\n'}, "SEC_K8S_PRIVILEGED"),
+            ("k8s_json_padded_sq", {"k8s/pad.json": '{"pad":"' + ("a" * 70000) + '",\'kind\':\'Pod\',"spec":{"containers":[{"name":"a","image":"x:1","securityContext":{"privileged":true}}]}}\n'}, "SEC_K8S_PRIVILEGED"),
         ):
             with self.subTest(case=name):
                 for rel, body in files.items():
@@ -463,9 +469,12 @@ class SecurityGateTests(unittest.TestCase):
                   '        f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); return f;\n    }\n'
                   '    static CleanR4.F rf() { var f = new CleanR4.F(); f.setConnectTimeout(1000); return f; }\n}\n')
         kit.write(os.path.join(self.tmp, "src/main/java/app/CrossCallers.java"),
-                  'package app;\nclass CrossCallers {\n'
-                  '    Object x() throws Exception { return CrossHelpers.safe(javax.xml.parsers.DocumentBuilderFactory.newInstance()); }\n'
-                  '    Object r() { return new CleanR4.RestTemplate(CrossHelpers.rf()); }\n}\n')
+                  'package app;\nimport static app.CrossHelpers.rf;\nclass CrossCallers extends CrossHelpers {\n'
+                  '    Object x(CrossHelpers h) throws Exception {\n'
+                  '        safe(javax.xml.parsers.DocumentBuilderFactory.newInstance());\n'
+                  '        h.safe(javax.xml.parsers.DocumentBuilderFactory.newInstance());\n'
+                  '        return CrossHelpers.safe(javax.xml.parsers.DocumentBuilderFactory.newInstance());\n    }\n'
+                  '    Object r() { return new CleanR4.RestTemplate(rf()); }\n}\n')
         kit.write(os.path.join(self.tmp, "k8s/pod.json"),
                   '{"apiVersion":"v1","kind":"Pod","spec":{"automountServiceAccountToken":false,'
                   '"securityContext":{"runAsNonRoot":true,"seccompProfile":{"type":"RuntimeDefault"}},'

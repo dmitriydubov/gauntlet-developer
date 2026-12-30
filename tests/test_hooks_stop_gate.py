@@ -4769,13 +4769,18 @@ class NestedDeliveryWatchedPaths(HookCase):
     notes under ops/ or docker/ (docs/ops/runbook.md, tools/docker/README.md, web/src/deploy/notes.txt) do not."""
 
     def test_5_5_0_nested_delivery_files_wake_stop_uncommitted_committed_and_across_modules(self):
-        for rel in ("kubernetes/pod.yaml", "k8s/pod.json", "deployment/pod.yaml", "ops/k8s/app.yaml", "services/x/Dockerfile", "Containerfile"):
+        json_bodies = {
+            "k8s/pod.json": '{"kind":"Pod"}\n',
+            "k8s/pad.json": '{"pad":"' + ("x" * 70000) + '","kind":"Pod"}\n',
+            "k8s/sq.json": "{'kind': 'Pod'}\n",
+        }
+        for rel in ("kubernetes/pod.yaml", "k8s/pod.json", "k8s/pad.json", "k8s/sq.json", "deployment/pod.yaml", "ops/k8s/app.yaml", "services/x/Dockerfile", "Containerfile"):
             for committed in (False, True):
                 with self.subTest(rel=rel, committed=committed):
                     self.tmp = tempfile.TemporaryDirectory()
                     self.addCleanup(self.tmp.cleanup)
                     p = Project(self.tmp.name)
-                    body = '{"kind":"Pod"}\n' if rel.endswith(".json") else ("FROM eclipse-temurin:21-jre\n" if "file" in rel else "kind: Pod\n")
+                    body = json_bodies[rel] if rel in json_bodies else ("FROM eclipse-temurin:21-jre\n" if "file" in rel else "kind: Pod\n")
                     kit.write(os.path.join(p.root, rel), body)
                     if committed:
                         p.git("add", "-A")

@@ -1390,6 +1390,7 @@ class B4TaskAccessors550(IntegrityCase):
             "gradle.sharedServices.registrations.findByName('GauntletTaskJournal')",
             "svc.kitDone(':securityGate')",
             "svc.kitSkip(':securityGate', true, true, 'x')",
+            "reg.parameters.kitDir.set(projectDir)",
         ):
             with self.subTest(form=form):
                 self.file("build.gradle", APPLY + form + "\n")

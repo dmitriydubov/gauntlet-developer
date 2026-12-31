@@ -7023,7 +7023,12 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `@Entity`, `*Repository`, контроллеры и конкретные `@Service`/`@Component` — закрыты от внешних срезов, а корень
   `<base>.<slice>` экспортирует только ролевые `interface`, `record`, `enum` и `*Exception`), `noCyclesBetweenPackages`
   (`<base>.(**)`) и групповой запрет `only.in.<подпакет>` (закрывающий пробел «только `service.integration` и
-  `config.broker` знают про AMQP»).
+  `config.broker` знают про AMQP»). В `tests/test_gradle_e2e.py` ожидаемый счётчик методов `archTest` в сводке `testCensus`
+  обновлён с `12/12` на `20/20` (`+8` новых `@Test` в `ArchitectureTest.java`) в `WholeGauntlet.test_shipped_example_passes_every_gate`,
+  `Census.assert_census_ok`, `Census.test_every_test_method_ran_and_each_filter_names_the_method_it_kept_out`,
+  `Census.test_5_3_0_a_filter_by_method_tag_or_engine_and_a_template_without_a_call_are_t6`,
+  `Census.test_kotlin_test_classes_in_a_module_build` и
+  `Outcomes.test_5_3_0_skipped_aborted_and_ignored_failures_are_t7_and_t8_once_each`.
 - **5.6.0.3. Байткод-проверка `package-private` видимости и защита от ложных срабатываний на генераторах кода.**
   Метод `classesWithoutCrossPackageCallersArePackagePrivate` (`package.strictVisibility`) автоматизирует строку 27 чек-листа
   ревьюера по графу `Dependency` ArchUnit (с подъёмом вложенных классов к внешнему типу). Чтобы генераторы аннотаций

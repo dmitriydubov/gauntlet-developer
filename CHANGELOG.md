@@ -50,9 +50,9 @@
 | `gauntlet/sql/GauntletSqlInspector.java` | — | 10297 |
 | `gauntlet/tools/StandardsGate.java` | 84749 | 10590 |
 | `gauntlet/tools/standards/StandardsCli.java` | — | 74970 |
-| `gauntlet/tools/standards/StandardsDbMigrations.java` | — | 83030 |
-| `gauntlet/tools/standards/StandardsPersistence.java` | — | 76727 |
-| `gauntlet/tools/standards/StandardsRedOnBase.java` | — | 11720 |
+| `gauntlet/tools/standards/StandardsDbMigrations.java` | — | 84091 |
+| `gauntlet/tools/standards/StandardsPersistence.java` | — | 81278 |
+| `gauntlet/tools/standards/StandardsRedOnBase.java` | — | 15541 |
 
 ## Ревизия 5.6.0 — 2026-12-31
 

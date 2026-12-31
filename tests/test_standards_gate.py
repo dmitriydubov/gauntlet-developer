@@ -1112,6 +1112,64 @@ class StandardsGateTest(unittest.TestCase):
         os.remove(prod_prop)
         kit.write(os.path.join(chg_dir, "db.changelog-master.xml"), orig_master)
 
+    def test_5_7_0_r7_unchanged_include_overflow_65hop_chain_and_newly_wired_sqlfile(self):
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        db_dir = os.path.join(self.repo, "src", "main", "resources", "db")
+        kit.write(os.path.join(self.repo, "src", "main", "resources", "application.yml"),
+                  "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(os.path.join(db_dir, "sql", "safe.sql"), "SELECT 1;\n")
+        kit.write(os.path.join(db_dir, "sql", "drop.sql"), "DROP TABLE orders;\n")
+        kit.write(os.path.join(db_dir, "sql", "fresh.sql"),
+                  "CREATE TABLE fresh_tbl (id BIGINT PRIMARY KEY);\nCREATE INDEX idx_fresh ON fresh_tbl (id);\n")
+        kit.write(os.path.join(db_dir, "files", "A22-B22.xml"),
+                  "<databaseChangeLog><changeSet id=\"9\" author=\"a\"><dropTable tableName=\"orders\"/></changeSet></databaseChangeLog>\n")
+        a_props = "".join(f"<property name=\"a\" value=\"A{i}\" context=\"c{i}\"/>" for i in range(23))
+        kit.write(os.path.join(chg_dir, "001-master.xml"),
+                  f"<databaseChangeLog>{a_props}<property name=\"b\" value=\"B0\"/><property name=\"sf\" value=\"safe.sql\" context=\"dev\"/>\n"
+                  "  <include file=\"../files/${a}-${b}.xml\" relativeToChangelogFile=\"true\"/>\n"
+                  "  <changeSet id=\"1\" author=\"a\"><sql>DROP TABLE legacy_base;</sql></changeSet>\n"
+                  "  <changeSet id=\"2\" author=\"a\"><sqlFile path=\"../sql/${sf}\" relativeToChangelogFile=\"true\"/></changeSet>\n"
+                  "</databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "002-master.yaml"),
+                  "databaseChangeLog:\n  - include:\n      file: ../files/${a}-${b}.xml\n      relativeToChangelogFile: true\n")
+        kit.write(os.path.join(chg_dir, "003-master.json"),
+                  "{\"databaseChangeLog\": [{\"include\": {\"file\": \"../files/${a}-${b}.xml\", \"relativeToChangelogFile\": true}}]}\n")
+        self.init_git()
+
+        b_props = "".join(f"<property name=\"b\" value=\"B{i}\" context=\"c{i}\"/>" for i in range(1, 23))
+        p_ov = os.path.join(chg_dir, "010-b-props.xml")
+        kit.write(p_ov, f"<databaseChangeLog>{b_props}</databaseChangeLog>\n")
+        r_ov = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_ov.code, 1, r_ov)
+        for master_name in ("001-master.xml", "002-master.yaml", "003-master.json"):
+            self.assertIn(f"exceeds 512 variants or 64 hops in src/main/resources/db/changelog/{master_name}:", r_ov.out)
+        os.remove(p_ov)
+
+        c64 = "".join(f"<property name=\"p{i}\" value=\"${{p{i + 1}}}\"/>" for i in range(1, 64)) + "<property name=\"p64\" value=\"DROP TABLE orders;\"/>"
+        c65 = "".join(f"<property name=\"p{i}\" value=\"${{p{i + 1}}}\"/>" for i in range(1, 65)) + "<property name=\"p65\" value=\"DROP TABLE orders;\"/>"
+        p_ch = os.path.join(chg_dir, "011-chain.xml")
+        kit.write(p_ch, f"<databaseChangeLog>{c64}<changeSet id=\"1\" author=\"a\"><sql>${{p1}}</sql></changeSet></databaseChangeLog>\n")
+        r64 = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r64.code, 1, r64)
+        self.assertIn("DB_DESTRUCTIVE_DDL", r64.out)
+        self.assertNotIn("exceeds 512", r64.out)
+        kit.write(p_ch, f"<databaseChangeLog>{c65}<changeSet id=\"1\" author=\"a\"><sql>${{p1}}</sql></changeSet></databaseChangeLog>\n")
+        r65 = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r65.code, 1, r65)
+        self.assertIn("exceeds 512 variants or 64 hops", r65.out)
+        os.remove(p_ch)
+
+        p_sf = os.path.join(chg_dir, "012-sf.xml")
+        kit.write(p_sf, "<databaseChangeLog><property name=\"sf\" value=\"fresh.sql\" context=\"stage\"/></databaseChangeLog>\n")
+        r_fresh = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_fresh.code, 0, r_fresh)
+        kit.write(p_sf, "<databaseChangeLog><property name=\"sf\" value=\"drop.sql\" context=\"prod\"/></databaseChangeLog>\n")
+        r_sf = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_sf.code, 1, r_sf)
+        self.assertIn("DB_DESTRUCTIVE_DDL", r_sf.out)
+        self.assertNotIn("legacy_base", r_sf.out)
+        os.remove(p_sf)
+
 
 if __name__ == "__main__":
     unittest.main()

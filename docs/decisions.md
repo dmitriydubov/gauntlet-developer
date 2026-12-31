@@ -7084,7 +7084,7 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `java.time.Clock` (включая `now()` и `now(ZoneId)`), легаси `Date`/`Calendar`/`SimpleDateFormat`, `new BigDecimal(double)` и
   `double`/`float` на денежных полях и геттерах, `Optional.get()` и `Optional` в полях/параметрах, `Executors.newCachedThreadPool`
   и блокирующий I/O или `Thread.sleep` внутри `synchronized` (включая транзитивные вызовы внутриклассовых хелперов).
-- **5.7.0.5. Закрытие состязательного ревью 5.7.0 (R2–R6).**
+- **5.7.0.5. Закрытие состязательного ревью 5.7.0 (R2–R7).**
   В `StandardsDbMigrations` пути `--root`, `repo` и ресурсов канонизируются через `toRealPath` (`realOrNorm`, исключая повторный
   обход файлов на корнях со симлинками вроде macOS `/tmp` → `/private/tmp`), а ссылки `sqlFile`, `include`, `includeAll` и
   `propertyFile` разрешаются посегментно без предварительного лексического `normalize()` (`stepWalkInRepo` в `resolveRepoRefs`,
@@ -7094,11 +7094,13 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   XML-комментариев и извлечение `<sql>` (`stripXmlComments` + `blankXmlCdata` + `extractXmlSqlBlocks`), декодирование символьных
   сущностей (`&#...;`, `&#x...;`), многозначный транзитивный сбор свойств Liquibase `populateReachablePropsAndFiles` + `addPropValue`
   (`LinkedHashSet` всех определений ключа, включая дубли ключей внутри `<property file="..."/>`, без потолка на число значений одного
-  свойства `context`/`dbms`, с раскрытием до `64` шагов вложенности `${...}` и fail-closed отказом при декартовом взрыве нескольких
-  переменных `> 512` комбинаций в `expandChangelogPropsVariants`) и рекурсивный обход `<sqlFile>`/`sqlFile`, `<include>`/`include` и
-  `<includeAll>`/`includeAll` внутри репозитория (при `scope=changed` цели дополняются новыми/изменёнными файлами в уже подключённых
-  внешних каталогах, транзитивным поддеревом `collectNewlyWiredTargets` против снимка свойств базы `buildBaseCtx` и переоценкой новых
-  подстановок `${prop}` в неизменённых файлах `analyzeNewPropSqlVariants`); белый список append-only мастер-индексов сужен до
+  свойства `context`/`dbms`, с fail-closed отказом `exceeds 512 variants or 64 hops` при декартовом взрыве нескольких многозначных
+  переменных `> 512` комбинаций или цепочке/цикле `> 64` шагов подстановки `${...}` как в изменённых, так и в неизменённых `sql`,
+  `include`, `includeAll`, `sqlFile` и `propertyFile` в XML/YAML/JSON) и рекурсивный обход `<sqlFile>`/`sqlFile`, `<include>`/`include`
+  и `<includeAll>`/`includeAll` внутри репозитория (при `scope=changed` цели дополняются новыми/изменёнными файлами в уже подключённых
+  внешних каталогах, транзитивным поддеревом `collectNewlyWiredTargets` + `inspectUnchangedMigrationRefs` против снимка свойств базы
+  `buildBaseCtx` и переоценкой новых подстановок `${prop}` и вновь подключённых путей `sqlFile` в неизменённых файлах
+  `analyzeNewPropSqlVariants` на снимке `knownBeforeFile`); белый список append-only мастер-индексов сужен до
   `databaseChangeLog` + `include`/`includeAll` (запрещая мутацию `<property>` и `CDATA` в мастере) с обязательным содержательным
   линтингом всех `M`-миграций на `scope=changed`; `scanSqlStatements` вставляет пробел на месте вложенных `/*...*/` (`DROP/*c*/TABLE`)
   и разбирает `DO $tag$ ... $tag$` (`BEGIN`, `IF/CASE/WHEN ... THEN`, `FOR/FOREACH/WHILE ... LOOP`, `EXCEPTION ... THEN`) и склейку

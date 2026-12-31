@@ -7084,7 +7084,7 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `java.time.Clock` (включая `now()` и `now(ZoneId)`), легаси `Date`/`Calendar`/`SimpleDateFormat`, `new BigDecimal(double)` и
   `double`/`float` на денежных полях и геттерах, `Optional.get()` и `Optional` в полях/параметрах, `Executors.newCachedThreadPool`
   и блокирующий I/O или `Thread.sleep` внутри `synchronized` (включая транзитивные вызовы внутриклассовых хелперов).
-- **5.7.0.5. Закрытие состязательного ревью 5.7.0 (R2–R9).**
+- **5.7.0.5. Закрытие состязательного ревью 5.7.0 (R2–R10).**
   В `StandardsDbMigrations` пути `--root`, `repo` и ресурсов канонизируются через `toRealPath` (`realOrNorm`, исключая повторный
   обход файлов на корнях со симлинками вроде macOS `/tmp` → `/private/tmp`), а ссылки `sqlFile`, `include`, `includeAll` и
   `propertyFile` разрешаются посегментно без предварительного лексического `normalize()` (`stepWalkInRepo` в `resolveRepoRefs`,
@@ -7096,11 +7096,12 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   (`LinkedHashSet` всех определений ключа включая дубли ключей внутри `<property file="..."/>`, без потолка на число значений одного
   свойства `context`/`dbms`, с единым fail-closed отказом `exceeds 512 variants or 64 hops` без дублирующего `cannot be resolved` при
   декартовом взрыве нескольких многозначных переменных `> 512` комбинаций, любом цикле длины `>= 1` включая `a=${a}`, цепочке `> 64`
-  шагов подстановки `${...}` или несходимости неподвижной точки `include`/`propertyFile` за `64` прохода) и рекурсивный обход
-  `<sqlFile>`/`sqlFile`, `<include>`/`include` и `<includeAll>`/`includeAll` внутри репозитория (при `scope=changed` базовый проход
-  неизменённых миграций накапливает `knownTables` по снимку `copyScanCtx(baseCtx)`, а `sqlFileNewTables` и `dynPropNewTables` учитывают
-  таблицы, впервые создаваемые через общие `sqlFile` и `${prop}`, поэтому `CREATE TABLE` + `CREATE INDEX` в одном раскрытом тексте не
-  даёт ложного `DB_LOCKING_DDL` независимо от порядка изменённых и неизменённых changelog-файлов и не будит исторические `changeSet` базы); белый список append-only мастер-индексов сужен до
+  шагов подстановки `${...}` или несходимости неподвижной точки `include`/`propertyFile` за `64` прохода по дельте `ovDelta`, не будя
+  историческую цепочку при постороннем новом свойстве) и рекурсивный обход `<sqlFile>`/`sqlFile`, `<include>`/`include` и
+  `<includeAll>`/`includeAll` внутри репозитория (при `scope=changed` все таблицы базовых миграций `baseTables` и статических DDL
+  фиксируются в `fixedTables` до главного цикла и никогда не вычитаются через `minusKnown`, а `sqlFileNewTables` по `Path` и
+  `dynPropNewTables` по точному тексту раскрытого варианта `v.trim()` снимают ложный `DB_LOCKING_DDL` только для одного и того же
+  нового `CREATE TABLE` + `CREATE INDEX` независимо от порядка changelog-файлов); белый список append-only мастер-индексов сужен до
   `databaseChangeLog` + `include`/`includeAll` (запрещая мутацию `<property>` и `CDATA` в мастере) с обязательным содержательным
   линтингом всех `M`-миграций на `scope=changed`; `scanSqlStatements` вставляет пробел на месте вложенных `/*...*/` (`DROP/*c*/TABLE`)
   и разбирает `DO $tag$ ... $tag$` (`BEGIN`, `IF/CASE/WHEN ... THEN`, `FOR/FOREACH/WHILE ... LOOP`, `EXCEPTION ... THEN`) и склейку

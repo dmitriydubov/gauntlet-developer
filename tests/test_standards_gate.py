@@ -1303,6 +1303,67 @@ class StandardsGateTest(unittest.TestCase):
         r_600_ok = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
         self.assertEqual(r_600_ok.code, 0, r_600_ok)
 
+    def test_5_7_0_r10_poison_same_name_across_xml_yaml_json_and_hist_fixpoint_with_prop(self):
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        db_dir = os.path.join(self.repo, "src", "main", "resources", "db")
+        kit.write(os.path.join(self.repo, "src", "main", "resources", "application.yml"),
+                  "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(os.path.join(chg_dir, "005-unchanged.xml"),
+                  "<databaseChangeLog><property name=\"unch_both\" value=\"SELECT 1;\" context=\"dev\"/>"
+                  "<changeSet id=\"1\" author=\"a\"><sql>${unch_both}</sql></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "050-base.xml"),
+                  "<databaseChangeLog><changeSet id=\"1\" author=\"a\">"
+                  "<createTable tableName=\"prior_xml\"><column name=\"id\" type=\"BIGINT\"/></createTable>"
+                  "</changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "051-base.yaml"),
+                  "databaseChangeLog:\n  - changeSet:\n      id: 1\n      author: a\n      changes:\n"
+                  "        - createTable:\n            tableName: prior_yaml\n            columns:\n"
+                  "              - column:\n                  name: id\n                  type: BIGINT\n")
+        kit.write(os.path.join(chg_dir, "052-base.json"),
+                  "{\"databaseChangeLog\": [{\"changeSet\": {\"id\": \"1\", \"author\": \"a\", \"changes\": ["
+                  "{\"createTable\": {\"tableName\": \"prior_json\", \"columns\": [{\"column\": {\"name\": \"id\", \"type\": \"BIGINT\"}}]}}]}}]}\n")
+        for idx in range(1, 66):
+            kit.write(os.path.join(db_dir, "hist66", f"h{idx}.xml"),
+                      f"<databaseChangeLog><property name=\"hi{idx + 1}\" value=\"../hist66/h{idx + 1}.xml\"/></databaseChangeLog>\n")
+        kit.write(os.path.join(db_dir, "hist66", "h66.xml"), "<databaseChangeLog><property name=\"hddl\" value=\"SELECT 1;\"/></databaseChangeLog>\n")
+        rev_hist66 = "".join(f"<include file=\"${{hi{k}}}\" relativeToChangelogFile=\"true\"/>" for k in range(66, 0, -1))
+        kit.write(os.path.join(chg_dir, "060-hist.xml"),
+                  f"<databaseChangeLog><property name=\"hi1\" value=\"../hist66/h1.xml\"/>{rev_hist66}</databaseChangeLog>\n")
+        self.init_git()
+
+        p_extra = os.path.join(chg_dir, "010-extra.xml")
+        kit.write(p_extra, "<databaseChangeLog><property name=\"extra\" value=\"hello\"/></databaseChangeLog>\n")
+        r_hist = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_hist.code, 0, r_hist)
+        kit.write(p_extra, "<databaseChangeLog><property name=\"unch_both\" "
+                           "value=\"CREATE TABLE prior_xml (id BIGINT PRIMARY KEY); CREATE INDEX idx_upx ON prior_xml (id);\" context=\"prod\"/></databaseChangeLog>\n")
+        r_unch = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_unch.code, 1, r_unch)
+        self.assertIn("DB_LOCKING_DDL", r_unch.out)
+        os.remove(p_extra)
+
+        for tbl, late_name, late_body in (
+            ("prior_xml", "900-both.xml",
+             "<databaseChangeLog><property name=\"both\" value=\"CREATE TABLE prior_xml (id BIGINT PRIMARY KEY); CREATE INDEX idx_px ON prior_xml (id);\"/>"
+             "<changeSet id=\"1\" author=\"a\"><sql>${both}</sql></changeSet></databaseChangeLog>\n"),
+            ("prior_yaml", "900-both.yaml",
+             "databaseChangeLog:\n  - property:\n      name: both\n      value: \"CREATE TABLE prior_yaml (id BIGINT PRIMARY KEY); CREATE INDEX idx_py ON prior_yaml (id);\"\n"
+             "  - changeSet:\n      id: 1\n      author: a\n      changes:\n        - sql: \"${both}\"\n"),
+            ("prior_json", "900-both.json",
+             "{\"databaseChangeLog\": [{\"property\": {\"name\": \"both\", \"value\": \"CREATE TABLE prior_json (id BIGINT PRIMARY KEY); CREATE INDEX idx_pj ON prior_json (id);\"}},"
+             "{\"changeSet\": {\"id\": \"1\", \"author\": \"a\", \"changes\": [{\"sql\": \"${both}\"}]}}]}\n"),
+        ):
+            p_early = os.path.join(chg_dir, "010-poison.xml")
+            p_late = os.path.join(chg_dir, late_name)
+            kit.write(p_early, f"<databaseChangeLog><property name=\"mk\" value=\"CREATE TABLE {tbl} (id BIGINT PRIMARY KEY);\"/>"
+                               "<changeSet id=\"1\" author=\"a\"><sql>${mk}</sql></changeSet></databaseChangeLog>\n")
+            kit.write(p_late, late_body)
+            r_ps = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+            self.assertEqual(r_ps.code, 1, f"{late_name}: {r_ps}")
+            self.assertIn("DB_LOCKING_DDL", r_ps.out)
+            os.remove(p_early)
+            os.remove(p_late)
+
 
 if __name__ == "__main__":
     unittest.main()

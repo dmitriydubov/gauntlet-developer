@@ -1238,6 +1238,71 @@ class StandardsGateTest(unittest.TestCase):
         self.assertEqual(r_deep.code, 1, r_deep)
         self.assertIn("DB_DESTRUCTIVE_DDL", r_deep.out)
 
+    def test_5_7_0_r9_mixed_changed_and_unchanged_inline_ddl_true_12pass_and_65pass_fixpoint(self):
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        db_dir = os.path.join(self.repo, "src", "main", "resources", "db")
+        kit.write(os.path.join(self.repo, "src", "main", "resources", "application.yml"),
+                  "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(os.path.join(chg_dir, "050-unchanged.xml"),
+                  "<databaseChangeLog><property name=\"ddl\" value=\"SELECT 1;\" context=\"dev\"/>"
+                  "<property name=\"ddl_idx\" value=\"SELECT 1;\" context=\"dev\"/>"
+                  "<changeSet id=\"1\" author=\"a\"><sql>DROP TABLE legacy_base;</sql></changeSet>"
+                  "<changeSet id=\"2\" author=\"a\"><sql>${ddl}</sql></changeSet>"
+                  "<changeSet id=\"3\" author=\"a\"><sql>${ddl_idx}</sql></changeSet></databaseChangeLog>\n")
+        self.init_git()
+
+        mixed_body = ("<databaseChangeLog><property name=\"ddl\" value=\"CREATE TABLE dyn_tbl (id BIGINT PRIMARY KEY); "
+                      "CREATE INDEX idx_dyn ON dyn_tbl (id);\" context=\"stage\"/>"
+                      "<changeSet id=\"1\" author=\"a\"><sql>${ddl}</sql></changeSet></databaseChangeLog>\n")
+        for name in ("001-early.xml", "900-late.xml"):
+            p = os.path.join(chg_dir, name)
+            kit.write(p, mixed_body)
+            r = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+            self.assertEqual(r.code, 0, f"{name}: {r}")
+            os.remove(p)
+
+        p_split = os.path.join(chg_dir, "001-split.xml")
+        kit.write(p_split, "<databaseChangeLog><property name=\"ddl_c\" value=\"CREATE TABLE split_tbl (id BIGINT PRIMARY KEY);\"/>"
+                           "<property name=\"ddl_idx\" value=\"CREATE INDEX idx_split ON split_tbl (id);\" context=\"stage\"/>"
+                           "<changeSet id=\"1\" author=\"a\"><sql>${ddl_c}</sql></changeSet></databaseChangeLog>\n")
+        r_sp = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_sp.code, 1, r_sp)
+        self.assertIn("DB_LOCKING_DDL", r_sp.out)
+        os.remove(p_split)
+
+        for idx in range(1, 12):
+            kit.write(os.path.join(db_dir, "mp", f"s{idx}.xml"),
+                      f"<databaseChangeLog><property name=\"mi{idx + 1}\" value=\"../mp/s{idx + 1}.xml\"/></databaseChangeLog>\n")
+            kit.write(os.path.join(db_dir, "mp", f"p{idx}.properties"), f"mpf{idx + 1}=../mp/p{idx + 1}.properties\n")
+        kit.write(os.path.join(db_dir, "mp", "s12.xml"), "<databaseChangeLog><property name=\"mddl\" value=\"DROP TABLE mp12_tbl;\"/></databaseChangeLog>\n")
+        kit.write(os.path.join(db_dir, "mp", "p12.properties"), "pfddl=DROP TABLE pf12_tbl;\n")
+        rev_inc12 = "".join(f"<include file=\"${{mi{k}}}\" relativeToChangelogFile=\"true\"/>" for k in range(12, 0, -1))
+        rev_pf12 = "".join(f"<property file=\"${{mpf{k}}}\" relativeToChangelogFile=\"true\"/>" for k in range(12, 0, -1))
+        p_mp = os.path.join(chg_dir, "010-mp.xml")
+        for body in (
+            f"<databaseChangeLog><property name=\"mi1\" value=\"../mp/s1.xml\"/>{rev_inc12}<changeSet id=\"1\" author=\"a\"><sql>${{mddl}}</sql></changeSet></databaseChangeLog>\n",
+            f"<databaseChangeLog><property name=\"mpf1\" value=\"../mp/p1.properties\"/>{rev_pf12}<changeSet id=\"1\" author=\"a\"><sql>${{pfddl}}</sql></changeSet></databaseChangeLog>\n",
+        ):
+            kit.write(p_mp, body)
+            r_12 = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+            self.assertEqual(r_12.code, 1, r_12)
+            self.assertIn("DB_DESTRUCTIVE_DDL", r_12.out)
+
+        for idx in range(1, 66):
+            kit.write(os.path.join(db_dir, "mp65", f"g{idx}.xml"),
+                      f"<databaseChangeLog><property name=\"gi{idx + 1}\" value=\"../mp65/g{idx + 1}.xml\"/></databaseChangeLog>\n")
+        kit.write(os.path.join(db_dir, "mp65", "g66.xml"), "<databaseChangeLog><property name=\"gddl\" value=\"DROP TABLE g66_tbl;\"/></databaseChangeLog>\n")
+        rev_inc66 = "".join(f"<include file=\"${{gi{k}}}\" relativeToChangelogFile=\"true\"/>" for k in range(66, 0, -1))
+        kit.write(p_mp, f"<databaseChangeLog><property name=\"gi1\" value=\"../mp65/g1.xml\"/>{rev_inc66}<changeSet id=\"1\" author=\"a\"><sql>${{gddl}}</sql></changeSet></databaseChangeLog>\n")
+        r_65 = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_65.code, 1, r_65)
+        self.assertIn("exceeds 512 variants or 64 hops", r_65.out)
+
+        p600_safe = "".join(f"<property name=\"big\" value=\"SELECT {i};\" context=\"c{i}\"/>" for i in range(600))
+        kit.write(p_mp, f"<databaseChangeLog>{p600_safe}<changeSet id=\"1\" author=\"a\"><sql>${{big}}</sql></changeSet></databaseChangeLog>\n")
+        r_600_ok = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_600_ok.code, 0, r_600_ok)
+
 
 if __name__ == "__main__":
     unittest.main()

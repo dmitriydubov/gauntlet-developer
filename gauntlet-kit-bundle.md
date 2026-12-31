@@ -191,8 +191,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/security/SecurityCli.java` (14712 байт)
 - `gauntlet/tools/security/SecurityJavaSast.java` (37474 байт)
 - `gauntlet/tools/standards/StandardsCli.java` (74970 байт)
-- `gauntlet/tools/standards/StandardsDbMigrations.java` (83569 байт)
-- `gauntlet/tools/standards/StandardsPersistence.java` (82225 байт)
+- `gauntlet/tools/standards/StandardsDbMigrations.java` (84410 байт)
+- `gauntlet/tools/standards/StandardsPersistence.java` (83232 байт)
 - `gauntlet/tools/standards/StandardsRedOnBase.java` (16673 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 
@@ -54693,7 +54693,8 @@ final class StandardsDbMigrations {
     record ParsedSqlStmt(int line, String sql, List<SqlBody> bodies) {}
     record ScanCtx(Path normRoot, Path base, List<Path> resRoots, Set<Path> stopDirs,
                    Set<Path> migrationSet, Map<String, LinkedHashSet<String>> props,
-                   Set<Path> visitedIncludes, Map<Path, Set<String>> sqlFileNewTables) {}
+                   Set<Path> visitedIncludes, Map<Path, Set<String>> sqlFileNewTables,
+                   Set<String> dynPropNewTables, Set<Path> reachableSet, boolean[] fixpointOv) {}
 
     private StandardsDbMigrations() {}
 
@@ -54725,7 +54726,8 @@ final class StandardsDbMigrations {
 
         List<Path> allMigrations = collectMigrationFiles(normRoot, base, siblingModules, realResRoots, findings);
         ScanCtx ctx = new ScanCtx(normRoot, base, realResRoots, stopDirs,
-                new HashSet<>(allMigrations), new HashMap<>(), new HashSet<>(), new HashMap<>());
+                new HashSet<>(allMigrations), new HashMap<>(), new HashSet<>(),
+                new HashMap<>(), new HashSet<>(), new LinkedHashSet<>(), new boolean[]{false});
         Map<Path, Set<Path>> sqlFileOwners = new HashMap<>();
         Set<Path> includeAllDirs = new HashSet<>();
         Set<Path> reachableIncludes = populateReachablePropsAndFiles(allMigrations, ctx, sqlFileOwners, includeAllDirs);
@@ -54735,6 +54737,10 @@ final class StandardsDbMigrations {
         if (repo != null && mb != null) {
             baseCtx = checkImmutabilityAndCollectChanged(repo, base, siblingModules, mb, allMigrations,
                     reachableIncludes, sqlFileOwners, includeAllDirs, ctx, dbFindings, changedMigrations, findings);
+        }
+        if (ctx.fixpointOv()[0] && (!"changed".equals(scope) || baseCtx == null || !baseCtx.fixpointOv()[0]
+                || !propsOrderEquals(ctx.props(), baseCtx.props()) || !reachableIncludes.equals(baseCtx.reachableSet()))) {
+            addUnique(findings, "dbMigrations: property expansion exceeds 512 variants or 64 hops");
         }
         Set<Path> targetFiles = ("changed".equals(scope) && repo != null && mb != null)
                 ? changedMigrations : new LinkedHashSet<>(allMigrations);
@@ -55392,11 +55398,16 @@ final class StandardsDbMigrations {
             Set<String> knownTables, Set<String> tablesGuaranteedNewInFile, Set<String> tablesTouchedInFile,
             Map<String, List<List<String>>> globalIndexes, List<DbFinding> outFindings, List<FkRef> outFks,
             List<String> directFindings, boolean isTarget) {
+        boolean hasProp = rawSql != null && rawSql.contains("${");
+        Set<String> effKnown = hasProp ? minusSet(knownTables, ctx.dynPropNewTables()) : knownTables;
         Set<String> mustNew = null;
         boolean[] overflow = {false};
         for (String v : expandChangelogPropsVariants(rawSql, ctx.props(), overflow)) {
             Set<String> varNew = new HashSet<>(tablesGuaranteedNewInFile);
-            analyzeSqlText(file, disp, v, ln, false, 0, knownTables, varNew, tablesTouchedInFile, globalIndexes, outFindings, outFks);
+            analyzeSqlText(file, disp, v, ln, false, 0, effKnown, varNew, tablesTouchedInFile, globalIndexes, outFindings, outFks);
+            if (hasProp) {
+                for (String nt : varNew) if (!tablesGuaranteedNewInFile.contains(nt)) ctx.dynPropNewTables().add(nt);
+            }
             if (mustNew == null) mustNew = varNew;
             else mustNew.retainAll(varNew);
         }
@@ -57252,7 +57263,8 @@ final class StandardsPersistence {
             cp.put(e.getKey(), new LinkedHashSet<>(e.getValue()));
         }
         return new StandardsDbMigrations.ScanCtx(src.normRoot(), src.base(), src.resRoots(),
-                src.stopDirs(), src.migrationSet(), cp, new HashSet<>(), new HashMap<>());
+                src.stopDirs(), src.migrationSet(), cp, new HashSet<>(),
+                new HashMap<>(), new HashSet<>(), new LinkedHashSet<>(src.reachableSet()), new boolean[]{false});
     }
 
     static Set<String> minusSet(Set<String> base, Set<String> sub) {
@@ -57513,7 +57525,7 @@ final class StandardsPersistence {
         List<String> sink = new ArrayList<>();
         Set<Path> baseMigs = new HashSet<>(allMigrations);
         LinkedHashSet<Path> reachableIncludes = new LinkedHashSet<>();
-        for (int pass = 0; pass < 64; pass++) {
+        for (int pass = 0; pass <= 64; pass++) {
             int beforeProps = ctx.props().values().stream().mapToInt(Set::size).sum();
             int beforeFiles = reachableIncludes.size();
             List<Path> seeds = new ArrayList<>(allMigrations);
@@ -57550,7 +57562,9 @@ final class StandardsPersistence {
             }
             if (ctx.props().values().stream().mapToInt(Set::size).sum() == beforeProps
                     && reachableIncludes.size() == beforeFiles) break;
+            if (pass == 64) ctx.fixpointOv()[0] = true;
         }
+        ctx.reachableSet().addAll(reachableIncludes);
         for (Path inc : reachableIncludes) {
             if (ctx.migrationSet().add(inc)) allMigrations.add(inc);
         }
@@ -57562,14 +57576,20 @@ final class StandardsPersistence {
             Set<Path> gitChanged, StandardsDbMigrations.ScanCtx headCtx) {
         StandardsDbMigrations.ScanCtx baseCtx = new StandardsDbMigrations.ScanCtx(
                 headCtx.normRoot(), base, headCtx.resRoots(), headCtx.stopDirs(),
-                headCtx.migrationSet(), new HashMap<>(), new HashSet<>(), new HashMap<>());
+                headCtx.migrationSet(), new HashMap<>(), new HashSet<>(),
+                new HashMap<>(), new HashSet<>(), new LinkedHashSet<>(), new boolean[]{false});
         List<String> sink = new ArrayList<>();
-        List<Path> seeds = new ArrayList<>();
+        List<Path> baseMigs = new ArrayList<>();
         for (Path f : allMigrations) {
-            if (!reachableIncludes.contains(f)) seeds.add(f);
+            if (!reachableIncludes.contains(f)) baseMigs.add(f);
         }
-        for (int pass = 0; pass < 64; pass++) {
-            int before = baseCtx.props().values().stream().mapToInt(Set::size).sum();
+        Set<Path> baseMigSet = new HashSet<>(baseMigs);
+        LinkedHashSet<Path> baseReachable = new LinkedHashSet<>();
+        for (int pass = 0; pass <= 64; pass++) {
+            int beforeProps = baseCtx.props().values().stream().mapToInt(Set::size).sum();
+            int beforeFiles = baseReachable.size();
+            List<Path> seeds = new ArrayList<>(baseMigs);
+            seeds.addAll(baseReachable);
             Deque<Path> q = new ArrayDeque<>(seeds);
             Set<Path> seen = new HashSet<>(seeds);
             while (!q.isEmpty()) {
@@ -57578,11 +57598,15 @@ final class StandardsPersistence {
                 if (raw.isEmpty()) continue;
                 collectPropsFromRawAt(f, "", raw, baseCtx, sink, false, repo, base, mb, gitChanged);
                 for (Path inc : resolveDirectRefs(f, raw, baseCtx, true)) {
+                    if (!baseMigSet.contains(inc)) baseReachable.add(inc);
                     if (seen.add(inc)) q.add(inc);
                 }
             }
-            if (baseCtx.props().values().stream().mapToInt(Set::size).sum() == before) break;
+            if (baseCtx.props().values().stream().mapToInt(Set::size).sum() == beforeProps
+                    && baseReachable.size() == beforeFiles) break;
+            if (pass == 64) baseCtx.fixpointOv()[0] = true;
         }
+        baseCtx.reachableSet().addAll(baseReachable);
         return baseCtx;
     }
 
@@ -57797,11 +57821,14 @@ final class StandardsPersistence {
         boolean[] baseOv = {false}, headOv = {false};
         List<String> baseList = expandChangelogPropsVariants(sqlText, baseCtx.props(), baseOv);
         List<String> headList = expandChangelogPropsVariants(sqlText, headCtx.props(), headOv);
+        Set<String> effKnown = minusSet(knownTables, headCtx.dynPropNewTables());
         Set<String> baseVars = new HashSet<>(baseList);
         for (String hv : headList) {
             if (!baseVars.contains(hv)) {
+                Set<String> varNew = new HashSet<>();
                 StandardsDbMigrations.analyzeSqlText(file, disp, hv, ln, false, 0,
-                        knownTables, new HashSet<>(), new HashSet<>(), globalIndexes, dbFindings, extraFks);
+                        effKnown, varNew, new HashSet<>(), globalIndexes, dbFindings, extraFks);
+                headCtx.dynPropNewTables().addAll(varNew);
             }
         }
         if (headOv[0] && (!baseOv[0] || !headList.equals(baseList) || exprTouchesChangedProp(sqlText, headCtx.props(), baseCtx.props()))) {

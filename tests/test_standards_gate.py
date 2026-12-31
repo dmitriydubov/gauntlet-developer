@@ -918,5 +918,61 @@ class StandardsGateTest(unittest.TestCase):
             os.remove(p)
 
 
+    def test_5_7_0_r4_symlink_dotdot_external_include_props_includeall_and_cdata_comment(self):
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        db_dir = os.path.join(self.repo, "src", "main", "resources", "db")
+        kit.write(os.path.join(self.repo, "src", "main", "resources", "application.yml"),
+                  "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(os.path.join(chg_dir, "001-base.xml"),
+                  "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql>SELECT 1;</sql></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  "<databaseChangeLog>\n  <include file=\"001-base.xml\" relativeToChangelogFile=\"true\"/>\n</databaseChangeLog>\n")
+        self.init_git()
+        orig_master = kit.read(os.path.join(chg_dir, "db.changelog-master.xml"))
+
+        # R3 Finding 1: intermediate symlink erased by lexical '..' (link/../hidden/drop.xml) must fail closed
+        os.makedirs(os.path.join(db_dir, "extra"), exist_ok=True)
+        kit.write(os.path.join(db_dir, "hidden", "drop.xml"),
+                  "<databaseChangeLog><changeSet id=\"9\" author=\"a\"><dropTable tableName=\"orders\"/></changeSet></databaseChangeLog>\n")
+        os.symlink("../extra", os.path.join(chg_dir, "link"))
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  "<databaseChangeLog>\n  <include file=\"001-base.xml\" relativeToChangelogFile=\"true\"/>\n"
+                  "  <include file=\"link/../hidden/drop.xml\" relativeToChangelogFile=\"true\"/>\n</databaseChangeLog>\n")
+        r_sym = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_sym.code, 1, r_sym)
+        self.assertIn("cannot be resolved inside repository", r_sym.out)
+        os.unlink(os.path.join(chg_dir, "link"))
+
+        # R3 Finding 2: <property> declared only inside an external <include> outside allMigrations expands ${action}
+        kit.write(os.path.join(db_dir, "extra", "prop.xml"),
+                  "<databaseChangeLog><property name=\"action\" value=\"DROP TABLE orders;\"/>"
+                  "<changeSet id=\"2\" author=\"a\"><sql>${action}</sql></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  "<databaseChangeLog>\n  <include file=\"001-base.xml\" relativeToChangelogFile=\"true\"/>\n"
+                  "  <include file=\"../extra/prop.xml\" relativeToChangelogFile=\"true\"/>\n</databaseChangeLog>\n")
+        r_prop = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_prop.code, 1, r_prop)
+        self.assertIn("DB_DESTRUCTIVE_DDL", r_prop.out)
+
+        # R3 Rule 1 & Rule 2: <includeAll> outside db/changelog + '<!--' / '</sql>' inside <![CDATA[...]]>
+        kit.write(os.path.join(db_dir, "batch", "01-drop.xml"),
+                  "<databaseChangeLog><changeSet id=\"3\" author=\"a\"><dropTable tableName=\"orders\"/></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  "<databaseChangeLog>\n  <include file=\"001-base.xml\" relativeToChangelogFile=\"true\"/>\n"
+                  "  <includeAll path=\"../batch\" relativeToChangelogFile=\"true\"/>\n</databaseChangeLog>\n")
+        r_all = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_all.code, 1, r_all)
+        self.assertIn("DB_DESTRUCTIVE_DDL", r_all.out)
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"), orig_master)
+
+        cdata_file = os.path.join(chg_dir, "002-cdata-comment.xml")
+        kit.write(cdata_file,
+                  "<databaseChangeLog><changeSet id=\"2\" author=\"a\"><sql><![CDATA[SELECT '<!--', '</sql>';]]></sql></changeSet>"
+                  "<changeSet id=\"3\" author=\"a\"><sql>SELECT '&#9999999;'; DROP TABLE orders;</sql></changeSet></databaseChangeLog>\n")
+        r_cd = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_cd.code, 1, r_cd)
+        self.assertIn("DB_DESTRUCTIVE_DDL", r_cd.out)
+
+
 if __name__ == "__main__":
     unittest.main()

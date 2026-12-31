@@ -7084,16 +7084,22 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `java.time.Clock` (включая `now()` и `now(ZoneId)`), легаси `Date`/`Calendar`/`SimpleDateFormat`, `new BigDecimal(double)` и
   `double`/`float` на денежных полях и геттерах, `Optional.get()` и `Optional` в полях/параметрах, `Executors.newCachedThreadPool`
   и блокирующий I/O или `Thread.sleep` внутри `synchronized` (включая транзитивные вызовы внутриклассовых хелперов).
-- **5.7.0.5. Закрытие состязательного ревью 5.7.0 (R2–R3).**
+- **5.7.0.5. Закрытие состязательного ревью 5.7.0 (R2–R4).**
   В `StandardsDbMigrations` пути `--root`, `repo` и ресурсов канонизируются через `toRealPath` (`realOrNorm`, исключая повторный
-  обход файлов на корнях со симлинками вроде macOS `/tmp` → `/private/tmp`); добавлен разбор JSON-changelog Liquibase (`*.json`),
-  блочных скаляров YAML `sql: |` / `sql: >`, декодирование XML `CDATA` и символьных сущностей (`&#...;`, `&#x...;`), подстановка
-  свойств Liquibase `${prop}` и рекурсивный обход `<sqlFile>`/`sqlFile` и `<include>`/`include` внутри репозитория (включая пути
-  вне `db/changelog`); белый список append-only мастер-индексов сужен до `databaseChangeLog` + `include`/`includeAll` (запрещая
-  мутацию `<property>` в мастере) с обязательным содержательным линтингом всех `M`-миграций на `scope=changed`; `scanSqlStatements`
-  вставляет пробел на месте вложенных `/*...*/` (`DROP/*c*/TABLE`) и разбирает `DO $tag$ ... $tag$` (`BEGIN`, `IF/CASE/WHEN ...
-  THEN`, `FOR/FOREACH/WHILE ... LOOP`, `EXCEPTION ... THEN`) и склейку литералов `EXECUTE 'a' || 'b'` (динамический `EXECUTE
-  <переменная>` без строковых литералов — принятая граница статического анализа без исполнения PL/pgSQL); `CREATE TABLE IF NOT
-  EXISTS` и таблицы предыдущих миграций не снимают `CONCURRENTLY` с `CREATE INDEX`; обход `**/db/{changelog,migration}/**`
-  выровнен со `stop_gate.py`; голые `${VAR}` в `DB_DDL_AUTO` и синонимы `on`/`yes`/`1` в `JPA_OPEN_IN_VIEW` блокируются
-  fail-closed; `@Table(..., name = ...)` учитывает вложенные скобки `@Index(...)`, а ошибки чтения `.properties` и JAR не глушатся.
+  обход файлов на корнях со симлинками вроде macOS `/tmp` → `/private/tmp`), а ссылки `sqlFile`, `include`, `includeAll` и
+  `propertyFile` разрешаются посегментно без предварительного лексического `normalize()` (`stepWalkInRepo` в `resolveRepoRef`,
+  блокируя промежуточные симлинки вида `link/../hidden/drop.xml` и симлинки внутри каталогов `includeAll`); добавлен разбор
+  JSON-changelog Liquibase (`*.json`), блочных скаляров YAML `sql: |` / `sql: >`, CDATA-устойчивое удаление XML-комментариев и
+  извлечение `<sql>` (`stripXmlComments` + `blankXmlCdata` + `extractXmlSqlBlocks`, чтобы `<!--` или `</sql>` внутри `CDATA` не
+  скрывали последующие `changeSet`), декодирование символьных сущностей (`&#...;`, `&#x...;`), транзитивный сбор свойств Liquibase
+  `populateAllReachableProps` + `collectPropsFromRaw` по всем достижимым внешним `include`/`includeAll` до подстановки `${prop}` и
+  рекурсивный обход `<sqlFile>`/`sqlFile`, `<include>`/`include` и `<includeAll>`/`includeAll` внутри репозитория (включая пути вне
+  `db/changelog`); белый список append-only мастер-индексов сужен до `databaseChangeLog` + `include`/`includeAll` (запрещая мутацию
+  `<property>` и `CDATA` в мастере) с обязательным содержательным линтингом всех `M`-миграций на `scope=changed`;
+  `scanSqlStatements` вставляет пробел на месте вложенных `/*...*/` (`DROP/*c*/TABLE`) и разбирает `DO $tag$ ... $tag$` (`BEGIN`,
+  `IF/CASE/WHEN ... THEN`, `FOR/FOREACH/WHILE ... LOOP`, `EXCEPTION ... THEN`) и склейку литералов `EXECUTE 'a' || 'b'`
+  (динамический `EXECUTE <переменная>` без строковых литералов — принятая граница статического анализа без исполнения PL/pgSQL);
+  `CREATE TABLE IF NOT EXISTS` и таблицы предыдущих миграций не снимают `CONCURRENTLY` с `CREATE INDEX`; обход
+  `**/db/{changelog,migration}/**` выровнен со `stop_gate.py`; голые `${VAR}` в `DB_DDL_AUTO` и синонимы `on`/`yes`/`1` в
+  `JPA_OPEN_IN_VIEW` блокируются fail-closed; `@Table(..., name = ...)` учитывает вложенные скобки `@Index(...)`, а ошибки чтения
+  `.properties` и JAR не глушатся.

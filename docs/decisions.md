@@ -7016,30 +7016,31 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `coordinator.md` строго после
   чтения ТЗ (`start`) или осмотра `src/main` (`scan`) до каркаса сборки и первой карточки, чтобы рекомендация ИИ опиралась
   на число срезов, интеграций и масштаб кода. При `standards.architecture=on` пустой или неизвестный `architecture.preset`
-  отклоняется fail-closed и в `StandardsGate.java`, и в `ArchitectureTest.java`.
+  отклоняется fail-closed и в `StandardsGate.java`, и в `ArchitectureTest.java`; в `layered-transitional` непустой
+  `allowed.domain` также отвергается обоими гейтами.
 - **5.6.0.2. Механическая инкапсуляция срезов `modular-ddd`, циклы подпакетов и `only.in.<подпакет>`.**
   В `ArchitectureTest.java` (сохранён чистый синтаксис Java 8 `--release 8` для сборок со старым `compileTestJava`)
-  встроены `modularDddSlicesStayEncapsulated` (внутренние подпакеты `<base>.<slice>.<subpkg>..` и детали реализации среза —
-  `@Entity`, `*Repository`, контроллеры и конкретные `@Service`/`@Component` — закрыты от внешних срезов, а корень
-  `<base>.<slice>` экспортирует только ролевые `interface`, `record`, `enum` и `*Exception`), `noCyclesBetweenPackages`
-  (`<base>.(**)`) и групповой запрет `only.in.<подпакет>` (закрывающий пробел «только `service.integration` и
-  `config.broker` знают про AMQP»). В `tests/test_gradle_e2e.py` ожидаемый счётчик методов `archTest` в сводке `testCensus`
-  обновлён с `12/12` на `20/20` (`+8` новых `@Test` в `ArchitectureTest.java`) в `WholeGauntlet.test_shipped_example_passes_every_gate`,
-  `Census.assert_census_ok`, `Census.test_every_test_method_ran_and_each_filter_names_the_method_it_kept_out`,
+  встроены `modularDddSlicesStayEncapsulated` (внутренние подпакеты `<base>.<slice>.<subpkg>..` и любые неконтрактные типы
+  среза закрыты от внешних срезов, а корень `<base>.<slice>` экспортирует только ролевые `interface` без репозиториев и
+  `@Mapper`, `record`, `enum`, `@interface` и `*Exception` — без JPA, `@ConfigurationProperties`, `@SpringBootApplication` и
+  `main(String[])`), `noCyclesBetweenPackages` (`<base>.(**)`) и групповой запрет `only.in.<подпакет>` (с неявным разрешением
+  целевому пакету/классу обращаться к самому себе, ограничивая только внешних вызывающих). В `tests/test_gradle_e2e.py`
+  ожидаемый счётчик методов `archTest` в сводке `testCensus` обновлён с `12/12` на `20/20` (`+8` новых `@Test` в
+  `ArchitectureTest.java`) в `WholeGauntlet.test_shipped_example_passes_every_gate`, `Census.assert_census_ok`,
+  `Census.test_every_test_method_ran_and_each_filter_names_the_method_it_kept_out`,
   `Census.test_5_3_0_a_filter_by_method_tag_or_engine_and_a_template_without_a_call_are_t6`,
   `Census.test_kotlin_test_classes_in_a_module_build` и
   `Outcomes.test_5_3_0_skipped_aborted_and_ignored_failures_are_t7_and_t8_once_each`.
-- **5.6.0.3. Байткод-проверка `package-private` видимости и защита от ложных срабатываний на генераторах кода.**
-  Метод `classesWithoutCrossPackageCallersArePackagePrivate` (`package.strictVisibility`) автоматизирует строку 27 чек-листа
-  ревьюера по графу `Dependency` ArchUnit (с подъёмом вложенных классов к внешнему типу). Чтобы генераторы аннотаций
-  (например, MapStruct `*MapperImpl` в `build/generated/sources/annotationProcessor`) не давали ложных срабатываний на
-  `public` и суффикс `*Impl`, `standards.gradle` передаёт в `archTest` рукописные корни `-Dgauntlet.main.roots` через
-  `CommandLineArgumentProvider` (без поломки релокации кэша Gradle), а `isGeneratedClass` дополнительно проверяет
-  `@Generated` и реализацию интерфейсов `@org.mapstruct.Mapper`.
-- **5.6.0.4. Сингулярные пакеты, запрет мусорных суффиксов, стереотипы и JLS-нейминг.**
-  `StandardsGate.java` и `ArchitectureTest.java` единым правилом проверяют `package.maxClasses.allow=pkg:limit` и
-  `package.naming` (`^[a-z][a-z0-9]*$` + единственное число сегментов под `base.package` с учётом `-ss`/`-us`/`-is`/`-os`/
-  `-ics` и `package.naming.allow`), `noForbiddenTypeSuffixes` запрещает `*Util`/`*Utils`/`*Helper`/`*Helpers`/`*Manager`/
-  `*Managers`/`*ServiceImpl` и `*Impl` вне `repository`/`persistence`, `stereotypesFollowNaming` проверяет суффиксы
-  стереотипов с учётом мета-аннотаций (пропуская сами `@interface`), а `checkstyle.xml` включает JLS-именование с поддержкой
-  Unicode-букв и неименованной переменной `_` (Java 22+).
+- **5.6.0.3. Байткод-проверка `package-private` видимости и приоритет `gauntlet.main.roots` перед отсевом генераторов.**
+  Метод `classesWithoutCrossPackageCallersArePackagePrivate` (`package.strictVisibility`, включён по умолчанию в `modular-ddd`,
+  `hexagonal-ddd` и при `standards.packageStructure=on`) автоматизирует строку 27 чек-листа ревьюера по графу `Dependency`
+  ArchUnit (с подъёмом вложенных классов к внешнему типу). Чтобы генераторы аннотаций (MapStruct `*MapperImpl` в
+  `build/generated/sources/annotationProcessor`) не давали ложных срабатываний, но рукописные классы из `src/main/java` с
+  `implements @Mapper` не ускользали от проверок суффиксов и видимости, `isGeneratedClass` проверяет физическое наличие
+  `.java`-исходника в `-Dgauntlet.main.roots` до резервной эвристики `<Mapper>Impl`.
+- **5.6.0.4. Сингулярные пакеты, запрет мусорных суффиксов (включая вложенные типы), стереотипы и JLS-нейминг.**
+  `StandardsGate.java` и `ArchitectureTest.java` идентичным правилом разбирают положительные целые (`^[1-9][0-9]*$` без
+  ведущих нулей) в `package.maxDepth`, `package.maxClasses` и `package.maxClasses.allow=pkg:limit`, а также сегменты,
+  относительные точечные пути и `..`-префиксы в `package.naming.allow`; `noForbiddenTypeSuffixes` и `stereotypesFollowNaming`
+  проверяют как верхнеуровневые, так и вложенные рукописные типы (`handwrittenNamedClasses`), а `checkstyle.xml` допускает
+  цифры после первой буквы в первом сегменте `PackageName` и Unicode-буквы в `ConstantName`.

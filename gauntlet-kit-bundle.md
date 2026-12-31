@@ -65,7 +65,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (16758 байт)
 - `gauntlet/README.md` (24973 байт)
-- `gauntlet/REFERENCE.md` (84629 байт)
+- `gauntlet/REFERENCE.md` (85369 байт)
 - `gauntlet/RULES.md` (9212 байт)
 - `gauntlet/SOURCES.md` (16917 байт)
 - `gauntlet/adapters/antigravity/README.md` (10743 байт)
@@ -95,10 +95,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/grok/project/.grok/config.toml` (712 байт)
 - `gauntlet/adapters/grok/project/.grok/hooks/gauntlet.json` (2265 байт)
 - `gauntlet/adapters/grok/project/AGENTS.md` (7339 байт)
-- `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (46301 байт)
+- `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (49644 байт)
 - `gauntlet/census/GauntletCensusListener.java` (6431 байт)
 - `gauntlet/config/architecture.properties` (2799 байт)
-- `gauntlet/config/checkstyle.xml` (6487 байт)
+- `gauntlet/config/checkstyle.xml` (6506 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
 - `gauntlet/config/gauntlet.properties` (14696 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1182 байт)
@@ -164,7 +164,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (10830 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/SecurityGate.java` (10678 байт)
-- `gauntlet/tools/StandardsGate.java` (84039 байт)
+- `gauntlet/tools/StandardsGate.java` (84749 байт)
 - `gauntlet/tools/TestCensus.java` (78873 байт)
 - `gauntlet/tools/ci_status.py` (54445 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
@@ -1938,16 +1938,21 @@ judge …`.
 - **Пресеты архитектуры, пакеты и нейминг (`architecture.preset`, 5.6.0)**: при `standards.architecture=on` ключ
   `architecture.preset` обязателен (`standardsGate` и `archTest` падают на пустом или неизвестном значении):
   - `modular-ddd` (стандарт по умолчанию): каждый компонент входит ровно в одну группу `slices`, `shared` (чистое ядро без
-    Spring, JPA, Jackson, Servlet и AMQP) или `technical`; внутренние подпакеты среза `<base>.<slice>.<subpkg>..` и его
-    `@Entity`, `*Repository`, контроллеры и реализации `@Service`/`@Component` закрыты от других срезов, а корень
-    `<base>.<slice>` экспортирует только ролевые `interface`, `record`, `enum` и `*Exception`;
+    Spring, JPA, Jackson, Servlet и AMQP) или `technical`; внутренние подпакеты среза `<base>.<slice>.<subpkg>..` и любые
+    неконтрактные типы среза закрыты от внешних срезов, а корень `<base>.<slice>` экспортирует только ролевые `interface`
+    (кроме репозиториев и `@Mapper`), `record`, `enum`, `@interface` и `*Exception` (без JPA, `@ConfigurationProperties`,
+    `@SpringBootApplication` и `main(String[])`);
   - `hexagonal-ddd`: однодоменное расчётное ядро `domain` ← `application` ← `api` / `infrastructure`;
   - `layered-transitional`: временный режим `scan` существующего слоистого сервиса на время поэтапной нарезки в
-    `modular-ddd` (с обязательной проверкой сериализуемых вовне FQN классов и точечной изоляцией `only.in.<подпакет>`).
-  Во всех пресетах действуют `noCyclesBetweenPackages`, строчные сингулярные имена подпакетов без `_` (`package.naming`),
-  потолок `package.maxClasses` с заморозкой легаси `package.maxClasses.allow=pkg:limit`, запрет `*Util`/`*Helper`/
-  `*Manager`/`*ServiceImpl` и `*Impl` вне `repository..`, суффиксы стереотипов (`package.stereotypes`), JLS-имена в
-  `checkstyle.xml` и обязательная `package-private` видимость классов без межпакетных ссылок (`package.strictVisibility`).
+    `modular-ddd` (`allowed.domain` при наличии компонента `domain` обязан быть пустым; изоляция `only.in.<подпакет>`
+    неявно разрешает целевому пакету/классу обращаться к самому себе, ограничивая только внешних вызывающих).
+  При любом заданном пресете (или `standards.packageStructure=on`) действуют `noCyclesBetweenPackages`, строчные сингулярные
+  имена подпакетов без `_` (`package.naming` с относительными путями и `..` в `package.naming.allow`), запрет `*Util`/`*Helper`/
+  `*Manager`/`*ServiceImpl` и `*Impl` вне `repository`/`persistence` (включая вложенные типы), суффиксы стереотипов
+  (`package.stereotypes`) и JLS-имена в `checkstyle.xml`. Потолки `package.maxDepth=3` и `package.maxClasses=25`
+  (`package.maxClasses.allow=pkg:limit`) включаются по умолчанию при `standards.packageStructure=on` (или явным числом), а
+  `package-private` видимость (`package.strictVisibility`) — по умолчанию в `modular-ddd`, `hexagonal-ddd` и при
+  `standards.packageStructure=on` (в `layered-transitional` без `standards.packageStructure=on` — через `package.strictVisibility=on|all`).
 - **Бюджет действующего модуля**: прежние 24 000 байт держатся, пока не закрыта серия задач деления его документов.
   Серия закрыта, когда инструкция модуля укладывается в 10 000 байт.
 - **Деление проектной документации (`docs/design.md`)**: когда файл дизайна модуля превышает 40 КБ, он делится по темам
@@ -5819,17 +5824,16 @@ class ArchitectureTest {
 
     @Test
     void packageDepthWithinLimit() {
-        int maxDepth = effectivePackageLimit("package.maxDepth", 3);
-        if (maxDepth < 0) {
-            return;
-        }
         List<String> violations = new ArrayList<>();
-        for (JavaClass c : topLevelClasses()) {
-            String pkg = c.getPackageName();
-            int depth = pkg.equals(BASE) ? 0
-                    : (pkg.startsWith(BASE + ".") ? pkg.substring(BASE.length() + 1).split("\\.").length : 0);
-            if (depth > maxDepth) {
-                violations.add(c.getName() + " resides in package " + pkg + " with depth " + depth + " > " + maxDepth);
+        int maxDepth = effectivePackageLimit("package.maxDepth", 3, violations);
+        if (maxDepth >= 0) {
+            for (JavaClass c : topLevelClasses()) {
+                String pkg = c.getPackageName();
+                int depth = pkg.equals(BASE) ? 0
+                        : (pkg.startsWith(BASE + ".") ? pkg.substring(BASE.length() + 1).split("\\.").length : 0);
+                if (depth > maxDepth) {
+                    violations.add(c.getName() + " resides in package " + pkg + " with depth " + depth + " > " + maxDepth);
+                }
             }
         }
         failIfAny(violations);
@@ -5837,21 +5841,20 @@ class ArchitectureTest {
 
     @Test
     void packageClassCountWithinLimit() {
-        int maxClasses = effectivePackageLimit("package.maxClasses", 25);
-        if (maxClasses < 0) {
-            return;
-        }
         List<String> violations = new ArrayList<>();
+        int maxClasses = effectivePackageLimit("package.maxClasses", 25, violations);
         Map<String, Integer> allow = parseMaxClassesAllow(violations);
-        Map<String, Integer> counts = new TreeMap<>();
-        for (JavaClass c : topLevelClasses()) {
-            counts.merge(c.getPackageName(), 1, Integer::sum);
-        }
-        for (Map.Entry<String, Integer> e : counts.entrySet()) {
-            int limit = allow.containsKey(e.getKey()) ? allow.get(e.getKey()) : maxClasses;
-            if (e.getValue() > limit) {
-                violations.add("Package " + e.getKey() + " has " + e.getValue()
-                        + " top-level classes (max " + limit + ")");
+        if (maxClasses >= 0) {
+            Map<String, Integer> counts = new TreeMap<>();
+            for (JavaClass c : topLevelClasses()) {
+                counts.merge(c.getPackageName(), 1, Integer::sum);
+            }
+            for (Map.Entry<String, Integer> e : counts.entrySet()) {
+                int limit = allow.containsKey(e.getKey()) ? allow.get(e.getKey()) : maxClasses;
+                if (e.getValue() > limit) {
+                    violations.add("Package " + e.getKey() + " has " + e.getValue()
+                            + " top-level classes (max " + limit + ")");
+                }
             }
         }
         failIfAny(violations);
@@ -5972,11 +5975,13 @@ class ArchitectureTest {
                         .because("hexagonal-ddd keeps application free of web, servlet, persistence and AMQP")
                         .allowEmptyShould(true), violations);
             }
-        } else if ("layered-transitional".equals(preset) && all.contains("domain")) {
+        } else if ("layered-transitional".equals(preset)) {
             if (!csv(prop("allowed.domain")).isEmpty()) {
                 violations.add("architecture.preset=layered-transitional: allowed.domain must be empty");
             }
-            checkPureDomain("domain", violations);
+            if (all.contains("domain")) {
+                checkPureDomain("domain", violations);
+            }
         }
         failIfAny(violations);
     }
@@ -5997,9 +6002,11 @@ class ArchitectureTest {
                 if (!targetPkg.equals(sliceRoot) && !targetPkg.startsWith(sliceSubPrefix)) {
                     continue;
                 }
-                boolean inSubpkg = targetPkg.startsWith(sliceSubPrefix);
-                boolean internalDetail = isSliceInternalDetail(c);
-                if (!inSubpkg && !internalDetail) {
+                JavaClass top = topLevelOf(c);
+                boolean allowedContract = !targetPkg.startsWith(sliceSubPrefix)
+                        && (isExposedAllowed(c, top, exposedAllow)
+                                || (isAllowedPublicSliceContract(c) && isAllowedPublicSliceContract(top)));
+                if (allowedContract) {
                     continue;
                 }
                 for (Dependency d : c.getDirectDependenciesToSelf()) {
@@ -6010,9 +6017,11 @@ class ArchitectureTest {
                     }
                 }
             }
-            for (JavaClass c : handwrittenTopLevelClasses()) {
-                if (c.getPackageName().equals(sliceRoot) && c.getModifiers().contains(JavaModifier.PUBLIC)
-                        && !exposedAllow.contains(c.getName()) && !isAllowedPublicSliceContract(c)) {
+            for (JavaClass c : handwrittenNamedClasses()) {
+                JavaClass top = topLevelOf(c);
+                if (!c.isAnonymousClass() && !c.isLocalClass()
+                        && c.getPackageName().equals(sliceRoot) && isEffectivelyPublic(c)
+                        && !isExposedAllowed(c, top, exposedAllow) && !isAllowedPublicSliceContract(c)) {
                     violations.add("modular-ddd slice root '" + sliceRoot + "' exposes public non-contract type "
                             + c.getName() + " (make it package-private, expose a role interface, or move to an internal sub-package)");
                 }
@@ -6024,29 +6033,32 @@ class ArchitectureTest {
     @Test
     void onlyAllowedScopesAccessRestrictedPackages() {
         Map<String, Set<String>> targetToScopes = new LinkedHashMap<>();
+        List<String> violations = new ArrayList<>();
         for (String key : new TreeSet<>(POLICY.stringPropertyNames())) {
             if (!key.startsWith("only.in.")) {
                 continue;
             }
             String scope = key.substring("only.in.".length()).trim();
+            if (scope.isEmpty()) {
+                violations.add("Invalid empty scope in '" + key + "'");
+                continue;
+            }
             for (String target : csv(POLICY.getProperty(key, ""))) {
                 targetToScopes.computeIfAbsent(target, k -> new TreeSet<>()).add(scope);
             }
         }
-        if (targetToScopes.isEmpty()) {
-            return;
-        }
-        List<String> violations = new ArrayList<>();
         for (Map.Entry<String, Set<String>> e : targetToScopes.entrySet()) {
             final Set<String> scopes = e.getValue();
+            final DescribedPredicate<JavaClass> inTarget = matchesForbiddenClass(Collections.singleton(e.getKey()));
             DescribedPredicate<JavaClass> outside = new DescribedPredicate<JavaClass>("outside " + scopes) {
                 @Override
                 public boolean test(JavaClass cls) {
-                    return !residesInAnyComponent(cls.getPackageName(), scopes);
+                    return !residesInAnyComponent(cls.getPackageName(), scopes)
+                            && !inTarget.test(cls) && !inTarget.test(topLevelOf(cls));
                 }
             };
             check(noClasses().that(outside)
-                    .should().dependOnClassesThat(matchesForbiddenClass(Collections.singleton(e.getKey())))
+                    .should().dependOnClassesThat(inTarget)
                     .because("architecture.properties restricts " + e.getKey() + " to " + scopes)
                     .allowEmptyShould(true), violations);
         }
@@ -6095,8 +6107,8 @@ class ArchitectureTest {
         List<String> banned = raw.isEmpty() ? DEFAULT_FORBIDDEN_SUFFIXES : new ArrayList<>(csv(raw));
         Set<String> allow = csv(prop("package.forbiddenSuffixes.allow"));
         List<String> violations = new ArrayList<>();
-        for (JavaClass c : handwrittenTopLevelClasses()) {
-            if (allow.contains(c.getName()) || allow.contains(c.getSimpleName())) {
+        for (JavaClass c : handwrittenNamedClasses()) {
+            if (isTypeAllowed(c, allow)) {
                 continue;
             }
             String simple = c.getSimpleName();
@@ -6124,8 +6136,8 @@ class ArchitectureTest {
         }
         Set<String> allow = csv(prop("package.stereotypes.allow"));
         List<String> violations = new ArrayList<>();
-        for (JavaClass c : handwrittenTopLevelClasses()) {
-            if (c.isAnnotation() || allow.contains(c.getName()) || allow.contains(c.getSimpleName())) {
+        for (JavaClass c : handwrittenNamedClasses()) {
+            if (c.isAnnotation() || isTypeAllowed(c, allow)) {
                 continue;
             }
             String s = c.getSimpleName();
@@ -6282,12 +6294,24 @@ class ArchitectureTest {
         }
     }
 
-    private static int effectivePackageLimit(String key, int stdDefault) {
+    private static int effectivePackageLimit(String key, int stdDefault, List<String> violations) {
         String raw = POLICY.getProperty(key, "").trim();
         if (!raw.isEmpty()) {
-            return Integer.parseInt(raw);
+            return parsePositiveInt(raw, key, violations);
         }
         return "on".equals(System.getProperty("gauntlet.standards.packageStructure", "").trim()) ? stdDefault : -1;
+    }
+
+    private static int parsePositiveInt(String raw, String key, List<String> violations) {
+        if (raw.matches("^[1-9][0-9]*$")) {
+            try {
+                return Integer.parseInt(raw);
+            } catch (NumberFormatException ignored) {
+                // falls through to invalid violation
+            }
+        }
+        violations.add("Invalid " + key + "='" + raw + "' (expected positive integer)");
+        return -1;
     }
 
     private static List<JavaClass> topLevelClasses() {
@@ -6397,17 +6421,17 @@ class ArchitectureTest {
                 continue;
             }
             String key = item.substring(0, colon).trim();
-            String full = (!key.equals(BASE) && !key.startsWith(BASE + "."))
-                    ? BASE + "." + (key.startsWith(".") ? key.substring(1) : key) : key;
-            try {
-                int lim = Integer.parseInt(item.substring(colon + 1).trim());
-                if (lim <= 0) {
-                    violations.add("Invalid package.maxClasses.allow[" + key + "]: limit must be > 0");
-                } else {
-                    out.put(full, lim);
-                }
-            } catch (NumberFormatException e) {
-                violations.add("Invalid package.maxClasses.allow[" + key + "]: not an integer");
+            String clean = key.startsWith(".") ? key.substring(1) : key;
+            if (!key.equals(".") && (clean.isEmpty() || clean.startsWith(".") || clean.endsWith(".") || clean.contains(".."))) {
+                violations.add("Invalid package.maxClasses.allow entry '" + item + "' (invalid package)");
+                continue;
+            }
+            String full = key.equals(".") ? BASE
+                    : ((!BASE.isEmpty() && !clean.equals(BASE) && !clean.startsWith(BASE + "."))
+                            ? BASE + "." + clean : clean);
+            int lim = parsePositiveInt(item.substring(colon + 1).trim(), "package.maxClasses.allow[" + key + "]", violations);
+            if (lim > 0) {
+                out.put(full, lim);
             }
         }
         return out;
@@ -6423,11 +6447,20 @@ class ArchitectureTest {
         for (String pat : allow) {
             boolean pfx = pat.endsWith("..");
             String core = pfx ? pat.substring(0, pat.length() - 2) : pat;
-            if (core.endsWith(".")) {
+            while (core.endsWith(".")) {
                 core = core.substring(0, core.length() - 1);
             }
-            String full = (!core.startsWith(BASE) && !core.contains(".")) ? BASE + "." + core
-                    : (!core.startsWith(BASE) ? BASE + "." + (core.startsWith(".") ? core.substring(1) : core) : core);
+            while (core.startsWith(".")) {
+                core = core.substring(1);
+            }
+            if (core.isEmpty()) {
+                if (pfx) {
+                    return true;
+                }
+                continue;
+            }
+            String full = (BASE.isEmpty() || core.equals(BASE) || core.startsWith(BASE + "."))
+                    ? core : BASE + "." + core;
             if (pfx ? (pkg.equals(full) || pkg.startsWith(full + ".")) : pkg.equals(full)) {
                 return true;
             }
@@ -6472,9 +6505,15 @@ class ArchitectureTest {
     }
 
     private static boolean isAllowedPublicSliceContract(JavaClass c) {
+        if (isSliceInternalDetail(c)
+                || hasAnnOrMeta(c, "org.springframework.boot.context.properties.ConfigurationProperties")
+                || hasAnnOrMeta(c, "org.springframework.boot.autoconfigure.SpringBootApplication")
+                || hasAnnOrMeta(c, "org.mapstruct.Mapper")
+                || hasMainMethod(c)) {
+            return false;
+        }
         return (c.isInterface() && !isSpringRepository(c) && !c.getSimpleName().endsWith("Repository"))
-                || isJavaRecord(c) || c.isEnum() || c.isAnnotation() || c.isAssignableTo(Throwable.class)
-                || isFrameworkEntryOrManagedModel(c);
+                || isJavaRecord(c) || c.isEnum() || c.isAnnotation() || c.isAssignableTo(Throwable.class);
     }
 
     private static boolean isJpaType(JavaClass c) {
@@ -6484,12 +6523,7 @@ class ArchitectureTest {
                 || hasAnnOrMeta(c, "jakarta.persistence.Converter") || hasAnnOrMeta(c, "javax.persistence.Converter");
     }
 
-    private static boolean isFrameworkEntryOrManagedModel(JavaClass c) {
-        if (hasAnnOrMeta(c, "org.springframework.boot.autoconfigure.SpringBootApplication")
-                || hasAnnOrMeta(c, "org.springframework.boot.context.properties.ConfigurationProperties")
-                || isJpaType(c)) {
-            return true;
-        }
+    private static boolean hasMainMethod(JavaClass c) {
         for (JavaMethod m : c.getMethods()) {
             if ("main".equals(m.getName()) && m.getModifiers().contains(JavaModifier.PUBLIC)
                     && m.getModifiers().contains(JavaModifier.STATIC)
@@ -6499,6 +6533,12 @@ class ArchitectureTest {
             }
         }
         return false;
+    }
+
+    private static boolean isFrameworkEntryOrManagedModel(JavaClass c) {
+        return hasAnnOrMeta(c, "org.springframework.boot.autoconfigure.SpringBootApplication")
+                || hasAnnOrMeta(c, "org.springframework.boot.context.properties.ConfigurationProperties")
+                || isJpaType(c) || hasMainMethod(c);
     }
 
     private static boolean isContractBoundaryPackage(String pkg) {
@@ -6541,27 +6581,58 @@ class ArchitectureTest {
         return cur;
     }
 
+    private static boolean isEffectivelyPublic(JavaClass c) {
+        JavaClass cur = c;
+        while (true) {
+            if (!cur.getModifiers().contains(JavaModifier.PUBLIC)) {
+                return false;
+            }
+            if (!cur.getEnclosingClass().isPresent()) {
+                return true;
+            }
+            cur = cur.getEnclosingClass().get();
+        }
+    }
+
+    private static boolean isExposedAllowed(JavaClass c, JavaClass top, Set<String> allow) {
+        return allow.contains(c.getName()) || allow.contains(c.getName().replace('$', '.'))
+                || allow.contains(top.getName());
+    }
+
+    private static boolean isTypeAllowed(JavaClass c, Set<String> allow) {
+        return allow.contains(c.getName()) || allow.contains(c.getName().replace('$', '.'))
+                || allow.contains(c.getSimpleName());
+    }
+
     private static List<JavaClass> handwrittenTopLevelClasses() {
         List<Path> roots = mainSourceRoots();
         List<JavaClass> out = new ArrayList<>();
         for (JavaClass c : topLevelClasses()) {
-            if (isGeneratedClass(c, roots)) {
-                continue;
+            if (!isGeneratedClass(c, roots)) {
+                out.add(c);
             }
-            out.add(c);
         }
         return out;
     }
 
+    private static List<JavaClass> handwrittenNamedClasses() {
+        Set<String> handwrittenTops = new HashSet<>();
+        for (JavaClass top : handwrittenTopLevelClasses()) {
+            handwrittenTops.add(top.getName());
+        }
+        return CLASSES.stream()
+                .filter(c -> !c.getSimpleName().isEmpty()
+                        && !c.getModifiers().contains(JavaModifier.SYNTHETIC)
+                        && !"package-info".equals(c.getSimpleName())
+                        && !"module-info".equals(c.getSimpleName())
+                        && handwrittenTops.contains(topLevelOf(c).getName()))
+                .sorted(Comparator.comparing(JavaClass::getName))
+                .collect(Collectors.toList());
+    }
+
     private static boolean isGeneratedClass(JavaClass c, List<Path> roots) {
         for (JavaAnnotation<?> ann : c.getAnnotations()) {
-            String n = ann.getRawType().getSimpleName();
-            if ("Generated".equals(n)) {
-                return true;
-            }
-        }
-        for (JavaClass iface : c.getAllRawInterfaces()) {
-            if (iface.isAnnotatedWith("org.mapstruct.Mapper")) {
+            if ("Generated".equals(ann.getRawType().getSimpleName())) {
                 return true;
             }
         }
@@ -6575,6 +6646,14 @@ class ArchitectureTest {
                     }
                 }
                 return true;
+            }
+        }
+        if (!c.isInterface()) {
+            for (JavaClass iface : c.getAllRawInterfaces()) {
+                if (iface.isAnnotatedWith("org.mapstruct.Mapper")
+                        && c.getSimpleName().equals(iface.getSimpleName() + "Impl")) {
+                    return true;
+                }
             }
         }
         return false;
@@ -6929,7 +7008,7 @@ max.distance=
         <!-- JLS naming: lowercase packages without underscores, UpperCamelCase types, lowerCamelCase members/methods/locals,
              UPPER_SNAKE_CASE constants (plus conventional log/logger), Java 22+ unnamed '_' allowed in locals/lambdas/catch. -->
         <module name="PackageName">
-            <property name="format" value="^[a-z]+(\.[a-z][a-z0-9]*)*$"/>
+            <property name="format" value="^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*$"/>
         </module>
         <module name="TypeName">
             <property name="format" value="^\p{Lu}[\p{L}\p{N}]*$"/>
@@ -6938,7 +7017,7 @@ max.distance=
             <property name="format" value="^\p{Ll}[\p{L}\p{N}]*$"/>
         </module>
         <module name="ConstantName">
-            <property name="format" value="^log(ger)?$|^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$"/>
+            <property name="format" value="^log(ger)?$|^\p{Lu}[\p{Lu}\p{N}]*(_[\p{Lu}\p{N}]+)*$"/>
         </module>
         <module name="MemberName">
             <property name="format" value="^\p{Ll}[\p{L}\p{N}]*$"/>
@@ -33960,7 +34039,7 @@ class StandardsGate {
             String k = ov.getKey();
             if (k.startsWith("package.") || k.startsWith("navigation.") || k.startsWith("architecture.")
                     || k.startsWith("slice.") || k.startsWith("allowed.") || k.startsWith("forbidden.")
-                    || k.equals("slices") || k.equals("shared") || k.equals("technical")) {
+                    || k.startsWith("only.in.") || k.equals("slices") || k.equals("shared") || k.equals("technical")) {
                 archProps.setProperty(k, ov.getValue());
             }
         }
@@ -34584,6 +34663,11 @@ class StandardsGate {
     }
 
     static void checkArchitecturePolicy(Properties props, Properties archProps, List<String> findings) {
+        for (String k : archProps.stringPropertyNames()) {
+            if (k.startsWith("only.in.") && k.substring("only.in.".length()).trim().isEmpty()) {
+                findings.add("invalid empty scope in '" + k + "'");
+            }
+        }
         boolean archOn = "on".equals(prop(props, "standards.architecture", ""));
         String preset = prop(archProps, "architecture.preset", "");
         if (preset.isEmpty()) {
@@ -34634,6 +34718,8 @@ class StandardsGate {
                     findings.add("architecture.preset=hexagonal-ddd: allowed.application may only contain 'domain' (found " + appDeps + ")");
                 }
             }
+        } else if ("layered-transitional".equals(preset) && !csv(prop(archProps, "allowed.domain", "")).isEmpty()) {
+            findings.add("architecture.preset=layered-transitional: allowed.domain must be empty");
         }
     }
 
@@ -34647,10 +34733,16 @@ class StandardsGate {
         String rawMirror = prop(archProps, "package.mirrorTests", "");
         String rawNav = prop(archProps, "navigation.check", "");
         String rawNaming = prop(archProps, "package.naming", "");
-        for (String[] pair : new String[][]{{"package.mirrorTests", rawMirror}, {"navigation.check", rawNav}, {"package.naming", rawNaming}}) {
+        String rawStereo = prop(archProps, "package.stereotypes", "");
+        String rawVis = prop(archProps, "package.strictVisibility", "");
+        for (String[] pair : new String[][]{{"package.mirrorTests", rawMirror}, {"navigation.check", rawNav},
+                {"package.naming", rawNaming}, {"package.stereotypes", rawStereo}}) {
             if (!ALLOWED_TOGGLES.contains(pair[1])) {
                 findings.add("invalid " + pair[0] + "='" + pair[1] + "' (allowed: empty, on, off)");
             }
+        }
+        if (!ALLOWED_TOGGLES.contains(rawVis) && !"all".equals(rawVis)) {
+            findings.add("invalid package.strictVisibility='" + rawVis + "' (allowed: empty, on, off, all)");
         }
         int maxDepth = parsePositiveOpt(rawDepth, pkgStd ? 3 : -1, "package.maxDepth", findings);
         int maxClasses = parsePositiveOpt(rawClasses, pkgStd ? 25 : -1, "package.maxClasses", findings);
@@ -34700,8 +34792,14 @@ class StandardsGate {
                 continue;
             }
             String key = item.substring(0, colon).trim();
-            String full = (!basePkg.isEmpty() && !key.equals(basePkg) && !key.startsWith(basePkg + "."))
-                    ? basePkg + "." + (key.startsWith(".") ? key.substring(1) : key) : key;
+            String clean = key.startsWith(".") ? key.substring(1) : key;
+            if (!key.equals(".") && (clean.isEmpty() || clean.startsWith(".") || clean.endsWith(".") || clean.contains(".."))) {
+                findings.add("invalid package.maxClasses.allow entry '" + item + "' (invalid package)");
+                continue;
+            }
+            String full = key.equals(".") ? basePkg
+                    : ((!basePkg.isEmpty() && !clean.equals(basePkg) && !clean.startsWith(basePkg + "."))
+                            ? basePkg + "." + clean : clean);
             int lim = parsePositiveOpt(item.substring(colon + 1).trim(), -1, "package.maxClasses.allow[" + key + "]", findings);
             if (lim > 0) {
                 out.put(full, lim);
@@ -34765,18 +34863,23 @@ class StandardsGate {
             if (pat.isEmpty()) {
                 continue;
             }
-            boolean prefix = pat.endsWith("..");
-            String core = prefix ? pat.substring(0, pat.length() - 2) : pat;
-            if (core.endsWith(".")) {
+            boolean pfx = pat.endsWith("..");
+            String core = pfx ? pat.substring(0, pat.length() - 2) : pat;
+            while (core.endsWith(".")) {
                 core = core.substring(0, core.length() - 1);
             }
-            String full = (!basePkg.isEmpty() && !core.startsWith(basePkg) && !core.contains("."))
-                    ? basePkg + "." + core : core;
-            if (prefix) {
-                if (pkg.equals(full) || pkg.startsWith(full + ".") || pkg.equals(core) || pkg.startsWith(core + ".")) {
+            while (core.startsWith(".")) {
+                core = core.substring(1);
+            }
+            if (core.isEmpty()) {
+                if (pfx) {
                     return true;
                 }
-            } else if (pkg.equals(full) || pkg.equals(core)) {
+                continue;
+            }
+            String full = (basePkg.isEmpty() || core.equals(basePkg) || core.startsWith(basePkg + "."))
+                    ? core : basePkg + "." + core;
+            if (pfx ? (pkg.equals(full) || pkg.startsWith(full + ".")) : pkg.equals(full)) {
                 return true;
             }
         }
@@ -35319,32 +35422,22 @@ class StandardsGate {
         return exec(pb);
     }
 
-    static CmdResult runGit(Path dir, String... args) {
-        List<String> cmd = new ArrayList<>();
-        cmd.add("git");
-        cmd.add("--no-optional-locks");
-        cmd.add("-c");
-        cmd.add("core.quotePath=false");
+    static ProcessBuilder gitPb(Path dir, String... args) {
+        List<String> cmd = new ArrayList<>(List.of("git", "--no-optional-locks", "-c", "core.quotePath=false"));
         cmd.addAll(Arrays.asList(args));
-        ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true);
-        Map<String, String> env = pb.environment();
-        env.put("GIT_OPTIONAL_LOCKS", "0");
-        env.put("GIT_TERMINAL_PROMPT", "0");
-        return exec(pb);
+        ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
+        pb.environment().put("GIT_OPTIONAL_LOCKS", "0");
+        pb.environment().put("GIT_TERMINAL_PROMPT", "0");
+        return pb;
+    }
+
+    static CmdResult runGit(Path dir, String... args) {
+        return exec(gitPb(dir, args).redirectErrorStream(true));
     }
 
     static List<String> gitZ(Path dir, List<String> findings, String... args) {
         String subcmd = args.length > 0 ? args[0] : "";
-        List<String> cmd = new ArrayList<>();
-        cmd.add("git");
-        cmd.add("--no-optional-locks");
-        cmd.add("-c");
-        cmd.add("core.quotePath=false");
-        cmd.addAll(Arrays.asList(args));
-        ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
-        Map<String, String> env = pb.environment();
-        env.put("GIT_OPTIONAL_LOCKS", "0");
-        env.put("GIT_TERMINAL_PROMPT", "0");
+        ProcessBuilder pb = gitPb(dir, args);
         try {
             Process p = pb.start();
             p.getOutputStream().close();
@@ -35459,11 +35552,15 @@ class StandardsGate {
         if (raw == null || raw.isEmpty()) {
             return fallback;
         }
-        if (!raw.matches("[1-9]\\d*")) {
-            findings.add("invalid " + key + "='" + raw + "' (expected positive integer)");
-            return -1;
+        if (raw.matches("[1-9]\\d*")) {
+            try {
+                return Integer.parseInt(raw);
+            } catch (NumberFormatException ignored) {
+                // falls through to invalid finding
+            }
         }
-        return Integer.parseInt(raw);
+        findings.add("invalid " + key + "='" + raw + "' (expected positive integer)");
+        return -1;
     }
 
     static List<Path> loadRoots(Path listFile, Path fallback) {
@@ -35492,21 +35589,15 @@ class StandardsGate {
     }
 
     static boolean underAny(Path p, List<Path> roots) {
-        for (Path r : roots) {
-            if (p.startsWith(r)) {
-                return true;
-            }
-        }
-        return false;
+        return roots.stream().anyMatch(p::startsWith);
     }
 
     static Set<String> csv(String s) {
         Set<String> set = new LinkedHashSet<>();
         if (s != null) {
             for (String p : s.split(",")) {
-                String t = p.trim();
-                if (!t.isEmpty()) {
-                    set.add(t);
+                if (!p.trim().isEmpty()) {
+                    set.add(p.trim());
                 }
             }
         }
@@ -35515,29 +35606,13 @@ class StandardsGate {
 
     static List<String> splitTableRow(String line) {
         String s = line.trim();
-        if (s.startsWith("|")) {
-            s = s.substring(1);
-        }
-        if (s.endsWith("|")) {
-            s = s.substring(0, s.length() - 1);
-        }
-        List<String> cells = new ArrayList<>();
-        for (String part : s.split("\\|", -1)) {
-            cells.add(part.trim());
-        }
-        return cells;
+        s = s.startsWith("|") ? s.substring(1) : s;
+        s = s.endsWith("|") ? s.substring(0, s.length() - 1) : s;
+        return Arrays.stream(s.split("\\|", -1)).map(String::trim).toList();
     }
 
     static boolean isSeparatorRow(String line) {
-        if (!line.startsWith("|")) {
-            return false;
-        }
-        for (String cell : splitTableRow(line)) {
-            if (!cell.matches(":?-{2,}:?")) {
-                return false;
-            }
-        }
-        return true;
+        return line.startsWith("|") && splitTableRow(line).stream().allMatch(c -> c.matches(":?-{2,}:?"));
     }
 
     static String stripCode(String s) {
@@ -35552,8 +35627,7 @@ class StandardsGate {
     }
 
     static boolean isBinary(byte[] bytes) {
-        int lim = Math.min(bytes.length, 8192);
-        for (int i = 0; i < lim; i++) {
+        for (int i = 0, lim = Math.min(bytes.length, 8192); i < lim; i++) {
             if (bytes[i] == 0) {
                 return true;
             }

@@ -598,6 +598,14 @@ class StandardsGateTest(unittest.TestCase):
         self.assertEqual(r_hex_ok.code, 0, r_hex_ok)
         self.assertEqual(self.run_gate("--override", "standards.architecture=on",
                                        "--override", "architecture.preset=layered-transitional").code, 0)
+        r_lay_dom = self.run_gate("--override", "standards.architecture=on",
+                                  "--override", "architecture.preset=layered-transitional",
+                                  "--override", "allowed.domain=config")
+        self.assertEqual(r_lay_dom.code, 1, r_lay_dom)
+        self.assertIn("architecture.preset=layered-transitional: allowed.domain must be empty", r_lay_dom.out)
+        self.assertEqual(self.run_gate("--override", "only.in.=java.sql..").code, 1)
+        self.assertEqual(self.run_gate("--override", "package.stereotypes=yes").code, 1)
+        self.assertEqual(self.run_gate("--override", "package.strictVisibility=yes").code, 1)
 
     def test_5_6_0_package_naming_singular_lowercase_and_max_classes_allow(self):
         base_dir = os.path.join(self.repo, "src", "main", "java", "com", "example", "service")
@@ -616,16 +624,34 @@ class StandardsGateTest(unittest.TestCase):
         self.assertIn("segment 'order_item'", r_nam.out)
         self.assertIn("segment 'controllers'", r_nam.out)
         shutil.rmtree(os.path.join(base_dir, "order_item"))
-        r_allow_nam = self.run_gate("--override", "package.naming=on", "--override", "package.naming.allow=controllers")
-        self.assertEqual(r_allow_nam.code, 0, r_allow_nam)
+        self.assertEqual(self.run_gate("--override", "package.naming=on",
+                                       "--override", "package.naming.allow=controllers").code, 0)
+        self.assertEqual(self.run_gate("--override", "package.naming=on",
+                                       "--override", "package.naming.allow=.controllers").code, 0)
+        kit.write(os.path.join(base_dir, "order", "controllers", "Sub1.java"),
+                  "package com.example.service.order.controllers;\nclass Sub1 {}\n")
+        self.assertEqual(self.run_gate("--override", "package.naming=on",
+                                       "--override", "package.naming.allow=.controllers").code, 1)
         shutil.rmtree(os.path.join(base_dir, "controllers"))
+        self.assertEqual(self.run_gate("--override", "package.naming=on",
+                                       "--override", "package.naming.allow=order.controllers").code, 0)
+        kit.write(os.path.join(base_dir, "order", "controllers", "v2_api", "Sub2.java"),
+                  "package com.example.service.order.controllers.v2_api;\nclass Sub2 {}\n")
+        self.assertEqual(self.run_gate("--override", "package.naming=on",
+                                       "--override", "package.naming.allow=order.controllers").code, 1)
+        self.assertEqual(self.run_gate("--override", "package.naming=on",
+                                       "--override", "package.naming.allow=order.controllers..").code, 0)
+        shutil.rmtree(os.path.join(base_dir, "order"))
 
         for i in range(3):
             kit.write(os.path.join(base_dir, "legacy", f"L{i}.java"),
                       f"package com.example.service.legacy;\nclass L{i} {{}}\n")
         self.assertEqual(self.run_gate("--override", "package.maxClasses=2").code, 1)
+        self.assertEqual(self.run_gate("--override", "package.maxClasses=02").code, 1)
         self.assertEqual(self.run_gate("--override", "package.maxClasses=2",
                                        "--override", "package.maxClasses.allow=legacy:3").code, 0)
+        self.assertEqual(self.run_gate("--override", "package.maxClasses=2",
+                                       "--override", "package.maxClasses.allow=legacy:01").code, 1)
         self.assertEqual(self.run_gate("--override", "package.maxClasses=2",
                                        "--override", "package.maxClasses.allow=legacy:2").code, 1)
         self.assertEqual(self.run_gate("--override", "package.maxClasses=2",

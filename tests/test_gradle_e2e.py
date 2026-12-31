@@ -4191,18 +4191,20 @@ class ModularDddPresetVisibilityStereotypesAndNamingOnGradle(GradleCase):
             "architecture.preset=modular-ddd\n"
             "slices=order,billing\n"
             "shared=domain\n"
-            "technical=config\n"
+            "technical=config,vault\n"
             "allowed.domain=\n"
+            "allowed.vault=\n"
             "allowed.order=domain\n"
-            "allowed.billing=domain,order\n"
-            "allowed.config=order\n"
-            "only.in.config=java.sql..\n"
+            "allowed.billing=domain,order,vault\n"
+            "allowed.config=order,vault\n"
+            "only.in.config=java.sql..,com.example.service.vault..\n"
             "fail.on.cycles=true\n"
         ))
         for ann_pkg, ann_name in (
             ("org.springframework.stereotype", "Service"),
             ("org.springframework.web.bind.annotation", "RestController"),
             ("org.springframework.context.annotation", "Configuration"),
+            ("org.springframework.boot.context.properties", "ConfigurationProperties"),
             ("org.mapstruct", "Mapper"),
         ):
             self.file(f"src/main/java/{ann_pkg.replace('.', '/')}/{ann_name}.java",
@@ -4215,8 +4217,15 @@ class ModularDddPresetVisibilityStereotypesAndNamingOnGradle(GradleCase):
                   "package com.example.service.order;\nimport java.lang.annotation.*;\n"
                   "import org.springframework.web.bind.annotation.RestController;\n"
                   "@Retention(RetentionPolicy.RUNTIME)\n@RestController\npublic @interface InternalApi {}\n")
+        self.file("src/main/java/com/example/service/order/ClassRetentionApi.java",
+                  "package com.example.service.order;\nimport java.lang.annotation.*;\n"
+                  "import org.springframework.web.bind.annotation.RestController;\n"
+                  "@Retention(RetentionPolicy.CLASS)\n@RestController\npublic @interface ClassRetentionApi {}\n")
         self.file("src/main/java/com/example/service/order/OrderController.java",
                   "package com.example.service.order;\n@InternalApi\nclass OrderController {}\n")
+        self.file("src/main/java/com/example/service/order/OrderV2Controller.java",
+                  "package com.example.service.order;\n@ClassRetentionApi\nclass OrderV2Controller {\n"
+                  "    static final int КОНСТАНТА_ЛИМИТА = 1;\n}\n")
         self.file("src/main/java/com/example/service/order/persistence/OrderRow.java",
                   "package com.example.service.order.persistence;\npublic record OrderRow(String id, long amount) {}\n")
         self.file("src/main/java/com/example/service/order/JpaOrderService.java",
@@ -4226,7 +4235,7 @@ class ModularDddPresetVisibilityStereotypesAndNamingOnGradle(GradleCase):
                   "    @Override public Money price(String id) { return new Money(new OrderRow(id, 1L).amount()); }\n}\n")
         self.file("src/main/java/com/example/service/order/OrderMapper.java",
                   "package com.example.service.order;\nimport org.mapstruct.Mapper;\n"
-                  "@Mapper\npublic interface OrderMapper { String map(String s); }\n")
+                  "@Mapper\ninterface OrderMapper { String map(String s); }\n")
         self.file("build.gradle", kit.read(os.path.join(self.lab, "build.gradle")) + (
             "\ndef genDir = layout.buildDirectory.dir('generated/sources/annotationProcessor/java/main')\n"
             "def genMapper = tasks.register('genMapper') { outputs.dir(genDir); doLast {\n"
@@ -4235,14 +4244,20 @@ class ModularDddPresetVisibilityStereotypesAndNamingOnGradle(GradleCase):
             "    f.text = 'package com.example.service.order; public class OrderMapperImpl implements OrderMapper { public String map(String s) { return s; } }\\n'\n"
             "} }\nsourceSets.main.java.srcDir(genMapper)\n"
         ))
+        self.file("src/main/java/com/example/service/vault/VaultStore.java",
+                  "package com.example.service.vault;\npublic record VaultStore(String key) {}\n")
+        self.file("src/main/java/com/example/service/vault/VaultReader.java",
+                  "package com.example.service.vault;\nclass VaultReader { VaultStore s = new VaultStore(\"k\"); }\n")
         self.file("src/main/java/com/example/service/billing/BillingCharge.java",
                   "package com.example.service.billing;\nimport com.example.service.domain.Money;\n"
                   "import com.example.service.order.OrderReads;\n"
                   "class BillingCharge { Money run(OrderReads r) { return r.price(\"1\"); } }\n")
         self.file("src/main/java/com/example/service/config/DbConfig.java",
-                  "package com.example.service.config;\nimport java.sql.Driver;\n"
+                  "package com.example.service.config;\nimport com.example.service.vault.VaultStore;\nimport java.sql.Driver;\n"
                   "import org.springframework.context.annotation.Configuration;\n"
-                  "@Configuration\nclass DbConfig { Class<?> driver() { return Driver.class; } }\n")
+                  "@Configuration\nclass DbConfig {\n"
+                  "    Class<?> driver() { return Driver.class; }\n"
+                  "    VaultStore v() { return new VaultStore(\"c\"); }\n}\n")
         self.commit("clean modular-ddd baseline")
         self.assert_build(self.gradle("standardsGate", "checkstyleGate", "archTest"), True)
 
@@ -4265,12 +4280,14 @@ class ModularDddPresetVisibilityStereotypesAndNamingOnGradle(GradleCase):
         self.assertIn("modularDddSlicesStayEncapsulated", r_vis.out)
         os.remove(os.path.join(self.lab, "src/main/java/com/example/service/billing/PublicBillingService.java"))
 
-        # 5. only.in.config=java.sql.., subpackage cycle, forbidden suffixes, stereotypes and Checkstyle JLS naming
+        # 5. only.in.config=java.sql..,com.example.service.vault.., subpackage cycle, forbidden suffixes, stereotypes
         self.file("src/main/java/com/example/service/billing/SqlLeak.java",
-                  "package com.example.service.billing;\nimport java.sql.Driver;\nclass SqlLeak { Class<?> d = Driver.class; }\n")
+                  "package com.example.service.billing;\nimport com.example.service.vault.VaultStore;\nimport java.sql.Driver;\n"
+                  "class SqlLeak { Class<?> d = Driver.class; VaultStore v = new VaultStore(\"x\"); }\n")
         r_only = self.gradle("archTest")
         self.assert_build(r_only, False)
-        self.assertIn("onlyAllowedScopesAccessRestrictedPackages", r_only.out)
+        self.assertIn("restricts java.sql.. to [config]", r_only.out)
+        self.assertIn("restricts com.example.service.vault.. to [config]", r_only.out)
         os.remove(os.path.join(self.lab, "src/main/java/com/example/service/billing/SqlLeak.java"))
 
         self.file("src/main/java/com/example/service/order/alpha/A.java",
@@ -4283,16 +4300,59 @@ class ModularDddPresetVisibilityStereotypesAndNamingOnGradle(GradleCase):
         shutil.rmtree(os.path.join(self.lab, "src/main/java/com/example/service/order/alpha"))
         shutil.rmtree(os.path.join(self.lab, "src/main/java/com/example/service/order/beta"))
 
-        self.file("src/main/java/com/example/service/billing/StringUtil.java",
-                  "package com.example.service.billing;\nclass StringUtil {}\n")
-        self.file("src/main/java/com/example/service/order/BadEndpoint.java",
-                  "package com.example.service.order;\n@InternalApi\nclass BadEndpoint {}\n")
+        self.file("src/main/java/com/example/service/order/StringUtil.java",
+                  "package com.example.service.order;\npublic class StringUtil implements OrderMapper {\n"
+                  "    @Override public String map(String s) { return s; }\n}\n")
+        self.file("src/main/java/com/example/service/billing/OuterHolder.java",
+                  "package com.example.service.billing;\nclass OuterHolder { static class NestedUtil {} }\n")
+        self.file("src/main/java/com/example/service/order/BadClassEndpoint.java",
+                  "package com.example.service.order;\n@ClassRetentionApi\nclass BadClassEndpoint {}\n")
+        self.file("src/main/java/com/example/service/order/OrderBoot.java",
+                  "package com.example.service.order;\npublic class OrderBoot { public static void main(String[] args) {} }\n")
+        self.file("src/main/java/com/example/service/billing/BootCaller.java",
+                  "package com.example.service.billing;\nimport com.example.service.order.OrderBoot;\n"
+                  "class BootCaller { OrderBoot b; }\n")
+        self.file("src/main/java/com/example/service/order/OrderProperties.java",
+                  "package com.example.service.order;\nimport org.springframework.boot.context.properties.ConfigurationProperties;\n"
+                  "@ConfigurationProperties\npublic class OrderProperties {}\n")
         r_suf_st = self.gradle("archTest")
         self.assert_build(r_suf_st, False)
-        self.assertIn("noForbiddenTypeSuffixes", r_suf_st.out)
-        self.assertIn("stereotypesFollowNaming", r_suf_st.out)
-        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/billing/StringUtil.java"))
-        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/order/BadEndpoint.java"))
+        self.assertIn("StringUtil uses forbidden suffix 'Util'", r_suf_st.out)
+        self.assertIn("Class com.example.service.order.StringUtil is public without any cross-package references", r_suf_st.out)
+        self.assertIn("OuterHolder$NestedUtil uses forbidden suffix 'Util'", r_suf_st.out)
+        self.assertIn("BadClassEndpoint must end with 'Controller'", r_suf_st.out)
+        self.assertIn("exposes public non-contract type com.example.service.order.OrderBoot", r_suf_st.out)
+        self.assertIn("internal type com.example.service.order.OrderBoot is referenced from outside the slice", r_suf_st.out)
+        self.assertIn("exposes public non-contract type com.example.service.order.OrderProperties", r_suf_st.out)
+        for rel in ("order/StringUtil.java", "billing/OuterHolder.java", "order/BadClassEndpoint.java",
+                    "order/OrderBoot.java", "billing/BootCaller.java", "order/OrderProperties.java"):
+            os.remove(os.path.join(self.lab, "src/main/java/com/example/service", rel))
+
+        # 6. Parity between standardsGate and archTest on package.naming.allow, package.maxClasses.allow, layered-transitional allowed.domain and first-segment digit
+        self.file("src/main/java/org2/example/DigitPkgOk.java",
+                  "package org2.example;\nclass DigitPkgOk {\n    static final int КОНСТАНТА = 2;\n}\n")
+        self.assert_build(self.gradle("checkstyleGate"), True)
+        os.remove(os.path.join(self.lab, "src/main/java/org2/example/DigitPkgOk.java"))
+
+        self.file("src/main/java/com/example/service/order/controllers/LegacyController.java",
+                  "package com.example.service.order.controllers;\nclass LegacyController {}\n")
+        base_arch = kit.read(arch_path)
+        kit.write(arch_path, base_arch + "package.naming.allow=order.controllers\n")
+        self.assert_build(self.gradle("standardsGate", "archTest"), True)
+        kit.write(arch_path, base_arch + "package.naming.allow=order.controllers\npackage.maxClasses.allow=order:01\n")
+        r_bad_lim = self.gradle("standardsGate", "archTest", "--continue")
+        self.assert_build(r_bad_lim, False)
+        self.assertIn("Task :standardsGate FAILED", r_bad_lim.out)
+        self.assertIn("Task :archTest FAILED", r_bad_lim.out)
+        kit.write(arch_path, base_arch.replace("architecture.preset=modular-ddd", "architecture.preset=layered-transitional")
+                                      .replace("allowed.domain=", "allowed.domain=vault")
+                             + "package.naming.allow=order.controllers\n")
+        r_bad_lay = self.gradle("standardsGate", "archTest", "--continue")
+        self.assert_build(r_bad_lay, False)
+        self.assertIn("Task :standardsGate FAILED", r_bad_lay.out)
+        self.assertIn("Task :archTest FAILED", r_bad_lay.out)
+        shutil.rmtree(os.path.join(self.lab, "src/main/java/com/example/service/order/controllers"))
+        kit.write(arch_path, base_arch)
 
         self.file("src/main/java/com/example/service/billing/BadMethod.java",
                   "package com.example.service.billing;\nclass BadMethod {\n    int bad_snake_case() {\n        return 1;\n    }\n}\n")

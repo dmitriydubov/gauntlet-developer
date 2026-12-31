@@ -18,33 +18,35 @@
   обязательность и корректность `architecture.preset`, непересекаемость групп `slices`/`shared`/`technical` и чистоту
   `shared`/`domain` от Spring, JPA, Jackson, Servlet и AMQP.
 - **Инкапсуляция срезов `modular-ddd`, подпакеты и `package-private` видимость (`ArchitectureTest.java`)**: внутренние
-  подпакеты среза `<base>.<slice>.<subpkg>..` и его `@Entity`, `*Repository`, контроллеры и реализации `@Service`/`@Component`
-  закрыты от внешних срезов, а корень `<base>.<slice>` экспортирует только ролевые `interface`, `record`, `enum` и
-  `*Exception`; добавлены `noCyclesBetweenPackages` (`<base>.(**)`), эксклюзивный доступ `only.in.<подпакет>` и проверка
-  `classesWithoutCrossPackageCallersArePackagePrivate` (`package.strictVisibility`, автоматизация строки 27 чек-листа
-  ревьюера с отсевом сгенерированных классов `@Generated`/MapStruct по `gauntlet.main.roots`).
+  подпакеты среза `<base>.<slice>.<subpkg>..` и любые неконтрактные типы среза закрыты от внешних срезов, а корень
+  `<base>.<slice>` экспортирует только ролевые `interface` (кроме репозиториев и `@Mapper`), `record`, `enum`, `@interface` и
+  `*Exception` (без JPA, `@ConfigurationProperties`, `@SpringBootApplication` и `main(String[])`); добавлены
+  `noCyclesBetweenPackages` (`<base>.(**)`), эксклюзивный доступ `only.in.<подпакет>` (с неявным разрешением целевому
+  пакету/классу обращаться к самому себе) и проверка `classesWithoutCrossPackageCallersArePackagePrivate`
+  (`package.strictVisibility`, автоматизация строки 27 чек-листа ревьюера; приоритет рукописных корней `gauntlet.main.roots`
+  перед отсевом генераторов `@Generated`/MapStruct `*Impl`).
 - **Сингулярный нейминг пакетов, запрет мусорных суффиксов, стереотипы и JLS-имена**: `StandardsGate.java` и
-  `ArchitectureTest.java` синхронно проверяют строчные сингулярные имена подпакетов без `_` (`package.naming`,
-  `package.naming.allow`) и поштучную заморозку легаси-потолков `package.maxClasses.allow=pkg:limit`; `ArchitectureTest.java`
-  запрещает `*Util`/`*Utils`/`*Helper`/`*Helpers`/`*Manager`/`*Managers`/`*ServiceImpl` и `*Impl` вне
-  `repository`/`persistence` (`package.forbiddenSuffixes`) и проверяет суффиксы стереотипов (`*Controller`,
-  `*Advice`/`*ExceptionHandler`, `*Properties`, `*Config`/`*Configuration`, `*Repository`, `*Exception` с учётом
-  мета-аннотаций); в `checkstyle.xml` включены правила JLS-именования пакетов, типов, методов, констант, полей, параметров и
-  компонентов `record` (с допуском неименованной переменной `_` Java 22+).
+  `ArchitectureTest.java` единым правилом проверяют `allowed.domain=` в `layered-transitional`, строчные сингулярные имена
+  подпакетов без `_` (`package.naming`, относительные пути и `..` в `package.naming.allow`) и заморозку легаси-потолков
+  `package.maxClasses.allow=pkg:limit` (`[1-9]\d*`); `ArchitectureTest.java` запрещает `*Util`/`*Utils`/`*Helper`/`*Helpers`/
+  `*Manager`/`*Managers`/`*ServiceImpl` и `*Impl` вне `repository`/`persistence` (включая вложенные типы,
+  `package.forbiddenSuffixes`) и проверяет суффиксы стереотипов (`*Controller`, `*Advice`/`*ExceptionHandler`, `*Properties`,
+  `*Config`/`*Configuration`, `*Repository`, `*Exception` с учётом мета-аннотаций); в `checkstyle.xml` включены правила
+  JLS-именования пакетов, типов, методов, констант (включая Unicode), полей, параметров и компонентов `record` (с допуском `_`).
 
 | Файл | Было, Б | Стало, Б |
 |---|---:|---:|
 | `gauntlet/README.md` | 24556 | 24973 |
-| `gauntlet/REFERENCE.md` | 82545 | 84629 |
+| `gauntlet/REFERENCE.md` | 82545 | 85369 |
 | `gauntlet/RULES.md` | 8977 | 9212 |
-| `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` | 20397 | 46301 |
+| `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` | 20397 | 49644 |
 | `gauntlet/config/architecture.properties` | 2266 | 2799 |
-| `gauntlet/config/checkstyle.xml` | 4946 | 6487 |
+| `gauntlet/config/checkstyle.xml` | 4946 | 6506 |
 | `gauntlet/config/gauntlet.properties` | 14478 | 14696 |
 | `gauntlet/gradle/standards.gradle` | 20517 | 21301 |
 | `gauntlet/roles/coordinator.md` | 15756 | 16201 |
 | `gauntlet/roles/executor.md` | 7725 | 8551 |
-| `gauntlet/tools/StandardsGate.java` | 77342 | 84039 |
+| `gauntlet/tools/StandardsGate.java` | 77342 | 84749 |
 
 ## Ревизия 5.5.1 — 2026-12-30
 

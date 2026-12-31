@@ -128,7 +128,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (296665 байт)
 - `gauntlet/hooks/session_start.sh` (7957 байт)
 - `gauntlet/hooks/stop_gate.py` (83754 байт)
-- `gauntlet/hooks/stop_journal.py` (43937 байт)
+- `gauntlet/hooks/stop_journal.py` (43961 байт)
 - `gauntlet/install.sh` (46136 байт)
 - `gauntlet/prose-documents.md` (13503 байт)
 - `gauntlet/prose-rules.md` (29835 байт)
@@ -26212,9 +26212,9 @@ OUTCOMES = {"EXECUTED", "UP-TO-DATE", "FROM-CACHE", "SKIPPED", "NO-SOURCE", "FAI
 # archTest, acceptanceTest, pitest, jacocoTestReport and cpdReport are names a build has without the kit too
 KIT_TASKS = {"gauntletScope", "integrityCheck", "standardsGate", "securityGate", "testCensus", "acceptanceCheck",
              "crapGate", "dryGate", "checkstyleGate", "checkstyleBlackbox", "pmdGate", "pmdBlackbox",
-             "blackboxStyleGate", "censusListener", "recordMutationProbe", "riskProbeClasses", "riskProbes",
-             "pitSummary", "mutationGate", "gauntletPitImpact", "gauntletInfo", "gauntletQuick", "gauntletFast",
-             "gauntlet"}
+             "blackboxStyleGate", "censusListener", "gauntletSqlInspector", "recordMutationProbe", "riskProbeClasses",
+             "riskProbes", "pitSummary", "mutationGate", "gauntletPitImpact", "gauntletInfo", "gauntletQuick",
+             "gauntletFast", "gauntlet"}
 
 MUST_EXECUTE = {"gauntletScope", "integrityCheck", "standardsGate", "securityGate", "testCensus", "acceptanceCheck",
                 "crapGate", "dryGate"}

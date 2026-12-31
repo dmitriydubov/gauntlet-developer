@@ -44,6 +44,7 @@
 | `gauntlet/gauntlet.gradle` | 28282 | 28475 |
 | `gauntlet/gradle/standards.gradle` | 21301 | 27997 |
 | `gauntlet/hooks/stop_gate.py` | 82962 | 83754 |
+| `gauntlet/hooks/stop_journal.py` | 43937 | 43961 |
 | `gauntlet/install.sh` | 45992 | 46136 |
 | `gauntlet/roles/executor.md` | 8551 | 9157 |
 | `gauntlet/sql/GauntletSqlInspector.java` | — | 8432 |

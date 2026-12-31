@@ -131,10 +131,13 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        # 5.5.1: 124 + 7 split modules (3 security/*.java, 3 integrity/*.java, stop_journal.py) = 131
-        self.assertEqual(len(self.manifest), 131)
+        # 5.7.0: 131 + 6 (4 tools/standards/*.java, sql/GauntletSqlInspector.java, config/db-migrations-allowlist.txt) = 137
+        self.assertEqual(len(self.manifest), 137)
         for path in ("gauntlet/templates/test-report.md", "gauntlet/gradle/standards.gradle",
-                     "gauntlet/tools/StandardsGate.java", "gauntlet/config/prose.properties",
+                     "gauntlet/tools/StandardsGate.java", "gauntlet/tools/standards/StandardsCli.java",
+                     "gauntlet/tools/standards/StandardsDbMigrations.java", "gauntlet/tools/standards/StandardsPersistence.java",
+                     "gauntlet/tools/standards/StandardsRedOnBase.java", "gauntlet/sql/GauntletSqlInspector.java",
+                     "gauntlet/config/db-migrations-allowlist.txt", "gauntlet/config/prose.properties",
                      "gauntlet/gradle/security.gradle", "gauntlet/tools/SecurityGate.java",
                      "gauntlet/tools/security/SecurityCli.java", "gauntlet/tools/security/SecurityArtifacts.java",
                      "gauntlet/tools/security/SecurityJavaSast.java", "gauntlet/tools/integrity/IntegrityCli.java",
@@ -507,6 +510,7 @@ class BundleContainer(unittest.TestCase):
             ("gauntlet/tools/GherkinMutator.java", "activeGherkin", "gherkin"),
             ("gauntlet/tools/SecurityGate.java", "activeSecurity", "security"),
             ("gauntlet/tools/IntegrityCheck.java", "activeIntegrity", "integrity"),
+            ("gauntlet/tools/StandardsGate.java", "activeStandards", "standards"),
         ):
             src = kit.read(self.files[entry_rel])
             m_list = re.search(rf"List<String> {list_var} = List\.of\((.*?)\);", src, re.S)
@@ -788,7 +792,27 @@ class RevisionMarks(unittest.TestCase):
 
     def test_changelog_5_6_0_size_table_covers_every_changed_and_added_file_since_5_5_1(self):
         released_5_5_1 = "255c940e79f4392b152194202101fa56a63ac62d"
+        released_5_6_0 = "c940d224593c46da342b161369160e69ad1dd381"
         r_old = subprocess.run(["git", "-C", kit.REPO, "show", f"{released_5_5_1}:gauntlet-kit-bundle.md"],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        r_560 = subprocess.run(["git", "-C", kit.REPO, "show", f"{released_5_6_0}:gauntlet-kit-bundle.md"],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(0, r_old.returncode, r_old.stderr.decode("utf-8", "replace"))
+        self.assertEqual(0, r_560.returncode, r_560.stderr.decode("utf-8", "replace"))
+        old_bundle, b_560 = r_old.stdout.decode("utf-8"), r_560.stdout.decode("utf-8")
+        old_sizes, new_sizes = manifest(old_bundle), manifest(b_560)
+        body_re = re.compile(r"^===== BEGIN FILE (.+?) =====\n(.*?)\n===== END FILE \1 =====$", re.S | re.M)
+        old_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(old_bundle)}
+        new_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(b_560)}
+        expected = {path: (str(old_sizes[path]) if path in old_sizes else "—", str(new_sizes[path]))
+                    for path in sorted(set(old_sizes) | set(new_sizes)) if old_hashes.get(path) != new_hashes.get(path)}
+        section = self.changelog.split("## Ревизия 5.6.0 ", 1)[1].split("\n## Ревизия ", 1)[0]
+        rows = re.findall(r"^\| `(.+?)` \| (\d+|—) \| (\d+) \|$", section, re.M)
+        self.assertEqual({p: (old, new) for p, old, new in rows}, expected)
+
+    def test_changelog_5_7_0_size_table_covers_every_changed_and_added_file_since_5_6_0(self):
+        released_5_6_0 = "c940d224593c46da342b161369160e69ad1dd381"
+        r_old = subprocess.run(["git", "-C", kit.REPO, "show", f"{released_5_6_0}:gauntlet-kit-bundle.md"],
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.assertEqual(0, r_old.returncode, r_old.stderr.decode("utf-8", "replace"))
         old_bundle = r_old.stdout.decode("utf-8")
@@ -798,15 +822,17 @@ class RevisionMarks(unittest.TestCase):
         new_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(self.bundle)}
         expected = {path: (str(old_sizes[path]) if path in old_sizes else "—", str(new_sizes[path]))
                     for path in sorted(set(old_sizes) | set(new_sizes)) if old_hashes.get(path) != new_hashes.get(path)}
-        section = self.changelog.split("## Ревизия 5.6.0 ", 1)[1].split("\n## Ревизия ", 1)[0]
+        section = self.changelog.split("## Ревизия 5.7.0 ", 1)[1].split("\n## Ревизия ", 1)[0]
         rows = re.findall(r"^\| `(.+?)` \| (\d+|—) \| (\d+) \|$", section, re.M)
         self.assertEqual({p: (old, new) for p, old, new in rows}, expected)
         props = kit.read(os.path.join(kit.kit(), "gauntlet", "config", "gauntlet.properties"))
-        self.assertRegex(props, r"(?m)^standards\.architecture=$")
-        self.assertRegex(props, r"(?m)^standards\.packageStructure=$")
+        for key in ("architecture", "packageStructure", "dbMigrations", "persistence"):
+            self.assertRegex(props, rf"(?m)^standards\.{key}=$")
         arch = kit.read(os.path.join(kit.kit(), "gauntlet", "config", "architecture.properties"))
         self.assertRegex(arch, r"(?m)^architecture\.preset=$")
         self.assertIn("modular-ddd", arch)
+        pmd = kit.read(os.path.join(kit.kit(), "gauntlet", "config", "pmd-ruleset.xml"))
+        self.assertIn("AvoidDecimalLiteralsInBigDecimalConstructor", pmd)
         cs = kit.read(os.path.join(kit.kit(), "gauntlet", "config", "checkstyle.xml"))
         for mod_name in ("PackageName", "TypeName", "MethodName", "ConstantName", "RecordComponentName"):
             self.assertIn(f'<module name="{mod_name}">', cs)
@@ -1079,7 +1105,8 @@ class LimitsOfTheHuman(unittest.TestCase):
     RULES.md - without the numbers of the thresholds, which live in the full rules and the project's settings."""
 
     STANDARDS = ("format", "nullSafety", "compilerChecks", "releaseTags", "gitConventions", "dependencyLocking",
-                 "secretScan", "docStructure", "architecture", "packageStructure", "supplyChain", "sast", "apiLint")
+                 "secretScan", "docStructure", "architecture", "packageStructure", "dbMigrations", "persistence",
+                 "supplyChain", "sast", "apiLint")
 
     @classmethod
     def setUpClass(cls):

@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.6.0 от 2026-12-31)
+# Бандл эталонного набора gauntlet (ревизия 5.7.0 от 2026-12-31)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли `gauntlet/roles/*.md`, настройки, `CLAUDE.md`, `RULES.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая проверку стандартов `tools/StandardsGate.java`, контур безопасности кода и артефактов `tools/SecurityGate.java` и SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, выбор проб `tools/probe_scope.py` и статус CI `tools/ci_status.py` — Python 3), каталог 15 классов риска `risks.md` с движком проб `risk/probe/`, адаптеры Google Antigravity (`gauntlet/adapters/antigravity/`) и Grok Build (`gauntlet/adapters/grok/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.6.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.7.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -64,8 +64,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet.yml` (30796 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (16758 байт)
-- `gauntlet/README.md` (24973 байт)
-- `gauntlet/REFERENCE.md` (85369 байт)
+- `gauntlet/README.md` (25655 байт)
+- `gauntlet/REFERENCE.md` (88144 байт)
 - `gauntlet/RULES.md` (9212 байт)
 - `gauntlet/SOURCES.md` (16917 байт)
 - `gauntlet/adapters/antigravity/README.md` (10743 байт)
@@ -95,19 +95,20 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/grok/project/.grok/config.toml` (712 байт)
 - `gauntlet/adapters/grok/project/.grok/hooks/gauntlet.json` (2265 байт)
 - `gauntlet/adapters/grok/project/AGENTS.md` (7339 байт)
-- `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (49644 байт)
+- `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (70669 байт)
 - `gauntlet/census/GauntletCensusListener.java` (6431 байт)
-- `gauntlet/config/architecture.properties` (2799 байт)
+- `gauntlet/config/architecture.properties` (3337 байт)
 - `gauntlet/config/checkstyle.xml` (6506 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (14696 байт)
+- `gauntlet/config/db-migrations-allowlist.txt` (886 байт)
+- `gauntlet/config/gauntlet.properties` (15041 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1182 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
-- `gauntlet/config/pmd-ruleset.xml` (11443 байт)
+- `gauntlet/config/pmd-ruleset.xml` (11534 байт)
 - `gauntlet/config/prose.properties` (1643 байт)
 - `gauntlet/config/risks.properties` (1215 байт)
 - `gauntlet/config/security-allowlist.txt` (528 байт)
-- `gauntlet/gauntlet.gradle` (28282 байт)
+- `gauntlet/gauntlet.gradle` (28475 байт)
 - `gauntlet/gradle/checks.gradle` (19012 байт)
 - `gauntlet/gradle/journal.gradle` (14577 байт)
 - `gauntlet/gradle/jvm.gradle` (12960 байт)
@@ -118,7 +119,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/risks.gradle` (17419 байт)
 - `gauntlet/gradle/scope.gradle` (23900 байт)
 - `gauntlet/gradle/security.gradle` (9318 байт)
-- `gauntlet/gradle/standards.gradle` (21301 байт)
+- `gauntlet/gradle/standards.gradle` (27997 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/diff_digest.py` (9285 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -126,9 +127,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (296665 байт)
 - `gauntlet/hooks/session_start.sh` (7957 байт)
-- `gauntlet/hooks/stop_gate.py` (82962 байт)
+- `gauntlet/hooks/stop_gate.py` (83754 байт)
 - `gauntlet/hooks/stop_journal.py` (43937 байт)
-- `gauntlet/install.sh` (45992 байт)
+- `gauntlet/install.sh` (46136 байт)
 - `gauntlet/prose-documents.md` (13503 байт)
 - `gauntlet/prose-rules.md` (29835 байт)
 - `gauntlet/risk/probe/Endpoints.java` (13618 байт)
@@ -142,10 +143,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
 - `gauntlet/risks.md` (23487 байт)
 - `gauntlet/roles/coordinator.md` (16201 байт)
-- `gauntlet/roles/executor.md` (8551 байт)
+- `gauntlet/roles/executor.md` (9157 байт)
 - `gauntlet/roles/reviewer-checklist.md` (8385 байт)
 - `gauntlet/roles/reviewer.md` (11548 байт)
 - `gauntlet/roles/tester.md` (7775 байт)
+- `gauntlet/sql/GauntletSqlInspector.java` (8432 байт)
 - `gauntlet/subagents.md` (80293 байт)
 - `gauntlet/templates/CODEOWNERS` (1163 байт)
 - `gauntlet/templates/git-conventions.md` (1558 байт)
@@ -164,7 +166,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (10830 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/SecurityGate.java` (10678 байт)
-- `gauntlet/tools/StandardsGate.java` (84749 байт)
+- `gauntlet/tools/StandardsGate.java` (10590 байт)
 - `gauntlet/tools/TestCensus.java` (78873 байт)
 - `gauntlet/tools/ci_status.py` (54445 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
@@ -188,6 +190,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/security/SecurityArtifacts.java` (34470 байт)
 - `gauntlet/tools/security/SecurityCli.java` (14712 байт)
 - `gauntlet/tools/security/SecurityJavaSast.java` (37474 байт)
+- `gauntlet/tools/standards/StandardsCli.java` (74970 байт)
+- `gauntlet/tools/standards/StandardsDbMigrations.java` (50003 байт)
+- `gauntlet/tools/standards/StandardsPersistence.java` (23510 байт)
+- `gauntlet/tools/standards/StandardsRedOnBase.java` (11720 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 
 ## Файлы
@@ -1432,7 +1438,7 @@ Window` / `Cloud Agents` / `grok` CLI). Вы отвечаете за требо�
    `python3 -B gauntlet/tools/report_check.py --reviewer --checklist <отчёт>`.
 5. Зелёный CI и `VERDICT: APPROVED` — нажимаете merge. Агент никогда не мержит сам (`gh pr merge` запрещён).
 
-## 2. Состав (`131` файл в манифесте бандла)
+## 2. Состав (`137` файлов в манифесте бандла)
 
 ```
 gauntlet/
@@ -1449,14 +1455,15 @@ gauntlet/
   gauntlet.gradle         точка входа гейтов (модули — в gradle/: scope, jvm, checks, standards, security, tests,
                           metrics, pit-impact, pit, lock, risks, journal)
   config/                 gauntlet.properties, architecture.properties, checkstyle.xml, pmd-ruleset.xml,
-                          integrity-allowlist.txt, security-allowlist.txt, crap-allowlist.txt,
+                          integrity-allowlist.txt, security-allowlist.txt, db-migrations-allowlist.txt, crap-allowlist.txt,
                           pit-runerror-allowlist.txt, risks.properties, prose.properties (и config/<module>/)
   tools/                  IntegrityCheck, StandardsGate, SecurityGate, TestCensus, CrapGate, DryGate, PitSummary,
-                          GherkinMutator (no-skipped) + tools/gherkin/*, tools/pit/*, tools/security/* и tools/integrity/* (Java);
+                          GherkinMutator (no-skipped) + tools/gherkin/*, tools/pit/*, tools/security/*, tools/integrity/* и tools/standards/* (Java);
                           report_check.py, prose_check.py, symbol_map.py, docs_registry.py, probe_scope.py,
                           kit_update.py, ci_status.py (Python 3 stdlib)
   archtest/               ArchUnit-тест, читающий config/architecture.properties
   risk/probe/             движок riskProbes (граничные входы через MockMvc и проба обработчика ошибок БД)
+  sql/                    GauntletSqlInspector.java (слушатель JUnit Platform + Hibernate StatementInspector для детекции SQL N+1)
   census/                 GauntletCensusListener.java (слушатель JUnit Platform для testCensus)
   hooks/                  guard.py, stop_gate.py, session_start.sh, docker_pause_shim.py, host_sizing.py,
                           diff_digest.py, stop_journal.py, selftest.py
@@ -1479,11 +1486,11 @@ gauntlet/
 | Gradle-задача | Инструмент | Порог по умолчанию | Где менять |
 |---|---|---|---|
 | `integrityCheck` | `IntegrityCheck.java` | 0 находок ослабления тестов/гейтов (`T1`–`T5`, `M1`–`M3`, `F1`, `B1`–`B5`, `P1`) | `config/integrity-allowlist.txt` |
-| `standardsGate` | `StandardsGate.java`, `gradle/standards.gradle` | 0 находок: fail-closed проверка ключей `standards.*` и `architecture.preset`, `format`, `nullSafety` (`NullAway`/`CheckerFramework` + `@NullMarked`), `compilerChecks`, `dependencyLocking`, `secretScan`, `gitConventions`, `docStructure`, `packageStructure` (глубина, размер, сингулярный нейминг пакетов, `navigation.md`), `apiLint`, `sast`, `supplyChain`, `releaseTags`, `tests.redOnBase`, `prose_check.py` | `config/gauntlet.properties`, `config/architecture.properties`, `config/prose.properties` |
+| `standardsGate` | `StandardsGate.java`, `gradle/standards.gradle` | 0 находок: fail-closed проверка ключей `standards.*` и `architecture.preset`, `format`, `nullSafety` (`NullAway`/`CheckerFramework` + `@NullMarked`), `compilerChecks`, `dependencyLocking`, `secretScan`, `gitConventions`, `docStructure`, `packageStructure` (глубина, размер, сингулярный нейминг пакетов, `navigation.md`), `dbMigrations` (неизменяемость миграций, zero-downtime SQL/Liquibase/Flyway, индексы FK, `ddl-auto`), `persistence` (`open-in-view=false`, межсрезовая изоляция SQL-таблиц, блокирующий I/O в `synchronized`), `apiLint`, `sast`, `supplyChain`, `releaseTags`, `tests.redOnBase`, `prose_check.py` | `config/gauntlet.properties`, `config/architecture.properties`, `config/db-migrations-allowlist.txt`, `config/prose.properties` |
 | `securityGate` | `SecurityGate.java`, `gradle/security.gradle` | 0 находок (безусловно, без `later`/`off`): полный скан `Dockerfile`/`.dockerignore` (`SEC_DOCKER_*`), K8s/Helm (`SEC_K8S_*`), конфигов `src/main/resources` и OpenAPI `maxItems`/`maxLength` (`SEC_ASM_*`), а также SAST по `src/main/java` в `scope=changed\|all` (`SEC_JAVA_*`) | `config/security-allowlist.txt` (`<RULE_ID> <путь-или-glob> # <причина>`) |
 | `checkstyleGate` + `checkstyleBlackbox` | Checkstyle 12.3.1 | метод ≤ 25 строк, ≤ 4 параметров, CC ≤ 3, NPath ≤ 20, файл ≤ 300 строк, fan-out ≤ 20, вложенность `if` ≤ 2, JLS-имена пакетов, типов, методов, полей и констант | `config/checkstyle.xml` |
 | `pmdGate` + `pmdBlackbox` | PMD 7.27 | 0 антипаттернов (включая `src/test/**/blackbox/**/*.java` в `blackboxStyleGate` и `gauntletQuick`) | `config/pmd-ruleset.xml` |
-| `test` + `archTest` | JUnit + ArchUnit 1.5.1 | все тесты зелёные, пресет `architecture.preset` (`modular-ddd`), инкапсуляция срезов, `only.in.*`, отсутствие циклов компонентов и подпакетов, запрет `*Util`/`*Helper`/`*Manager`/`*ServiceImpl`, стереотипы и `package-private` видимость | `config/architecture.properties` |
+| `test` + `archTest` | JUnit + ArchUnit 1.5.1 | все тесты зелёные, пресет `architecture.preset` (`modular-ddd`), инкапсуляция срезов, `only.in.*`, отсутствие циклов компонентов и подпакетов, запрет `*Util`/`*Helper`/`*Manager`/`*ServiceImpl`, стереотипы, `package-private` видимость, границы `@Transactional`/JPA, идиомы Java 21–25 (`Clock`, деньги, `Optional`, Virtual Threads) и детектор SQL `N+1` `GauntletSqlInspector` | `config/architecture.properties` |
 | `testCensus` | `TestCensus.java`, `GauntletCensusListener.java` | выполнен каждый скомпилированный тестовый метод `test` и `archTest`, ни один не пропущен и не прерван (`T6`–`T9`) | `config/integrity-allowlist.txt` |
 | `crapGate` | `CrapGate.java` (JaCoCo XML) | CRAP ≤ **8** | `crap.threshold`, `config/crap-allowlist.txt` |
 | `dryGate` | PMD CPD 7.27 | 0 дублей ≥ 60 токенов | `dry.*` |
@@ -1953,6 +1960,23 @@ judge …`.
   (`package.maxClasses.allow=pkg:limit`) включаются по умолчанию при `standards.packageStructure=on` (или явным числом), а
   `package-private` видимость (`package.strictVisibility`) — по умолчанию в `modular-ddd`, `hexagonal-ddd` и при
   `standards.packageStructure=on` (в `layered-transitional` без `standards.packageStructure=on` — через `package.strictVisibility=on|all`).
+- **Безопасные миграции БД, гигиена JPA/транзакций, детектор `N+1` и идиомы Java 21–25 (`standards.dbMigrations`, `standards.persistence`, 5.7.0)**:
+  - `standards.dbMigrations=on` (`tools/standards/StandardsDbMigrations.java`, исключения человека — `config/db-migrations-allowlist.txt`):
+    проверяет неизменяемость уже смерженных миграций относительно `baseRef` (`DB_IMMUTABLE_MIGRATION`, кроме `R__*.sql` Flyway и
+    append-only мастер-индексов Liquibase без `changeSet`), запрет `ddl-auto` кроме `validate`/`none` (`DB_DDL_AUTO`),
+    запрет одношаговых разрушающих DDL `DROP/RENAME/ALTER TYPE/TRUNCATE` (`DB_DESTRUCTIVE_DDL`), блокирующих
+    `ADD COLUMN ... NOT NULL` без `DEFAULT` и `CREATE INDEX` без `CONCURRENTLY` на существующих таблицах (`DB_LOCKING_DDL`),
+    внешних ключей без ведущего индекса/PK/UNIQUE (`DB_FK_WITHOUT_INDEX`) и типов `TIMESTAMP` без часового пояса или
+    `FLOAT`/`DOUBLE` для денежных колонок (`DB_UNSAFE_COLUMN_TYPE`);
+  - `standards.persistence=on` (`tools/standards/StandardsPersistence.java`, `ArchitectureTest.java`, `sql/GauntletSqlInspector.java`):
+    требует явный `spring.jpa.open-in-view=false` при использовании JPA (`JPA_OPEN_IN_VIEW`), запрещает межсрезовые SQL/JPQL-запросы
+    к таблицам и сущностям чужих срезов в `modular-ddd` (`JPA_CROSS_SLICE_TABLE`), блокирующий I/O и `Thread.sleep` внутри
+    `synchronized` (`VT_PINNED_IO`), `@Transactional` на контроллерах, вызовы внешних HTTP/брокер-клиентов внутри `@Transactional`,
+    межсрезовые/внешние вызовы из обычного `@EventListener` без `@TransactionalEventListener`, `FetchType.EAGER` на коллекциях,
+    `CascadeType.ALL|REMOVE` на `@ManyToOne`/`@ManyToMany` и безлимитный `findAll()`, неконтролируемые `*.now()` без `Clock` и
+    `java.util.Date`/`Calendar`/`SimpleDateFormat`, `double`/`float`/`new BigDecimal(double)` для денег, `Optional.get()` и `Optional`
+    в полях/параметрах, `Executors.newCachedThreadPool`, а в задачах `test` при наличии Hibernate автоматически включает
+    потокобезопасный детектор SQL `N+1` (`GauntletSqlInspector`, порог `persistence.maxSameSelect=10`, допуски `persistence.nPlusOne.allow`).
 - **Бюджет действующего модуля**: прежние 24 000 байт держатся, пока не закрыта серия задач деления его документов.
   Серия закрыта, когда инструкция модуля укладывается в 10 000 байт.
 - **Деление проектной документации (`docs/design.md`)**: когда файл дизайна модуля превышает 40 КБ, он делится по темам
@@ -5636,6 +5660,8 @@ import com.tngtech.archunit.core.domain.JavaAnnotation;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
+import com.tngtech.archunit.core.domain.JavaConstructorCall;
+import com.tngtech.archunit.core.domain.JavaEnumConstant;
 import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaMethodCall;
@@ -5661,6 +5687,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -5698,6 +5725,32 @@ class ArchitectureTest {
     };
     private static final List<String> DEFAULT_FORBIDDEN_SUFFIXES = Arrays.asList(
             "Util", "Utils", "Helper", "Helpers", "Manager", "Managers", "ServiceImpl");
+    private static final Set<String> TX_ANNOTATIONS = new HashSet<>(Arrays.asList(
+            "org.springframework.transaction.annotation.Transactional",
+            "jakarta.transaction.Transactional",
+            "javax.transaction.Transactional"));
+    private static final Set<String> OUTBOUND_IO_CLIENTS = new HashSet<>(Arrays.asList(
+            "org.springframework.web.client.RestTemplate",
+            "org.springframework.web.client.RestClient",
+            "org.springframework.web.reactive.function.client.WebClient",
+            "java.net.http.HttpClient",
+            "org.springframework.amqp.rabbit.core.RabbitTemplate",
+            "org.springframework.amqp.core.AmqpTemplate",
+            "org.springframework.kafka.core.KafkaTemplate",
+            "org.springframework.jms.core.JmsTemplate"));
+    private static final Set<String> WALL_CLOCK_TYPES = new HashSet<>(Arrays.asList(
+            "java.time.Instant", "java.time.LocalDate", "java.time.LocalDateTime",
+            "java.time.ZonedDateTime", "java.time.OffsetDateTime", "java.time.OffsetTime",
+            "java.time.LocalTime", "java.time.Year", "java.time.YearMonth"));
+    private static final Set<String> LEGACY_DATE_TYPES = new HashSet<>(Arrays.asList(
+            "java.util.Date", "java.util.Calendar", "java.util.GregorianCalendar", "java.text.SimpleDateFormat"));
+    private static final Set<String> OPTIONAL_TYPES = new HashSet<>(Arrays.asList(
+            "java.util.Optional", "java.util.OptionalInt", "java.util.OptionalLong", "java.util.OptionalDouble"));
+    private static final Set<String> FLOATING_MONEY_TYPES = new HashSet<>(Arrays.asList(
+            "double", "java.lang.Double", "float", "java.lang.Float"));
+    private static final Pattern MONEY_MEMBER_NAME = Pattern.compile(
+            "^(?:amount|price|balance|sum|fee|cost|tax|discount|salary|tariff)$"
+                    + "|^.*(?:Amount|Price|Balance|Fee|Cost|Tax|Discount|Salary|Tariff)$");
 
     @Test
     void basePackageContainsProductionClasses() {
@@ -6201,6 +6254,350 @@ class ArchitectureTest {
                     + "- make it package-private (or list in package.strictVisibility.allow)");
         }
         failIfAny(violations);
+    }
+
+    @Test
+    void persistenceAndTransactionBoundariesHold() {
+        List<String> violations = new ArrayList<>();
+        String raw = prop("persistence.checks");
+        if (!raw.isEmpty() && !"on".equals(raw) && !"off".equals(raw)) {
+            violations.add("Invalid persistence.checks='" + raw + "' (allowed: empty, on, off)");
+        }
+        String rawMaxSel = prop("persistence.maxSameSelect");
+        if (!rawMaxSel.isEmpty() && !"off".equals(rawMaxSel)) {
+            parsePositiveInt(rawMaxSel, "persistence.maxSameSelect", violations);
+        }
+        boolean active = "on".equals(raw)
+                || (raw.isEmpty() && "on".equals(System.getProperty("gauntlet.standards.persistence", "").trim()));
+        if (!active) {
+            failIfAny(violations);
+            return;
+        }
+        Set<String> txIoAllow = csv(prop("persistence.transactionalIo.allow"));
+        Set<String> evAllow = csv(prop("persistence.eventListener.allow"));
+        Set<String> findAllAllow = csv(prop("persistence.findAll.allow"));
+        Set<String> slices = "modular-ddd".equals(prop("architecture.preset"))
+                ? csv(prop("slices")) : Collections.<String>emptySet();
+
+        for (JavaClass c : handwrittenNamedClasses()) {
+            boolean isCtrl = hasAnnOrMeta(c, "org.springframework.web.bind.annotation.RestController")
+                    || hasAnnOrMeta(c, "org.springframework.stereotype.Controller")
+                    || hasAnnOrMeta(c, "org.springframework.web.bind.annotation.RestControllerAdvice")
+                    || hasAnnOrMeta(c, "org.springframework.web.bind.annotation.ControllerAdvice");
+            boolean classTx = hasAnyTxAnnotation(c.getAnnotations()) && !isNonTransactionalPropagation(c.getAnnotations());
+            if (isCtrl && hasAnyTxAnnotation(c.getAnnotations())) {
+                violations.add("Controller/advice " + c.getName() + " must not be annotated with @Transactional "
+                        + "(move transaction boundary to package-private application/domain service)");
+            }
+            for (JavaField f : c.getFields()) {
+                checkJpaAssociationAnnotations(c.getName() + "." + f.getName(), f.getAnnotations(), violations);
+            }
+            for (JavaMethod m : c.getMethods()) {
+                String memberId = c.getName() + "#" + m.getName();
+                checkJpaAssociationAnnotations(memberId, m.getAnnotations(), violations);
+                boolean methodHasTx = hasAnyTxAnnotation(m.getAnnotations());
+                if (isCtrl && methodHasTx) {
+                    violations.add("Controller/advice method " + memberId + " must not be annotated with @Transactional");
+                }
+                boolean effectiveTx = methodHasTx
+                        ? !isNonTransactionalPropagation(m.getAnnotations())
+                        : (classTx && !m.getModifiers().contains(JavaModifier.PRIVATE));
+                if (effectiveTx && !isMemberAllowed(c, m.getName(), txIoAllow)) {
+                    for (JavaMethodCall call : collectIntraClassCalls(c, m)) {
+                        if (isOutboundIoTarget(call.getTargetOwner())) {
+                            violations.add("@Transactional method " + memberId + " invokes outbound network/broker client "
+                                    + call.getTargetOwner().getName() + "#" + call.getName()
+                                    + " (move external I/O outside transaction or use Outbox / @TransactionalEventListener)");
+                        }
+                    }
+                }
+                if (m.isAnnotatedWith("org.springframework.context.event.EventListener")
+                        && !m.isAnnotatedWith("org.springframework.transaction.event.TransactionalEventListener")
+                        && !isMemberAllowed(c, m.getName(), evAllow)) {
+                    String origSlice = sliceOfPackage(c.getPackageName(), slices);
+                    for (JavaMethodCall call : collectIntraClassCalls(c, m)) {
+                        JavaClass target = call.getTargetOwner();
+                        if (isOutboundIoTarget(target)) {
+                            violations.add("@EventListener method " + memberId + " invokes outbound client "
+                                    + target.getName() + " without @TransactionalEventListener(AFTER_COMMIT) / Outbox");
+                        } else if (origSlice != null) {
+                            String dstSlice = sliceOfPackage(target.getPackageName(), slices);
+                            if (dstSlice != null && !dstSlice.equals(origSlice)) {
+                                violations.add("@EventListener method " + memberId + " crosses from slice '" + origSlice
+                                        + "' into slice '" + dstSlice + "' without @TransactionalEventListener");
+                            }
+                        }
+                    }
+                }
+                if (!isMemberAllowed(c, m.getName(), findAllAllow)) {
+                    for (JavaMethodCall call : m.getMethodCallsFromSelf()) {
+                        if ("findAll".equals(call.getName()) && isSpringRepository(call.getTargetOwner())) {
+                            List<JavaClass> params = call.getTarget().getRawParameterTypes();
+                            if (params.isEmpty() || (params.size() == 1
+                                    && "org.springframework.data.domain.Sort".equals(params.get(0).getName()))) {
+                                violations.add("Method " + memberId + " calls unbounded "
+                                        + call.getTargetOwner().getSimpleName()
+                                        + "#findAll without Pageable/filter (or list in persistence.findAll.allow)");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        failIfAny(violations);
+    }
+
+    @Test
+    void modernJavaTimeMoneyOptionalAndConcurrencyHold() {
+        List<String> violations = new ArrayList<>();
+        for (String tk : Arrays.asList("idioms.checks", "idioms.clock", "idioms.money", "idioms.optional", "idioms.virtualThreads")) {
+            String tv = prop(tk);
+            if (!tv.isEmpty() && !"on".equals(tv) && !"off".equals(tv)) {
+                violations.add("Invalid " + tk + "='" + tv + "' (allowed: empty, on, off)");
+            }
+        }
+        String master = prop("idioms.checks");
+        boolean baseActive = "on".equals(master)
+                || (master.isEmpty() && "on".equals(System.getProperty("gauntlet.standards.persistence", "").trim()));
+        boolean clockOn = toggleActive("idioms.clock", baseActive);
+        boolean moneyOn = toggleActive("idioms.money", baseActive);
+        boolean optOn = toggleActive("idioms.optional", baseActive);
+        boolean vtOn = toggleActive("idioms.virtualThreads", baseActive);
+        if (!clockOn && !moneyOn && !optOn && !vtOn) {
+            failIfAny(violations);
+            return;
+        }
+        Set<String> timeAllow = csv(prop("idioms.time.allow"));
+        Set<String> moneyAllow = csv(prop("idioms.money.allow"));
+        Set<String> optAllow = csv(prop("idioms.optional.allow"));
+        Set<String> vtAllow = csv(prop("idioms.virtualThreads.allow"));
+
+        for (JavaClass c : handwrittenNamedClasses()) {
+            if (clockOn && !isTypeAllowed(c, timeAllow)) {
+                for (Dependency d : c.getDirectDependenciesFromSelf()) {
+                    if (LEGACY_DATE_TYPES.contains(d.getTargetClass().getName())) {
+                        violations.add("Type " + c.getName() + " uses legacy date/time API "
+                                + d.getTargetClass().getName() + " (use java.time.* with Clock)");
+                    }
+                }
+                for (JavaCodeUnit u : c.getCodeUnits()) {
+                    for (JavaMethodCall call : u.getMethodCallsFromSelf()) {
+                        if ("now".equals(call.getName())
+                                && WALL_CLOCK_TYPES.contains(call.getTargetOwner().getName())
+                                && call.getTarget().getRawParameterTypes().isEmpty()) {
+                            violations.add(c.getName() + "#" + u.getName() + " calls "
+                                    + call.getTargetOwner().getSimpleName()
+                                    + ".now() without java.time.Clock (inject Clock for deterministic time)");
+                        }
+                    }
+                }
+            }
+            if (moneyOn && !isTypeAllowed(c, moneyAllow)) {
+                for (JavaField f : c.getFields()) {
+                    if (!f.getModifiers().contains(JavaModifier.SYNTHETIC)
+                            && FLOATING_MONEY_TYPES.contains(f.getRawType().getName())
+                            && isMonetaryName(f.getName())) {
+                        violations.add("Field " + c.getName() + "." + f.getName() + " uses floating-point type "
+                                + f.getRawType().getSimpleName() + " for monetary value (use BigDecimal or long minor units)");
+                    }
+                }
+                for (JavaMethod m : c.getMethods()) {
+                    if (m.getRawParameterTypes().isEmpty()
+                            && FLOATING_MONEY_TYPES.contains(m.getRawReturnType().getName())
+                            && isMonetaryGetterName(m.getName())) {
+                        violations.add("Method " + c.getName() + "#" + m.getName() + " returns floating-point type "
+                                + m.getRawReturnType().getSimpleName() + " for monetary value (use BigDecimal or long minor units)");
+                    }
+                }
+                for (JavaConstructorCall cc : c.getConstructorCallsFromSelf()) {
+                    if ("java.math.BigDecimal".equals(cc.getTargetOwner().getName())) {
+                        List<JavaClass> ps = cc.getTarget().getRawParameterTypes();
+                        if (ps.size() == 1 && ("double".equals(ps.get(0).getName()) || "float".equals(ps.get(0).getName()))) {
+                            violations.add("Type " + c.getName() + " calls imprecise new BigDecimal(double) "
+                                    + "(use BigDecimal.valueOf(double) or new BigDecimal(String))");
+                        }
+                    }
+                }
+            }
+            if (optOn && !isTypeAllowed(c, optAllow)) {
+                for (JavaField f : c.getFields()) {
+                    if (!f.getModifiers().contains(JavaModifier.SYNTHETIC)
+                            && OPTIONAL_TYPES.contains(f.getRawType().getName())) {
+                        violations.add("Field " + c.getName() + "." + f.getName()
+                                + " uses Optional as a field type (use nullable/@Nullable reference or return Optional from getter)");
+                    }
+                }
+                for (JavaCodeUnit u : c.getCodeUnits()) {
+                    if (!u.getModifiers().contains(JavaModifier.SYNTHETIC)) {
+                        for (JavaParameter p : u.getParameters()) {
+                            if (OPTIONAL_TYPES.contains(p.getRawType().getName())) {
+                                violations.add("Member " + c.getName() + "#" + u.getName()
+                                        + " accepts Optional parameter #" + p.getIndex()
+                                        + " (use overloading or @Nullable parameter instead)");
+                            }
+                        }
+                    }
+                    for (JavaMethodCall call : u.getMethodCallsFromSelf()) {
+                        String owner = call.getTargetOwner().getName();
+                        String mn = call.getName();
+                        if (OPTIONAL_TYPES.contains(owner) && call.getTarget().getRawParameterTypes().isEmpty()
+                                && ("get".equals(mn) || "getAsInt".equals(mn) || "getAsLong".equals(mn) || "getAsDouble".equals(mn))) {
+                            violations.add(c.getName() + "#" + u.getName() + " calls unsafe "
+                                    + call.getTargetOwner().getSimpleName() + "." + mn + "() (use orElseThrow / orElse)");
+                        }
+                    }
+                }
+            }
+            if (vtOn && !isTypeAllowed(c, vtAllow)) {
+                for (JavaCodeUnit u : c.getCodeUnits()) {
+                    for (JavaMethodCall call : u.getMethodCallsFromSelf()) {
+                        if ("java.util.concurrent.Executors".equals(call.getTargetOwner().getName())
+                                && "newCachedThreadPool".equals(call.getName())) {
+                            violations.add(c.getName() + "#" + u.getName()
+                                    + " calls Executors.newCachedThreadPool (unbounded platform thread pool; use virtual threads or bounded pool)");
+                        }
+                    }
+                }
+            }
+        }
+        failIfAny(violations);
+    }
+
+    private static boolean toggleActive(String key, boolean fallback) {
+        String v = prop(key);
+        return "on".equals(v) || (v.isEmpty() && fallback);
+    }
+
+    private static boolean isMemberAllowed(JavaClass c, String methodName, Set<String> allow) {
+        return isTypeAllowed(c, allow)
+                || allow.contains(c.getName() + "#" + methodName)
+                || allow.contains(c.getSimpleName() + "#" + methodName);
+    }
+
+    private static boolean hasAnyTxAnnotation(Set<? extends JavaAnnotation<?>> anns) {
+        for (JavaAnnotation<?> a : anns) {
+            JavaClass rt = a.getRawType();
+            if (TX_ANNOTATIONS.contains(rt.getName())) {
+                return true;
+            }
+            for (String tx : TX_ANNOTATIONS) {
+                if (rt.isMetaAnnotatedWith(tx)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isNonTransactionalPropagation(Set<? extends JavaAnnotation<?>> anns) {
+        for (JavaAnnotation<?> a : anns) {
+            if (TX_ANNOTATIONS.contains(a.getRawType().getName())) {
+                Set<String> names = enumNamesOf(a.tryGetExplicitlyDeclaredProperty("propagation").orElse(null));
+                if (names.contains("NOT_SUPPORTED") || names.contains("NEVER")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void checkJpaAssociationAnnotations(
+            String where, Set<? extends JavaAnnotation<?>> anns, List<String> violations) {
+        for (JavaAnnotation<?> a : anns) {
+            String n = a.getRawType().getName();
+            boolean toMany = "jakarta.persistence.OneToMany".equals(n) || "javax.persistence.OneToMany".equals(n)
+                    || "jakarta.persistence.ManyToMany".equals(n) || "javax.persistence.ManyToMany".equals(n);
+            boolean sharedTarget = "jakarta.persistence.ManyToOne".equals(n) || "javax.persistence.ManyToOne".equals(n)
+                    || "jakarta.persistence.ManyToMany".equals(n) || "javax.persistence.ManyToMany".equals(n);
+            if (toMany && enumNamesOf(a.tryGetExplicitlyDeclaredProperty("fetch").orElse(null)).contains("EAGER")) {
+                violations.add("JPA association " + where + " sets FetchType.EAGER on @" + a.getRawType().getSimpleName()
+                        + " (use LAZY + JOIN FETCH / @EntityGraph)");
+            }
+            if (sharedTarget) {
+                Set<String> cascades = enumNamesOf(a.tryGetExplicitlyDeclaredProperty("cascade").orElse(null));
+                if (cascades.contains("ALL") || cascades.contains("REMOVE")) {
+                    violations.add("JPA association " + where + " sets CascadeType.ALL/REMOVE on @"
+                            + a.getRawType().getSimpleName() + " (risk of deleting shared parent/peer rows)");
+                }
+            }
+        }
+    }
+
+    private static Set<String> enumNamesOf(Object propVal) {
+        Set<String> out = new HashSet<>();
+        if (propVal instanceof JavaEnumConstant) {
+            out.add(((JavaEnumConstant) propVal).name());
+        } else if (propVal instanceof Enum<?>) {
+            out.add(((Enum<?>) propVal).name());
+        } else if (propVal instanceof Object[]) {
+            for (Object item : (Object[]) propVal) {
+                out.addAll(enumNamesOf(item));
+            }
+        }
+        return out;
+    }
+
+    private static List<JavaMethodCall> collectIntraClassCalls(JavaClass owner, JavaMethod root) {
+        List<JavaMethodCall> calls = new ArrayList<>();
+        Set<String> visited = new HashSet<>();
+        List<JavaMethod> queue = new ArrayList<>();
+        queue.add(root);
+        visited.add(root.getFullName());
+        Map<String, List<JavaMethod>> byName = new HashMap<>();
+        for (JavaMethod m : owner.getMethods()) {
+            byName.computeIfAbsent(m.getName(), k -> new ArrayList<>()).add(m);
+        }
+        int idx = 0;
+        while (idx < queue.size()) {
+            JavaMethod cur = queue.get(idx++);
+            for (JavaMethodCall mc : cur.getMethodCallsFromSelf()) {
+                calls.add(mc);
+                if (mc.getTargetOwner().equals(owner)) {
+                    for (JavaMethod cand : byName.getOrDefault(mc.getName(), Collections.<JavaMethod>emptyList())) {
+                        if (cand.getRawParameterTypes().equals(mc.getTarget().getRawParameterTypes())
+                                && visited.add(cand.getFullName())) {
+                            queue.add(cand);
+                        }
+                    }
+                }
+            }
+        }
+        return calls;
+    }
+
+    private static boolean isOutboundIoTarget(JavaClass target) {
+        if (OUTBOUND_IO_CLIENTS.contains(target.getName())
+                || hasAnnOrMeta(target, "org.springframework.cloud.openfeign.FeignClient")) {
+            return true;
+        }
+        for (String client : OUTBOUND_IO_CLIENTS) {
+            if (target.isAssignableTo(client)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String sliceOfPackage(String pkg, Set<String> slices) {
+        for (String s : slices) {
+            String pfx = BASE + "." + s;
+            if (pkg.equals(pfx) || pkg.startsWith(pfx + ".")) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isMonetaryName(String name) {
+        return MONEY_MEMBER_NAME.matcher(name).matches();
+    }
+
+    private static boolean isMonetaryGetterName(String methodName) {
+        if (methodName.startsWith("get") && methodName.length() > 3 && Character.isUpperCase(methodName.charAt(3))) {
+            String stripped = Character.toLowerCase(methodName.charAt(3)) + methodName.substring(4);
+            return isMonetaryName(stripped);
+        }
+        return isMonetaryName(methodName);
     }
 
     // ------------------------------------------------------------------ helpers
@@ -6907,6 +7304,25 @@ max.distance=
 # navigation.check=on
 # navigation.file=
 
+# Persistence, SQL N+1 detector, cross-slice tables and Java 21-25 time/money/Optional/VT idioms (5.7.0):
+# persistence.checks=on
+# persistence.maxSameSelect=10
+# persistence.nPlusOne.allow=
+# persistence.transactionalIo.allow=
+# persistence.eventListener.allow=
+# persistence.findAll.allow=
+# slice.tables.order=
+# slice.table.allow=
+# idioms.checks=on
+# idioms.clock=on
+# idioms.time.allow=
+# idioms.money=on
+# idioms.money.allow=
+# idioms.optional=on
+# idioms.optional.allow=
+# idioms.virtualThreads=on
+# idioms.virtualThreads.allow=
+
 ===== END FILE gauntlet/config/architecture.properties =====
 
 ===== BEGIN FILE gauntlet/config/checkstyle.xml =====
@@ -7064,6 +7480,21 @@ max.distance=
 
 ===== END FILE gauntlet/config/crap-allowlist.txt =====
 
+===== BEGIN FILE gauntlet/config/db-migrations-allowlist.txt =====
+# =============================================================================
+#  Database migrations gate allowlist - HUMAN-OWNED (gauntlet/ is guarded).
+#  Format: <RULE_ID> <relative-path-or-glob> # <non-empty human reason>
+#  Known rules:
+#    DB_IMMUTABLE_MIGRATION  existing merged migration modified, renamed or deleted
+#    DB_DDL_AUTO             non-test Hibernate ddl-auto other than validate / none
+#    DB_DESTRUCTIVE_DDL      single-step DROP/RENAME/ALTER TYPE/TRUNCATE breaking rolling deploy
+#    DB_LOCKING_DDL          ADD COLUMN NOT NULL without DEFAULT or CREATE INDEX without CONCURRENTLY
+#    DB_FK_WITHOUT_INDEX     FOREIGN KEY referencing columns without a leading B-tree/PK/UNIQUE index
+#    DB_UNSAFE_COLUMN_TYPE   TIMESTAMP without time zone or FLOAT/DOUBLE on monetary columns
+# =============================================================================
+
+===== END FILE gauntlet/config/db-migrations-allowlist.txt =====
+
 ===== BEGIN FILE gauntlet/config/gauntlet.properties =====
 # =============================================================================
 #  Gauntlet thresholds. HUMAN-OWNED: agents are blocked from editing gauntlet/.
@@ -7102,6 +7533,8 @@ registry.dir=
 #   standards.docStructure       decision records and the structure of documents - size limits of files (default on)
 #   standards.architecture       architecture policy and preset - archTest + architecture.preset (default on)
 #   standards.packageStructure   package limits, naming, stereotypes, visibility and navigation.md (default on)
+#   standards.dbMigrations       database migrations - immutability against baseRef, zero-downtime Liquibase/Flyway SQL and ddl-auto (default on)
+#   standards.persistence        JPA/JDBC, transaction boundaries, slice table isolation, N+1 counter, Clock/money/virtual-threads hygiene (default on)
 #   standards.supplyChain        vulnerabilities, licenses, bill of materials - the nightly run and release (the
 #                                human's choice)
 #   standards.sast               static application security testing - CI (the human's choice)
@@ -7116,6 +7549,8 @@ standards.secretScan=
 standards.docStructure=
 standards.architecture=
 standards.packageStructure=
+standards.dbMigrations=
+standards.persistence=
 standards.supplyChain=
 standards.sast=
 standards.apiLint=
@@ -7414,6 +7849,7 @@ gate.java.version=21
     <rule ref="category/java/errorprone.xml/JumbledIncrementer"/>
     <rule ref="category/java/errorprone.xml/DontUseFloatTypeForLoopIndices"/>
     <rule ref="category/java/errorprone.xml/ComparisonWithNaN"/>
+    <rule ref="category/java/errorprone.xml/AvoidDecimalLiteralsInBigDecimalConstructor"/>
     <rule ref="category/java/errorprone.xml/NonStaticInitializer"/>
     <!-- Ignored result of a pure method (String.trim(), BigDecimal.add(), InputStream.skip()...). -->
     <rule ref="category/java/errorprone.xml/UnusedReturnValue"/>
@@ -7931,7 +8367,9 @@ def compiledGauntletTools = { String javaExecPath ->
                        'gherkin/GherkinSlowest.java', 'gherkin/GherkinStreams.java',
                        'integrity/IntegrityCli.java', 'integrity/IntegrityLexer.java', 'integrity/IntegritySource.java',
                        'pit/PitImpact.java',
-                       'security/SecurityArtifacts.java', 'security/SecurityCli.java', 'security/SecurityJavaSast.java'] as Set
+                       'security/SecurityArtifacts.java', 'security/SecurityCli.java', 'security/SecurityJavaSast.java',
+                       'standards/StandardsCli.java', 'standards/StandardsDbMigrations.java',
+                       'standards/StandardsPersistence.java', 'standards/StandardsRedOnBase.java'] as Set
     def toolSources = []
     Files.walk(toolsRootPath).withCloseable { stream ->
         stream.filter {
@@ -11461,6 +11899,9 @@ tasks.register('recordMutationProbe') {
 
 ===== BEGIN FILE gauntlet/gradle/standards.gradle =====
 import java.nio.file.Files
+import org.gradle.api.tasks.ClasspathNormalizer
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.process.CommandLineArgumentProvider
 
 def g = project.ext.__gauntlet
 def gauntletDir = g.gauntletDir
@@ -11490,7 +11931,7 @@ def collectOverrides = { ->
     def out = new LinkedHashMap<String, String>()
     def prefixes = ['gauntlet.standards.', 'gauntlet.tests.', 'gauntlet.git.',
                     'gauntlet.package.', 'gauntlet.navigation.', 'gauntlet.architecture.',
-                    'gauntlet.slice.']
+                    'gauntlet.slice.', 'gauntlet.persistence.', 'gauntlet.idioms.']
     def exactKeys = ['gauntlet.slices', 'gauntlet.shared', 'gauntlet.technical'] as Set
     project.properties.each { k, v ->
         String ks = k.toString()
@@ -11866,10 +12307,13 @@ def runProseStandards = { ->
 tasks.named('archTest', Test) { Test t ->
     def archStd = effectiveStd('standards.architecture', '')
     def pkgStd = effectiveStd('standards.packageStructure', '')
+    def persStd = effectiveStd('standards.persistence', '')
     t.systemProperty 'gauntlet.standards.architecture', archStd
     t.systemProperty 'gauntlet.standards.packageStructure', pkgStd
+    t.systemProperty 'gauntlet.standards.persistence', persStd
     t.inputs.property('standardsArchitecture', archStd)
     t.inputs.property('standardsPackageStructure', pkgStd)
+    t.inputs.property('standardsPersistence', persStd)
     def buildRoot = layout.buildDirectory.get().asFile.toPath().toAbsolutePath().normalize()
     def handwrittenRoots = {
         mainSourceRoots().findAll { File d ->
@@ -11881,7 +12325,7 @@ tasks.named('archTest', Test) { Test t ->
 
 tasks.register('standardsGate', Exec) {
     group = 'gauntlet'
-    description = 'Validates standards.* keys and enforces enabled project standards (format, nullSafety, compilerChecks, dependencyLocking, secretScan, gitConventions, docStructure, packageStructure, apiLint, sast, supplyChain, tests.redOnBase).'
+    description = 'Validates standards.* keys and enforces enabled project standards (format, nullSafety, compilerChecks, dependencyLocking, secretScan, gitConventions, docStructure, packageStructure, dbMigrations, persistence, apiLint, sast, supplyChain, tests.redOnBase).'
     dependsOn 'gauntletScope'
     mustRunAfter 'integrityCheck'
     executable javaBin
@@ -11945,6 +12389,116 @@ afterEvaluate {
             def st = tasks.findByName(sastTaskName)
             if (st != null && st.enabled) {
                 tasks.named('standardsGate') { dependsOn st }
+            }
+        }
+    }
+}
+
+def sqlInspectorDir = g.buildDirFile('gauntlet/sql-inspector')
+def sqlViolationsDir = g.buildDirFile('gauntlet/sql-nplus1')
+def compileTestsForSql = tasks.named(sourceSets.test.compileJavaTaskName, JavaCompile)
+def defaultJavacPath = new File(new File(javaBin).parentFile,
+        new File(javaBin).name.toLowerCase(Locale.ROOT).endsWith('.exe') ? 'javac.exe' : 'javac').absolutePath
+def gauntletSqlInspector = tasks.register('gauntletSqlInspector') {
+    group = 'gauntlet'
+    description = 'Compiles the Hibernate + JUnit Platform SQL N+1 detector when Hibernate is on the test classpath.'
+    def srcFile = gauntletFile('sql/GauntletSqlInspector.java')
+    def cpFiles = files(configurations.testCompileClasspath, configurations.testRuntimeClasspath, sourceSets.test.output.classesDirs)
+    def relProv = compileTestsForSql.flatMap { it.options.release }
+    def srcCompatProv = compileTestsForSql.map { (it.sourceCompatibility ?: '').toString() }
+    def tgtCompatProv = compileTestsForSql.map { (it.targetCompatibility ?: '').toString() }
+    inputs.file(srcFile).withPropertyName('inspectorSource').withPathSensitivity(PathSensitivity.NONE)
+    inputs.files(cpFiles).withPropertyName('testClasspath').withNormalizer(ClasspathNormalizer)
+    inputs.property('javaRelease', relProv).optional(true)
+    inputs.property('sourceCompat', srcCompatProv)
+    inputs.property('targetCompat', tgtCompatProv)
+    outputs.dir(sqlInspectorDir)
+    def javacBinProv = compileTestsForSql.flatMap { it.javaCompiler }
+            .map { it.executablePath.asFile.absolutePath }.orElse(defaultJavacPath)
+    doLast {
+        sqlInspectorDir.deleteDir()
+        sqlInspectorDir.mkdirs()
+        new File(sqlInspectorDir, '.ready').setText('ok\n', 'UTF-8')
+        boolean hasHib = false
+        boolean hasJunit = false
+        for (File f : cpFiles.files) {
+            if (!f.exists()) continue
+            if (f.isDirectory()) {
+                if (new File(f, 'org/hibernate/resource/jdbc/spi/StatementInspector.class').isFile()) hasHib = true
+                if (new File(f, 'org/junit/platform/launcher/TestExecutionListener.class').isFile()) hasJunit = true
+            } else if (f.name.endsWith('.jar')) {
+                try (java.util.zip.ZipFile zf = new java.util.zip.ZipFile(f)) {
+                    if (zf.getEntry('org/hibernate/resource/jdbc/spi/StatementInspector.class') != null) hasHib = true
+                    if (zf.getEntry('org/junit/platform/launcher/TestExecutionListener.class') != null) hasJunit = true
+                } catch (IOException ignored) {}
+            }
+            if (hasHib && hasJunit) break
+        }
+        if (!hasHib || !hasJunit) return
+        def argFile = new File(temporaryDir, 'javac-sql.args')
+        def cpStr = cpFiles.files.findAll { it.exists() }*.absolutePath.join(File.pathSeparator)
+        def esc = { String s -> '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"' }
+        def relVal = relProv.orNull
+        def levelArgs = relVal != null ? "--release ${relVal}"
+                : (srcCompatProv.get() && tgtCompatProv.get()
+                        ? "-source ${srcCompatProv.get()} -target ${tgtCompatProv.get()}" : "")
+        argFile.setText("-encoding UTF-8 ${levelArgs} -nowarn -proc:none -cp ${esc(cpStr)} -d ${esc(sqlInspectorDir.absolutePath)} ${esc(srcFile.absolutePath)}\n", 'UTF-8')
+        def proc = new ProcessBuilder([javacBinProv.get(), "@${argFile.absolutePath}".toString()])
+                .directory(temporaryDir).redirectErrorStream(true).start()
+        proc.outputStream.close()
+        def outText = proc.inputStream.getText('UTF-8')
+        if (proc.waitFor() != 0) {
+            throw new GradleException("gauntletSqlInspector: javac failed:\n${outText}")
+        }
+        def svc = new File(sqlInspectorDir, 'META-INF/services/org.junit.platform.launcher.TestExecutionListener')
+        svc.parentFile.mkdirs()
+        svc.setText('gauntlet.sql.GauntletSqlInspector\n', 'UTF-8')
+    }
+}
+
+if (effectiveStd('standards.persistence', '') == 'on') {
+    def archPolicyFile = configFile('architecture.properties')
+    tasks.named('test', Test) { Test t ->
+        t.classpath = t.classpath + files(sqlInspectorDir).builtBy(gauntletSqlInspector)
+        if (archPolicyFile.isFile()) {
+            t.inputs.file(archPolicyFile).withPropertyName('persistenceSqlPolicy').withPathSensitivity(PathSensitivity.NONE)
+        }
+        t.doFirst {
+            if (!new File(sqlInspectorDir, '.ready').isFile()) {
+                throw new GradleException('gauntlet: gauntletSqlInspector did not run (excluded with -x or disabled)')
+            }
+            sqlViolationsDir.deleteDir()
+            sqlViolationsDir.mkdirs()
+        }
+        t.jvmArgumentProviders.add({
+            if (!new File(sqlInspectorDir, 'gauntlet/sql/GauntletSqlInspector.class').isFile()) {
+                return Collections.emptyList()
+            }
+            def archP = new Properties()
+            if (archPolicyFile.isFile()) {
+                archPolicyFile.withReader('UTF-8') { archP.load(it) }
+            }
+            def maxSel = (archP.getProperty('persistence.maxSameSelect', '') ?: '').trim()
+            def allowSel = (archP.getProperty('persistence.nPlusOne.allow', '') ?: '').trim()
+            def argsList = [
+                '-Dspring.jpa.properties.hibernate.session_factory.statement_inspector=gauntlet.sql.GauntletSqlInspector',
+                '-Dhibernate.session_factory.statement_inspector=gauntlet.sql.GauntletSqlInspector',
+                "-Dgauntlet.sql.dir=${sqlViolationsDir.absolutePath}".toString()
+            ]
+            if (maxSel) argsList << "-Dgauntlet.sql.maxSameSelect=${maxSel}".toString()
+            if (allowSel) argsList << "-Dgauntlet.sql.allow=${allowSel}".toString()
+            return argsList
+        } as CommandLineArgumentProvider)
+        t.doLast {
+            if (!sqlViolationsDir.isDirectory()) return
+            def found = []
+            sqlViolationsDir.listFiles()?.sort()?.each { File vf ->
+                if (vf.isFile()) {
+                    vf.getText('UTF-8').readLines().findAll { it.trim() }.each { found << it }
+                }
+            }
+            if (found) {
+                throw new GradleException(found.join('\n'))
             }
         }
     }
@@ -24018,12 +24572,13 @@ SJ = HookModule("stop_journal")
 globals().update({k: v for k, v in vars(SJ.module()).items() if not k.startswith("__")})
 
 # buildSrc is build logic too: IntegrityCheck scans it, so a change there must reach the gate, not only CI
-BUILD_FILES = ["src", "gradle", "buildSrc", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
+BUILD_FILES = ["src", "db", "gradle", "buildSrc", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
                "gradle.properties", "Dockerfile", "Containerfile", ".dockerignore"]
-ROOT_DELIVERY = ["Dockerfile", "Containerfile", ".dockerignore"]
+ROOT_DELIVERY = ["Dockerfile", "Containerfile", ".dockerignore", "db"]
 DELIVERY_GLOBS = [":(glob)**/Dockerfile", ":(glob)**/Dockerfile.*", ":(glob)**/dockerfile.*", ":(glob)**/*.dockerfile",
                   ":(glob)**/Containerfile", ":(glob)**/Containerfile.*", ":(glob)**/containerfile.*", ":(glob)**/*.containerfile",
-                  ":(glob)**/.dockerignore", ":(glob)**/*.yaml", ":(glob)**/*.yml", ":(glob)**/*.json"]
+                  ":(glob)**/.dockerignore", ":(glob)**/*.yaml", ":(glob)**/*.yml", ":(glob)**/*.json",
+                  ":(glob)**/db/changelog/**", ":(glob)**/db/migration/**"]
 PROPERTIES = "gauntlet/config/gauntlet.properties"
 SPEC_DEPENDENT_TASKS = ["acceptanceTest", "acceptanceCheck"]
 # "module" in gauntlet.properties: the Gradle build directories inside a monorepo, comma-separated
@@ -24460,6 +25015,8 @@ def _keep_watched_path(p, allowed_inputs=None, module=None):
     if not p or p.startswith(("build/", "target/", ".gradle/")) or any(s in p for s in ("/build/", "/target/", "/.gradle/")):
         return False
     inps = INPUTS if allowed_inputs is None else allowed_inputs
+    if _is_db_migration_path(p):
+        return True
     base = p.rsplit("/", 1)[-1]
     low = base.lower()
     if low.endswith(".json"):
@@ -25358,7 +25915,18 @@ def configure_module():
         INPUTS = build_inputs(".", properties())
 
 
+def _is_db_migration_path(p):
+    low = p.lower()
+    if (low.startswith((".github/", ".git/", "gauntlet/", "tests/", "build/", "target/", ".gradle/", "node_modules/", "docs/", "src/test/", "src/acceptancetest/"))
+            or any(s in low for s in ("/build/", "/target/", "/.gradle/", "/node_modules/", "/gauntlet/", "/src/test/", "/src/acceptancetest/", "/tests/", "/docs/"))):
+        return False
+    return ((low.startswith(("db/changelog/", "db/migration/")) or "/db/changelog/" in low or "/db/migration/" in low)
+            and low.endswith((".sql", ".xml", ".yaml", ".yml", ".json")))
+
+
 def is_nested_delivery_path(p):
+    if _is_db_migration_path(p):
+        return True
     if p.lower().endswith(".json"):
         return _is_k8s_json(p)
     if (p.startswith((".github/", ".git/", "gauntlet/", "tests/", "build/", "target/", ".gradle/", "node_modules/", "docs/"))
@@ -26541,7 +27109,8 @@ for required in gauntlet/claude/settings.json gauntlet/claude/agents/reviewer.md
                 gauntlet/roles/coordinator.md gauntlet/roles/executor.md gauntlet/roles/reviewer.md \
                 gauntlet/roles/reviewer-checklist.md gauntlet/roles/tester.md gauntlet/hooks/diff_digest.py \
                 gauntlet/hooks/stop_journal.py gauntlet/tools/security/SecurityCli.java \
-                gauntlet/tools/integrity/IntegrityCli.java \
+                gauntlet/tools/integrity/IntegrityCli.java gauntlet/tools/standards/StandardsCli.java \
+                gauntlet/sql/GauntletSqlInspector.java gauntlet/config/db-migrations-allowlist.txt \
                 gauntlet/templates/task-card.md gauntlet/templates/pr-body.md gauntlet/templates/test-report.md \
                 gauntlet/templates/tester-report.md gauntlet/templates/CODEOWNERS \
                 gauntlet/adapters/antigravity/agy_hooks.py gauntlet/adapters/grok/grok_hooks.py; do
@@ -30545,14 +31114,15 @@ final class Shapes {
    - реализации именуй по механизму (`Jpa*`, `S3*`, `Rest*`), без `*ServiceImpl`, `*Impl` вне `repository..` и без
      `*Util`/`*Utils`/`*Helper`/`*Manager`; стереотипы — `*Controller`, `*Advice`/`*ExceptionHandler`, `*Properties`,
      `*Config`/`*Configuration`, `*Repository`, `*Exception`;
-   - класс публичный, только если им пользуется другой пакет (`package-private` по умолчанию); тест лежит в пакете своего класса.
+   - класс публичный, только если им пользуется другой пакет (`package-private` по умолчанию); тест лежит в пакете своего класса;
+   - миграции БД неизменяемы после слияния и пишутся по expand-contract (`TIMESTAMPTZ`, `NUMERIC`/минимальные единицы для денег, индексы на FK, `CONCURRENTLY` на существующих таблицах, `ddl-auto: validate|none`); при JPA — `open-in-view=false`, без `EAGER`, без внешнего HTTP/брокера внутри `@Transactional`, время через `Clock`, без `Optional.get()` и блокирующего I/O внутри `synchronized`.
 10. Документы: одна тема в одном файле, не больше 30 000 байт; архитектурное решение — `docs/adr/NNNN-<решение>.md`;
     новый пакет — в `docs/navigation.md` (`gauntlet/templates/navigation.md`); тексты — по разделу «Тексты» `gauntlet/RULES.md`.
 
 ## Запрещено
 
 - Мержить PR и просить его смержить.
-- Править файлы набора и агентов (правило 1 `RULES.md`), включая `gauntlet/config/security-allowlist.txt`.
+- Править файлы набора и агентов (правило 1 `RULES.md`), включая `gauntlet/config/security-allowlist.txt` и `gauntlet/config/db-migrations-allowlist.txt`.
 - Ослаблять проверки.
 - Менять общие настройки без требования карточки.
 
@@ -30804,6 +31374,219 @@ Residual risks: <что — почему — чем грозит>
 - После слияния задачи твои тесты входят в проект отдельным PR из твоей ветки.
 
 ===== END FILE gauntlet/roles/tester.md =====
+
+===== BEGIN FILE gauntlet/sql/GauntletSqlInspector.java =====
+package gauntlet.sql;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.lang.management.ManagementFactory;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
+import org.hibernate.resource.jdbc.spi.StatementInspector;
+import org.junit.platform.engine.TestExecutionResult;
+import org.junit.platform.engine.TestSource;
+import org.junit.platform.engine.support.descriptor.MethodSource;
+import org.junit.platform.launcher.TestExecutionListener;
+import org.junit.platform.launcher.TestIdentifier;
+
+/**
+ * Dynamic SQL N+1 detector for JUnit Platform + Hibernate (5.7.0, standards.persistence=on).
+ * Registered via TestExecutionListener (no global JUnit Jupiter extension autodetection side-effects)
+ * and Hibernate StatementInspector; counts normalized SELECT shapes per test across all JVM threads.
+ */
+public final class GauntletSqlInspector implements StatementInspector, TestExecutionListener {
+
+    private static final long serialVersionUID = 1L;
+    private static final AtomicBoolean ACTIVE = new AtomicBoolean(false);
+    private static final ConcurrentHashMap<String, AtomicInteger> COUNTS = new ConcurrentHashMap<String, AtomicInteger>();
+    private static final ConcurrentHashMap<String, String> SAMPLES = new ConcurrentHashMap<String, String>();
+    private static final Pattern STR_LIT = Pattern.compile("'([^']|'')*'");
+    private static final Pattern NUM_LIT = Pattern.compile("\\b\\d+\\b");
+    private static final Pattern WS = Pattern.compile("\\s+");
+
+    @Override
+    public void executionStarted(TestIdentifier testIdentifier) {
+        if (testIdentifier != null && testIdentifier.isTest()) {
+            COUNTS.clear();
+            SAMPLES.clear();
+            ACTIVE.set(true);
+        }
+    }
+
+    @Override
+    public String inspect(String sql) {
+        if (ACTIVE.get() && sql != null) {
+            String shape = normalizeSelect(sql);
+            if (shape != null) {
+                SAMPLES.putIfAbsent(shape, WS.matcher(sql.trim()).replaceAll(" "));
+                AtomicInteger counter = COUNTS.get(shape);
+                if (counter == null) {
+                    AtomicInteger created = new AtomicInteger(0);
+                    AtomicInteger prev = COUNTS.putIfAbsent(shape, created);
+                    counter = prev != null ? prev : created;
+                }
+                counter.incrementAndGet();
+            }
+        }
+        return sql;
+    }
+
+    @Override
+    public void executionFinished(TestIdentifier testIdentifier, TestExecutionResult testExecutionResult) {
+        if (testIdentifier == null || !testIdentifier.isTest()) {
+            return;
+        }
+        ACTIVE.set(false);
+        Map<String, AtomicInteger> snap = new ConcurrentHashMap<String, AtomicInteger>(COUNTS);
+        Map<String, String> sampleSnap = new ConcurrentHashMap<String, String>(SAMPLES);
+        COUNTS.clear();
+        SAMPLES.clear();
+        if (testExecutionResult == null || testExecutionResult.getStatus() != TestExecutionResult.Status.SUCCESSFUL) {
+            return;
+        }
+        int limit = configuredLimit();
+        if (limit <= 0 || isTestAllowed(testIdentifier)) {
+            return;
+        }
+        String worstShape = null;
+        int worstCount = 0;
+        for (Map.Entry<String, AtomicInteger> e : snap.entrySet()) {
+            int c = e.getValue().get();
+            if (c > limit && c > worstCount) {
+                worstCount = c;
+                worstShape = e.getKey();
+            }
+        }
+        if (worstShape != null) {
+            String label = describeTest(testIdentifier);
+            String sample = sampleSnap.containsKey(worstShape) ? sampleSnap.get(worstShape) : worstShape;
+            String msg = "Gauntlet N+1 SQL detector (standards.persistence): " + label
+                    + " executed identical SELECT shape " + worstCount + " times (max " + limit
+                    + "; fix N+1 with JOIN FETCH / @EntityGraph / batch query, or configure persistence.maxSameSelect / persistence.nPlusOne.allow): "
+                    + sample;
+            System.err.println(msg);
+            recordViolation(msg);
+        }
+    }
+
+    private static void recordViolation(String msg) {
+        String dirPath = System.getProperty("gauntlet.sql.dir", "").trim();
+        if (dirPath.isEmpty()) {
+            return;
+        }
+        File dir = new File(dirPath);
+        dir.mkdirs();
+        String jvm = ManagementFactory.getRuntimeMXBean().getName().replaceAll("[^A-Za-z0-9._-]", "_");
+        File out = new File(dir, "nplus1-" + jvm + ".txt");
+        synchronized (GauntletSqlInspector.class) {
+            try (Writer w = new OutputStreamWriter(new FileOutputStream(out, true), StandardCharsets.UTF_8)) {
+                w.write(msg);
+                w.write('\n');
+            } catch (IOException e) {
+                throw new IllegalStateException("GauntletSqlInspector cannot write " + out, e);
+            }
+        }
+    }
+
+    private static String describeTest(TestIdentifier id) {
+        Optional<TestSource> src = id.getSource();
+        if (src.isPresent() && src.get() instanceof MethodSource) {
+            MethodSource ms = (MethodSource) src.get();
+            return ms.getClassName() + "#" + ms.getMethodName();
+        }
+        return id.getDisplayName();
+    }
+
+    static String normalizeSelect(String raw) {
+        String s = stripLeadingComments(raw).trim();
+        if (s.length() < 7 || !s.regionMatches(true, 0, "select", 0, 6)
+                || !Character.isWhitespace(s.charAt(6))) {
+            return null;
+        }
+        String low = WS.matcher(s.toLowerCase(Locale.ROOT)).replaceAll(" ");
+        if ("select 1".equals(low) || low.startsWith("select 1 ")
+                || low.contains("nextval(") || low.contains("currval(")
+                || low.contains("information_schema.") || low.contains("pg_catalog.")) {
+            return null;
+        }
+        String noStr = STR_LIT.matcher(low).replaceAll("?");
+        return NUM_LIT.matcher(noStr).replaceAll("?");
+    }
+
+    private static String stripLeadingComments(String s) {
+        int i = 0;
+        int n = s.length();
+        while (i < n) {
+            while (i < n && Character.isWhitespace(s.charAt(i))) {
+                i++;
+            }
+            if (s.startsWith("--", i)) {
+                int nl = s.indexOf('\n', i + 2);
+                i = nl < 0 ? n : nl + 1;
+            } else if (s.startsWith("/*", i)) {
+                int end = s.indexOf("*/", i + 2);
+                i = end < 0 ? n : end + 2;
+            } else {
+                break;
+            }
+        }
+        return s.substring(i);
+    }
+
+    private static int configuredLimit() {
+        String raw = System.getProperty("gauntlet.sql.maxSameSelect", "10").trim();
+        if (raw.isEmpty()) {
+            return 10;
+        }
+        if ("off".equalsIgnoreCase(raw)) {
+            return -1;
+        }
+        try {
+            return Integer.parseInt(raw);
+        } catch (NumberFormatException e) {
+            return 10;
+        }
+    }
+
+    private static boolean isTestAllowed(TestIdentifier id) {
+        String raw = System.getProperty("gauntlet.sql.allow", "").trim();
+        if (raw.isEmpty()) {
+            return false;
+        }
+        Set<String> allow = new HashSet<String>();
+        for (String p : raw.split(",")) {
+            String t = p.trim();
+            if (!t.isEmpty()) {
+                allow.add(t);
+            }
+        }
+        Optional<TestSource> src = id.getSource();
+        if (src.isPresent() && src.get() instanceof MethodSource) {
+            MethodSource ms = (MethodSource) src.get();
+            String fqcn = ms.getClassName();
+            int dot = fqcn.lastIndexOf('.');
+            String simple = dot >= 0 ? fqcn.substring(dot + 1) : fqcn;
+            String m = ms.getMethodName();
+            return allow.contains(fqcn) || allow.contains(simple)
+                    || allow.contains(fqcn + "#" + m) || allow.contains(simple + "#" + m);
+        }
+        return allow.contains(id.getDisplayName());
+    }
+}
+
+===== END FILE gauntlet/sql/GauntletSqlInspector.java =====
 
 ===== BEGIN FILE gauntlet/subagents.md =====
 # Сабагенты: правило тщательности, приёмка, карточки и маршрут
@@ -33867,81 +34650,43 @@ import java.io.ByteArrayOutputStream;
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.PrintStream;
-import java.io.UncheckedIOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.net.URI;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
+import java.security.CodeSource;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Properties;
 import java.util.Set;
-import java.util.TreeMap;
-import java.util.TreeSet;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.Stream;
+import javax.tools.FileObject;
+import javax.tools.ForwardingJavaFileManager;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileManager;
+import javax.tools.JavaFileObject;
+import javax.tools.SimpleJavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
 
 /**
- * Project standards gate (revision 5.4.1, contract section 17).
- * Fail-closed validation of standards.* keys, dependency locking, secret scan,
- * git conventions, package structure, bidirectional docs/navigation.md check,
- * and tests.redOnBase verification on merge-base in an isolated git worktree.
+ * Project standards gate (revision 5.7.0, contract section 17).
+ *
+ * <p>Delegates fail-closed validation of standards.* keys, architecture preset,
+ * zero-downtime DB migrations (Liquibase/Flyway), JPA/JDBC & virtual-thread hygiene,
+ * dependency locking, secret scan, git conventions, package structure, bidirectional
+ * docs/navigation.md check and tests.redOnBase to gauntlet.tools.standards.*.
  */
-class StandardsGate {
+public final class StandardsGate {
 
-    static final Set<String> KNOWN_STANDARDS = Set.of(
-            "format", "style", "staticAnalysis", "nullSafety", "compilerChecks",
-            "architecture", "releaseTags", "gitConventions", "dependencyLocking",
-            "secretScan", "docStructure", "packageStructure", "supplyChain",
-            "sast", "apiLint");
-    static final Set<String> ALLOWED_VALUES = Set.of("", "on", "off", "later");
-    static final Set<String> ALLOWED_TOGGLES = Set.of("", "on", "off");
-    static final Set<String> KNOWN_PRESETS = Set.of("modular-ddd", "hexagonal-ddd", "layered-transitional");
-    static final Pattern PKG_SEGMENT = Pattern.compile("^[a-z][a-z0-9]*$");
-    static final Set<String> SINGULAR_S_SEGMENTS = Set.of(
-            "news", "series", "species", "means", "goods", "customs", "headquarters",
-            "jms", "aws", "gcs", "k8s", "tls", "mtls", "https", "dns", "sms", "cors", "ops", "postgres");
-    static final Pattern SINGLE_STD_KEY = Pattern.compile("^standards\\.([^.]+)$");
-    static final Pattern PKG_DECL = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
-    static final Pattern TYPE_DECL = Pattern.compile(
-            "(?<![\\w$])(?:class|interface|enum|record)\\s+([A-Za-z_$][\\w$]*)");
-    static final Pattern JUNIT_TEST_ANN = Pattern.compile(
-            "@(?:org\\.junit\\.jupiter\\.api\\.|org\\.junit\\.jupiter\\.params\\.)?"
-                    + "(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\\b");
-    static final Pattern LOCK_COORD = Pattern.compile("^[^#\\s:=]+:[^\\s:=]+:[^\\s=]+=.+$");
-    static final Pattern DOC_PATTERN_LINE = Pattern.compile(
-            "(?m)^\\s*(?:[-*]\\s*)?`?(git\\.(?:branchPattern|commitPattern))`?\\s*[:=]\\s*`?([^`\\r\\n]+?)`?\\s*$");
-    static final Pattern SNYK_CODE_TOKEN = Pattern.compile("snyk[ \\t/._-]+code[\\w./-]*");
-    static final Pattern SNYK_WORD = Pattern.compile("\\bsnyk\\b");
+    private static volatile ClassLoader cachedModuleLoader;
 
-    record SecretRule(String name, Pattern pattern) {}
-
-    static final List<SecretRule> SECRET_RULES = List.of(
-            new SecretRule("PRIVATE_KEY", Pattern.compile(
-                    "-----" + "BEGIN (?:(?:RSA|EC|OPENSSH|DSA|ENCRYPTED) )?(?:PRIVATE )?KEY-----")),
-            new SecretRule("AWS_ACCESS_KEY", Pattern.compile("\\bAKIA[0-9A-Z]{16}\\b")),
-            new SecretRule("GITHUB_TOKEN", Pattern.compile("\\bgh[pousr]_[A-Za-z0-9_]{36,}\\b")),
-            new SecretRule("GITHUB_PAT", Pattern.compile("\\bgithub_pat_[A-Za-z0-9_]{22,}\\b")),
-            new SecretRule("SLACK_TOKEN", Pattern.compile("\\bxox[baprs]-[A-Za-z0-9-]{10,}\\b")),
-            new SecretRule("GOOGLE_API_KEY", Pattern.compile("\\bAIza[0-9A-Za-z_-]{35}\\b")),
-            new SecretRule("API_SECRET_KEY", Pattern.compile("\\bsk-(?:live|proj)-[A-Za-z0-9_-]{20,}\\b")));
-
-    record AllowEntry(String path, int line, String rule) {}
-    record JavaFileInfo(Path path, String pkg, String fileName, Set<String> types) {}
-    record CmdResult(int code, String out) {}
-    record NavRow(String pkg, List<String> starterClasses) {}
+    private StandardsGate() {}
 
     public static void main(String[] args) {
         System.exit(run(args, utf8(FileDescriptor.out), utf8(FileDescriptor.err)));
@@ -33951,1815 +34696,189 @@ class StandardsGate {
         return new PrintStream(new FileOutputStream(fd), true, StandardCharsets.UTF_8);
     }
 
-    static int run(String[] args, PrintStream out, PrintStream err) {
-        Path root = Paths.get(".").toAbsolutePath().normalize();
-        Path repoOpt = null;
-        Path gauntletOpt = null;
-        String module = "";
-        Path propsOpt = null;
-        Path modPropsOpt = null;
-        Path archPropsOpt = null;
-        String scopeOpt = null;
-        String baseRefOpt = null;
-        String basePkgOpt = null;
-        Path mainRootsFile = null;
-        Path mainResRootsFile = null;
-        Path testRootsFile = null;
-        String greenOnBaseCli = "";
-        String gradlewOpt = null;
-        List<String> gradleArgs = new ArrayList<>();
-        Map<String, String> overrides = new LinkedHashMap<>();
-        boolean forceRedOnBase = false;
-        boolean apiLintTaskOk = false;
-
+    public static int run(String[] args, PrintStream out, PrintStream err) {
         try {
-            for (int i = 0; i < args.length; i++) {
-                String a = args[i];
-                switch (a) {
-                    case "--root" -> root = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
-                    case "--repo" -> repoOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
-                    case "--gauntlet-dir" -> gauntletOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
-                    case "--module" -> module = nextArg(args, ++i, a).trim();
-                    case "--properties" -> propsOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
-                    case "--module-properties" -> modPropsOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
-                    case "--arch-properties" -> archPropsOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
-                    case "--scope" -> scopeOpt = nextArg(args, ++i, a).trim();
-                    case "--base-ref" -> baseRefOpt = nextArg(args, ++i, a).trim();
-                    case "--base-package" -> basePkgOpt = nextArg(args, ++i, a).trim();
-                    case "--main-roots-file" -> mainRootsFile = Paths.get(nextArg(args, ++i, a));
-                    case "--main-resource-roots-file" -> mainResRootsFile = Paths.get(nextArg(args, ++i, a));
-                    case "--test-roots-file" -> testRootsFile = Paths.get(nextArg(args, ++i, a));
-                    case "--green-on-base" -> greenOnBaseCli = nextArg(args, ++i, a).trim();
-                    case "--gradlew" -> gradlewOpt = nextArg(args, ++i, a).trim();
-                    case "--gradle-arg" -> gradleArgs.add(nextArg(args, ++i, a));
-                    case "--red-on-base" -> forceRedOnBase = true;
-                    case "--api-lint-task-ok" -> apiLintTaskOk = true;
-                    case "--override" -> {
-                        String kv = nextArg(args, ++i, a);
-                        int eq = kv.indexOf('=');
-                        if (eq <= 0) {
-                            throw new IllegalArgumentException("invalid --override: " + kv);
-                        }
-                        overrides.put(kv.substring(0, eq).trim(), kv.substring(eq + 1).trim());
-                    }
-                    default -> throw new IllegalArgumentException("unknown argument: " + a);
-                }
-            }
-        } catch (IllegalArgumentException e) {
-            err.println("standardsGate: " + e.getMessage());
+            Class<?> cli = loadModule("gauntlet.tools.standards.StandardsCli");
+            Method m = cli.getMethod("run", String[].class, PrintStream.class, PrintStream.class);
+            return (int) m.invoke(null, args, out, err);
+        } catch (InvocationTargetException e) {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            err.println("StandardsGate: " + cause);
+            return 2;
+        } catch (ReflectiveOperationException | IOException e) {
+            err.println("StandardsGate: " + e);
             return 2;
         }
-
-        Path repo = repoOpt != null ? repoOpt : resolveGitTop(root);
-        Path gauntletDir = gauntletOpt != null ? gauntletOpt : resolveGauntletDir(root, repo);
-        if (module.isEmpty() && repo != null && root.startsWith(repo) && !root.equals(repo)) {
-            module = repo.relativize(root).toString().replace('\\', '/');
-        }
-
-        Properties props = new Properties();
-        Path commonProps = propsOpt != null ? propsOpt : gauntletDir.resolve("config/gauntlet.properties");
-        if (Files.isRegularFile(commonProps)) {
-            loadProperties(commonProps, props);
-        }
-        Path modProps = modPropsOpt != null ? modPropsOpt
-                : (!module.isEmpty() ? gauntletDir.resolve("config/" + module + "/gauntlet.properties") : null);
-        if (modProps != null && Files.isRegularFile(modProps)) {
-            loadProperties(modProps, props);
-        }
-        for (Map.Entry<String, String> ov : overrides.entrySet()) {
-            props.setProperty(ov.getKey(), ov.getValue());
-        }
-
-        Properties archProps = new Properties();
-        Path archFile = archPropsOpt != null ? archPropsOpt : configFile(gauntletDir, module, "architecture.properties");
-        if (Files.isRegularFile(archFile)) {
-            loadProperties(archFile, archProps);
-        }
-        for (Map.Entry<String, String> ov : overrides.entrySet()) {
-            String k = ov.getKey();
-            if (k.startsWith("package.") || k.startsWith("navigation.") || k.startsWith("architecture.")
-                    || k.startsWith("slice.") || k.startsWith("allowed.") || k.startsWith("forbidden.")
-                    || k.startsWith("only.in.") || k.equals("slices") || k.equals("shared") || k.equals("technical")) {
-                archProps.setProperty(k, ov.getValue());
-            }
-        }
-
-        String scope = scopeOpt != null && !scopeOpt.isEmpty() ? scopeOpt : prop(props, "scope", "changed");
-        String baseRef = baseRefOpt != null && !baseRefOpt.isEmpty() ? baseRefOpt : prop(props, "baseRef", "origin/main");
-        String basePkg = basePkgOpt != null && !basePkgOpt.isEmpty() ? basePkgOpt
-                : (!prop(archProps, "base.package", "").isEmpty()
-                        ? prop(archProps, "base.package", "") : prop(props, "basePackage", ""));
-        List<Path> mainRoots = loadRoots(mainRootsFile, root.resolve("src/main/java"));
-        List<Path> mainResRoots = loadRoots(mainResRootsFile, root.resolve("src/main/resources"));
-        List<Path> testRoots = loadRoots(testRootsFile, root.resolve("src/test/java"));
-
-        List<String> findings = new ArrayList<>();
-        validateStandardsKeys(props, findings);
-        checkArchitecturePolicy(props, archProps, findings);
-
-        if ("on".equals(prop(props, "standards.dependencyLocking", ""))) {
-            checkDependencyLocking(root, findings);
-        }
-        if ("on".equals(prop(props, "standards.secretScan", ""))) {
-            checkSecretScan(repo, root, gauntletDir, module, scope, baseRef, findings);
-        }
-        if ("on".equals(prop(props, "standards.gitConventions", ""))) {
-            checkGitConventions(repo, root, props, baseRef, findings);
-        }
-        if ("on".equals(prop(props, "standards.apiLint", ""))) {
-            checkApiLint(root, repo, testRoots, apiLintTaskOk, findings);
-        }
-        if ("on".equals(prop(props, "standards.sast", ""))) {
-            checkSast(root, repo, props, findings);
-        }
-        if ("on".equals(prop(props, "standards.supplyChain", ""))) {
-            checkSupplyChain(root, repo, props, findings);
-        }
-        checkPackageStructure(root, repo, props, archProps, mainRoots, testRoots, basePkg, findings);
-        if (forceRedOnBase || "on".equals(prop(props, "tests.redOnBase", ""))) {
-            checkRedOnBase(repo, root, gauntletDir, module, props, scope, baseRef,
-                    mainRoots, mainResRoots, testRoots, greenOnBaseCli, gradlewOpt, gradleArgs, findings);
-        }
-
-        if (!findings.isEmpty()) {
-            for (String f : findings) {
-                out.println("standardsGate: FAIL: " + f);
-            }
-            out.println("standardsGate: FAILED (" + findings.size() + " finding(s))");
-            return 1;
-        }
-        out.println("standardsGate: OK");
-        return 0;
     }
 
-    static void validateStandardsKeys(Properties props, List<String> findings) {
-        Set<String> keys = new TreeSet<>();
-        for (String name : KNOWN_STANDARDS) {
-            keys.add("standards." + name);
+    private static boolean isSelfSourceLaunch() {
+        CodeSource cs = StandardsGate.class.getProtectionDomain().getCodeSource();
+        URL loc = cs != null ? cs.getLocation() : null;
+        if (loc != null) {
+            return loc.getPath().endsWith(".java");
         }
-        String allowedList = String.join(", ", new TreeSet<>(KNOWN_STANDARDS));
-        for (String k : new TreeSet<>(props.stringPropertyNames())) {
-            Matcher m = SINGLE_STD_KEY.matcher(k);
-            if (m.matches()) {
-                if (!KNOWN_STANDARDS.contains(m.group(1))) {
-                    findings.add("unknown standards key '" + k + "' (allowed: " + allowedList + ")");
-                    continue;
-                }
-                keys.add(k);
-            }
-        }
-        for (String key : keys) {
-            String val = prop(props, key, "");
-            if (!ALLOWED_VALUES.contains(val)) {
-                findings.add("invalid " + key + "='" + val + "' (allowed: empty, on, off, later)");
-            }
-        }
-        String redOnBase = prop(props, "tests.redOnBase", "");
-        if (!ALLOWED_TOGGLES.contains(redOnBase)) {
-            findings.add("invalid tests.redOnBase='" + redOnBase + "' (allowed: empty, on, off)");
-        }
-    }
-
-    static void checkDependencyLocking(Path root, List<String> findings) {
-        List<Path> lockfiles = new ArrayList<>();
-        Path rootLock = root.resolve("gradle.lockfile");
-        if (Files.isRegularFile(rootLock)) {
-            lockfiles.add(rootLock);
-        }
-        Path lockDir = root.resolve("gradle/dependency-locks");
-        if (Files.isDirectory(lockDir)) {
-            try (Stream<Path> s = Files.list(lockDir)) {
-                s.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".lockfile"))
-                        .sorted().forEach(lockfiles::add);
-            } catch (IOException e) {
-                findings.add("dependencyLocking: cannot read " + lockDir + ": " + e.getMessage());
-                return;
-            }
-        }
-        if (lockfiles.isEmpty()) {
-            findings.add("dependencyLocking: missing gradle.lockfile or gradle/dependency-locks/*.lockfile in " + root);
-            return;
-        }
-        boolean hasLockedDep = false;
-        for (Path lf : lockfiles) {
-            try {
-                for (String raw : Files.readAllLines(lf, StandardCharsets.UTF_8)) {
-                    String line = raw.trim();
-                    if (line.isEmpty() || line.startsWith("#") || line.startsWith("empty=")) {
-                        continue;
-                    }
-                    if (LOCK_COORD.matcher(line).matches()) {
-                        hasLockedDep = true;
-                        break;
-                    }
-                }
-            } catch (IOException e) {
-                findings.add("dependencyLocking: cannot read " + lf.getFileName() + ": " + e.getMessage());
-                return;
-            }
-            if (hasLockedDep) {
-                break;
-            }
-        }
-        if (!hasLockedDep) {
-            findings.add("dependencyLocking: lockfile contains no locked dependencies (empty lock marker only)");
-        }
-    }
-
-    static void checkSecretScan(
-            Path repo, Path root, Path gauntletDir, String module, String scope, String baseRef, List<String> findings) {
-        Path allowFile = configFile(gauntletDir, module, "secret-scan-allowlist.txt");
-        List<AllowEntry> allow = loadSecretAllowlist(allowFile, findings);
-        List<Path> targets = collectScanFiles(repo, root, scope, baseRef, findings);
-        Path base = repo != null ? repo : root;
-        for (Path file : targets) {
-            if (!Files.isRegularFile(file)) {
-                continue;
-            }
-            String rel = relPath(base, file);
-            String modRel = file.startsWith(root) ? relPath(root, file) : rel;
-            if (rel.startsWith(".git/") || rel.startsWith("build/") || rel.startsWith(".gradle/")
-                    || modRel.startsWith("build/") || modRel.startsWith(".gradle/")) {
-                continue;
-            }
-            byte[] bytes;
-            try {
-                bytes = Files.readAllBytes(file);
-            } catch (IOException ignored) {
-                continue;
-            }
-            if (isBinary(bytes)) {
-                continue;
-            }
-            String text = new String(bytes, StandardCharsets.UTF_8);
-            String[] lines = text.split("\r?\n", -1);
-            for (int idx = 0; idx < lines.length; idx++) {
-                String line = lines[idx];
-                int lineNo = idx + 1;
-                for (SecretRule rule : SECRET_RULES) {
-                    if (rule.pattern().matcher(line).find()) {
-                        if (!isAllowedSecret(allow, rel, modRel, lineNo, rule.name())) {
-                            findings.add(modRel + ":" + lineNo + ": secretScan [" + rule.name()
-                                    + "] potential secret detected");
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    static List<AllowEntry> loadSecretAllowlist(Path file, List<String> findings) {
-        List<AllowEntry> entries = new ArrayList<>();
-        if (file == null || !Files.isRegularFile(file)) {
-            return entries;
+        String prop = System.getProperty("jdk.launcher.sourcefile");
+        if (prop == null || prop.isBlank()) {
+            return false;
         }
         try {
-            List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
-            for (int i = 0; i < lines.size(); i++) {
-                String trimmed = lines.get(i).trim();
-                if (trimmed.isEmpty() || trimmed.startsWith("#")) {
-                    continue;
-                }
-                int hash = trimmed.indexOf('#');
-                if (hash < 0 || trimmed.substring(hash + 1).trim().isEmpty()) {
-                    findings.add("secret-scan-allowlist.txt:" + (i + 1) + ": missing '# reason' for entry");
-                    continue;
-                }
-                String left = trimmed.substring(0, hash).trim();
-                String[] parts = left.split("\\s+");
-                String pathPart = parts[0];
-                String rulePart = parts.length > 1 ? parts[1] : "";
-                int lineNo = -1;
-                int colon = pathPart.lastIndexOf(':');
-                if (colon > 0 && pathPart.substring(colon + 1).matches("\\d+")) {
-                    lineNo = Integer.parseInt(pathPart.substring(colon + 1));
-                    pathPart = pathPart.substring(0, colon);
-                }
-                entries.add(new AllowEntry(pathPart.replace('\\', '/'), lineNo, rulePart));
-            }
-        } catch (IOException e) {
-            findings.add("secret-scan-allowlist.txt: cannot read: " + e.getMessage());
-        }
-        return entries;
-    }
-
-    static boolean isAllowedSecret(
-            List<AllowEntry> entries, String rel, String modRel, int lineNo, String ruleName) {
-        for (AllowEntry e : entries) {
-            boolean pathOk = e.path().equals(rel) || e.path().equals(modRel);
-            boolean lineOk = e.line() < 0 || e.line() == lineNo;
-            boolean ruleOk = e.rule().isEmpty() || e.rule().equalsIgnoreCase(ruleName);
-            if (pathOk && lineOk && ruleOk) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    static List<Path> collectScanFiles(
-            Path repo, Path root, String scope, String baseRef, List<String> findings) {
-        List<Path> out = new ArrayList<>();
-        if (repo != null) {
-            Set<String> rels = new LinkedHashSet<>();
-            if ("changed".equals(scope)) {
-                String mb = mergeBase(repo, baseRef);
-                if (mb == null) {
-                    findings.add("secretScan: cannot resolve merge-base of HEAD and '" + baseRef + "'");
-                    return out;
-                }
-                rels.addAll(gitZ(root, findings, "diff", "-z", "--relative", "--name-only", "--diff-filter=ACMR", mb));
-                rels.addAll(gitZ(root, findings, "ls-files", "-z", "--others", "--exclude-standard"));
-            } else {
-                rels.addAll(gitZ(root, findings, "ls-files", "-z", "--cached", "--others", "--exclude-standard"));
-            }
-            for (String rel : rels) {
-                Path p = root.resolve(rel).normalize();
-                if (p.startsWith(root) && Files.isRegularFile(p)) {
-                    out.add(p);
-                }
-            }
-            return out;
-        }
-        try (Stream<Path> s = Files.walk(root)) {
-            s.filter(Files::isRegularFile).sorted().forEach(out::add);
-        } catch (IOException e) {
-            findings.add("secretScan: walk failed: " + e.getMessage());
-        }
-        return out;
-    }
-
-    static void checkGitConventions(
-            Path repo, Path root, Properties props, String baseRef, List<String> findings) {
-        String custom = prop(props, "standards.gitConventions.file", "");
-        Path doc = null;
-        if (!custom.isEmpty()) {
-            Path cand = root.resolve(custom).normalize();
-            if (Files.isRegularFile(cand)) {
-                doc = cand;
-            } else if (repo != null && Files.isRegularFile(repo.resolve(custom).normalize())) {
-                doc = repo.resolve(custom).normalize();
-            }
-        } else {
-            for (String name : List.of("docs/git-conventions.md", "docs/git.md")) {
-                Path cand = root.resolve(name);
-                if (Files.isRegularFile(cand)) {
-                    doc = cand;
-                    break;
-                }
-                if (repo != null && Files.isRegularFile(repo.resolve(name))) {
-                    doc = repo.resolve(name);
-                    break;
-                }
-            }
-        }
-        if (doc == null) {
-            findings.add("gitConventions: missing "
-                    + (custom.isEmpty() ? "docs/git-conventions.md (or docs/git.md)" : custom));
-            return;
-        }
-        String text;
-        try {
-            text = Files.readString(doc, StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            findings.add("gitConventions: cannot read " + doc + ": " + e.getMessage());
-            return;
-        }
-        if (text.trim().isEmpty()) {
-            findings.add("gitConventions: document is empty: " + relPath(repo != null ? repo : root, doc));
-            return;
-        }
-        checkGitBranchAndCommits(repo, props, text, baseRef, findings);
-    }
-
-    static void checkGitBranchAndCommits(
-            Path repo, Properties props, String docText, String baseRef, List<String> findings) {
-        if (repo == null) {
-            return;
-        }
-        Map<String, String> fromDoc = new LinkedHashMap<>();
-        Matcher dm = DOC_PATTERN_LINE.matcher(docText);
-        while (dm.find()) {
-            fromDoc.put(dm.group(1), dm.group(2).trim());
-        }
-        String branchPat = prop(props, "git.branchPattern", fromDoc.getOrDefault("git.branchPattern", ""));
-        String commitPat = prop(props, "git.commitPattern", fromDoc.getOrDefault("git.commitPattern", ""));
-        CmdResult brRes = runGit(repo, "symbolic-ref", "--quiet", "--short", "HEAD");
-        if (brRes.code() == 0) {
-            String branch = brRes.out().trim();
-            String baseBranch = baseRef.contains("/") ? baseRef.substring(baseRef.lastIndexOf('/') + 1) : baseRef;
-            if (branch.isEmpty() || branch.equals("main") || branch.equals("master") || branch.equals(baseBranch)) {
-                return;
-            }
-            if (!branchPat.isEmpty()) {
-                try {
-                    if (!matchesPattern(branchPat, branch)) {
-                        findings.add("gitConventions: branch '" + branch + "' does not match git.branchPattern=" + branchPat);
-                    }
-                } catch (IllegalArgumentException e) {
-                    findings.add("gitConventions: invalid git.branchPattern='" + branchPat + "': " + e.getMessage());
-                }
-            }
-        }
-        if (!commitPat.isEmpty()) {
-            String mb = mergeBase(repo, baseRef);
-            if (mb != null) {
-                CmdResult log = runGit(repo, "log", "--format=%s", mb + "..HEAD");
-                if (log.code() == 0 && !log.out().trim().isEmpty()) {
-                    try {
-                        for (String subj : log.out().split("\r?\n")) {
-                            String s = subj.trim();
-                            if (!s.isEmpty() && !matchesPattern(commitPat, s)) {
-                                findings.add("gitConventions: commit '" + s + "' does not match git.commitPattern=" + commitPat);
-                            }
-                        }
-                    } catch (IllegalArgumentException e) {
-                        findings.add("gitConventions: invalid git.commitPattern='" + commitPat + "': " + e.getMessage());
-                    }
-                }
-            }
-        }
-    }
-
-    static boolean matchesPattern(String regex, String value) {
-        Pattern p = Pattern.compile(regex);
-        return (regex.startsWith("^") && !regex.endsWith("$"))
-                ? p.matcher(value).find() : p.matcher(value).matches();
-    }
-
-    static void checkApiLint(
-            Path root, Path repo, List<Path> testRoots, boolean apiLintTaskOk, List<String> findings) {
-        if (apiLintTaskOk) {
-            return;
-        }
-        List<Path> specDirs = new ArrayList<>(List.of(root.resolve("docs"), root.resolve("src")));
-        if (repo != null && !repo.equals(root)) {
-            specDirs.add(repo.resolve("docs"));
-            specDirs.add(repo.resolve("src"));
-        }
-        boolean hasSpec = hasMatchingFile(specDirs, fn -> {
-            String low = fn.toLowerCase(Locale.ROOT);
-            return low.equals("openapi.yaml") || low.equals("openapi.yml") || low.equals("openapi.json");
-        }, "standards.apiLint=on", findings);
-        List<Path> contractDirs = new ArrayList<>(testRoots);
-        Path defaultTestDir = root.resolve("src/test").toAbsolutePath().normalize();
-        if (!contractDirs.contains(defaultTestDir)) {
-            contractDirs.add(defaultTestDir);
-        }
-        boolean hasContractTest = hasMatchingFile(contractDirs, fn ->
-                fn.endsWith("Test.java") && (fn.contains("OpenApi") || fn.endsWith("ApiContractTest.java")),
-                "standards.apiLint=on", findings);
-        if (!hasSpec || !hasContractTest) {
-            findings.add("standards.apiLint=on: register an enabled API lint Gradle task (or set standards.apiLint.task) "
-                    + "or keep both a non-empty OpenAPI spec (openapi.yaml/yml/json under docs/ or src/) and a contract test "
-                    + "(*OpenApi*Test.java or *ApiContractTest.java under src/test)"
-                    + " [spec=" + (hasSpec ? "ok" : "missing") + ", contractTest=" + (hasContractTest ? "ok" : "missing") + "]");
-        }
-    }
-
-    static boolean hasMatchingFile(
-            List<Path> dirs, java.util.function.Predicate<String> namePred, String label, List<String> findings) {
-        for (Path dir : dirs) {
-            if (dir == null || !Files.isDirectory(dir)) {
-                continue;
-            }
-            try (Stream<Path> walk = Files.walk(dir)) {
-                boolean found = walk.filter(Files::isRegularFile)
-                        .filter(p -> namePred.test(p.getFileName().toString()))
-                        .anyMatch(p -> {
-                            try {
-                                String raw = Files.readString(p, StandardCharsets.UTF_8);
-                                String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
-                                String body = (low.endsWith(".yaml") || low.endsWith(".yml"))
-                                        ? stripYamlComments(raw) : raw;
-                                return !body.trim().isEmpty();
-                            } catch (IOException e) {
-                                throw new UncheckedIOException(e);
-                            }
-                        });
-                if (found) {
-                    return true;
-                }
-            } catch (IOException | UncheckedIOException e) {
-                Throwable cause = e instanceof UncheckedIOException && e.getCause() != null ? e.getCause() : e;
-                findings.add(label + ": cannot walk " + dir + ": " + cause);
-            }
-        }
-        return false;
-    }
-
-    static void checkSast(Path root, Path repo, Properties props, List<String> findings) {
-        if (!prop(props, "standards.sast.task", "").isEmpty()) {
-            return;
-        }
-        String customWf = prop(props, "standards.sast.workflow", "");
-        List<String> tools = List.of(
-                "codeql", "semgrep", "sonarqube", "sonar-scanner", "spotbugs", "snyk code", "snyk/code", "qodana");
-        if (hasWorkflowMatching(root, repo, customWf, "standards.sast=on", findings,
-                body -> tools.stream().anyMatch(body::contains) || SNYK_CODE_TOKEN.matcher(body).find())) {
-            return;
-        }
-        findings.add("standards.sast=on: configure standards.sast.task or add a non-empty SAST workflow "
-                + "(codeql, semgrep, sonarqube, sonar-scanner, spotbugs, snyk code, snyk/code, qodana) in "
-                + (customWf.isEmpty() ? ".github/workflows/" : customWf));
-    }
-
-    static void checkSupplyChain(Path root, Path repo, Properties props, List<String> findings) {
-        String customWf = prop(props, "standards.supplyChain.workflow", "");
-        List<Path> bases = uniqueBases(root, repo);
-        List<String> cfgRelPaths = List.of(
-                ".github/dependabot.yml", ".github/dependabot.yaml",
-                "renovate.json", ".renovaterc", ".renovaterc.json", ".github/renovate.json");
-        for (Path base : bases) {
-            for (String rel : cfgRelPaths) {
-                Path p = base.resolve(rel);
-                if (Files.isRegularFile(p)) {
-                    String raw;
-                    try {
-                        raw = Files.readString(p, StandardCharsets.UTF_8);
-                    } catch (IOException e) {
-                        findings.add("standards.supplyChain=on: cannot read " + p + ": " + e.getMessage());
-                        continue;
-                    }
-                    String body = rel.endsWith(".yml") || rel.endsWith(".yaml") ? stripYamlComments(raw) : raw;
-                    if (!body.trim().isEmpty()) {
-                        return;
-                    }
-                }
-            }
-        }
-        List<String> tools = List.of(
-                "dependency-review", "trivy", "grype", "cyclonedx", "dependency-check", "osv-scanner");
-        if (hasWorkflowMatching(root, repo, customWf, "standards.supplyChain=on", findings,
-                body -> tools.stream().anyMatch(body::contains)
-                        || SNYK_WORD.matcher(SNYK_CODE_TOKEN.matcher(body).replaceAll(" ")).find())) {
-            return;
-        }
-        findings.add("standards.supplyChain=on: missing non-empty dependabot/renovate config or supply-chain workflow "
-                + "(dependency-review, trivy, grype, cyclonedx, dependency-check, osv-scanner, snyk)"
-                + (customWf.isEmpty() ? "" : " in " + customWf));
-    }
-
-    static List<Path> uniqueBases(Path root, Path repo) {
-        List<Path> bases = new ArrayList<>();
-        if (repo != null) {
-            bases.add(repo);
-        }
-        if (root != null && !bases.contains(root)) {
-            bases.add(root);
-        }
-        return bases;
-    }
-
-    static boolean hasWorkflowMatching(
-            Path root, Path repo, String customWf, String label, List<String> findings,
-            java.util.function.Predicate<String> bodyPred) {
-        for (Path wf : workflowFiles(root, repo, customWf, label, findings)) {
-            String raw;
-            try {
-                raw = Files.readString(wf, StandardCharsets.UTF_8);
-            } catch (IOException e) {
-                findings.add(label + ": cannot read " + wf + ": " + e.getMessage());
-                continue;
-            }
-            String body = executableWorkflowBody(raw);
-            if (body.trim().isEmpty()) {
-                continue;
-            }
-            if (bodyPred.test(body)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    static String executableWorkflowBody(String text) {
-        StringBuilder sb = new StringBuilder();
-        int runBlockIndent = -1;
-        for (String raw : text.split("\r?\n")) {
-            String trimmed = raw.trim();
-            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
-                continue;
-            }
-            int indent = leadingIndent(raw);
-            if (runBlockIndent >= 0) {
-                if (indent > runBlockIndent) {
-                    appendNonEchoShell(sb, stripInlineYamlComment(trimmed));
-                    continue;
-                }
-                runBlockIndent = -1;
-            }
-            String clean = stripInlineYamlComment(trimmed);
-            if (clean.startsWith("- ")) {
-                clean = clean.substring(2).trim();
-            } else if (clean.equals("-")) {
-                continue;
-            }
-            int colon = clean.indexOf(':');
-            if (colon <= 0) {
-                continue;
-            }
-            String key = clean.substring(0, colon).trim().toLowerCase(Locale.ROOT);
-            String val = unquoteYamlScalar(clean.substring(colon + 1).trim());
-            if (key.equals("uses") || key.equals("image") || key.equals("container")) {
-                if (!val.isEmpty()) {
-                    sb.append(val.toLowerCase(Locale.ROOT)).append('\n');
-                }
-            } else if (key.equals("run")) {
-                if (val.isEmpty() || val.startsWith("|") || val.startsWith(">")) {
-                    runBlockIndent = indent;
-                } else {
-                    appendNonEchoShell(sb, val);
-                }
-            }
-        }
-        return sb.toString();
-    }
-
-    static List<Path> workflowFiles(
-            Path root, Path repo, String customWf, String label, List<String> findings) {
-        List<Path> out = new ArrayList<>();
-        for (Path base : uniqueBases(root, repo)) {
-            Path wfDir = base.resolve(".github/workflows");
-            if (!customWf.isEmpty()) {
-                for (Path cand : List.of(wfDir.resolve(customWf).normalize(), base.resolve(customWf).normalize())) {
-                    if (cand.startsWith(base) && Files.isRegularFile(cand) && !out.contains(cand)) {
-                        out.add(cand);
-                    }
-                }
-                continue;
-            }
-            if (!Files.isDirectory(wfDir)) {
-                continue;
-            }
-            try (Stream<Path> s = Files.list(wfDir)) {
-                s.filter(Files::isRegularFile).sorted().forEach(p -> {
-                    String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
-                    if ((low.endsWith(".yml") || low.endsWith(".yaml")) && !low.equals("gauntlet-kit.yml") && !out.contains(p)) {
-                        out.add(p);
-                    }
-                });
-            } catch (IOException e) {
-                findings.add(label + ": cannot read " + wfDir + ": " + e.getMessage());
-            }
-        }
-        return out;
-    }
-
-    static String stripYamlComments(String text) {
-        StringBuilder sb = new StringBuilder(text.length());
-        for (String raw : text.split("\r?\n")) {
-            String t = raw.trim();
-            if (!t.isEmpty() && !t.startsWith("#")) {
-                sb.append(t).append('\n');
-            }
-        }
-        return sb.toString();
-    }
-
-    private static int leadingIndent(String line) {
-        int n = 0;
-        while (n < line.length() && (line.charAt(n) == ' ' || line.charAt(n) == '\t')) {
-            n += line.charAt(n) == '\t' ? 2 : 1;
-        }
-        return n;
-    }
-
-    private static String stripInlineYamlComment(String line) {
-        boolean singleQ = false;
-        boolean doubleQ = false;
-        for (int i = 0; i < line.length(); i++) {
-            char c = line.charAt(i);
-            if (c == '\'' && !doubleQ) {
-                singleQ = !singleQ;
-            } else if (c == '"' && !singleQ && (i == 0 || line.charAt(i - 1) != '\\')) {
-                doubleQ = !doubleQ;
-            } else if (c == '#' && !singleQ && !doubleQ && i > 0 && Character.isWhitespace(line.charAt(i - 1))) {
-                return line.substring(0, i).trim();
-            }
-        }
-        return line;
-    }
-
-    private static String unquoteYamlScalar(String val) {
-        if (val.length() >= 2 && ((val.startsWith("\"") && val.endsWith("\""))
-                || (val.startsWith("'") && val.endsWith("'")))) {
-            return val.substring(1, val.length() - 1).trim();
-        }
-        return val;
-    }
-
-    private static void appendNonEchoShell(StringBuilder sb, String cmdLine) {
-        for (String part : cmdLine.split("(?:&&|\\|\\||;)")) {
-            String s = unquoteYamlScalar(part.trim());
-            if (s.isEmpty() || s.startsWith("#")) {
-                continue;
-            }
-            String low = s.toLowerCase(Locale.ROOT);
-            if (low.matches("^(?:echo|printf|true|false|:)(?:\\s.*|$)")) {
-                continue;
-            }
-            sb.append(low).append('\n');
-        }
-    }
-
-    static void checkArchitecturePolicy(Properties props, Properties archProps, List<String> findings) {
-        for (String k : archProps.stringPropertyNames()) {
-            if (k.startsWith("only.in.") && k.substring("only.in.".length()).trim().isEmpty()) {
-                findings.add("invalid empty scope in '" + k + "'");
-            }
-        }
-        boolean archOn = "on".equals(prop(props, "standards.architecture", ""));
-        String preset = prop(archProps, "architecture.preset", "");
-        if (preset.isEmpty()) {
-            if (archOn) {
-                findings.add("standards.architecture=on: architecture.preset is empty in architecture.properties "
-                        + "(allowed: modular-ddd, hexagonal-ddd, layered-transitional)");
-            }
-            return;
-        }
-        if (!KNOWN_PRESETS.contains(preset)) {
-            findings.add("invalid architecture.preset='" + preset + "' (allowed: " + String.join(", ", new TreeSet<>(KNOWN_PRESETS)) + ")");
-            return;
-        }
-        Set<String> declared = new TreeSet<>();
-        for (String k : archProps.stringPropertyNames()) {
-            if (k.startsWith("allowed.")) {
-                declared.add(k.substring("allowed.".length()).trim());
-            }
-        }
-        if ("modular-ddd".equals(preset)) {
-            Set<String> slices = csv(prop(archProps, "slices", ""));
-            Set<String> shared = csv(prop(archProps, "shared", ""));
-            Set<String> technical = csv(prop(archProps, "technical", ""));
-            for (String c : declared) {
-                int roles = (slices.contains(c) ? 1 : 0) + (shared.contains(c) ? 1 : 0) + (technical.contains(c) ? 1 : 0);
-                if (roles == 0) {
-                    findings.add("architecture.preset=modular-ddd: component '" + c + "' must be listed in slices, shared or technical");
-                } else if (roles > 1) {
-                    findings.add("architecture.preset=modular-ddd: component '" + c + "' is listed in multiple roles (slices/shared/technical)");
-                }
-            }
-            for (String sh : shared) {
-                for (String dep : csv(prop(archProps, "allowed." + sh, ""))) {
-                    if (!shared.contains(dep)) {
-                        findings.add("architecture.preset=modular-ddd: shared component '" + sh + "' cannot depend on non-shared '" + dep + "'");
-                    }
-                }
-            }
-        } else if ("hexagonal-ddd".equals(preset)) {
-            if (!declared.contains("domain") || !declared.contains("application")) {
-                findings.add("architecture.preset=hexagonal-ddd: allowed.domain and allowed.application must be declared");
-            } else {
-                if (!csv(prop(archProps, "allowed.domain", "")).isEmpty()) {
-                    findings.add("architecture.preset=hexagonal-ddd: allowed.domain must be empty");
-                }
-                Set<String> appDeps = csv(prop(archProps, "allowed.application", ""));
-                if (!Set.of("domain").containsAll(appDeps)) {
-                    findings.add("architecture.preset=hexagonal-ddd: allowed.application may only contain 'domain' (found " + appDeps + ")");
-                }
-            }
-        } else if ("layered-transitional".equals(preset) && !csv(prop(archProps, "allowed.domain", "")).isEmpty()) {
-            findings.add("architecture.preset=layered-transitional: allowed.domain must be empty");
-        }
-    }
-
-    static void checkPackageStructure(
-            Path root, Path repo, Properties props, Properties archProps,
-            List<Path> mainRoots, List<Path> testRoots, String basePkg, List<String> findings) {
-        boolean pkgStd = "on".equals(prop(props, "standards.packageStructure", ""));
-        boolean hasPreset = KNOWN_PRESETS.contains(prop(archProps, "architecture.preset", ""));
-        String rawDepth = prop(archProps, "package.maxDepth", "");
-        String rawClasses = prop(archProps, "package.maxClasses", "");
-        String rawMirror = prop(archProps, "package.mirrorTests", "");
-        String rawNav = prop(archProps, "navigation.check", "");
-        String rawNaming = prop(archProps, "package.naming", "");
-        String rawStereo = prop(archProps, "package.stereotypes", "");
-        String rawVis = prop(archProps, "package.strictVisibility", "");
-        for (String[] pair : new String[][]{{"package.mirrorTests", rawMirror}, {"navigation.check", rawNav},
-                {"package.naming", rawNaming}, {"package.stereotypes", rawStereo}}) {
-            if (!ALLOWED_TOGGLES.contains(pair[1])) {
-                findings.add("invalid " + pair[0] + "='" + pair[1] + "' (allowed: empty, on, off)");
-            }
-        }
-        if (!ALLOWED_TOGGLES.contains(rawVis) && !"all".equals(rawVis)) {
-            findings.add("invalid package.strictVisibility='" + rawVis + "' (allowed: empty, on, off, all)");
-        }
-        int maxDepth = parsePositiveOpt(rawDepth, pkgStd ? 3 : -1, "package.maxDepth", findings);
-        int maxClasses = parsePositiveOpt(rawClasses, pkgStd ? 25 : -1, "package.maxClasses", findings);
-        Map<String, Integer> maxClassesAllow = parseMaxClassesAllow(prop(archProps, "package.maxClasses.allow", ""), basePkg, findings);
-        boolean mirrorOn = "on".equals(rawMirror) || (rawMirror.isEmpty() && pkgStd);
-        boolean navOn = "on".equals(rawNav) || (rawNav.isEmpty() && pkgStd);
-        boolean namingOn = "on".equals(rawNaming) || (rawNaming.isEmpty() && (pkgStd || hasPreset));
-        if (maxDepth < 0 && maxClasses < 0 && !mirrorOn && !navOn && !namingOn) {
-            return;
-        }
-        Map<String, List<JavaFileInfo>> mainPkgs = scanJavaPackages(mainRoots, basePkg, findings);
-        if (maxDepth >= 0 && !basePkg.isEmpty()) {
-            for (String pkg : mainPkgs.keySet()) {
-                int depth = pkg.equals(basePkg) ? 0 : pkg.substring(basePkg.length() + 1).split("\\.").length;
-                if (depth > maxDepth) {
-                    findings.add("package.maxDepth: package '" + pkg + "' depth is " + depth + " (max " + maxDepth + ")");
-                }
-            }
-        }
-        if (maxClasses >= 0) {
-            for (Map.Entry<String, List<JavaFileInfo>> e : mainPkgs.entrySet()) {
-                int limit = maxClassesAllow.getOrDefault(e.getKey(), maxClasses);
-                int totalTypes = e.getValue().stream().mapToInt(f -> Math.max(1, f.types().size())).sum();
-                if (totalTypes > limit) {
-                    findings.add("package.maxClasses: package '" + e.getKey() + "' has "
-                            + totalTypes + " top-level classes (max " + limit + ")");
-                }
-            }
-        }
-        if (namingOn && !basePkg.isEmpty()) {
-            checkPackageNaming(mainPkgs.keySet(), basePkg, csv(prop(archProps, "package.naming.allow", "")), findings);
-        }
-        if (mirrorOn) {
-            checkMirrorTests(testRoots, mainPkgs, basePkg, csv(prop(archProps, "package.mirrorTests.exclude", "")), findings);
-        }
-        if (navOn) {
-            checkNavigation(root, repo, archProps, mainPkgs, basePkg, findings);
-        }
-    }
-
-    static Map<String, Integer> parseMaxClassesAllow(String raw, String basePkg, List<String> findings) {
-        Map<String, Integer> out = new LinkedHashMap<>();
-        for (String item : csv(raw)) {
-            int colon = item.indexOf(':');
-            if (colon <= 0 || colon == item.length() - 1) {
-                findings.add("invalid package.maxClasses.allow entry '" + item + "' (expected pkg:limit)");
-                continue;
-            }
-            String key = item.substring(0, colon).trim();
-            String clean = key.startsWith(".") ? key.substring(1) : key;
-            if (!key.equals(".") && (clean.isEmpty() || clean.startsWith(".") || clean.endsWith(".") || clean.contains(".."))) {
-                findings.add("invalid package.maxClasses.allow entry '" + item + "' (invalid package)");
-                continue;
-            }
-            String full = key.equals(".") ? basePkg
-                    : ((!basePkg.isEmpty() && !clean.equals(basePkg) && !clean.startsWith(basePkg + "."))
-                            ? basePkg + "." + clean : clean);
-            int lim = parsePositiveOpt(item.substring(colon + 1).trim(), -1, "package.maxClasses.allow[" + key + "]", findings);
-            if (lim > 0) {
-                out.put(full, lim);
-            }
-        }
-        return out;
-    }
-
-    static void checkPackageNaming(Set<String> pkgs, String basePkg, Set<String> allow, List<String> findings) {
-        for (String pkg : pkgs) {
-            if (pkg.equals(basePkg) || !pkg.startsWith(basePkg + ".") || isMirrorExcluded(pkg, basePkg, allow)) {
-                continue;
-            }
-            String rel = pkg.substring(basePkg.length() + 1);
-            for (String seg : rel.split("\\.")) {
-                if (allow.contains(seg)) {
-                    continue;
-                }
-                if (!PKG_SEGMENT.matcher(seg).matches()) {
-                    findings.add("package.naming: segment '" + seg + "' in package '" + pkg
-                            + "' must match ^[a-z][a-z0-9]*$ (lowercase without underscores)");
-                } else if (isPluralSegment(seg)) {
-                    findings.add("package.naming: segment '" + seg + "' in package '" + pkg
-                            + "' must be singular (add to package.naming.allow if uncountable domain noun)");
-                }
-            }
-        }
-    }
-
-    static boolean isPluralSegment(String s) {
-        return s.length() >= 4 && s.endsWith("s") && !s.endsWith("ss") && !s.endsWith("us")
-                && !s.endsWith("is") && !s.endsWith("os") && !s.endsWith("ics")
-                && !SINGULAR_S_SEGMENTS.contains(s);
-    }
-
-    static void checkMirrorTests(
-            List<Path> testRoots, Map<String, List<JavaFileInfo>> mainPkgs,
-            String basePkg, Set<String> excludes, List<String> findings) {
-        Map<String, List<JavaFileInfo>> testPkgs = scanJavaPackages(testRoots, basePkg, findings);
-        for (Map.Entry<String, List<JavaFileInfo>> e : testPkgs.entrySet()) {
-            String pkg = e.getKey();
-            if (isBlackboxPkg(pkg) || isMirrorExcluded(pkg, basePkg, excludes)) {
-                continue;
-            }
-            if (!mainPkgs.containsKey(pkg)) {
-                for (JavaFileInfo f : e.getValue()) {
-                    findings.add("package.mirrorTests: test " + f.fileName() + " in package '" + pkg
-                            + "' has no matching package in src/main");
-                }
-            }
-        }
-    }
-
-    static boolean isBlackboxPkg(String pkg) {
-        return pkg.equals("blackbox") || pkg.endsWith(".blackbox") || pkg.contains(".blackbox.");
-    }
-
-    static boolean isMirrorExcluded(String pkg, String basePkg, Set<String> excludes) {
-        for (String raw : excludes) {
-            String pat = raw.trim();
-            if (pat.isEmpty()) {
-                continue;
-            }
-            boolean pfx = pat.endsWith("..");
-            String core = pfx ? pat.substring(0, pat.length() - 2) : pat;
-            while (core.endsWith(".")) {
-                core = core.substring(0, core.length() - 1);
-            }
-            while (core.startsWith(".")) {
-                core = core.substring(1);
-            }
-            if (core.isEmpty()) {
-                if (pfx) {
-                    return true;
-                }
-                continue;
-            }
-            String full = (basePkg.isEmpty() || core.equals(basePkg) || core.startsWith(basePkg + "."))
-                    ? core : basePkg + "." + core;
-            if (pfx ? (pkg.equals(full) || pkg.startsWith(full + ".")) : pkg.equals(full)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    static void checkNavigation(
-            Path root, Path repo, Properties archProps,
-            Map<String, List<JavaFileInfo>> mainPkgs, String basePkg, List<String> findings) {
-        String custom = prop(archProps, "navigation.file", "");
-        Path navFile;
-        if (!custom.isEmpty()) {
-            Path c = root.resolve(custom).normalize();
-            navFile = (Files.isRegularFile(c) || repo == null) ? c : repo.resolve(custom).normalize();
-        } else {
-            Path modNav = root.resolve("docs/navigation.md");
-            navFile = Files.isRegularFile(modNav) || repo == null ? modNav : repo.resolve("docs/navigation.md");
-        }
-        if (!Files.isRegularFile(navFile)) {
-            findings.add("navigation.check: missing " + (custom.isEmpty() ? "docs/navigation.md" : custom));
-            return;
-        }
-        List<String> lines;
-        try {
-            lines = Files.readAllLines(navFile, StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            findings.add("navigation.check: cannot read " + navFile + ": " + e.getMessage());
-            return;
-        }
-        List<NavRow> rows = parseNavigationTable(lines, basePkg);
-        if (rows == null) {
-            findings.add("navigation.check: no Markdown table with column 'Пакет' in "
-                    + relPath(repo != null ? repo : root, navFile));
-            return;
-        }
-        Set<String> documented = new LinkedHashSet<>();
-        for (NavRow row : rows) {
-            documented.add(row.pkg());
-            List<JavaFileInfo> pkgFiles = mainPkgs.get(row.pkg());
-            if (pkgFiles == null || pkgFiles.isEmpty()) {
-                findings.add("navigation.check: package '" + row.pkg()
-                        + "' listed in navigation.md does not exist (or has no .java files) in src/main");
-                continue;
-            }
-            for (String cls : row.starterClasses()) {
-                if (!classExistsInPackage(cls, row.pkg(), pkgFiles)) {
-                    findings.add("navigation.check: starter class '" + cls + "' for package '"
-                            + row.pkg() + "' does not exist in src/main");
-                }
-            }
-        }
-        for (String pkg : mainPkgs.keySet()) {
-            if (!documented.contains(pkg)) {
-                findings.add("navigation.check: src/main package '" + pkg + "' is missing from navigation.md");
-            }
-        }
-    }
-
-    static List<NavRow> parseNavigationTable(List<String> lines, String basePkg) {
-        List<NavRow> bestWithClass = null;
-        List<NavRow> fallback = null;
-        boolean inFence = false;
-        int i = 0;
-        while (i < lines.size()) {
-            String trimmed = lines.get(i).trim();
-            if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
-                inFence = !inFence;
-                i++;
-                continue;
-            }
-            if (inFence || !trimmed.startsWith("|")) {
-                i++;
-                continue;
-            }
-            List<String> hdr = splitTableRow(trimmed);
-            int pkgCol = -1;
-            int clsCol = -1;
-            for (int c = 0; c < hdr.size(); c++) {
-                String h = hdr.get(c).toLowerCase(Locale.ROOT);
-                if (h.equals("пакет") || h.equals("package")) {
-                    pkgCol = c;
-                } else if (h.contains("с какого класса") || h.contains("стартовый класс")) {
-                    clsCol = c;
-                }
-            }
-            if (pkgCol < 0 || i + 1 >= lines.size() || !isSeparatorRow(lines.get(i + 1).trim())) {
-                i++;
-                continue;
-            }
-            List<NavRow> rows = new ArrayList<>();
-            i += 2;
-            while (i < lines.size() && lines.get(i).trim().startsWith("|")) {
-                List<String> cells = splitTableRow(lines.get(i).trim());
-                if (pkgCol < cells.size()) {
-                    String rawPkg = stripCode(cells.get(pkgCol));
-                    if (!rawPkg.isEmpty() && !rawPkg.startsWith("<") && !rawPkg.equals("—") && !rawPkg.equals("-")) {
-                        String normPkg = normalizeNavPackage(rawPkg, basePkg);
-                        List<String> starters = new ArrayList<>();
-                        if (clsCol >= 0 && clsCol < cells.size()) {
-                            for (String part : cells.get(clsCol).split("[,;]")) {
-                                String tok = stripCode(part);
-                                if (!tok.isEmpty() && !tok.startsWith("<") && !tok.equals("—") && !tok.equals("-")) {
-                                    starters.add(tok);
-                                }
-                            }
-                        }
-                        rows.add(new NavRow(normPkg, starters));
-                    }
-                }
-                i++;
-            }
-            if (clsCol >= 0 && bestWithClass == null) {
-                bestWithClass = rows;
-            } else if (fallback == null) {
-                fallback = rows;
-            }
-        }
-        return bestWithClass != null ? bestWithClass : fallback;
-    }
-
-    static String normalizeNavPackage(String raw, String basePkg) {
-        if (basePkg.isEmpty()) {
-            return raw.startsWith(".") ? raw.substring(1) : raw;
-        }
-        if (raw.equals(".") || raw.equals(basePkg)) {
-            return basePkg;
-        }
-        if (raw.startsWith(".")) {
-            return basePkg + raw;
-        }
-        if (raw.startsWith(basePkg + ".")) {
-            return raw;
-        }
-        int dot = basePkg.indexOf('.');
-        String topSeg = dot > 0 ? basePkg.substring(0, dot + 1) : "";
-        if (!topSeg.isEmpty() && raw.startsWith(topSeg)) {
-            return raw;
-        }
-        return basePkg + "." + raw;
-    }
-
-    static boolean classExistsInPackage(String rawCls, String pkg, List<JavaFileInfo> pkgFiles) {
-        String s = rawCls.trim();
-        if (s.endsWith(".java")) {
-            s = s.substring(0, s.length() - 5);
-        }
-        String simple = s;
-        if (s.contains(".")) {
-            int last = s.lastIndexOf('.');
-            String clsPkg = s.substring(0, last);
-            if (!clsPkg.equals(pkg)) {
-                return false;
-            }
-            simple = s.substring(last + 1);
-        }
-        String expectedFile = simple + ".java";
-        for (JavaFileInfo f : pkgFiles) {
-            if (f.fileName().equals(expectedFile) || f.types().contains(simple)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    static Map<String, List<JavaFileInfo>> scanJavaPackages(
-            List<Path> roots, String basePkg, List<String> findings) {
-        Map<String, List<JavaFileInfo>> byPkg = new TreeMap<>();
-        for (Path r : roots) {
-            if (!Files.isDirectory(r)) {
-                continue;
-            }
-            try (Stream<Path> walk = Files.walk(r)) {
-                walk.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".java"))
-                        .sorted().forEach(p -> {
-                            String name = p.getFileName().toString();
-                            if (name.equals("package-info.java") || name.equals("module-info.java")) {
-                                return;
-                            }
-                            String text = readUtf8(p);
-                            String pkg = declaredPackage(text);
-                            if (pkg.isEmpty()) {
-                                Path rel = r.relativize(p).getParent();
-                                pkg = rel == null ? "" : rel.toString().replace('\\', '/').replace('/', '.');
-                            }
-                            if (!basePkg.isEmpty() && !pkg.equals(basePkg) && !pkg.startsWith(basePkg + ".")) {
-                                return;
-                            }
-                            byPkg.computeIfAbsent(pkg, k -> new ArrayList<>())
-                                    .add(new JavaFileInfo(p, pkg, name, declaredTypes(text)));
-                        });
-            } catch (IOException | UncheckedIOException e) {
-                Throwable cause = e instanceof UncheckedIOException && e.getCause() != null ? e.getCause() : e;
-                findings.add("packageStructure: cannot walk source root '" + r + "': " + cause);
-            }
-        }
-        return byPkg;
-    }
-
-    static void checkRedOnBase(
-            Path repo, Path root, Path gauntletDir, String module, Properties props,
-            String scope, String baseRef, List<Path> mainRoots, List<Path> mainResRoots, List<Path> testRoots,
-            String greenOnBaseCli, String gradlewOpt, List<String> gradleArgs, List<String> findings) {
-        if (!"changed".equals(scope)) {
-            return;
-        }
-        if (repo == null) {
-            findings.add("redOnBase: requires a git repository");
-            return;
-        }
-        String mb = mergeBase(repo, baseRef);
-        if (mb == null) {
-            findings.add("redOnBase: cannot resolve merge-base of HEAD and '" + baseRef + "'");
-            return;
-        }
-        Set<String> allDiff = new LinkedHashSet<>();
-        allDiff.addAll(gitZ(root, findings, "diff", "-z", "--relative", "--name-only", "--no-renames", mb));
-        allDiff.addAll(gitZ(root, findings, "ls-files", "-z", "--others", "--exclude-standard"));
-        Set<String> testInputs = csv(prop(props, "test.inputs", ""));
-        boolean mainChanged = false;
-        for (String rel : allDiff) {
-            String normRel = rel.replace('\\', '/');
-            Path p = root.resolve(rel).normalize();
-            if (underAny(p, mainRoots) || underAny(p, mainResRoots)
-                    || normRel.startsWith("src/main/") || testInputs.contains(normRel)) {
-                mainChanged = true;
-                break;
-            }
-        }
-        if (!mainChanged) {
-            return;
-        }
-        Set<String> addedOrMod = new LinkedHashSet<>();
-        addedOrMod.addAll(gitZ(root, findings, "diff", "-z", "--relative", "--name-only", "--diff-filter=ACMR", mb));
-        addedOrMod.addAll(gitZ(root, findings, "ls-files", "-z", "--others", "--exclude-standard"));
-        Map<String, String> allowMap = loadGreenOnBaseAllowlist(
-                configFile(gauntletDir, module, "green-on-base-tests.txt"), greenOnBaseCli, findings);
-        runRedOnBaseWorktree(repo, root, module, mb, addedOrMod, testRoots, allowMap, gradlewOpt, gradleArgs, findings);
-    }
-
-    record TestTarget(String relPath, String fqcn, String simpleName, List<String> methods) {}
-
-    static void runRedOnBaseWorktree(
-            Path repo, Path root, String module, String mb, Set<String> addedOrMod, List<Path> testRoots,
-            Map<String, String> allowMap, String gradlewOpt, List<String> gradleArgs, List<String> findings) {
-        List<TestTarget> targets = new ArrayList<>();
-        List<String> supportTestFiles = new ArrayList<>();
-        for (String rel : addedOrMod) {
-            Path p = root.resolve(rel).normalize();
-            if (!Files.isRegularFile(p)) {
-                continue;
-            }
-            boolean inTestRoot = underAny(p, testRoots);
-            boolean inTestRes = rel.startsWith("src/test/");
-            if (!inTestRoot && !inTestRes) {
-                continue;
-            }
-            if (!inTestRoot || !rel.endsWith(".java")) {
-                supportTestFiles.add(rel);
-                continue;
-            }
-            String fn = p.getFileName().toString();
-            if (fn.equals("package-info.java") || fn.equals("module-info.java")) {
-                continue;
-            }
-            String text = readUtf8(p);
-            String pkg = declaredPackage(text);
-            if (isBlackboxPkg(pkg)) {
-                continue;
-            }
-            String stripped = stripJavaComments(text);
-            if (!JUNIT_TEST_ANN.matcher(stripped).find()) {
-                supportTestFiles.add(rel);
-                continue;
-            }
-            String simple = fn.substring(0, fn.length() - 5);
-            String fqcn = pkg.isEmpty() ? simple : pkg + "." + simple;
-            if (isWholeClassAllowed(allowMap, fqcn, simple)) {
-                continue;
-            }
-            Set<String> allowedMethods = allowedMethodsForClass(allowMap, fqcn, simple);
-            List<String> remainingMethods = Collections.emptyList();
-            if (!allowedMethods.isEmpty()) {
-                List<String> allMethods = extractTestMethods(stripped);
-                if (!allMethods.isEmpty()) {
-                    remainingMethods = allMethods.stream().filter(m -> !allowedMethods.contains(m)).toList();
-                    if (remainingMethods.isEmpty()) {
-                        continue;
-                    }
-                }
-            }
-            targets.add(new TestTarget(rel, fqcn, simple, remainingMethods));
-        }
-        if (targets.isEmpty()) {
-            return;
-        }
-        Path wtDir = null;
-        try {
-            wtDir = Files.createTempDirectory("gauntlet-red-on-base-");
-            CmdResult add = runGit(repo, "worktree", "add", "--detach", wtDir.toString(), mb);
-            if (add.code() != 0) {
-                findings.add("redOnBase: git worktree add failed: " + add.out().trim());
-                return;
-            }
-            Path wtMod = module.isEmpty() ? wtDir : wtDir.resolve(module);
-            String gradleCmd = resolveGradlew(wtMod, wtDir, gradlewOpt);
-            copyFiles(root, wtMod, supportTestFiles);
-            copyFiles(root, wtMod, targets.stream().map(TestTarget::relPath).toList());
-            CmdResult comp = runGradle(wtMod, gradleCmd, gradleArgs, "compileTestJava", "--no-daemon", "--rerun-tasks");
-            if (comp.code() == 0) {
-                for (TestTarget t : targets) {
-                    runTargetOnBase(wtMod, gradleCmd, gradleArgs, mb, t, findings);
-                }
-            } else if (targets.size() > 1 || !supportTestFiles.isEmpty()) {
-                verifyTargetsIndividually(repo, root, wtDir, wtMod, mb, gradleCmd, gradleArgs,
-                        supportTestFiles, targets, findings);
-            }
-        } catch (IOException e) {
-            findings.add("redOnBase: temp worktree error: " + e.getMessage());
-        } finally {
-            if (wtDir != null) {
-                runGit(repo, "worktree", "remove", "--force", wtDir.toString());
-                deleteTree(wtDir);
-            }
-        }
-    }
-
-    static void runTargetOnBase(
-            Path wtMod, String gradleCmd, List<String> gradleArgs, String mb,
-            TestTarget t, List<String> findings) {
-        String mbShort = mb.substring(0, Math.min(10, mb.length()));
-        if (t.methods().isEmpty()) {
-            CmdResult run = runGradle(wtMod, gradleCmd, gradleArgs,
-                    "test", "--tests", t.fqcn(), "--no-daemon", "--rerun-tasks");
-            if (run.code() == 0) {
-                findings.add("redOnBase: test " + t.fqcn() + " passed green on base " + mbShort
-                        + " (add with reason to green-on-base-tests.txt if intentional)");
-            }
-            return;
-        }
-        for (String method : t.methods()) {
-            CmdResult run = runGradle(wtMod, gradleCmd, gradleArgs,
-                    "test", "--tests", t.fqcn() + "." + method, "--no-daemon", "--rerun-tasks");
-            if (run.code() == 0) {
-                findings.add("redOnBase: test " + t.fqcn() + "#" + method + " passed green on base " + mbShort
-                        + " (add with reason to green-on-base-tests.txt if intentional)");
-            }
-        }
-    }
-
-    static void verifyTargetsIndividually(
-            Path repo, Path root, Path wtDir, Path wtMod, String mb, String gradleCmd,
-            List<String> gradleArgs, List<String> supportFiles, List<TestTarget> targets,
-            List<String> findings) throws IOException {
-        for (TestTarget t : targets) {
-            runGit(wtDir, "checkout", "--", ".");
-            runGit(wtDir, "clean", "-fd");
-            copyFiles(root, wtMod, supportFiles);
-            copyFiles(root, wtMod, List.of(t.relPath()));
-            CmdResult comp = runGradle(wtMod, gradleCmd, gradleArgs, "compileTestJava", "--no-daemon", "--rerun-tasks");
-            if (comp.code() != 0 && !supportFiles.isEmpty()) {
-                runGit(wtDir, "checkout", "--", ".");
-                runGit(wtDir, "clean", "-fd");
-                copyFiles(root, wtMod, List.of(t.relPath()));
-                comp = runGradle(wtMod, gradleCmd, gradleArgs, "compileTestJava", "--no-daemon", "--rerun-tasks");
-            }
-            if (comp.code() == 0) {
-                runTargetOnBase(wtMod, gradleCmd, gradleArgs, mb, t, findings);
-            }
-        }
-    }
-
-    static Map<String, String> loadGreenOnBaseAllowlist(
-            Path file, String cliValue, List<String> findings) {
-        Map<String, String> map = new LinkedHashMap<>();
-        if (file != null && Files.isRegularFile(file)) {
-            try {
-                List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
-                for (int i = 0; i < lines.size(); i++) {
-                    String s = lines.get(i).trim();
-                    if (s.isEmpty() || s.startsWith("#")) {
-                        continue;
-                    }
-                    parseGreenEntry(s, "green-on-base-tests.txt:" + (i + 1), map, findings);
-                }
-            } catch (IOException e) {
-                findings.add("green-on-base-tests.txt: cannot read: " + e.getMessage());
-            }
-        }
-        if (cliValue != null && !cliValue.isEmpty()) {
-            for (String item : cliValue.split(",")) {
-                String s = item.trim();
-                if (!s.isEmpty()) {
-                    parseGreenEntry(s, "-Pgauntlet.greenOnBase", map, findings);
-                }
-            }
-        }
-        return map;
-    }
-
-    static void parseGreenEntry(String entry, String source, Map<String, String> out, List<String> findings) {
-        int sep = entry.indexOf(':');
-        if (sep < 0) {
-            sep = entry.indexOf(" #");
-        }
-        if (sep <= 0) {
-            findings.add(source + ": green-on-base entry '" + entry + "' must include a reason (ClassName: reason)");
-            return;
-        }
-        String key = entry.substring(0, sep).trim();
-        String reason = entry.substring(sep + 1).replaceFirst("^#", "").trim();
-        if (key.isEmpty() || reason.isEmpty()) {
-            findings.add(source + ": green-on-base entry '" + entry + "' has empty class or reason");
-            return;
-        }
-        out.put(key, reason);
-    }
-
-    static boolean isWholeClassAllowed(Map<String, String> map, String fqcn, String simple) {
-        for (String k : map.keySet()) {
-            if (!k.contains("#") && (k.equals(fqcn) || k.equals(simple))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    static Set<String> allowedMethodsForClass(Map<String, String> map, String fqcn, String simple) {
-        Set<String> methods = new LinkedHashSet<>();
-        for (String k : map.keySet()) {
-            int hash = k.indexOf('#');
-            if (hash > 0 && hash < k.length() - 1) {
-                String cls = k.substring(0, hash).trim();
-                String method = k.substring(hash + 1).trim();
-                if ((cls.equals(fqcn) || cls.equals(simple)) && !method.isEmpty()) {
-                    methods.add(method);
-                }
-            }
-        }
-        return methods;
-    }
-
-    static List<String> extractTestMethods(String stripped) {
-        List<String> methods = new ArrayList<>();
-        Set<String> seen = new LinkedHashSet<>();
-        Matcher m = JUNIT_TEST_ANN.matcher(stripped);
-        int n = stripped.length();
-        while (m.find()) {
-            int i = skipBalancedParens(stripped, m.end());
-            while (i < n) {
-                while (i < n && Character.isWhitespace(stripped.charAt(i))) {
-                    i++;
-                }
-                if (i < n && stripped.charAt(i) == '@') {
-                    i++;
-                    while (i < n && (Character.isJavaIdentifierPart(stripped.charAt(i)) || stripped.charAt(i) == '.')) {
-                        i++;
-                    }
-                    i = skipBalancedParens(stripped, i);
-                } else {
-                    break;
-                }
-            }
-            int paren = -1;
-            for (int j = i; j < n; j++) {
-                char c = stripped.charAt(j);
-                if (c == '(') {
-                    paren = j;
-                    break;
-                }
-                if (c == ';' || c == '{' || c == '}') {
-                    break;
-                }
-            }
-            if (paren > i) {
-                int end = paren - 1;
-                while (end >= i && Character.isWhitespace(stripped.charAt(end))) {
-                    end--;
-                }
-                int start = end;
-                while (start >= i && Character.isJavaIdentifierPart(stripped.charAt(start))) {
-                    start--;
-                }
-                String name = stripped.substring(start + 1, end + 1);
-                if (!name.isEmpty() && seen.add(name)) {
-                    methods.add(name);
-                }
-            }
-        }
-        return methods;
-    }
-
-    static int skipBalancedParens(String s, int pos) {
-        int n = s.length();
-        int i = pos;
-        while (i < n && Character.isWhitespace(s.charAt(i))) {
-            i++;
-        }
-        if (i >= n || s.charAt(i) != '(') {
-            return pos;
-        }
-        int depth = 1;
-        i++;
-        while (i < n && depth > 0) {
-            char c = s.charAt(i++);
-            if (c == '(') {
-                depth++;
-            } else if (c == ')') {
-                depth--;
-            }
-        }
-        return i;
-    }
-
-    static String resolveGradlew(Path wtMod, Path wtDir, String gradlewOpt) {
-        if (gradlewOpt != null && !gradlewOpt.isEmpty()) {
-            return gradlewOpt;
-        }
-        boolean win = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
-        String name = win ? "gradlew.bat" : "gradlew";
-        Path inMod = wtMod.resolve(name);
-        if (Files.isRegularFile(inMod)) {
-            return inMod.toAbsolutePath().toString();
-        }
-        Path inRoot = wtDir.resolve(name);
-        if (Files.isRegularFile(inRoot)) {
-            return inRoot.toAbsolutePath().toString();
-        }
-        return "gradle";
-    }
-
-    static CmdResult runGradle(Path dir, String gradleCmd, List<String> extraArgs, String... args) {
-        List<String> cmd = new ArrayList<>();
-        cmd.add(gradleCmd);
-        cmd.addAll(Arrays.asList(args));
-        cmd.addAll(extraArgs);
-        ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true);
-        Map<String, String> env = pb.environment();
-        env.remove("GAUNTLET_TASK_JOURNAL");
-        env.put("GAUNTLET_STOP_HOOK", "off");
-        return exec(pb);
-    }
-
-    static ProcessBuilder gitPb(Path dir, String... args) {
-        List<String> cmd = new ArrayList<>(List.of("git", "--no-optional-locks", "-c", "core.quotePath=false"));
-        cmd.addAll(Arrays.asList(args));
-        ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
-        pb.environment().put("GIT_OPTIONAL_LOCKS", "0");
-        pb.environment().put("GIT_TERMINAL_PROMPT", "0");
-        return pb;
-    }
-
-    static CmdResult runGit(Path dir, String... args) {
-        return exec(gitPb(dir, args).redirectErrorStream(true));
-    }
-
-    static List<String> gitZ(Path dir, List<String> findings, String... args) {
-        String subcmd = args.length > 0 ? args[0] : "";
-        ProcessBuilder pb = gitPb(dir, args);
-        try {
-            Process p = pb.start();
-            p.getOutputStream().close();
-            ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
-            Thread errDrainer = new Thread(() -> {
-                try (InputStream es = p.getErrorStream()) {
-                    es.transferTo(errBuf);
-                } catch (IOException ignored) {
-                    // process closed error stream
-                }
-            });
-            errDrainer.setDaemon(true);
-            errDrainer.start();
-            byte[] data = p.getInputStream().readAllBytes();
-            int code = p.waitFor();
-            errDrainer.join(5000);
-            if (code != 0) {
-                String errMsg = errBuf.toString(StandardCharsets.UTF_8).trim();
-                findings.add("git " + subcmd + " failed (exit " + code + ")"
-                        + (errMsg.isEmpty() ? "" : ": " + errMsg));
-                return Collections.emptyList();
-            }
-            List<String> res = new ArrayList<>();
-            int start = 0;
-            for (int i = 0; i < data.length; i++) {
-                if (data[i] == 0) {
-                    if (i > start) {
-                        res.add(new String(data, start, i - start, StandardCharsets.UTF_8));
-                    }
-                    start = i + 1;
-                }
-            }
-            if (start < data.length) {
-                res.add(new String(data, start, data.length - start, StandardCharsets.UTF_8));
-            }
-            return res;
-        } catch (IOException | InterruptedException e) {
-            if (e instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
-            }
-            findings.add("git " + subcmd + " failed: " + e.getMessage());
-            return Collections.emptyList();
-        }
-    }
-
-    static CmdResult exec(ProcessBuilder pb) {
-        try {
-            Process p = pb.start();
-            p.getOutputStream().close();
-            ByteArrayOutputStream buf = new ByteArrayOutputStream();
-            try (InputStream in = p.getInputStream()) {
-                in.transferTo(buf);
-            }
-            int code = p.waitFor();
-            return new CmdResult(code, buf.toString(StandardCharsets.UTF_8));
-        } catch (IOException | InterruptedException e) {
-            return new CmdResult(-1, e.getMessage() == null ? "" : e.getMessage());
-        }
-    }
-
-    static Path resolveGitTop(Path start) {
-        CmdResult r = runGit(start, "rev-parse", "--show-toplevel");
-        if (r.code() == 0 && !r.out().trim().isEmpty()) {
-            return Paths.get(r.out().trim()).toAbsolutePath().normalize();
-        }
-        return null;
-    }
-
-    static Path resolveGauntletDir(Path root, Path repo) {
-        Path direct = root.resolve("gauntlet");
-        if (Files.isDirectory(direct)) {
-            return direct;
-        }
-        if (repo != null && Files.isDirectory(repo.resolve("gauntlet"))) {
-            return repo.resolve("gauntlet");
-        }
-        return direct;
-    }
-
-    static String mergeBase(Path repo, String baseRef) {
-        CmdResult r = runGit(repo, "merge-base", "HEAD", baseRef);
-        if (r.code() == 0 && !r.out().trim().isEmpty()) {
-            return r.out().trim();
-        }
-        return null;
-    }
-
-    static Path configFile(Path gauntletDir, String module, String name) {
-        if (module != null && !module.isEmpty()) {
-            Path own = gauntletDir.resolve("config").resolve(module).resolve(name);
-            if (Files.isRegularFile(own)) {
-                return own;
-            }
-        }
-        return gauntletDir.resolve("config").resolve(name);
-    }
-
-    static void loadProperties(Path file, Properties out) {
-        try (InputStreamReader r = new InputStreamReader(Files.newInputStream(file), StandardCharsets.UTF_8)) {
-            out.load(r);
+            Path real = Path.of(prop).toRealPath();
+            return Files.isRegularFile(real) && Files.isDirectory(real.getParent().resolve("standards"));
         } catch (IOException ignored) {
-            // unreadable config treated as absent
+            return false;
         }
     }
 
-    static String prop(Properties props, String key, String fallback) {
-        String v = props.getProperty(key);
-        return v == null ? fallback : v.trim();
-    }
-
-    static int parsePositiveOpt(String raw, int fallback, String key, List<String> findings) {
-        if (raw == null || raw.isEmpty()) {
-            return fallback;
+    private static Class<?> loadModule(String binaryName) throws ClassNotFoundException, IOException {
+        ClassLoader base = StandardsGate.class.getClassLoader();
+        if (isSelfSourceLaunch()) {
+            return Class.forName(binaryName, true, inMemoryLoader(base));
         }
-        if (raw.matches("[1-9]\\d*")) {
-            try {
-                return Integer.parseInt(raw);
-            } catch (NumberFormatException ignored) {
-                // falls through to invalid finding
-            }
-        }
-        findings.add("invalid " + key + "='" + raw + "' (expected positive integer)");
-        return -1;
-    }
-
-    static List<Path> loadRoots(Path listFile, Path fallback) {
-        List<Path> roots = new ArrayList<>();
-        if (listFile != null && Files.isRegularFile(listFile)) {
-            try {
-                byte[] data = Files.readAllBytes(listFile);
-                int start = 0;
-                for (int i = 0; i < data.length; i++) {
-                    if (data[i] == 0) {
-                        if (i > start) {
-                            roots.add(Paths.get(new String(data, start, i - start, StandardCharsets.UTF_8))
-                                    .toAbsolutePath().normalize());
-                        }
-                        start = i + 1;
-                    }
-                }
-            } catch (IOException ignored) {
-                // fallback below
-            }
-        }
-        if (roots.isEmpty()) {
-            roots.add(fallback.toAbsolutePath().normalize());
-        }
-        return roots;
-    }
-
-    static boolean underAny(Path p, List<Path> roots) {
-        return roots.stream().anyMatch(p::startsWith);
-    }
-
-    static Set<String> csv(String s) {
-        Set<String> set = new LinkedHashSet<>();
-        if (s != null) {
-            for (String p : s.split(",")) {
-                if (!p.trim().isEmpty()) {
-                    set.add(p.trim());
-                }
-            }
-        }
-        return set;
-    }
-
-    static List<String> splitTableRow(String line) {
-        String s = line.trim();
-        s = s.startsWith("|") ? s.substring(1) : s;
-        s = s.endsWith("|") ? s.substring(0, s.length() - 1) : s;
-        return Arrays.stream(s.split("\\|", -1)).map(String::trim).toList();
-    }
-
-    static boolean isSeparatorRow(String line) {
-        return line.startsWith("|") && splitTableRow(line).stream().allMatch(c -> c.matches(":?-{2,}:?"));
-    }
-
-    static String stripCode(String s) {
-        String t = s.trim();
-        while (t.startsWith("`") && t.endsWith("`") && t.length() >= 2) {
-            t = t.substring(1, t.length() - 1).trim();
-        }
-        while (t.startsWith("**") && t.endsWith("**") && t.length() >= 4) {
-            t = t.substring(2, t.length() - 2).trim();
-        }
-        return t;
-    }
-
-    static boolean isBinary(byte[] bytes) {
-        for (int i = 0, lim = Math.min(bytes.length, 8192); i < lim; i++) {
-            if (bytes[i] == 0) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    static String readUtf8(Path p) {
         try {
-            return Files.readString(p, StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            return "";
+            return Class.forName(binaryName, true, base);
+        } catch (ClassNotFoundException notPrecompiled) {
+            return Class.forName(binaryName, true, inMemoryLoader(base));
         }
     }
 
-    static String stripJavaComments(String src) {
-        StringBuilder out = new StringBuilder(src.length());
-        int n = src.length();
-        int i = 0;
-        while (i < n) {
-            char c = src.charAt(i);
-            char next = i + 1 < n ? src.charAt(i + 1) : '\0';
-            if (c == '/' && next == '/') {
-                i += 2;
-                while (i < n && src.charAt(i) != '\n') {
-                    i++;
-                }
-            } else if (c == '/' && next == '*') {
-                i += 2;
-                while (i + 1 < n && !(src.charAt(i) == '*' && src.charAt(i + 1) == '/')) {
-                    if (src.charAt(i) == '\n') {
-                        out.append('\n');
+    private static ClassLoader inMemoryLoader(ClassLoader parent) throws IOException {
+        ClassLoader existing = cachedModuleLoader;
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (StandardsGate.class) {
+            if (cachedModuleLoader != null) {
+                return cachedModuleLoader;
+            }
+            Path selfSource = locateSelfSource();
+            Path pkgDir = selfSource.getParent().resolve("standards");
+            if (!Files.isDirectory(pkgDir)) {
+                throw new IOException("missing module directory " + pkgDir);
+            }
+            JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+            if (compiler == null) {
+                throw new IOException("JavaCompiler unavailable for source launch");
+            }
+            List<String> activeStandards = List.of("StandardsCli.java", "StandardsDbMigrations.java", "StandardsPersistence.java", "StandardsRedOnBase.java");
+            List<Path> sources = activeStandards.stream().map(pkgDir::resolve).filter(Files::isRegularFile).toList();
+            if (sources.size() != activeStandards.size()) {
+                throw new IOException("missing required standards helper source in " + pkgDir);
+            }
+            Map<String, ByteArrayOutputStream> compiled = new HashMap<>();
+            try (StandardJavaFileManager std = compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8)) {
+                JavaFileManager mem = new ForwardingJavaFileManager<>(std) {
+                    private boolean isOwnPkg(String name) {
+                        return "gauntlet.tools.standards".equals(name) || name.startsWith("gauntlet.tools.standards.");
                     }
-                    i++;
-                }
-                i = Math.min(n, i + 2);
-            } else if (c == '"' || c == '\'') {
-                char q = c;
-                out.append(' ');
-                i++;
-                while (i < n && src.charAt(i) != q) {
-                    if (src.charAt(i) == '\\' && i + 1 < n) {
-                        i += 2;
-                    } else {
-                        if (src.charAt(i) == '\n') {
-                            out.append('\n');
+
+                    @Override
+                    public Iterable<JavaFileObject> list(Location location, String packageName,
+                                                         Set<JavaFileObject.Kind> kinds, boolean recurse)
+                            throws IOException {
+                        if (isOwnPkg(packageName) && kinds.contains(JavaFileObject.Kind.CLASS)) {
+                            Set<JavaFileObject.Kind> withoutClass = new HashSet<>(kinds);
+                            withoutClass.remove(JavaFileObject.Kind.CLASS);
+                            if (withoutClass.isEmpty()) {
+                                return List.of();
+                            }
+                            return super.list(location, packageName, withoutClass, recurse);
                         }
-                        i++;
+                        return super.list(location, packageName, kinds, recurse);
+                    }
+
+                    @Override
+                    public JavaFileObject getJavaFileForInput(Location location, String className,
+                                                              JavaFileObject.Kind kind) throws IOException {
+                        if (kind == JavaFileObject.Kind.CLASS && isOwnPkg(className)) {
+                            return null;
+                        }
+                        return super.getJavaFileForInput(location, className, kind);
+                    }
+
+                    @Override
+                    public JavaFileObject getJavaFileForOutput(Location location, String className,
+                                                               JavaFileObject.Kind kind, FileObject sibling) {
+                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                        compiled.put(className, baos);
+                        return new SimpleJavaFileObject(
+                                URI.create("mem:///" + className.replace('.', '/') + kind.extension), kind) {
+                            @Override
+                            public OutputStream openOutputStream() {
+                                return baos;
+                            }
+                        };
+                    }
+                };
+                Iterable<? extends JavaFileObject> units = std.getJavaFileObjectsFromPaths(sources);
+                List<String> opts = List.of("-nowarn", "-Xprefer:source", "-implicit:none");
+                if (!Boolean.TRUE.equals(compiler.getTask(null, mem, null, opts, null, units).call())) {
+                    throw new IOException("failed to compile " + pkgDir);
+                }
+            }
+
+            ClassLoader loader = new ClassLoader(parent) {
+                @Override
+                protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+                    synchronized (getClassLoadingLock(name)) {
+                        Class<?> c = findLoadedClass(name);
+                        if (c == null) {
+                            if (compiled.containsKey(name) || name.startsWith("gauntlet.tools.standards.")) {
+                                c = findClass(name);
+                            } else {
+                                c = super.loadClass(name, false);
+                            }
+                        }
+                        if (resolve) {
+                            resolveClass(c);
+                        }
+                        return c;
                     }
                 }
-                if (i < n) {
-                    i++;
+
+                @Override
+                protected Class<?> findClass(String name) throws ClassNotFoundException {
+                    ByteArrayOutputStream bytes = compiled.get(name);
+                    if (bytes == null) {
+                        throw new ClassNotFoundException(name);
+                    }
+                    byte[] arr = bytes.toByteArray();
+                    return defineClass(name, arr, 0, arr.length);
                 }
-            } else {
-                out.append(c);
-                i++;
+            };
+            cachedModuleLoader = loader;
+            return loader;
+        }
+    }
+
+    private static Path locateSelfSource() throws IOException {
+        CodeSource cs = StandardsGate.class.getProtectionDomain().getCodeSource();
+        URL loc = cs != null ? cs.getLocation() : null;
+        if (loc != null && loc.getPath().endsWith(".java")) {
+            try {
+                return Path.of(loc.toURI()).toRealPath();
+            } catch (Exception ignored) {
             }
         }
-        return out.toString();
-    }
-
-    static String declaredPackage(String src) {
-        Matcher m = PKG_DECL.matcher(stripJavaComments(src));
-        return m.find() ? m.group(1) : "";
-    }
-
-    static Set<String> declaredTypes(String src) {
-        String stripped = stripJavaComments(src);
-        StringBuilder topLevel = new StringBuilder(stripped.length());
-        int depth = 0;
-        for (int i = 0; i < stripped.length(); i++) {
-            char c = stripped.charAt(i);
-            if (c == '{') {
-                depth++;
-                topLevel.append(' ');
-            } else if (c == '}') {
-                depth = Math.max(0, depth - 1);
-                topLevel.append(' ');
-            } else if (depth == 0) {
-                topLevel.append(c);
-            } else if (c == '\n') {
-                topLevel.append('\n');
+        String prop = System.getProperty("jdk.launcher.sourcefile");
+        if (prop != null && !prop.isBlank()) {
+            Path real = Path.of(prop).toRealPath();
+            if (Files.isDirectory(real.getParent().resolve("standards"))) {
+                return real;
             }
         }
-        Set<String> types = new LinkedHashSet<>();
-        Matcher m = TYPE_DECL.matcher(topLevel);
-        while (m.find()) {
-            types.add(m.group(1));
-        }
-        return types;
-    }
-
-    static String relPath(Path base, Path target) {
-        return base.relativize(target).toString().replace('\\', '/');
-    }
-
-    static void copyFiles(Path srcRoot, Path dstRoot, List<String> relPaths) throws IOException {
-        for (String rel : relPaths) {
-            Path src = srcRoot.resolve(rel);
-            if (!Files.isRegularFile(src)) {
-                continue;
-            }
-            Path dst = dstRoot.resolve(rel);
-            if (dst.getParent() != null) {
-                Files.createDirectories(dst.getParent());
-            }
-            Files.copy(src, dst, StandardCopyOption.REPLACE_EXISTING);
-        }
-    }
-
-    static void deleteTree(Path dir) {
-        if (dir == null || !Files.exists(dir)) {
-            return;
-        }
-        try (Stream<Path> walk = Files.walk(dir)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                try {
-                    Files.deleteIfExists(p);
-                } catch (IOException ignored) {
-                    // best-effort temp cleanup
+        if (loc != null) {
+            try {
+                Path real = Path.of(loc.toURI()).toRealPath();
+                if (Files.isDirectory(real.resolve("standards"))) {
+                    return real.resolve("StandardsGate.java");
                 }
-            });
-        } catch (IOException ignored) {
-            // best-effort temp cleanup
+                if (real.getParent() != null && Files.isDirectory(real.getParent().resolve("standards"))) {
+                    return real;
+                }
+            } catch (Exception ignored) {
+            }
         }
-    }
-
-    static String nextArg(String[] args, int i, String flag) {
-        if (i >= args.length) {
-            throw new IllegalArgumentException(flag + " requires a value");
-        }
-        return args[i];
+        throw new IOException("cannot locate StandardsGate.java source directory");
     }
 }
 
@@ -53709,6 +52828,3568 @@ final class SecurityJavaSast {
 }
 
 ===== END FILE gauntlet/tools/security/SecurityJavaSast.java =====
+
+===== BEGIN FILE gauntlet/tools/standards/StandardsCli.java =====
+package gauntlet.tools.standards;
+
+import java.io.ByteArrayOutputStream;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.PrintStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Project standards gate (revision 5.4.1, contract section 17).
+ * Fail-closed validation of standards.* keys, dependency locking, secret scan,
+ * git conventions, package structure, bidirectional docs/navigation.md check,
+ * and tests.redOnBase verification on merge-base in an isolated git worktree.
+ */
+public final class StandardsCli {
+
+    private StandardsCli() {}
+
+    static final Set<String> KNOWN_STANDARDS = Set.of(
+            "format", "style", "staticAnalysis", "nullSafety", "compilerChecks",
+            "architecture", "releaseTags", "gitConventions", "dependencyLocking",
+            "secretScan", "docStructure", "packageStructure", "dbMigrations", "persistence",
+            "supplyChain", "sast", "apiLint");
+    static final Set<String> ALLOWED_VALUES = Set.of("", "on", "off", "later");
+    static final Set<String> ALLOWED_TOGGLES = Set.of("", "on", "off");
+    static final Set<String> KNOWN_PRESETS = Set.of("modular-ddd", "hexagonal-ddd", "layered-transitional");
+    static final Pattern PKG_SEGMENT = Pattern.compile("^[a-z][a-z0-9]*$");
+    static final Set<String> SINGULAR_S_SEGMENTS = Set.of(
+            "news", "series", "species", "means", "goods", "customs", "headquarters",
+            "jms", "aws", "gcs", "k8s", "tls", "mtls", "https", "dns", "sms", "cors", "ops", "postgres");
+    static final Pattern SINGLE_STD_KEY = Pattern.compile("^standards\\.([^.]+)$");
+    static final Pattern PKG_DECL = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
+    static final Pattern TYPE_DECL = Pattern.compile(
+            "(?<![\\w$])(?:class|interface|enum|record)\\s+([A-Za-z_$][\\w$]*)");
+    static final Pattern JUNIT_TEST_ANN = Pattern.compile(
+            "@(?:org\\.junit\\.jupiter\\.api\\.|org\\.junit\\.jupiter\\.params\\.)?"
+                    + "(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\\b");
+    static final Pattern LOCK_COORD = Pattern.compile("^[^#\\s:=]+:[^\\s:=]+:[^\\s=]+=.+$");
+    static final Pattern DOC_PATTERN_LINE = Pattern.compile(
+            "(?m)^\\s*(?:[-*]\\s*)?`?(git\\.(?:branchPattern|commitPattern))`?\\s*[:=]\\s*`?([^`\\r\\n]+?)`?\\s*$");
+    static final Pattern SNYK_CODE_TOKEN = Pattern.compile("snyk[ \\t/._-]+code[\\w./-]*");
+    static final Pattern SNYK_WORD = Pattern.compile("\\bsnyk\\b");
+
+    record SecretRule(String name, Pattern pattern) {}
+
+    static final List<SecretRule> SECRET_RULES = List.of(
+            new SecretRule("PRIVATE_KEY", Pattern.compile(
+                    "-----" + "BEGIN (?:(?:RSA|EC|OPENSSH|DSA|ENCRYPTED) )?(?:PRIVATE )?KEY-----")),
+            new SecretRule("AWS_ACCESS_KEY", Pattern.compile("\\bAKIA[0-9A-Z]{16}\\b")),
+            new SecretRule("GITHUB_TOKEN", Pattern.compile("\\bgh[pousr]_[A-Za-z0-9_]{36,}\\b")),
+            new SecretRule("GITHUB_PAT", Pattern.compile("\\bgithub_pat_[A-Za-z0-9_]{22,}\\b")),
+            new SecretRule("SLACK_TOKEN", Pattern.compile("\\bxox[baprs]-[A-Za-z0-9-]{10,}\\b")),
+            new SecretRule("GOOGLE_API_KEY", Pattern.compile("\\bAIza[0-9A-Za-z_-]{35}\\b")),
+            new SecretRule("API_SECRET_KEY", Pattern.compile("\\bsk-(?:live|proj)-[A-Za-z0-9_-]{20,}\\b")));
+
+    record AllowEntry(String path, int line, String rule) {}
+    record JavaFileInfo(Path path, String pkg, String fileName, Set<String> types) {}
+    record CmdResult(int code, String out) {}
+    record NavRow(String pkg, List<String> starterClasses) {}
+
+    static PrintStream utf8(FileDescriptor fd) {
+        return new PrintStream(new FileOutputStream(fd), true, StandardCharsets.UTF_8);
+    }
+
+    public static int run(String[] args, PrintStream out, PrintStream err) {
+        Path root = Paths.get(".").toAbsolutePath().normalize();
+        Path repoOpt = null;
+        Path gauntletOpt = null;
+        String module = "";
+        Path propsOpt = null;
+        Path modPropsOpt = null;
+        Path archPropsOpt = null;
+        String scopeOpt = null;
+        String baseRefOpt = null;
+        String basePkgOpt = null;
+        Path mainRootsFile = null;
+        Path mainResRootsFile = null;
+        Path testRootsFile = null;
+        String greenOnBaseCli = "";
+        String gradlewOpt = null;
+        List<String> gradleArgs = new ArrayList<>();
+        Map<String, String> overrides = new LinkedHashMap<>();
+        boolean forceRedOnBase = false;
+        boolean apiLintTaskOk = false;
+
+        try {
+            for (int i = 0; i < args.length; i++) {
+                String a = args[i];
+                switch (a) {
+                    case "--root" -> root = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
+                    case "--repo" -> repoOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
+                    case "--gauntlet-dir" -> gauntletOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
+                    case "--module" -> module = nextArg(args, ++i, a).trim();
+                    case "--properties" -> propsOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
+                    case "--module-properties" -> modPropsOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
+                    case "--arch-properties" -> archPropsOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
+                    case "--scope" -> scopeOpt = nextArg(args, ++i, a).trim();
+                    case "--base-ref" -> baseRefOpt = nextArg(args, ++i, a).trim();
+                    case "--base-package" -> basePkgOpt = nextArg(args, ++i, a).trim();
+                    case "--main-roots-file" -> mainRootsFile = Paths.get(nextArg(args, ++i, a));
+                    case "--main-resource-roots-file" -> mainResRootsFile = Paths.get(nextArg(args, ++i, a));
+                    case "--test-roots-file" -> testRootsFile = Paths.get(nextArg(args, ++i, a));
+                    case "--green-on-base" -> greenOnBaseCli = nextArg(args, ++i, a).trim();
+                    case "--gradlew" -> gradlewOpt = nextArg(args, ++i, a).trim();
+                    case "--gradle-arg" -> gradleArgs.add(nextArg(args, ++i, a));
+                    case "--red-on-base" -> forceRedOnBase = true;
+                    case "--api-lint-task-ok" -> apiLintTaskOk = true;
+                    case "--override" -> {
+                        String kv = nextArg(args, ++i, a);
+                        int eq = kv.indexOf('=');
+                        if (eq <= 0) {
+                            throw new IllegalArgumentException("invalid --override: " + kv);
+                        }
+                        overrides.put(kv.substring(0, eq).trim(), kv.substring(eq + 1).trim());
+                    }
+                    default -> throw new IllegalArgumentException("unknown argument: " + a);
+                }
+            }
+        } catch (IllegalArgumentException e) {
+            err.println("standardsGate: " + e.getMessage());
+            return 2;
+        }
+
+        Path repo = repoOpt != null ? repoOpt : resolveGitTop(root);
+        Path gauntletDir = gauntletOpt != null ? gauntletOpt : resolveGauntletDir(root, repo);
+        if (module.isEmpty() && repo != null && root.startsWith(repo) && !root.equals(repo)) {
+            module = repo.relativize(root).toString().replace('\\', '/');
+        }
+
+        Properties props = new Properties();
+        Path commonProps = propsOpt != null ? propsOpt : gauntletDir.resolve("config/gauntlet.properties");
+        if (Files.isRegularFile(commonProps)) {
+            loadProperties(commonProps, props);
+        }
+        Path modProps = modPropsOpt != null ? modPropsOpt
+                : (!module.isEmpty() ? gauntletDir.resolve("config/" + module + "/gauntlet.properties") : null);
+        if (modProps != null && Files.isRegularFile(modProps)) {
+            loadProperties(modProps, props);
+        }
+        for (Map.Entry<String, String> ov : overrides.entrySet()) {
+            props.setProperty(ov.getKey(), ov.getValue());
+        }
+
+        Properties archProps = new Properties();
+        Path archFile = archPropsOpt != null ? archPropsOpt : configFile(gauntletDir, module, "architecture.properties");
+        if (Files.isRegularFile(archFile)) {
+            loadProperties(archFile, archProps);
+        }
+        for (Map.Entry<String, String> ov : overrides.entrySet()) {
+            String k = ov.getKey();
+            if (k.startsWith("package.") || k.startsWith("navigation.") || k.startsWith("architecture.")
+                    || k.startsWith("slice.") || k.startsWith("allowed.") || k.startsWith("forbidden.")
+                    || k.startsWith("only.in.") || k.startsWith("persistence.") || k.startsWith("idioms.")
+                    || k.equals("slices") || k.equals("shared") || k.equals("technical")) {
+                archProps.setProperty(k, ov.getValue());
+            }
+        }
+
+        String scope = scopeOpt != null && !scopeOpt.isEmpty() ? scopeOpt : prop(props, "scope", "changed");
+        String baseRef = baseRefOpt != null && !baseRefOpt.isEmpty() ? baseRefOpt : prop(props, "baseRef", "origin/main");
+        String basePkg = basePkgOpt != null && !basePkgOpt.isEmpty() ? basePkgOpt
+                : (!prop(archProps, "base.package", "").isEmpty()
+                        ? prop(archProps, "base.package", "") : prop(props, "basePackage", ""));
+        List<Path> mainRoots = loadRoots(mainRootsFile, root.resolve("src/main/java"));
+        List<Path> mainResRoots = loadRoots(mainResRootsFile, root.resolve("src/main/resources"));
+        List<Path> testRoots = loadRoots(testRootsFile, root.resolve("src/test/java"));
+
+        List<String> findings = new ArrayList<>();
+        validateStandardsKeys(props, findings);
+        checkArchitecturePolicy(props, archProps, findings);
+
+        if ("on".equals(prop(props, "standards.dependencyLocking", ""))) {
+            checkDependencyLocking(root, findings);
+        }
+        if ("on".equals(prop(props, "standards.secretScan", ""))) {
+            checkSecretScan(repo, root, gauntletDir, module, scope, baseRef, findings);
+        }
+        if ("on".equals(prop(props, "standards.gitConventions", ""))) {
+            checkGitConventions(repo, root, props, baseRef, findings);
+        }
+        if ("on".equals(prop(props, "standards.apiLint", ""))) {
+            checkApiLint(root, repo, testRoots, apiLintTaskOk, findings);
+        }
+        if ("on".equals(prop(props, "standards.sast", ""))) {
+            checkSast(root, repo, props, findings);
+        }
+        if ("on".equals(prop(props, "standards.supplyChain", ""))) {
+            checkSupplyChain(root, repo, props, findings);
+        }
+        if ("on".equals(prop(props, "standards.dbMigrations", ""))) {
+            StandardsDbMigrations.check(repo, root, gauntletDir, module, scope, baseRef, mainResRoots, findings);
+        }
+        if ("on".equals(prop(props, "standards.persistence", ""))) {
+            StandardsPersistence.check(root, repo, archProps, mainRoots, mainResRoots, basePkg, findings);
+        }
+        checkPackageStructure(root, repo, props, archProps, mainRoots, testRoots, basePkg, findings);
+        if (forceRedOnBase || "on".equals(prop(props, "tests.redOnBase", ""))) {
+            StandardsRedOnBase.checkRedOnBase(repo, root, gauntletDir, module, props, scope, baseRef,
+                    mainRoots, mainResRoots, testRoots, greenOnBaseCli, gradlewOpt, gradleArgs, findings);
+        }
+
+        if (!findings.isEmpty()) {
+            for (String f : findings) {
+                out.println("standardsGate: FAIL: " + f);
+            }
+            out.println("standardsGate: FAILED (" + findings.size() + " finding(s))");
+            return 1;
+        }
+        out.println("standardsGate: OK");
+        return 0;
+    }
+
+    static void validateStandardsKeys(Properties props, List<String> findings) {
+        Set<String> keys = new TreeSet<>();
+        for (String name : KNOWN_STANDARDS) {
+            keys.add("standards." + name);
+        }
+        String allowedList = String.join(", ", new TreeSet<>(KNOWN_STANDARDS));
+        for (String k : new TreeSet<>(props.stringPropertyNames())) {
+            Matcher m = SINGLE_STD_KEY.matcher(k);
+            if (m.matches()) {
+                if (!KNOWN_STANDARDS.contains(m.group(1))) {
+                    findings.add("unknown standards key '" + k + "' (allowed: " + allowedList + ")");
+                    continue;
+                }
+                keys.add(k);
+            }
+        }
+        for (String key : keys) {
+            String val = prop(props, key, "");
+            if (!ALLOWED_VALUES.contains(val)) {
+                findings.add("invalid " + key + "='" + val + "' (allowed: empty, on, off, later)");
+            }
+        }
+        String redOnBase = prop(props, "tests.redOnBase", "");
+        if (!ALLOWED_TOGGLES.contains(redOnBase)) {
+            findings.add("invalid tests.redOnBase='" + redOnBase + "' (allowed: empty, on, off)");
+        }
+    }
+
+    static void checkDependencyLocking(Path root, List<String> findings) {
+        List<Path> lockfiles = new ArrayList<>();
+        Path rootLock = root.resolve("gradle.lockfile");
+        if (Files.isRegularFile(rootLock)) {
+            lockfiles.add(rootLock);
+        }
+        Path lockDir = root.resolve("gradle/dependency-locks");
+        if (Files.isDirectory(lockDir)) {
+            try (Stream<Path> s = Files.list(lockDir)) {
+                s.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".lockfile"))
+                        .sorted().forEach(lockfiles::add);
+            } catch (IOException e) {
+                findings.add("dependencyLocking: cannot read " + lockDir + ": " + e.getMessage());
+                return;
+            }
+        }
+        if (lockfiles.isEmpty()) {
+            findings.add("dependencyLocking: missing gradle.lockfile or gradle/dependency-locks/*.lockfile in " + root);
+            return;
+        }
+        boolean hasLockedDep = false;
+        for (Path lf : lockfiles) {
+            try {
+                for (String raw : Files.readAllLines(lf, StandardCharsets.UTF_8)) {
+                    String line = raw.trim();
+                    if (line.isEmpty() || line.startsWith("#") || line.startsWith("empty=")) {
+                        continue;
+                    }
+                    if (LOCK_COORD.matcher(line).matches()) {
+                        hasLockedDep = true;
+                        break;
+                    }
+                }
+            } catch (IOException e) {
+                findings.add("dependencyLocking: cannot read " + lf.getFileName() + ": " + e.getMessage());
+                return;
+            }
+            if (hasLockedDep) {
+                break;
+            }
+        }
+        if (!hasLockedDep) {
+            findings.add("dependencyLocking: lockfile contains no locked dependencies (empty lock marker only)");
+        }
+    }
+
+    static void checkSecretScan(
+            Path repo, Path root, Path gauntletDir, String module, String scope, String baseRef, List<String> findings) {
+        Path allowFile = configFile(gauntletDir, module, "secret-scan-allowlist.txt");
+        List<AllowEntry> allow = loadSecretAllowlist(allowFile, findings);
+        List<Path> targets = collectScanFiles(repo, root, scope, baseRef, findings);
+        Path base = repo != null ? repo : root;
+        for (Path file : targets) {
+            if (!Files.isRegularFile(file)) {
+                continue;
+            }
+            String rel = relPath(base, file);
+            String modRel = file.startsWith(root) ? relPath(root, file) : rel;
+            if (rel.startsWith(".git/") || rel.startsWith("build/") || rel.startsWith(".gradle/")
+                    || modRel.startsWith("build/") || modRel.startsWith(".gradle/")) {
+                continue;
+            }
+            byte[] bytes;
+            try {
+                bytes = Files.readAllBytes(file);
+            } catch (IOException ignored) {
+                continue;
+            }
+            if (isBinary(bytes)) {
+                continue;
+            }
+            String text = new String(bytes, StandardCharsets.UTF_8);
+            String[] lines = text.split("\r?\n", -1);
+            for (int idx = 0; idx < lines.length; idx++) {
+                String line = lines[idx];
+                int lineNo = idx + 1;
+                for (SecretRule rule : SECRET_RULES) {
+                    if (rule.pattern().matcher(line).find()) {
+                        if (!isAllowedSecret(allow, rel, modRel, lineNo, rule.name())) {
+                            findings.add(modRel + ":" + lineNo + ": secretScan [" + rule.name()
+                                    + "] potential secret detected");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    static List<AllowEntry> loadSecretAllowlist(Path file, List<String> findings) {
+        List<AllowEntry> entries = new ArrayList<>();
+        if (file == null || !Files.isRegularFile(file)) {
+            return entries;
+        }
+        try {
+            List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+            for (int i = 0; i < lines.size(); i++) {
+                String trimmed = lines.get(i).trim();
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                    continue;
+                }
+                int hash = trimmed.indexOf('#');
+                if (hash < 0 || trimmed.substring(hash + 1).trim().isEmpty()) {
+                    findings.add("secret-scan-allowlist.txt:" + (i + 1) + ": missing '# reason' for entry");
+                    continue;
+                }
+                String left = trimmed.substring(0, hash).trim();
+                String[] parts = left.split("\\s+");
+                String pathPart = parts[0];
+                String rulePart = parts.length > 1 ? parts[1] : "";
+                int lineNo = -1;
+                int colon = pathPart.lastIndexOf(':');
+                if (colon > 0 && pathPart.substring(colon + 1).matches("\\d+")) {
+                    lineNo = Integer.parseInt(pathPart.substring(colon + 1));
+                    pathPart = pathPart.substring(0, colon);
+                }
+                entries.add(new AllowEntry(pathPart.replace('\\', '/'), lineNo, rulePart));
+            }
+        } catch (IOException e) {
+            findings.add("secret-scan-allowlist.txt: cannot read: " + e.getMessage());
+        }
+        return entries;
+    }
+
+    static boolean isAllowedSecret(
+            List<AllowEntry> entries, String rel, String modRel, int lineNo, String ruleName) {
+        for (AllowEntry e : entries) {
+            boolean pathOk = e.path().equals(rel) || e.path().equals(modRel);
+            boolean lineOk = e.line() < 0 || e.line() == lineNo;
+            boolean ruleOk = e.rule().isEmpty() || e.rule().equalsIgnoreCase(ruleName);
+            if (pathOk && lineOk && ruleOk) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static List<Path> collectScanFiles(
+            Path repo, Path root, String scope, String baseRef, List<String> findings) {
+        List<Path> out = new ArrayList<>();
+        if (repo != null) {
+            Set<String> rels = new LinkedHashSet<>();
+            if ("changed".equals(scope)) {
+                String mb = mergeBase(repo, baseRef);
+                if (mb == null) {
+                    findings.add("secretScan: cannot resolve merge-base of HEAD and '" + baseRef + "'");
+                    return out;
+                }
+                rels.addAll(gitZ(root, findings, "diff", "-z", "--relative", "--name-only", "--diff-filter=ACMR", mb));
+                rels.addAll(gitZ(root, findings, "ls-files", "-z", "--others", "--exclude-standard"));
+            } else {
+                rels.addAll(gitZ(root, findings, "ls-files", "-z", "--cached", "--others", "--exclude-standard"));
+            }
+            for (String rel : rels) {
+                Path p = root.resolve(rel).normalize();
+                if (p.startsWith(root) && Files.isRegularFile(p)) {
+                    out.add(p);
+                }
+            }
+            return out;
+        }
+        try (Stream<Path> s = Files.walk(root)) {
+            s.filter(Files::isRegularFile).sorted().forEach(out::add);
+        } catch (IOException e) {
+            findings.add("secretScan: walk failed: " + e.getMessage());
+        }
+        return out;
+    }
+
+    static void checkGitConventions(
+            Path repo, Path root, Properties props, String baseRef, List<String> findings) {
+        String custom = prop(props, "standards.gitConventions.file", "");
+        Path doc = null;
+        if (!custom.isEmpty()) {
+            Path cand = root.resolve(custom).normalize();
+            if (Files.isRegularFile(cand)) {
+                doc = cand;
+            } else if (repo != null && Files.isRegularFile(repo.resolve(custom).normalize())) {
+                doc = repo.resolve(custom).normalize();
+            }
+        } else {
+            for (String name : List.of("docs/git-conventions.md", "docs/git.md")) {
+                Path cand = root.resolve(name);
+                if (Files.isRegularFile(cand)) {
+                    doc = cand;
+                    break;
+                }
+                if (repo != null && Files.isRegularFile(repo.resolve(name))) {
+                    doc = repo.resolve(name);
+                    break;
+                }
+            }
+        }
+        if (doc == null) {
+            findings.add("gitConventions: missing "
+                    + (custom.isEmpty() ? "docs/git-conventions.md (or docs/git.md)" : custom));
+            return;
+        }
+        String text;
+        try {
+            text = Files.readString(doc, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            findings.add("gitConventions: cannot read " + doc + ": " + e.getMessage());
+            return;
+        }
+        if (text.trim().isEmpty()) {
+            findings.add("gitConventions: document is empty: " + relPath(repo != null ? repo : root, doc));
+            return;
+        }
+        checkGitBranchAndCommits(repo, props, text, baseRef, findings);
+    }
+
+    static void checkGitBranchAndCommits(
+            Path repo, Properties props, String docText, String baseRef, List<String> findings) {
+        if (repo == null) {
+            return;
+        }
+        Map<String, String> fromDoc = new LinkedHashMap<>();
+        Matcher dm = DOC_PATTERN_LINE.matcher(docText);
+        while (dm.find()) {
+            fromDoc.put(dm.group(1), dm.group(2).trim());
+        }
+        String branchPat = prop(props, "git.branchPattern", fromDoc.getOrDefault("git.branchPattern", ""));
+        String commitPat = prop(props, "git.commitPattern", fromDoc.getOrDefault("git.commitPattern", ""));
+        CmdResult brRes = runGit(repo, "symbolic-ref", "--quiet", "--short", "HEAD");
+        if (brRes.code() == 0) {
+            String branch = brRes.out().trim();
+            String baseBranch = baseRef.contains("/") ? baseRef.substring(baseRef.lastIndexOf('/') + 1) : baseRef;
+            if (branch.isEmpty() || branch.equals("main") || branch.equals("master") || branch.equals(baseBranch)) {
+                return;
+            }
+            if (!branchPat.isEmpty()) {
+                try {
+                    if (!matchesPattern(branchPat, branch)) {
+                        findings.add("gitConventions: branch '" + branch + "' does not match git.branchPattern=" + branchPat);
+                    }
+                } catch (IllegalArgumentException e) {
+                    findings.add("gitConventions: invalid git.branchPattern='" + branchPat + "': " + e.getMessage());
+                }
+            }
+        }
+        if (!commitPat.isEmpty()) {
+            String mb = mergeBase(repo, baseRef);
+            if (mb != null) {
+                CmdResult log = runGit(repo, "log", "--format=%s", mb + "..HEAD");
+                if (log.code() == 0 && !log.out().trim().isEmpty()) {
+                    try {
+                        for (String subj : log.out().split("\r?\n")) {
+                            String s = subj.trim();
+                            if (!s.isEmpty() && !matchesPattern(commitPat, s)) {
+                                findings.add("gitConventions: commit '" + s + "' does not match git.commitPattern=" + commitPat);
+                            }
+                        }
+                    } catch (IllegalArgumentException e) {
+                        findings.add("gitConventions: invalid git.commitPattern='" + commitPat + "': " + e.getMessage());
+                    }
+                }
+            }
+        }
+    }
+
+    static boolean matchesPattern(String regex, String value) {
+        Pattern p = Pattern.compile(regex);
+        return (regex.startsWith("^") && !regex.endsWith("$"))
+                ? p.matcher(value).find() : p.matcher(value).matches();
+    }
+
+    static void checkApiLint(
+            Path root, Path repo, List<Path> testRoots, boolean apiLintTaskOk, List<String> findings) {
+        if (apiLintTaskOk) {
+            return;
+        }
+        List<Path> specDirs = new ArrayList<>(List.of(root.resolve("docs"), root.resolve("src")));
+        if (repo != null && !repo.equals(root)) {
+            specDirs.add(repo.resolve("docs"));
+            specDirs.add(repo.resolve("src"));
+        }
+        boolean hasSpec = hasMatchingFile(specDirs, fn -> {
+            String low = fn.toLowerCase(Locale.ROOT);
+            return low.equals("openapi.yaml") || low.equals("openapi.yml") || low.equals("openapi.json");
+        }, "standards.apiLint=on", findings);
+        List<Path> contractDirs = new ArrayList<>(testRoots);
+        Path defaultTestDir = root.resolve("src/test").toAbsolutePath().normalize();
+        if (!contractDirs.contains(defaultTestDir)) {
+            contractDirs.add(defaultTestDir);
+        }
+        boolean hasContractTest = hasMatchingFile(contractDirs, fn ->
+                fn.endsWith("Test.java") && (fn.contains("OpenApi") || fn.endsWith("ApiContractTest.java")),
+                "standards.apiLint=on", findings);
+        if (!hasSpec || !hasContractTest) {
+            findings.add("standards.apiLint=on: register an enabled API lint Gradle task (or set standards.apiLint.task) "
+                    + "or keep both a non-empty OpenAPI spec (openapi.yaml/yml/json under docs/ or src/) and a contract test "
+                    + "(*OpenApi*Test.java or *ApiContractTest.java under src/test)"
+                    + " [spec=" + (hasSpec ? "ok" : "missing") + ", contractTest=" + (hasContractTest ? "ok" : "missing") + "]");
+        }
+    }
+
+    static boolean hasMatchingFile(
+            List<Path> dirs, java.util.function.Predicate<String> namePred, String label, List<String> findings) {
+        for (Path dir : dirs) {
+            if (dir == null || !Files.isDirectory(dir)) {
+                continue;
+            }
+            try (Stream<Path> walk = Files.walk(dir)) {
+                boolean found = walk.filter(Files::isRegularFile)
+                        .filter(p -> namePred.test(p.getFileName().toString()))
+                        .anyMatch(p -> {
+                            try {
+                                String raw = Files.readString(p, StandardCharsets.UTF_8);
+                                String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                                String body = (low.endsWith(".yaml") || low.endsWith(".yml"))
+                                        ? stripYamlComments(raw) : raw;
+                                return !body.trim().isEmpty();
+                            } catch (IOException e) {
+                                throw new UncheckedIOException(e);
+                            }
+                        });
+                if (found) {
+                    return true;
+                }
+            } catch (IOException | UncheckedIOException e) {
+                Throwable cause = e instanceof UncheckedIOException && e.getCause() != null ? e.getCause() : e;
+                findings.add(label + ": cannot walk " + dir + ": " + cause);
+            }
+        }
+        return false;
+    }
+
+    static void checkSast(Path root, Path repo, Properties props, List<String> findings) {
+        if (!prop(props, "standards.sast.task", "").isEmpty()) {
+            return;
+        }
+        String customWf = prop(props, "standards.sast.workflow", "");
+        List<String> tools = List.of(
+                "codeql", "semgrep", "sonarqube", "sonar-scanner", "spotbugs", "snyk code", "snyk/code", "qodana");
+        if (hasWorkflowMatching(root, repo, customWf, "standards.sast=on", findings,
+                body -> tools.stream().anyMatch(body::contains) || SNYK_CODE_TOKEN.matcher(body).find())) {
+            return;
+        }
+        findings.add("standards.sast=on: configure standards.sast.task or add a non-empty SAST workflow "
+                + "(codeql, semgrep, sonarqube, sonar-scanner, spotbugs, snyk code, snyk/code, qodana) in "
+                + (customWf.isEmpty() ? ".github/workflows/" : customWf));
+    }
+
+    static void checkSupplyChain(Path root, Path repo, Properties props, List<String> findings) {
+        String customWf = prop(props, "standards.supplyChain.workflow", "");
+        List<Path> bases = uniqueBases(root, repo);
+        List<String> cfgRelPaths = List.of(
+                ".github/dependabot.yml", ".github/dependabot.yaml",
+                "renovate.json", ".renovaterc", ".renovaterc.json", ".github/renovate.json");
+        for (Path base : bases) {
+            for (String rel : cfgRelPaths) {
+                Path p = base.resolve(rel);
+                if (Files.isRegularFile(p)) {
+                    String raw;
+                    try {
+                        raw = Files.readString(p, StandardCharsets.UTF_8);
+                    } catch (IOException e) {
+                        findings.add("standards.supplyChain=on: cannot read " + p + ": " + e.getMessage());
+                        continue;
+                    }
+                    String body = rel.endsWith(".yml") || rel.endsWith(".yaml") ? stripYamlComments(raw) : raw;
+                    if (!body.trim().isEmpty()) {
+                        return;
+                    }
+                }
+            }
+        }
+        List<String> tools = List.of(
+                "dependency-review", "trivy", "grype", "cyclonedx", "dependency-check", "osv-scanner");
+        if (hasWorkflowMatching(root, repo, customWf, "standards.supplyChain=on", findings,
+                body -> tools.stream().anyMatch(body::contains)
+                        || SNYK_WORD.matcher(SNYK_CODE_TOKEN.matcher(body).replaceAll(" ")).find())) {
+            return;
+        }
+        findings.add("standards.supplyChain=on: missing non-empty dependabot/renovate config or supply-chain workflow "
+                + "(dependency-review, trivy, grype, cyclonedx, dependency-check, osv-scanner, snyk)"
+                + (customWf.isEmpty() ? "" : " in " + customWf));
+    }
+
+    static List<Path> uniqueBases(Path root, Path repo) {
+        List<Path> bases = new ArrayList<>();
+        if (repo != null) {
+            bases.add(repo);
+        }
+        if (root != null && !bases.contains(root)) {
+            bases.add(root);
+        }
+        return bases;
+    }
+
+    static boolean hasWorkflowMatching(
+            Path root, Path repo, String customWf, String label, List<String> findings,
+            java.util.function.Predicate<String> bodyPred) {
+        for (Path wf : workflowFiles(root, repo, customWf, label, findings)) {
+            String raw;
+            try {
+                raw = Files.readString(wf, StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                findings.add(label + ": cannot read " + wf + ": " + e.getMessage());
+                continue;
+            }
+            String body = executableWorkflowBody(raw);
+            if (body.trim().isEmpty()) {
+                continue;
+            }
+            if (bodyPred.test(body)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static String executableWorkflowBody(String text) {
+        StringBuilder sb = new StringBuilder();
+        int runBlockIndent = -1;
+        for (String raw : text.split("\r?\n")) {
+            String trimmed = raw.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                continue;
+            }
+            int indent = leadingIndent(raw);
+            if (runBlockIndent >= 0) {
+                if (indent > runBlockIndent) {
+                    appendNonEchoShell(sb, stripInlineYamlComment(trimmed));
+                    continue;
+                }
+                runBlockIndent = -1;
+            }
+            String clean = stripInlineYamlComment(trimmed);
+            if (clean.startsWith("- ")) {
+                clean = clean.substring(2).trim();
+            } else if (clean.equals("-")) {
+                continue;
+            }
+            int colon = clean.indexOf(':');
+            if (colon <= 0) {
+                continue;
+            }
+            String key = clean.substring(0, colon).trim().toLowerCase(Locale.ROOT);
+            String val = unquoteYamlScalar(clean.substring(colon + 1).trim());
+            if (key.equals("uses") || key.equals("image") || key.equals("container")) {
+                if (!val.isEmpty()) {
+                    sb.append(val.toLowerCase(Locale.ROOT)).append('\n');
+                }
+            } else if (key.equals("run")) {
+                if (val.isEmpty() || val.startsWith("|") || val.startsWith(">")) {
+                    runBlockIndent = indent;
+                } else {
+                    appendNonEchoShell(sb, val);
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    static List<Path> workflowFiles(
+            Path root, Path repo, String customWf, String label, List<String> findings) {
+        List<Path> out = new ArrayList<>();
+        for (Path base : uniqueBases(root, repo)) {
+            Path wfDir = base.resolve(".github/workflows");
+            if (!customWf.isEmpty()) {
+                for (Path cand : List.of(wfDir.resolve(customWf).normalize(), base.resolve(customWf).normalize())) {
+                    if (cand.startsWith(base) && Files.isRegularFile(cand) && !out.contains(cand)) {
+                        out.add(cand);
+                    }
+                }
+                continue;
+            }
+            if (!Files.isDirectory(wfDir)) {
+                continue;
+            }
+            try (Stream<Path> s = Files.list(wfDir)) {
+                s.filter(Files::isRegularFile).sorted().forEach(p -> {
+                    String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                    if ((low.endsWith(".yml") || low.endsWith(".yaml")) && !low.equals("gauntlet-kit.yml") && !out.contains(p)) {
+                        out.add(p);
+                    }
+                });
+            } catch (IOException e) {
+                findings.add(label + ": cannot read " + wfDir + ": " + e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    static String stripYamlComments(String text) {
+        StringBuilder sb = new StringBuilder(text.length());
+        for (String raw : text.split("\r?\n")) {
+            String t = raw.trim();
+            if (!t.isEmpty() && !t.startsWith("#")) {
+                sb.append(t).append('\n');
+            }
+        }
+        return sb.toString();
+    }
+
+    private static int leadingIndent(String line) {
+        int n = 0;
+        while (n < line.length() && (line.charAt(n) == ' ' || line.charAt(n) == '\t')) {
+            n += line.charAt(n) == '\t' ? 2 : 1;
+        }
+        return n;
+    }
+
+    private static String stripInlineYamlComment(String line) {
+        boolean singleQ = false;
+        boolean doubleQ = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '\'' && !doubleQ) {
+                singleQ = !singleQ;
+            } else if (c == '"' && !singleQ && (i == 0 || line.charAt(i - 1) != '\\')) {
+                doubleQ = !doubleQ;
+            } else if (c == '#' && !singleQ && !doubleQ && i > 0 && Character.isWhitespace(line.charAt(i - 1))) {
+                return line.substring(0, i).trim();
+            }
+        }
+        return line;
+    }
+
+    private static String unquoteYamlScalar(String val) {
+        if (val.length() >= 2 && ((val.startsWith("\"") && val.endsWith("\""))
+                || (val.startsWith("'") && val.endsWith("'")))) {
+            return val.substring(1, val.length() - 1).trim();
+        }
+        return val;
+    }
+
+    private static void appendNonEchoShell(StringBuilder sb, String cmdLine) {
+        for (String part : cmdLine.split("(?:&&|\\|\\||;)")) {
+            String s = unquoteYamlScalar(part.trim());
+            if (s.isEmpty() || s.startsWith("#")) {
+                continue;
+            }
+            String low = s.toLowerCase(Locale.ROOT);
+            if (low.matches("^(?:echo|printf|true|false|:)(?:\\s.*|$)")) {
+                continue;
+            }
+            sb.append(low).append('\n');
+        }
+    }
+
+    static void checkArchitecturePolicy(Properties props, Properties archProps, List<String> findings) {
+        for (String k : archProps.stringPropertyNames()) {
+            if (k.startsWith("only.in.") && k.substring("only.in.".length()).trim().isEmpty()) {
+                findings.add("invalid empty scope in '" + k + "'");
+            }
+        }
+        boolean archOn = "on".equals(prop(props, "standards.architecture", ""));
+        String preset = prop(archProps, "architecture.preset", "");
+        if (preset.isEmpty()) {
+            if (archOn) {
+                findings.add("standards.architecture=on: architecture.preset is empty in architecture.properties "
+                        + "(allowed: modular-ddd, hexagonal-ddd, layered-transitional)");
+            }
+            return;
+        }
+        if (!KNOWN_PRESETS.contains(preset)) {
+            findings.add("invalid architecture.preset='" + preset + "' (allowed: " + String.join(", ", new TreeSet<>(KNOWN_PRESETS)) + ")");
+            return;
+        }
+        Set<String> declared = new TreeSet<>();
+        for (String k : archProps.stringPropertyNames()) {
+            if (k.startsWith("allowed.")) {
+                declared.add(k.substring("allowed.".length()).trim());
+            }
+        }
+        if ("modular-ddd".equals(preset)) {
+            Set<String> slices = csv(prop(archProps, "slices", ""));
+            Set<String> shared = csv(prop(archProps, "shared", ""));
+            Set<String> technical = csv(prop(archProps, "technical", ""));
+            for (String c : declared) {
+                int roles = (slices.contains(c) ? 1 : 0) + (shared.contains(c) ? 1 : 0) + (technical.contains(c) ? 1 : 0);
+                if (roles == 0) {
+                    findings.add("architecture.preset=modular-ddd: component '" + c + "' must be listed in slices, shared or technical");
+                } else if (roles > 1) {
+                    findings.add("architecture.preset=modular-ddd: component '" + c + "' is listed in multiple roles (slices/shared/technical)");
+                }
+            }
+            for (String sh : shared) {
+                for (String dep : csv(prop(archProps, "allowed." + sh, ""))) {
+                    if (!shared.contains(dep)) {
+                        findings.add("architecture.preset=modular-ddd: shared component '" + sh + "' cannot depend on non-shared '" + dep + "'");
+                    }
+                }
+            }
+        } else if ("hexagonal-ddd".equals(preset)) {
+            if (!declared.contains("domain") || !declared.contains("application")) {
+                findings.add("architecture.preset=hexagonal-ddd: allowed.domain and allowed.application must be declared");
+            } else {
+                if (!csv(prop(archProps, "allowed.domain", "")).isEmpty()) {
+                    findings.add("architecture.preset=hexagonal-ddd: allowed.domain must be empty");
+                }
+                Set<String> appDeps = csv(prop(archProps, "allowed.application", ""));
+                if (!Set.of("domain").containsAll(appDeps)) {
+                    findings.add("architecture.preset=hexagonal-ddd: allowed.application may only contain 'domain' (found " + appDeps + ")");
+                }
+            }
+        } else if ("layered-transitional".equals(preset) && !csv(prop(archProps, "allowed.domain", "")).isEmpty()) {
+            findings.add("architecture.preset=layered-transitional: allowed.domain must be empty");
+        }
+    }
+
+    static void checkPackageStructure(
+            Path root, Path repo, Properties props, Properties archProps,
+            List<Path> mainRoots, List<Path> testRoots, String basePkg, List<String> findings) {
+        boolean pkgStd = "on".equals(prop(props, "standards.packageStructure", ""));
+        boolean hasPreset = KNOWN_PRESETS.contains(prop(archProps, "architecture.preset", ""));
+        String rawDepth = prop(archProps, "package.maxDepth", "");
+        String rawClasses = prop(archProps, "package.maxClasses", "");
+        String rawMirror = prop(archProps, "package.mirrorTests", "");
+        String rawNav = prop(archProps, "navigation.check", "");
+        String rawNaming = prop(archProps, "package.naming", "");
+        String rawStereo = prop(archProps, "package.stereotypes", "");
+        String rawVis = prop(archProps, "package.strictVisibility", "");
+        for (String[] pair : new String[][]{{"package.mirrorTests", rawMirror}, {"navigation.check", rawNav},
+                {"package.naming", rawNaming}, {"package.stereotypes", rawStereo}}) {
+            if (!ALLOWED_TOGGLES.contains(pair[1])) {
+                findings.add("invalid " + pair[0] + "='" + pair[1] + "' (allowed: empty, on, off)");
+            }
+        }
+        if (!ALLOWED_TOGGLES.contains(rawVis) && !"all".equals(rawVis)) {
+            findings.add("invalid package.strictVisibility='" + rawVis + "' (allowed: empty, on, off, all)");
+        }
+        for (String tk : new String[]{"persistence.checks", "idioms.checks", "idioms.clock", "idioms.money", "idioms.optional", "idioms.virtualThreads"}) {
+            String tv = prop(archProps, tk, "");
+            if (!ALLOWED_TOGGLES.contains(tv)) {
+                findings.add("invalid " + tk + "='" + tv + "' (allowed: empty, on, off)");
+            }
+        }
+        String rawMaxSel = prop(archProps, "persistence.maxSameSelect", "");
+        if (!rawMaxSel.isEmpty() && !"off".equals(rawMaxSel)) {
+            parsePositiveOpt(rawMaxSel, -1, "persistence.maxSameSelect", findings);
+        }
+        int maxDepth = parsePositiveOpt(rawDepth, pkgStd ? 3 : -1, "package.maxDepth", findings);
+        int maxClasses = parsePositiveOpt(rawClasses, pkgStd ? 25 : -1, "package.maxClasses", findings);
+        Map<String, Integer> maxClassesAllow = parseMaxClassesAllow(prop(archProps, "package.maxClasses.allow", ""), basePkg, findings);
+        boolean mirrorOn = "on".equals(rawMirror) || (rawMirror.isEmpty() && pkgStd);
+        boolean navOn = "on".equals(rawNav) || (rawNav.isEmpty() && pkgStd);
+        boolean namingOn = "on".equals(rawNaming) || (rawNaming.isEmpty() && (pkgStd || hasPreset));
+        if (maxDepth < 0 && maxClasses < 0 && !mirrorOn && !navOn && !namingOn) {
+            return;
+        }
+        Map<String, List<JavaFileInfo>> mainPkgs = scanJavaPackages(mainRoots, basePkg, findings);
+        if (maxDepth >= 0 && !basePkg.isEmpty()) {
+            for (String pkg : mainPkgs.keySet()) {
+                int depth = pkg.equals(basePkg) ? 0 : pkg.substring(basePkg.length() + 1).split("\\.").length;
+                if (depth > maxDepth) {
+                    findings.add("package.maxDepth: package '" + pkg + "' depth is " + depth + " (max " + maxDepth + ")");
+                }
+            }
+        }
+        if (maxClasses >= 0) {
+            for (Map.Entry<String, List<JavaFileInfo>> e : mainPkgs.entrySet()) {
+                int limit = maxClassesAllow.getOrDefault(e.getKey(), maxClasses);
+                int totalTypes = e.getValue().stream().mapToInt(f -> Math.max(1, f.types().size())).sum();
+                if (totalTypes > limit) {
+                    findings.add("package.maxClasses: package '" + e.getKey() + "' has "
+                            + totalTypes + " top-level classes (max " + limit + ")");
+                }
+            }
+        }
+        if (namingOn && !basePkg.isEmpty()) {
+            checkPackageNaming(mainPkgs.keySet(), basePkg, csv(prop(archProps, "package.naming.allow", "")), findings);
+        }
+        if (mirrorOn) {
+            checkMirrorTests(testRoots, mainPkgs, basePkg, csv(prop(archProps, "package.mirrorTests.exclude", "")), findings);
+        }
+        if (navOn) {
+            checkNavigation(root, repo, archProps, mainPkgs, basePkg, findings);
+        }
+    }
+
+    static Map<String, Integer> parseMaxClassesAllow(String raw, String basePkg, List<String> findings) {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        for (String item : csv(raw)) {
+            int colon = item.indexOf(':');
+            if (colon <= 0 || colon == item.length() - 1) {
+                findings.add("invalid package.maxClasses.allow entry '" + item + "' (expected pkg:limit)");
+                continue;
+            }
+            String key = item.substring(0, colon).trim();
+            String clean = key.startsWith(".") ? key.substring(1) : key;
+            if (!key.equals(".") && (clean.isEmpty() || clean.startsWith(".") || clean.endsWith(".") || clean.contains(".."))) {
+                findings.add("invalid package.maxClasses.allow entry '" + item + "' (invalid package)");
+                continue;
+            }
+            String full = key.equals(".") ? basePkg
+                    : ((!basePkg.isEmpty() && !clean.equals(basePkg) && !clean.startsWith(basePkg + "."))
+                            ? basePkg + "." + clean : clean);
+            int lim = parsePositiveOpt(item.substring(colon + 1).trim(), -1, "package.maxClasses.allow[" + key + "]", findings);
+            if (lim > 0) {
+                out.put(full, lim);
+            }
+        }
+        return out;
+    }
+
+    static void checkPackageNaming(Set<String> pkgs, String basePkg, Set<String> allow, List<String> findings) {
+        for (String pkg : pkgs) {
+            if (pkg.equals(basePkg) || !pkg.startsWith(basePkg + ".") || isMirrorExcluded(pkg, basePkg, allow)) {
+                continue;
+            }
+            String rel = pkg.substring(basePkg.length() + 1);
+            for (String seg : rel.split("\\.")) {
+                if (allow.contains(seg)) {
+                    continue;
+                }
+                if (!PKG_SEGMENT.matcher(seg).matches()) {
+                    findings.add("package.naming: segment '" + seg + "' in package '" + pkg
+                            + "' must match ^[a-z][a-z0-9]*$ (lowercase without underscores)");
+                } else if (isPluralSegment(seg)) {
+                    findings.add("package.naming: segment '" + seg + "' in package '" + pkg
+                            + "' must be singular (add to package.naming.allow if uncountable domain noun)");
+                }
+            }
+        }
+    }
+
+    static boolean isPluralSegment(String s) {
+        return s.length() >= 4 && s.endsWith("s") && !s.endsWith("ss") && !s.endsWith("us")
+                && !s.endsWith("is") && !s.endsWith("os") && !s.endsWith("ics")
+                && !SINGULAR_S_SEGMENTS.contains(s);
+    }
+
+    static void checkMirrorTests(
+            List<Path> testRoots, Map<String, List<JavaFileInfo>> mainPkgs,
+            String basePkg, Set<String> excludes, List<String> findings) {
+        Map<String, List<JavaFileInfo>> testPkgs = scanJavaPackages(testRoots, basePkg, findings);
+        for (Map.Entry<String, List<JavaFileInfo>> e : testPkgs.entrySet()) {
+            String pkg = e.getKey();
+            if (isBlackboxPkg(pkg) || isMirrorExcluded(pkg, basePkg, excludes)) {
+                continue;
+            }
+            if (!mainPkgs.containsKey(pkg)) {
+                for (JavaFileInfo f : e.getValue()) {
+                    findings.add("package.mirrorTests: test " + f.fileName() + " in package '" + pkg
+                            + "' has no matching package in src/main");
+                }
+            }
+        }
+    }
+
+    static boolean isBlackboxPkg(String pkg) {
+        return pkg.equals("blackbox") || pkg.endsWith(".blackbox") || pkg.contains(".blackbox.");
+    }
+
+    static boolean isMirrorExcluded(String pkg, String basePkg, Set<String> excludes) {
+        for (String raw : excludes) {
+            String pat = raw.trim();
+            if (pat.isEmpty()) {
+                continue;
+            }
+            boolean pfx = pat.endsWith("..");
+            String core = pfx ? pat.substring(0, pat.length() - 2) : pat;
+            while (core.endsWith(".")) {
+                core = core.substring(0, core.length() - 1);
+            }
+            while (core.startsWith(".")) {
+                core = core.substring(1);
+            }
+            if (core.isEmpty()) {
+                if (pfx) {
+                    return true;
+                }
+                continue;
+            }
+            String full = (basePkg.isEmpty() || core.equals(basePkg) || core.startsWith(basePkg + "."))
+                    ? core : basePkg + "." + core;
+            if (pfx ? (pkg.equals(full) || pkg.startsWith(full + ".")) : pkg.equals(full)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static void checkNavigation(
+            Path root, Path repo, Properties archProps,
+            Map<String, List<JavaFileInfo>> mainPkgs, String basePkg, List<String> findings) {
+        String custom = prop(archProps, "navigation.file", "");
+        Path navFile;
+        if (!custom.isEmpty()) {
+            Path c = root.resolve(custom).normalize();
+            navFile = (Files.isRegularFile(c) || repo == null) ? c : repo.resolve(custom).normalize();
+        } else {
+            Path modNav = root.resolve("docs/navigation.md");
+            navFile = Files.isRegularFile(modNav) || repo == null ? modNav : repo.resolve("docs/navigation.md");
+        }
+        if (!Files.isRegularFile(navFile)) {
+            findings.add("navigation.check: missing " + (custom.isEmpty() ? "docs/navigation.md" : custom));
+            return;
+        }
+        List<String> lines;
+        try {
+            lines = Files.readAllLines(navFile, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            findings.add("navigation.check: cannot read " + navFile + ": " + e.getMessage());
+            return;
+        }
+        List<NavRow> rows = parseNavigationTable(lines, basePkg);
+        if (rows == null) {
+            findings.add("navigation.check: no Markdown table with column 'Пакет' in "
+                    + relPath(repo != null ? repo : root, navFile));
+            return;
+        }
+        Set<String> documented = new LinkedHashSet<>();
+        for (NavRow row : rows) {
+            documented.add(row.pkg());
+            List<JavaFileInfo> pkgFiles = mainPkgs.get(row.pkg());
+            if (pkgFiles == null || pkgFiles.isEmpty()) {
+                findings.add("navigation.check: package '" + row.pkg()
+                        + "' listed in navigation.md does not exist (or has no .java files) in src/main");
+                continue;
+            }
+            for (String cls : row.starterClasses()) {
+                if (!classExistsInPackage(cls, row.pkg(), pkgFiles)) {
+                    findings.add("navigation.check: starter class '" + cls + "' for package '"
+                            + row.pkg() + "' does not exist in src/main");
+                }
+            }
+        }
+        for (String pkg : mainPkgs.keySet()) {
+            if (!documented.contains(pkg)) {
+                findings.add("navigation.check: src/main package '" + pkg + "' is missing from navigation.md");
+            }
+        }
+    }
+
+    static List<NavRow> parseNavigationTable(List<String> lines, String basePkg) {
+        List<NavRow> bestWithClass = null;
+        List<NavRow> fallback = null;
+        boolean inFence = false;
+        int i = 0;
+        while (i < lines.size()) {
+            String trimmed = lines.get(i).trim();
+            if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+                inFence = !inFence;
+                i++;
+                continue;
+            }
+            if (inFence || !trimmed.startsWith("|")) {
+                i++;
+                continue;
+            }
+            List<String> hdr = splitTableRow(trimmed);
+            int pkgCol = -1;
+            int clsCol = -1;
+            for (int c = 0; c < hdr.size(); c++) {
+                String h = hdr.get(c).toLowerCase(Locale.ROOT);
+                if (h.equals("пакет") || h.equals("package")) {
+                    pkgCol = c;
+                } else if (h.contains("с какого класса") || h.contains("стартовый класс")) {
+                    clsCol = c;
+                }
+            }
+            if (pkgCol < 0 || i + 1 >= lines.size() || !isSeparatorRow(lines.get(i + 1).trim())) {
+                i++;
+                continue;
+            }
+            List<NavRow> rows = new ArrayList<>();
+            i += 2;
+            while (i < lines.size() && lines.get(i).trim().startsWith("|")) {
+                List<String> cells = splitTableRow(lines.get(i).trim());
+                if (pkgCol < cells.size()) {
+                    String rawPkg = stripCode(cells.get(pkgCol));
+                    if (!rawPkg.isEmpty() && !rawPkg.startsWith("<") && !rawPkg.equals("—") && !rawPkg.equals("-")) {
+                        String normPkg = normalizeNavPackage(rawPkg, basePkg);
+                        List<String> starters = new ArrayList<>();
+                        if (clsCol >= 0 && clsCol < cells.size()) {
+                            for (String part : cells.get(clsCol).split("[,;]")) {
+                                String tok = stripCode(part);
+                                if (!tok.isEmpty() && !tok.startsWith("<") && !tok.equals("—") && !tok.equals("-")) {
+                                    starters.add(tok);
+                                }
+                            }
+                        }
+                        rows.add(new NavRow(normPkg, starters));
+                    }
+                }
+                i++;
+            }
+            if (clsCol >= 0 && bestWithClass == null) {
+                bestWithClass = rows;
+            } else if (fallback == null) {
+                fallback = rows;
+            }
+        }
+        return bestWithClass != null ? bestWithClass : fallback;
+    }
+
+    static String normalizeNavPackage(String raw, String basePkg) {
+        if (basePkg.isEmpty()) {
+            return raw.startsWith(".") ? raw.substring(1) : raw;
+        }
+        if (raw.equals(".") || raw.equals(basePkg)) {
+            return basePkg;
+        }
+        if (raw.startsWith(".")) {
+            return basePkg + raw;
+        }
+        if (raw.startsWith(basePkg + ".")) {
+            return raw;
+        }
+        int dot = basePkg.indexOf('.');
+        String topSeg = dot > 0 ? basePkg.substring(0, dot + 1) : "";
+        if (!topSeg.isEmpty() && raw.startsWith(topSeg)) {
+            return raw;
+        }
+        return basePkg + "." + raw;
+    }
+
+    static boolean classExistsInPackage(String rawCls, String pkg, List<JavaFileInfo> pkgFiles) {
+        String s = rawCls.trim();
+        if (s.endsWith(".java")) {
+            s = s.substring(0, s.length() - 5);
+        }
+        String simple = s;
+        if (s.contains(".")) {
+            int last = s.lastIndexOf('.');
+            String clsPkg = s.substring(0, last);
+            if (!clsPkg.equals(pkg)) {
+                return false;
+            }
+            simple = s.substring(last + 1);
+        }
+        String expectedFile = simple + ".java";
+        for (JavaFileInfo f : pkgFiles) {
+            if (f.fileName().equals(expectedFile) || f.types().contains(simple)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static Map<String, List<JavaFileInfo>> scanJavaPackages(
+            List<Path> roots, String basePkg, List<String> findings) {
+        Map<String, List<JavaFileInfo>> byPkg = new TreeMap<>();
+        for (Path r : roots) {
+            if (!Files.isDirectory(r)) {
+                continue;
+            }
+            try (Stream<Path> walk = Files.walk(r)) {
+                walk.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".java"))
+                        .sorted().forEach(p -> {
+                            String name = p.getFileName().toString();
+                            if (name.equals("package-info.java") || name.equals("module-info.java")) {
+                                return;
+                            }
+                            String text = readUtf8(p);
+                            String pkg = declaredPackage(text);
+                            if (pkg.isEmpty()) {
+                                Path rel = r.relativize(p).getParent();
+                                pkg = rel == null ? "" : rel.toString().replace('\\', '/').replace('/', '.');
+                            }
+                            if (!basePkg.isEmpty() && !pkg.equals(basePkg) && !pkg.startsWith(basePkg + ".")) {
+                                return;
+                            }
+                            byPkg.computeIfAbsent(pkg, k -> new ArrayList<>())
+                                    .add(new JavaFileInfo(p, pkg, name, declaredTypes(text)));
+                        });
+            } catch (IOException | UncheckedIOException e) {
+                Throwable cause = e instanceof UncheckedIOException && e.getCause() != null ? e.getCause() : e;
+                findings.add("packageStructure: cannot walk source root '" + r + "': " + cause);
+            }
+        }
+        return byPkg;
+    }
+
+    static List<String> extractTestMethods(String stripped) {
+        List<String> methods = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        Matcher m = JUNIT_TEST_ANN.matcher(stripped);
+        int n = stripped.length();
+        while (m.find()) {
+            int i = skipBalancedParens(stripped, m.end());
+            while (i < n) {
+                while (i < n && Character.isWhitespace(stripped.charAt(i))) {
+                    i++;
+                }
+                if (i < n && stripped.charAt(i) == '@') {
+                    i++;
+                    while (i < n && (Character.isJavaIdentifierPart(stripped.charAt(i)) || stripped.charAt(i) == '.')) {
+                        i++;
+                    }
+                    i = skipBalancedParens(stripped, i);
+                } else {
+                    break;
+                }
+            }
+            int paren = -1;
+            for (int j = i; j < n; j++) {
+                char c = stripped.charAt(j);
+                if (c == '(') {
+                    paren = j;
+                    break;
+                }
+                if (c == ';' || c == '{' || c == '}') {
+                    break;
+                }
+            }
+            if (paren > i) {
+                int end = paren - 1;
+                while (end >= i && Character.isWhitespace(stripped.charAt(end))) {
+                    end--;
+                }
+                int start = end;
+                while (start >= i && Character.isJavaIdentifierPart(stripped.charAt(start))) {
+                    start--;
+                }
+                String name = stripped.substring(start + 1, end + 1);
+                if (!name.isEmpty() && seen.add(name)) {
+                    methods.add(name);
+                }
+            }
+        }
+        return methods;
+    }
+
+    static int skipBalancedParens(String s, int pos) {
+        int n = s.length();
+        int i = pos;
+        while (i < n && Character.isWhitespace(s.charAt(i))) {
+            i++;
+        }
+        if (i >= n || s.charAt(i) != '(') {
+            return pos;
+        }
+        int depth = 1;
+        i++;
+        while (i < n && depth > 0) {
+            char c = s.charAt(i++);
+            if (c == '(') {
+                depth++;
+            } else if (c == ')') {
+                depth--;
+            }
+        }
+        return i;
+    }
+
+    static String resolveGradlew(Path wtMod, Path wtDir, String gradlewOpt) {
+        if (gradlewOpt != null && !gradlewOpt.isEmpty()) {
+            return gradlewOpt;
+        }
+        boolean win = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+        String name = win ? "gradlew.bat" : "gradlew";
+        Path inMod = wtMod.resolve(name);
+        if (Files.isRegularFile(inMod)) {
+            return inMod.toAbsolutePath().toString();
+        }
+        Path inRoot = wtDir.resolve(name);
+        if (Files.isRegularFile(inRoot)) {
+            return inRoot.toAbsolutePath().toString();
+        }
+        return "gradle";
+    }
+
+    static CmdResult runGradle(Path dir, String gradleCmd, List<String> extraArgs, String... args) {
+        List<String> cmd = new ArrayList<>();
+        cmd.add(gradleCmd);
+        cmd.addAll(Arrays.asList(args));
+        cmd.addAll(extraArgs);
+        ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true);
+        Map<String, String> env = pb.environment();
+        env.remove("GAUNTLET_TASK_JOURNAL");
+        env.put("GAUNTLET_STOP_HOOK", "off");
+        return exec(pb);
+    }
+
+    static ProcessBuilder gitPb(Path dir, String... args) {
+        List<String> cmd = new ArrayList<>(List.of("git", "--no-optional-locks", "-c", "core.quotePath=false"));
+        cmd.addAll(Arrays.asList(args));
+        ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
+        pb.environment().put("GIT_OPTIONAL_LOCKS", "0");
+        pb.environment().put("GIT_TERMINAL_PROMPT", "0");
+        return pb;
+    }
+
+    static CmdResult runGit(Path dir, String... args) {
+        return exec(gitPb(dir, args).redirectErrorStream(true));
+    }
+
+    static List<String> gitZ(Path dir, List<String> findings, String... args) {
+        String subcmd = args.length > 0 ? args[0] : "";
+        ProcessBuilder pb = gitPb(dir, args);
+        try {
+            Process p = pb.start();
+            p.getOutputStream().close();
+            ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
+            Thread errDrainer = new Thread(() -> {
+                try (InputStream es = p.getErrorStream()) {
+                    es.transferTo(errBuf);
+                } catch (IOException ignored) {
+                    // process closed error stream
+                }
+            });
+            errDrainer.setDaemon(true);
+            errDrainer.start();
+            byte[] data = p.getInputStream().readAllBytes();
+            int code = p.waitFor();
+            errDrainer.join(5000);
+            if (code != 0) {
+                String errMsg = errBuf.toString(StandardCharsets.UTF_8).trim();
+                findings.add("git " + subcmd + " failed (exit " + code + ")"
+                        + (errMsg.isEmpty() ? "" : ": " + errMsg));
+                return Collections.emptyList();
+            }
+            List<String> res = new ArrayList<>();
+            int start = 0;
+            for (int i = 0; i < data.length; i++) {
+                if (data[i] == 0) {
+                    if (i > start) {
+                        res.add(new String(data, start, i - start, StandardCharsets.UTF_8));
+                    }
+                    start = i + 1;
+                }
+            }
+            if (start < data.length) {
+                res.add(new String(data, start, data.length - start, StandardCharsets.UTF_8));
+            }
+            return res;
+        } catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            findings.add("git " + subcmd + " failed: " + e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    static CmdResult exec(ProcessBuilder pb) {
+        try {
+            Process p = pb.start();
+            p.getOutputStream().close();
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            try (InputStream in = p.getInputStream()) {
+                in.transferTo(buf);
+            }
+            int code = p.waitFor();
+            return new CmdResult(code, buf.toString(StandardCharsets.UTF_8));
+        } catch (IOException | InterruptedException e) {
+            return new CmdResult(-1, e.getMessage() == null ? "" : e.getMessage());
+        }
+    }
+
+    static Path resolveGitTop(Path start) {
+        CmdResult r = runGit(start, "rev-parse", "--show-toplevel");
+        if (r.code() == 0 && !r.out().trim().isEmpty()) {
+            return Paths.get(r.out().trim()).toAbsolutePath().normalize();
+        }
+        return null;
+    }
+
+    static Path resolveGauntletDir(Path root, Path repo) {
+        Path direct = root.resolve("gauntlet");
+        if (Files.isDirectory(direct)) {
+            return direct;
+        }
+        if (repo != null && Files.isDirectory(repo.resolve("gauntlet"))) {
+            return repo.resolve("gauntlet");
+        }
+        return direct;
+    }
+
+    static String mergeBase(Path repo, String baseRef) {
+        CmdResult r = runGit(repo, "merge-base", "HEAD", baseRef);
+        if (r.code() == 0 && !r.out().trim().isEmpty()) {
+            return r.out().trim();
+        }
+        return null;
+    }
+
+    static Path configFile(Path gauntletDir, String module, String name) {
+        if (module != null && !module.isEmpty()) {
+            Path own = gauntletDir.resolve("config").resolve(module).resolve(name);
+            if (Files.isRegularFile(own)) {
+                return own;
+            }
+        }
+        return gauntletDir.resolve("config").resolve(name);
+    }
+
+    static void loadProperties(Path file, Properties out) {
+        try (InputStreamReader r = new InputStreamReader(Files.newInputStream(file), StandardCharsets.UTF_8)) {
+            out.load(r);
+        } catch (IOException ignored) {
+            // unreadable config treated as absent
+        }
+    }
+
+    static String prop(Properties props, String key, String fallback) {
+        String v = props.getProperty(key);
+        return v == null ? fallback : v.trim();
+    }
+
+    static int parsePositiveOpt(String raw, int fallback, String key, List<String> findings) {
+        if (raw == null || raw.isEmpty()) {
+            return fallback;
+        }
+        if (raw.matches("[1-9]\\d*")) {
+            try {
+                return Integer.parseInt(raw);
+            } catch (NumberFormatException ignored) {
+                // falls through to invalid finding
+            }
+        }
+        findings.add("invalid " + key + "='" + raw + "' (expected positive integer)");
+        return -1;
+    }
+
+    static List<Path> loadRoots(Path listFile, Path fallback) {
+        List<Path> roots = new ArrayList<>();
+        if (listFile != null && Files.isRegularFile(listFile)) {
+            try {
+                byte[] data = Files.readAllBytes(listFile);
+                int start = 0;
+                for (int i = 0; i < data.length; i++) {
+                    if (data[i] == 0) {
+                        if (i > start) {
+                            roots.add(Paths.get(new String(data, start, i - start, StandardCharsets.UTF_8))
+                                    .toAbsolutePath().normalize());
+                        }
+                        start = i + 1;
+                    }
+                }
+            } catch (IOException ignored) {
+                // fallback below
+            }
+        }
+        if (roots.isEmpty()) {
+            roots.add(fallback.toAbsolutePath().normalize());
+        }
+        return roots;
+    }
+
+    static boolean underAny(Path p, List<Path> roots) {
+        return roots.stream().anyMatch(p::startsWith);
+    }
+
+    static Set<String> csv(String s) {
+        Set<String> set = new LinkedHashSet<>();
+        if (s != null) {
+            for (String p : s.split(",")) {
+                if (!p.trim().isEmpty()) {
+                    set.add(p.trim());
+                }
+            }
+        }
+        return set;
+    }
+
+    static List<String> splitTableRow(String line) {
+        String s = line.trim();
+        s = s.startsWith("|") ? s.substring(1) : s;
+        s = s.endsWith("|") ? s.substring(0, s.length() - 1) : s;
+        return Arrays.stream(s.split("\\|", -1)).map(String::trim).toList();
+    }
+
+    static boolean isSeparatorRow(String line) {
+        return line.startsWith("|") && splitTableRow(line).stream().allMatch(c -> c.matches(":?-{2,}:?"));
+    }
+
+    static String stripCode(String s) {
+        String t = s.trim();
+        while (t.startsWith("`") && t.endsWith("`") && t.length() >= 2) {
+            t = t.substring(1, t.length() - 1).trim();
+        }
+        while (t.startsWith("**") && t.endsWith("**") && t.length() >= 4) {
+            t = t.substring(2, t.length() - 2).trim();
+        }
+        return t;
+    }
+
+    static boolean isBinary(byte[] bytes) {
+        for (int i = 0, lim = Math.min(bytes.length, 8192); i < lim; i++) {
+            if (bytes[i] == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static String readUtf8(Path p) {
+        try {
+            return Files.readString(p, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    static String stripJavaComments(String src) {
+        StringBuilder out = new StringBuilder(src.length());
+        int n = src.length();
+        int i = 0;
+        while (i < n) {
+            char c = src.charAt(i);
+            char next = i + 1 < n ? src.charAt(i + 1) : '\0';
+            if (c == '/' && next == '/') {
+                i += 2;
+                while (i < n && src.charAt(i) != '\n') {
+                    i++;
+                }
+            } else if (c == '/' && next == '*') {
+                i += 2;
+                while (i + 1 < n && !(src.charAt(i) == '*' && src.charAt(i + 1) == '/')) {
+                    if (src.charAt(i) == '\n') {
+                        out.append('\n');
+                    }
+                    i++;
+                }
+                i = Math.min(n, i + 2);
+            } else if (src.startsWith("\"\"\"", i)) {
+                out.append(' ');
+                i += 3;
+                while (i < n && !src.startsWith("\"\"\"", i)) {
+                    if (src.charAt(i) == '\n') {
+                        out.append('\n');
+                    }
+                    i++;
+                }
+                i = Math.min(n, i + 3);
+            } else if (c == '"' || c == '\'') {
+                char q = c;
+                out.append(' ');
+                i++;
+                while (i < n && src.charAt(i) != q) {
+                    if (src.charAt(i) == '\\' && i + 1 < n) {
+                        i += 2;
+                    } else {
+                        if (src.charAt(i) == '\n') {
+                            out.append('\n');
+                        }
+                        i++;
+                    }
+                }
+                if (i < n) {
+                    i++;
+                }
+            } else {
+                out.append(c);
+                i++;
+            }
+        }
+        return out.toString();
+    }
+
+    static String declaredPackage(String src) {
+        Matcher m = PKG_DECL.matcher(stripJavaComments(src));
+        return m.find() ? m.group(1) : "";
+    }
+
+    static Set<String> declaredTypes(String src) {
+        String stripped = stripJavaComments(src);
+        StringBuilder topLevel = new StringBuilder(stripped.length());
+        int depth = 0;
+        for (int i = 0; i < stripped.length(); i++) {
+            char c = stripped.charAt(i);
+            if (c == '{') {
+                depth++;
+                topLevel.append(' ');
+            } else if (c == '}') {
+                depth = Math.max(0, depth - 1);
+                topLevel.append(' ');
+            } else if (depth == 0) {
+                topLevel.append(c);
+            } else if (c == '\n') {
+                topLevel.append('\n');
+            }
+        }
+        Set<String> types = new LinkedHashSet<>();
+        Matcher m = TYPE_DECL.matcher(topLevel);
+        while (m.find()) {
+            types.add(m.group(1));
+        }
+        return types;
+    }
+
+    static String relPath(Path base, Path target) {
+        return base.relativize(target).toString().replace('\\', '/');
+    }
+
+    static void copyFiles(Path srcRoot, Path dstRoot, List<String> relPaths) throws IOException {
+        for (String rel : relPaths) {
+            Path src = srcRoot.resolve(rel);
+            if (!Files.isRegularFile(src)) {
+                continue;
+            }
+            Path dst = dstRoot.resolve(rel);
+            if (dst.getParent() != null) {
+                Files.createDirectories(dst.getParent());
+            }
+            Files.copy(src, dst, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    static void deleteTree(Path dir) {
+        if (dir == null || !Files.exists(dir)) {
+            return;
+        }
+        try (Stream<Path> walk = Files.walk(dir)) {
+            walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+                try {
+                    Files.deleteIfExists(p);
+                } catch (IOException ignored) {
+                    // best-effort temp cleanup
+                }
+            });
+        } catch (IOException ignored) {
+            // best-effort temp cleanup
+        }
+    }
+
+    static String nextArg(String[] args, int i, String flag) {
+        if (i >= args.length) {
+            throw new IllegalArgumentException(flag + " requires a value");
+        }
+        return args[i];
+    }
+}
+
+===== END FILE gauntlet/tools/standards/StandardsCli.java =====
+
+===== BEGIN FILE gauntlet/tools/standards/StandardsDbMigrations.java =====
+package gauntlet.tools.standards;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.PathMatcher;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static gauntlet.tools.standards.StandardsCli.*;
+
+final class StandardsDbMigrations {
+
+    static final Set<String> KNOWN_DB_RULES = Set.of(
+            "DB_IMMUTABLE_MIGRATION", "DB_DDL_AUTO", "DB_DESTRUCTIVE_DDL",
+            "DB_LOCKING_DDL", "DB_FK_WITHOUT_INDEX", "DB_UNSAFE_COLUMN_TYPE");
+
+    private static final Pattern ENV_PLACEHOLDER = Pattern.compile("\\$\\{[^}:]+(?::([^}]*))?}");
+    private static final Pattern CHANGESET_MARKER = Pattern.compile(
+            "(?i)<\\s*(?:[\\w-]+:)?changeSet\\b|\\bchangeSet\\s*:|--\\s*changeset\\b|\"changeSet\"\\s*:");
+    private static final Pattern XML_INCLUDE = Pattern.compile(
+            "(?i)<\\s*(?:[\\w-]+:)?include(?:All)?\\b[^>]*\\b(?:file|path)\\s*=\\s*[\"']([^\"']+)[\"']");
+    private static final Pattern YAML_INCLUDE_FILE = Pattern.compile(
+            "(?m)^\\s*(?:-\\s*)?(?:file|path)\\s*:\\s*[\"']?([^\"'#\\r\\n]+?)[\"']?\\s*$");
+    private static final Pattern CREATE_TABLE_HDR = Pattern.compile(
+            "(?is)^\\s*CREATE\\s+(?:(?:GLOBAL|LOCAL)\\s+)?(?:(?:TEMPORARY|TEMP|UNLOGGED)\\s+)?TABLE\\s+"
+                    + "(?:IF\\s+NOT\\s+EXISTS\\s+)?([\\w.\"`]+)\\s*\\((.*)\\)\\s*");
+    private static final Pattern CREATE_INDEX_STMT = Pattern.compile(
+            "(?is)^\\s*CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+(CONCURRENTLY\\s+)?(?:IF\\s+NOT\\s+EXISTS\\s+)?"
+                    + "(?:[\\w.\"`]+\\s+)?ON\\s+(?:ONLY\\s+)?([\\w.\"`]+)\\s*(?:USING\\s+\\w+\\s*)?\\(([^)]+)\\)");
+    private static final Pattern DROP_OR_TRUNC_STMT = Pattern.compile(
+            "(?is)^\\s*(DROP\\s+TABLE|TRUNCATE(?:\\s+TABLE)?)\\b");
+    private static final Pattern ALTER_TABLE_HDR = Pattern.compile(
+            "(?is)^\\s*ALTER\\s+TABLE\\s+(?:IF\\s+EXISTS\\s+)?(?:ONLY\\s+)?([\\w.\"`]+)\\s+(.*)$");
+    private static final Pattern DROP_COLUMN_ACT = Pattern.compile(
+            "(?is)^\\s*DROP\\s+(?:COLUMN\\b|(?!CONSTRAINT\\b|PRIMARY\\b|FOREIGN\\b|UNIQUE\\b|CHECK\\b|INDEX\\b|TRIGGER\\b|RULE\\b|POLICY\\b|NOT\\b|DEFAULT\\b)[A-Za-z_\"`])");
+    private static final Pattern RENAME_ACT = Pattern.compile("(?is)^\\s*RENAME\\s+(?:COLUMN\\b|TO\\b|[A-Za-z_\"`])");
+    private static final Pattern ALTER_TYPE_ACT = Pattern.compile(
+            "(?is)^\\s*ALTER\\s+(?:COLUMN\\s+)?([\\w\"`]+)\\s+(?:SET\\s+DATA\\s+)?TYPE\\s+(.+)$");
+    private static final Pattern ADD_CONSTRAINT_FK = Pattern.compile(
+            "(?is)^\\s*(?:ADD\\s+)?(?:CONSTRAINT\\s+[\\w\"`]+\\s+)?FOREIGN\\s+KEY\\s*\\(([^)]+)\\)\\s*REFERENCES\\b");
+    private static final Pattern ADD_CONSTRAINT_IDX = Pattern.compile(
+            "(?is)^\\s*(?:ADD\\s+)?(?:CONSTRAINT\\s+[\\w\"`]+\\s+)?(?:PRIMARY\\s+KEY|UNIQUE)\\s*\\(([^)]+)\\)");
+    private static final Pattern ADD_COLUMN_ACT = Pattern.compile(
+            "(?is)^\\s*ADD\\s+(?:COLUMN\\s+)?(?:IF\\s+NOT\\s+EXISTS\\s+)?"
+                    + "(?!CONSTRAINT\\b|PRIMARY\\b|FOREIGN\\b|UNIQUE\\b|CHECK\\b)([\\w\"`]+)\\s+(.+)$");
+    private static final Pattern INLINE_COL_DEF = Pattern.compile(
+            "(?is)^\\s*(?!CONSTRAINT\\b|PRIMARY\\s+KEY\\b|FOREIGN\\s+KEY\\b|UNIQUE\\b|CHECK\\b|EXCLUDE\\b|LIKE\\b)"
+                    + "([\\w\"`]+)\\s+(.+)$");
+    private static final Pattern TIMESTAMP_NO_TZ = Pattern.compile(
+            "(?i)\\bTIMESTAMP\\b(?:\\s*\\(\\s*\\d+\\s*\\))?(?!\\s+WITH\\s+TIME\\s+ZONE|\\s*TZ\\b)");
+    private static final Pattern FLOAT_TYPE = Pattern.compile(
+            "(?i)\\b(?:FLOAT[48]?|REAL|DOUBLE(?:\\s+PRECISION)?)\\b");
+    private static final Pattern MONEY_COL = Pattern.compile(
+            "(?i)^(?:.*_)?(?:amount|price|balance|total|sum|fee|cost|tax|discount|salary|tariff)(?:_.*)?$"
+                    + "|^.*(?:Amount|Price|Balance|Total|Fee|Cost|Tax|Discount|Salary|Tariff)$");
+    private static final Pattern XML_DESTRUCTIVE = Pattern.compile(
+            "(?i)<\\s*(?:[\\w-]+:)?(dropTable|dropColumn|renameTable|renameColumn|modifyDataType)\\b");
+    private static final Pattern YAML_DESTRUCTIVE = Pattern.compile(
+            "(?m)^\\s*(?:-\\s*)?(dropTable|dropColumn|renameTable|renameColumn|modifyDataType)\\s*:");
+    private static final Pattern XML_SQL_BLOCK = Pattern.compile(
+            "(?is)<\\s*(?:[\\w-]+:)?sql\\b[^>]*>(.*?)</\\s*(?:[\\w-]+:)?sql\\s*>");
+
+    record DbAllowRule(String ruleId, String glob, PathMatcher fullMatcher, PathMatcher subMatcher) {}
+    record DbFinding(String ruleId, Path file, String relDisplay, int line, String detail) {}
+    record FkRef(Path file, String relDisplay, int line, String table, List<String> cols) {}
+    record SqlStmt(int line, String sql) {}
+
+    private StandardsDbMigrations() {}
+
+    static void check(
+            Path repo, Path root, Path gauntletDir, String module, String scope, String baseRef,
+            List<Path> mainResRoots, List<String> findings) {
+        Path base = repo != null ? repo : root;
+        List<DbAllowRule> allowlist = loadAllowlist(gauntletDir, module, root, base, findings);
+        List<DbFinding> dbFindings = new ArrayList<>();
+
+        checkDdlAutoConfigs(root, base, mainResRoots, dbFindings, findings);
+
+        String mb = null;
+        if (repo != null) {
+            mb = mergeBase(repo, baseRef);
+            if (mb == null && "changed".equals(scope)) {
+                findings.add("dbMigrations: cannot resolve merge-base of HEAD and '" + baseRef + "'");
+                return;
+            }
+        }
+
+        Set<Path> changedMigrations = new LinkedHashSet<>();
+        if (repo != null && mb != null) {
+            checkImmutabilityAndCollectChanged(repo, root, base, mb, dbFindings, changedMigrations, findings);
+        }
+
+        List<Path> allMigrations = collectMigrationFiles(root, mainResRoots, findings);
+        Set<Path> targetFiles = ("changed".equals(scope) && repo != null && mb != null)
+                ? changedMigrations : new LinkedHashSet<>(allMigrations);
+
+        Map<String, List<List<String>>> globalIndexes = new HashMap<>();
+        Map<Path, List<DbFinding>> perFileFindings = new LinkedHashMap<>();
+        Map<Path, List<FkRef>> perFileFks = new LinkedHashMap<>();
+
+        for (Path mig : allMigrations) {
+            List<DbFinding> localFindings = new ArrayList<>();
+            List<FkRef> localFks = new ArrayList<>();
+            analyzeMigrationFile(mig, relPath(base, mig), globalIndexes, localFindings, localFks);
+            perFileFindings.put(mig, localFindings);
+            perFileFks.put(mig, localFks);
+        }
+
+        for (Path target : targetFiles) {
+            List<DbFinding> lf = perFileFindings.get(target);
+            if (lf != null) {
+                dbFindings.addAll(lf);
+            }
+            List<FkRef> fks = perFileFks.get(target);
+            if (fks != null) {
+                for (FkRef fk : fks) {
+                    if (!isFkCoveredByIndex(fk.table(), fk.cols(), globalIndexes)) {
+                        dbFindings.add(new DbFinding("DB_FK_WITHOUT_INDEX", fk.file(), fk.relDisplay(), fk.line(),
+                                "foreign key on " + fk.table() + "(" + String.join(", ", fk.cols())
+                                        + ") has no covering index/PK/UNIQUE with matching leading column(s)"));
+                    }
+                }
+            }
+        }
+
+        for (DbFinding f : dbFindings) {
+            if (!isAllowed(f, root, base, allowlist)) {
+                findings.add("dbMigrations [" + f.ruleId() + "] " + f.relDisplay()
+                        + (f.line() > 0 ? ":" + f.line() : "") + " - " + f.detail());
+            }
+        }
+    }
+
+    private static void checkImmutabilityAndCollectChanged(
+            Path repo, Path root, Path base, String mb, List<DbFinding> dbFindings,
+            Set<Path> changedMigrations, List<String> findings) {
+        List<String> tokens = gitZ(root, findings, "diff", "-z", "--relative", "--name-status", "-M", mb);
+        int i = 0;
+        while (i < tokens.size()) {
+            String status = tokens.get(i++);
+            if (status.isEmpty()) {
+                continue;
+            }
+            char code = status.charAt(0);
+            if (code == 'R' || code == 'C') {
+                if (i + 1 >= tokens.size()) {
+                    break;
+                }
+                String oldRel = tokens.get(i++).replace('\\', '/');
+                String newRel = tokens.get(i++).replace('\\', '/');
+                if (code == 'R' && isMigrationRelPath(oldRel) && !isRepeatableFlyway(oldRel)) {
+                    Path p = root.resolve(oldRel).normalize();
+                    dbFindings.add(new DbFinding("DB_IMMUTABLE_MIGRATION", p, displayRel(root, base, p, oldRel), 1,
+                            "existing merged migration '" + oldRel + "' was renamed to '" + newRel
+                                    + "' (add a new forward migration instead)"));
+                }
+                if (isMigrationRelPath(newRel)) {
+                    Path np = root.resolve(newRel).normalize();
+                    if (Files.isRegularFile(np)) {
+                        changedMigrations.add(np);
+                    }
+                }
+            } else {
+                if (i >= tokens.size()) {
+                    break;
+                }
+                String rel = tokens.get(i++).replace('\\', '/');
+                if (!isMigrationRelPath(rel)) {
+                    continue;
+                }
+                Path p = root.resolve(rel).normalize();
+                String disp = displayRel(root, base, p, rel);
+                if (code == 'D') {
+                    if (!isRepeatableFlyway(rel)) {
+                        dbFindings.add(new DbFinding("DB_IMMUTABLE_MIGRATION", p, disp, 1,
+                                "existing merged migration '" + disp + "' was deleted"));
+                    }
+                } else if (code == 'M') {
+                    if (Files.isRegularFile(p)) {
+                        if (!isRepeatableFlyway(rel) && !isAppendOnlyMasterIndex(repo, mb, disp, p)) {
+                            dbFindings.add(new DbFinding("DB_IMMUTABLE_MIGRATION", p, disp, 1,
+                                    "existing merged migration '" + disp + "' was modified against baseRef"));
+                        }
+                        if (isRepeatableFlyway(rel)) {
+                            changedMigrations.add(p);
+                        }
+                    }
+                } else if (code == 'A') {
+                    if (Files.isRegularFile(p)) {
+                        changedMigrations.add(p);
+                    }
+                }
+            }
+        }
+        for (String untracked : gitZ(root, findings, "ls-files", "-z", "--others", "--exclude-standard")) {
+            String norm = untracked.replace('\\', '/');
+            if (isMigrationRelPath(norm)) {
+                Path p = root.resolve(norm).normalize();
+                if (Files.isRegularFile(p)) {
+                    changedMigrations.add(p);
+                }
+            }
+        }
+    }
+
+    private static boolean isAppendOnlyMasterIndex(Path repo, String mb, String repoRel, Path headFile) {
+        String low = repoRel.toLowerCase(Locale.ROOT);
+        if (!low.contains("db/changelog/") || low.endsWith(".sql")) {
+            return false;
+        }
+        CmdResult show = runGit(repo, "show", mb + ":" + repoRel);
+        if (show.code() != 0) {
+            return false;
+        }
+        String baseText = show.out();
+        String headText = readUtf8(headFile);
+        if (CHANGESET_MARKER.matcher(baseText).find() || CHANGESET_MARKER.matcher(headText).find()) {
+            return false;
+        }
+        List<String> baseInc = extractMasterIncludes(baseText, low);
+        List<String> headInc = extractMasterIncludes(headText, low);
+        return !headInc.isEmpty() && headInc.size() >= baseInc.size()
+                && headInc.subList(0, baseInc.size()).equals(baseInc);
+    }
+
+    private static List<String> extractMasterIncludes(String text, String lowPath) {
+        List<String> out = new ArrayList<>();
+        if (lowPath.endsWith(".xml")) {
+            String stripped = stripXmlComments(text);
+            Matcher m = XML_INCLUDE.matcher(stripped);
+            while (m.find()) {
+                out.add(m.group(1).trim());
+            }
+        } else if (lowPath.endsWith(".yaml") || lowPath.endsWith(".yml")) {
+            String stripped = stripYamlLineComments(text);
+            Matcher m = YAML_INCLUDE_FILE.matcher(stripped);
+            while (m.find()) {
+                out.add(m.group(1).trim());
+            }
+        }
+        return out;
+    }
+
+    private static void checkDdlAutoConfigs(
+            Path root, Path base, List<Path> mainResRoots, List<DbFinding> dbFindings, List<String> findings) {
+        Set<Path> cfgFiles = new LinkedHashSet<>();
+        List<Path> dirs = new ArrayList<>(mainResRoots);
+        Path rootCfg = root.resolve("config").toAbsolutePath().normalize();
+        if (Files.isDirectory(rootCfg) && !dirs.contains(rootCfg)) {
+            dirs.add(rootCfg);
+        }
+        for (Path dir : dirs) {
+            if (!Files.isDirectory(dir)) {
+                continue;
+            }
+            try (Stream<Path> walk = Files.walk(dir)) {
+                walk.filter(Files::isRegularFile).sorted().forEach(p -> {
+                    String fn = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                    if (fn.startsWith("application") && (fn.endsWith(".yml") || fn.endsWith(".yaml") || fn.endsWith(".properties"))) {
+                        cfgFiles.add(p);
+                    }
+                });
+            } catch (IOException e) {
+                findings.add("dbMigrations: cannot walk resources '" + dir + "': " + e.getMessage());
+            }
+        }
+        for (Path cfg : cfgFiles) {
+            String fn = cfg.getFileName().toString().toLowerCase(Locale.ROOT);
+            String disp = relPath(base, cfg);
+            String raw = readUtf8(cfg);
+            if (fn.endsWith(".properties")) {
+                Properties p = new Properties();
+                try {
+                    p.load(new java.io.StringReader(raw));
+                } catch (IOException ignored) {
+                    continue;
+                }
+                for (String key : List.of("spring.jpa.hibernate.ddl-auto", "hibernate.hbm2ddl.auto",
+                        "spring.jpa.properties.hibernate.hbm2ddl.auto")) {
+                    String val = resolvePlaceholder(p.getProperty(key, "").trim());
+                    if (!val.isEmpty() && !isSafeDdlAuto(val)) {
+                        dbFindings.add(new DbFinding("DB_DDL_AUTO", cfg, disp, findLineContaining(raw, key),
+                                key + "='" + val + "' is unsafe for production (allowed: validate, none)"));
+                    }
+                }
+            } else {
+                checkYamlDdlAuto(cfg, disp, raw, dbFindings);
+            }
+        }
+    }
+
+    private static void checkYamlDdlAuto(Path cfg, String disp, String raw, List<DbFinding> dbFindings) {
+        String[] lines = raw.split("\r?\n", -1);
+        List<String> pathStack = new ArrayList<>();
+        List<Integer> indents = new ArrayList<>();
+        boolean testDoc = false;
+        for (int idx = 0; idx < lines.length; idx++) {
+            String line = lines[idx];
+            String trimmed = line.trim();
+            if (trimmed.equals("---")) {
+                pathStack.clear();
+                indents.clear();
+                testDoc = false;
+                continue;
+            }
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                continue;
+            }
+            String clean = stripYamlInlineComment(trimmed);
+            int colon = clean.indexOf(':');
+            if (colon <= 0) {
+                continue;
+            }
+            int indent = countIndent(line);
+            while (!indents.isEmpty() && indent <= indents.get(indents.size() - 1)) {
+                indents.remove(indents.size() - 1);
+                pathStack.remove(pathStack.size() - 1);
+            }
+            String key = clean.substring(0, colon).trim();
+            if (key.startsWith("- ")) {
+                key = key.substring(2).trim();
+            }
+            String val = unquoteScalar(clean.substring(colon + 1).trim());
+            pathStack.add(key);
+            indents.add(indent);
+            String fullKey = String.join(".", pathStack);
+            if (fullKey.endsWith("on-profile") && "test".equalsIgnoreCase(val)) {
+                testDoc = true;
+            }
+            if (!testDoc && (fullKey.equals("spring.jpa.hibernate.ddl-auto")
+                    || fullKey.equals("spring.jpa.properties.hibernate.hbm2ddl.auto")
+                    || fullKey.equals("hibernate.hbm2ddl.auto"))) {
+                String resolved = resolvePlaceholder(val);
+                if (!resolved.isEmpty() && !isSafeDdlAuto(resolved)) {
+                    dbFindings.add(new DbFinding("DB_DDL_AUTO", cfg, disp, idx + 1,
+                            fullKey + "='" + resolved + "' is unsafe for production (allowed: validate, none)"));
+                }
+            }
+        }
+    }
+
+    private static boolean isSafeDdlAuto(String val) {
+        return "validate".equalsIgnoreCase(val) || "none".equalsIgnoreCase(val);
+    }
+
+    static String resolvePlaceholder(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return "";
+        }
+        Matcher m = ENV_PLACEHOLDER.matcher(raw);
+        if (m.matches()) {
+            return m.group(1) == null ? "" : m.group(1).trim();
+        }
+        return raw;
+    }
+
+    private static List<Path> collectMigrationFiles(Path root, List<Path> mainResRoots, List<String> findings) {
+        Set<Path> found = new LinkedHashSet<>();
+        List<Path> roots = new ArrayList<>(mainResRoots);
+        Path topDb = root.resolve("db").toAbsolutePath().normalize();
+        if (Files.isDirectory(topDb)) {
+            roots.add(topDb);
+        }
+        for (Path r : roots) {
+            if (!Files.isDirectory(r)) {
+                continue;
+            }
+            try (Stream<Path> walk = Files.walk(r)) {
+                walk.filter(Files::isRegularFile).sorted().forEach(p -> {
+                    String rel = relPath(root, p);
+                    if (isMigrationRelPath(rel)) {
+                        found.add(p.toAbsolutePath().normalize());
+                    }
+                });
+            } catch (IOException e) {
+                findings.add("dbMigrations: cannot walk '" + r + "': " + e.getMessage());
+            }
+        }
+        return new ArrayList<>(found);
+    }
+
+    static boolean isMigrationRelPath(String rel) {
+        String low = rel.replace('\\', '/').toLowerCase(Locale.ROOT);
+        if (low.startsWith("build/") || low.contains("/build/") || low.startsWith("target/") || low.contains("/target/")
+                || low.startsWith("src/test/") || low.contains("/src/test/")
+                || low.startsWith("src/acceptancetest/") || low.contains("/src/acceptancetest/")) {
+            return false;
+        }
+        boolean inDir = low.startsWith("db/changelog/") || low.contains("/db/changelog/")
+                || low.startsWith("db/migration/") || low.contains("/db/migration/");
+        return inDir && (low.endsWith(".sql") || low.endsWith(".xml")
+                || low.endsWith(".yaml") || low.endsWith(".yml") || low.endsWith(".json"));
+    }
+
+    private static boolean isRepeatableFlyway(String rel) {
+        String low = rel.replace('\\', '/').toLowerCase(Locale.ROOT);
+        if (!low.startsWith("db/migration/") && !low.contains("/db/migration/")) {
+            return false;
+        }
+        String base = rel.contains("/") ? rel.substring(rel.lastIndexOf('/') + 1) : rel;
+        return base.startsWith("R__") || base.startsWith("r__");
+    }
+
+    private static void analyzeMigrationFile(
+            Path file, String disp, Map<String, List<List<String>>> globalIndexes,
+            List<DbFinding> outFindings, List<FkRef> outFks) {
+        String low = disp.toLowerCase(Locale.ROOT);
+        String raw = readUtf8(file);
+        Set<String> tablesCreatedInFile = new HashSet<>();
+        if (low.endsWith(".sql")) {
+            analyzeSqlText(file, disp, raw, 1, tablesCreatedInFile, globalIndexes, outFindings, outFks);
+        } else if (low.endsWith(".xml")) {
+            analyzeXmlChangelog(file, disp, raw, tablesCreatedInFile, globalIndexes, outFindings, outFks);
+        } else if (low.endsWith(".yaml") || low.endsWith(".yml")) {
+            analyzeYamlChangelog(file, disp, raw, tablesCreatedInFile, globalIndexes, outFindings, outFks);
+        }
+    }
+
+    private static void analyzeSqlText(
+            Path file, String disp, String rawSql, int baseLine, Set<String> tablesCreatedInFile,
+            Map<String, List<List<String>>> globalIndexes, List<DbFinding> outFindings, List<FkRef> outFks) {
+        String stripped = stripSqlCommentsAndLiterals(rawSql);
+        for (SqlStmt stmt : splitSqlStatements(stripped, baseLine)) {
+            String s = stmt.sql();
+            int ln = stmt.line();
+            Matcher ct = CREATE_TABLE_HDR.matcher(s);
+            if (ct.matches()) {
+                String tbl = normIdent(ct.group(1));
+                tablesCreatedInFile.add(tbl);
+                for (String item : splitTopLevelCommas(ct.group(2))) {
+                    String clause = item.trim();
+                    if (clause.isEmpty()) {
+                        continue;
+                    }
+                    Matcher pkOrUq = ADD_CONSTRAINT_IDX.matcher(clause);
+                    if (pkOrUq.find()) {
+                        addIndexCols(globalIndexes, tbl, parseColList(pkOrUq.group(1)));
+                        continue;
+                    }
+                    Matcher fkM = ADD_CONSTRAINT_FK.matcher(clause);
+                    if (fkM.find()) {
+                        outFks.add(new FkRef(file, disp, ln, tbl, parseColList(fkM.group(1))));
+                        continue;
+                    }
+                    Matcher colM = INLINE_COL_DEF.matcher(clause);
+                    if (colM.matches()) {
+                        String col = normIdent(colM.group(1));
+                        String rest = colM.group(2);
+                        checkColumnTypes(file, disp, ln, tbl, col, rest, outFindings);
+                        String up = rest.toUpperCase(Locale.ROOT);
+                        if (up.contains("PRIMARY KEY") || hasWord(up, "UNIQUE")) {
+                            addIndexCols(globalIndexes, tbl, List.of(col));
+                        }
+                        if (hasWord(up, "REFERENCES")) {
+                            outFks.add(new FkRef(file, disp, ln, tbl, List.of(col)));
+                        }
+                    }
+                }
+                continue;
+            }
+            Matcher ci = CREATE_INDEX_STMT.matcher(s);
+            if (ci.find()) {
+                boolean concurrent = ci.group(1) != null;
+                String tbl = normIdent(ci.group(2));
+                addIndexCols(globalIndexes, tbl, parseIndexExprList(ci.group(3)));
+                if (!concurrent && !tablesCreatedInFile.contains(tbl)) {
+                    outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, ln,
+                            "CREATE INDEX on existing table '" + tbl + "' without CONCURRENTLY blocks concurrent writes"));
+                }
+                continue;
+            }
+            Matcher dt = DROP_OR_TRUNC_STMT.matcher(s);
+            if (dt.find()) {
+                outFindings.add(new DbFinding("DB_DESTRUCTIVE_DDL", file, disp, ln,
+                        dt.group(1).replaceAll("\\s+", " ").toUpperCase(Locale.ROOT)
+                                + " breaks zero-downtime rolling deploy (use expand-contract + allowlist in contract phase)"));
+                continue;
+            }
+            Matcher at = ALTER_TABLE_HDR.matcher(s);
+            if (at.matches()) {
+                String tbl = normIdent(at.group(1));
+                for (String actRaw : splitTopLevelCommas(at.group(2))) {
+                    String act = actRaw.trim();
+                    if (act.isEmpty()) {
+                        continue;
+                    }
+                    if (DROP_COLUMN_ACT.matcher(act).find()) {
+                        outFindings.add(new DbFinding("DB_DESTRUCTIVE_DDL", file, disp, ln,
+                                "ALTER TABLE " + tbl + " DROP COLUMN breaks running old pods during rolling deploy"));
+                    } else if (RENAME_ACT.matcher(act).find()) {
+                        outFindings.add(new DbFinding("DB_DESTRUCTIVE_DDL", file, disp, ln,
+                                "ALTER TABLE " + tbl + " RENAME breaks running old pods during rolling deploy"));
+                    } else {
+                        Matcher altType = ALTER_TYPE_ACT.matcher(act);
+                        if (altType.matches()) {
+                            String col = normIdent(altType.group(1));
+                            outFindings.add(new DbFinding("DB_DESTRUCTIVE_DDL", file, disp, ln,
+                                    "ALTER TABLE " + tbl + " ALTER COLUMN " + col + " TYPE rewrites/locks table in place"));
+                            checkColumnTypes(file, disp, ln, tbl, col, altType.group(2), outFindings);
+                            continue;
+                        }
+                        Matcher fkM = ADD_CONSTRAINT_FK.matcher(act);
+                        if (fkM.find()) {
+                            outFks.add(new FkRef(file, disp, ln, tbl, parseColList(fkM.group(1))));
+                            continue;
+                        }
+                        Matcher idxM = ADD_CONSTRAINT_IDX.matcher(act);
+                        if (idxM.find()) {
+                            addIndexCols(globalIndexes, tbl, parseColList(idxM.group(1)));
+                            continue;
+                        }
+                        Matcher addCol = ADD_COLUMN_ACT.matcher(act);
+                        if (addCol.matches()) {
+                            String col = normIdent(addCol.group(1));
+                            String rest = addCol.group(2);
+                            checkColumnTypes(file, disp, ln, tbl, col, rest, outFindings);
+                            String up = rest.toUpperCase(Locale.ROOT);
+                            if (up.contains("NOT NULL") && !hasWord(up, "DEFAULT") && !hasWord(up, "GENERATED")) {
+                                outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, ln,
+                                        "ALTER TABLE " + tbl + " ADD COLUMN " + col + " NOT NULL without DEFAULT"));
+                            }
+                            if (up.contains("PRIMARY KEY") || hasWord(up, "UNIQUE")) {
+                                addIndexCols(globalIndexes, tbl, List.of(col));
+                            }
+                            if (hasWord(up, "REFERENCES")) {
+                                outFks.add(new FkRef(file, disp, ln, tbl, List.of(col)));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void analyzeXmlChangelog(
+            Path file, String disp, String raw, Set<String> tablesCreatedInFile,
+            Map<String, List<List<String>>> globalIndexes, List<DbFinding> outFindings, List<FkRef> outFks) {
+        String stripped = stripXmlComments(raw);
+        Matcher dest = XML_DESTRUCTIVE.matcher(stripped);
+        while (dest.find()) {
+            outFindings.add(new DbFinding("DB_DESTRUCTIVE_DDL", file, disp, lineAtOffset(stripped, dest.start()),
+                    "Liquibase <" + dest.group(1) + "> breaks zero-downtime rolling deploy"));
+        }
+        Pattern ctBlk = Pattern.compile("(?is)<\\s*(?:[\\w-]+:)?createTable\\b([^>]*)>(.*?)</\\s*(?:[\\w-]+:)?createTable\\s*>");
+        Matcher ctm = ctBlk.matcher(stripped);
+        while (ctm.find()) {
+            String tbl = normIdent(xmlAttr(ctm.group(1), "tableName"));
+            if (!tbl.isEmpty()) {
+                tablesCreatedInFile.add(tbl);
+                inspectXmlColumns(file, disp, stripped, ctm.start(2), ctm.group(2), tbl, false, globalIndexes, outFindings, outFks);
+            }
+        }
+        Pattern acBlk = Pattern.compile("(?is)<\\s*(?:[\\w-]+:)?addColumn\\b([^>]*)>(.*?)</\\s*(?:[\\w-]+:)?addColumn\\s*>");
+        Matcher acm = acBlk.matcher(stripped);
+        while (acm.find()) {
+            String tbl = normIdent(xmlAttr(acm.group(1), "tableName"));
+            if (!tbl.isEmpty()) {
+                inspectXmlColumns(file, disp, stripped, acm.start(2), acm.group(2), tbl, true, globalIndexes, outFindings, outFks);
+            }
+        }
+        Pattern ciBlk = Pattern.compile("(?is)<\\s*(?:[\\w-]+:)?createIndex\\b([^>]*)>(.*?)</\\s*(?:[\\w-]+:)?createIndex\\s*>");
+        Matcher cim = ciBlk.matcher(stripped);
+        while (cim.find()) {
+            String tbl = normIdent(xmlAttr(cim.group(1), "tableName"));
+            int ln = lineAtOffset(stripped, cim.start());
+            List<String> cols = new ArrayList<>();
+            Matcher colTag = Pattern.compile("(?i)<\\s*(?:[\\w-]+:)?column\\b([^>]*)>").matcher(cim.group(2));
+            while (colTag.find()) {
+                String cn = normIdent(xmlAttr(colTag.group(1), "name"));
+                if (!cn.isEmpty()) {
+                    cols.add(cn);
+                }
+            }
+            if (!tbl.isEmpty() && !cols.isEmpty()) {
+                addIndexCols(globalIndexes, tbl, cols);
+            }
+            if (!tbl.isEmpty() && !tablesCreatedInFile.contains(tbl)) {
+                outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, ln,
+                        "Liquibase <createIndex> on existing table '" + tbl + "' runs without CONCURRENTLY"));
+            }
+        }
+        Matcher pkTag = Pattern.compile("(?i)<\\s*(?:[\\w-]+:)?(?:addPrimaryKey|addUniqueConstraint)\\b([^>]*)>").matcher(stripped);
+        while (pkTag.find()) {
+            String tbl = normIdent(xmlAttr(pkTag.group(1), "tableName"));
+            List<String> cols = parseColList(xmlAttr(pkTag.group(1), "columnNames"));
+            if (!tbl.isEmpty() && !cols.isEmpty()) {
+                addIndexCols(globalIndexes, tbl, cols);
+            }
+        }
+        Matcher fkTag = Pattern.compile("(?i)<\\s*(?:[\\w-]+:)?addForeignKeyConstraint\\b([^>]*)>").matcher(stripped);
+        while (fkTag.find()) {
+            String tbl = normIdent(xmlAttr(fkTag.group(1), "baseTableName"));
+            List<String> cols = parseColList(xmlAttr(fkTag.group(1), "baseColumnNames"));
+            if (!tbl.isEmpty() && !cols.isEmpty()) {
+                outFks.add(new FkRef(file, disp, lineAtOffset(stripped, fkTag.start()), tbl, cols));
+            }
+        }
+        Matcher sqlM = XML_SQL_BLOCK.matcher(stripped);
+        while (sqlM.find()) {
+            analyzeSqlText(file, disp, sqlM.group(1), lineAtOffset(stripped, sqlM.start(1)),
+                    tablesCreatedInFile, globalIndexes, outFindings, outFks);
+        }
+    }
+
+    private static void inspectXmlColumns(
+            Path file, String disp, String fullDoc, int bodyOffset, String body, String tbl, boolean isAddColumn,
+            Map<String, List<List<String>>> globalIndexes, List<DbFinding> outFindings, List<FkRef> outFks) {
+        Pattern colPat = Pattern.compile("(?is)<\\s*(?:[\\w-]+:)?column\\b([^>]*?)(?:/>|>(.*?)</\\s*(?:[\\w-]+:)?column\\s*>)");
+        Matcher cm = colPat.matcher(body);
+        while (cm.find()) {
+            String attrs = cm.group(1);
+            String inner = cm.group(2) == null ? "" : cm.group(2);
+            int ln = lineAtOffset(fullDoc, bodyOffset + cm.start());
+            String col = normIdent(xmlAttr(attrs, "name"));
+            String type = xmlAttr(attrs, "type");
+            if (!col.isEmpty() && !type.isEmpty()) {
+                checkColumnTypes(file, disp, ln, tbl, col, type, outFindings);
+            }
+            boolean hasDefault = attrs.toLowerCase(Locale.ROOT).contains("defaultvalue");
+            Matcher cons = Pattern.compile("(?i)<\\s*(?:[\\w-]+:)?constraints\\b([^>]*)>").matcher(inner);
+            while (cons.find()) {
+                String ca = cons.group(1);
+                if ("true".equalsIgnoreCase(xmlAttr(ca, "primaryKey")) || "true".equalsIgnoreCase(xmlAttr(ca, "unique"))) {
+                    addIndexCols(globalIndexes, tbl, List.of(col));
+                }
+                if (!xmlAttr(ca, "references").isEmpty() || !xmlAttr(ca, "referencedTableName").isEmpty()) {
+                    outFks.add(new FkRef(file, disp, ln, tbl, List.of(col)));
+                }
+                if (isAddColumn && "false".equalsIgnoreCase(xmlAttr(ca, "nullable")) && !hasDefault) {
+                    outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, ln,
+                            "Liquibase <addColumn> " + tbl + "." + col + " nullable=false without defaultValue*"));
+                }
+            }
+        }
+    }
+
+    private static void analyzeYamlChangelog(
+            Path file, String disp, String raw, Set<String> tablesCreatedInFile,
+            Map<String, List<List<String>>> globalIndexes, List<DbFinding> outFindings, List<FkRef> outFks) {
+        String stripped = stripYamlLineComments(raw);
+        Matcher dest = YAML_DESTRUCTIVE.matcher(stripped);
+        while (dest.find()) {
+            outFindings.add(new DbFinding("DB_DESTRUCTIVE_DDL", file, disp, lineAtOffset(stripped, dest.start()),
+                    "Liquibase " + dest.group(1) + " breaks zero-downtime rolling deploy"));
+        }
+        Matcher ct = Pattern.compile("(?is)\\bcreateTable\\s*:\\s*\\n(.*?)(?=\\n\\s*-\\s+\\w|\\z)").matcher(stripped);
+        while (ct.find()) {
+            String blk = ct.group(1);
+            String tbl = normIdent(yamlField(blk, "tableName"));
+            if (!tbl.isEmpty()) {
+                tablesCreatedInFile.add(tbl);
+            }
+        }
+        Matcher ci = Pattern.compile("(?is)\\bcreateIndex\\s*:\\s*\\n(.*?)(?=\\n\\s*-\\s+\\w|\\z)").matcher(stripped);
+        while (ci.find()) {
+            String blk = ci.group(1);
+            String tbl = normIdent(yamlField(blk, "tableName"));
+            int ln = lineAtOffset(stripped, ci.start());
+            List<String> cols = new ArrayList<>();
+            Matcher cm = Pattern.compile("(?m)^\\s*(?:-\\s*)?name\\s*:\\s*([\\w\"`]+)").matcher(blk);
+            while (cm.find()) {
+                cols.add(normIdent(cm.group(1)));
+            }
+            if (!tbl.isEmpty() && !cols.isEmpty()) {
+                addIndexCols(globalIndexes, tbl, cols);
+            }
+            if (!tbl.isEmpty() && !tablesCreatedInFile.contains(tbl)) {
+                outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, ln,
+                        "Liquibase createIndex on existing table '" + tbl + "' runs without CONCURRENTLY"));
+            }
+        }
+        Matcher fk = Pattern.compile("(?is)\\baddForeignKeyConstraint\\s*:\\s*\\n(.*?)(?=\\n\\s*-\\s+\\w|\\z)").matcher(stripped);
+        while (fk.find()) {
+            String blk = fk.group(1);
+            String tbl = normIdent(yamlField(blk, "baseTableName"));
+            List<String> cols = parseColList(yamlField(blk, "baseColumnNames"));
+            if (!tbl.isEmpty() && !cols.isEmpty()) {
+                outFks.add(new FkRef(file, disp, lineAtOffset(stripped, fk.start()), tbl, cols));
+            }
+        }
+        Matcher sqlInline = Pattern.compile("(?m)^\\s*sql\\s*:\\s*([^|\\r\\n>][^\\r\\n]*)$").matcher(stripped);
+        while (sqlInline.find()) {
+            analyzeSqlText(file, disp, unquoteScalar(sqlInline.group(1).trim()),
+                    lineAtOffset(stripped, sqlInline.start()), tablesCreatedInFile, globalIndexes, outFindings, outFks);
+        }
+    }
+
+    private static void checkColumnTypes(
+            Path file, String disp, int line, String tbl, String col, String typeAndMods, List<DbFinding> outFindings) {
+        if (TIMESTAMP_NO_TZ.matcher(typeAndMods).find()) {
+            outFindings.add(new DbFinding("DB_UNSAFE_COLUMN_TYPE", file, disp, line,
+                    "column " + tbl + "." + col + " uses TIMESTAMP without time zone (use TIMESTAMPTZ / TIMESTAMP WITH TIME ZONE)"));
+        }
+        if (MONEY_COL.matcher(col).matches() && FLOAT_TYPE.matcher(typeAndMods).find()) {
+            outFindings.add(new DbFinding("DB_UNSAFE_COLUMN_TYPE", file, disp, line,
+                    "monetary column " + tbl + "." + col + " uses binary floating-point type (use NUMERIC/DECIMAL or BIGINT minor units)"));
+        }
+    }
+
+    private static boolean isFkCoveredByIndex(String table, List<String> fkCols, Map<String, List<List<String>>> globalIndexes) {
+        if (fkCols.isEmpty()) {
+            return true;
+        }
+        for (List<String> idxCols : globalIndexes.getOrDefault(table, List.of())) {
+            if (idxCols.size() >= fkCols.size() && idxCols.subList(0, fkCols.size()).equals(fkCols)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void addIndexCols(Map<String, List<List<String>>> globalIndexes, String tbl, List<String> cols) {
+        if (!tbl.isEmpty() && !cols.isEmpty()) {
+            globalIndexes.computeIfAbsent(tbl, k -> new ArrayList<>()).add(cols);
+        }
+    }
+
+    private static List<String> parseColList(String raw) {
+        List<String> cols = new ArrayList<>();
+        if (raw == null || raw.isBlank()) {
+            return cols;
+        }
+        for (String part : raw.split(",")) {
+            String c = normIdent(part.trim());
+            if (!c.isEmpty()) {
+                cols.add(c);
+            }
+        }
+        return cols;
+    }
+
+    private static List<String> parseIndexExprList(String raw) {
+        List<String> cols = new ArrayList<>();
+        for (String part : splitTopLevelCommas(raw)) {
+            String tok = part.trim().split("\\s+")[0];
+            String c = normIdent(tok);
+            if (!c.isEmpty()) {
+                cols.add(c);
+            }
+        }
+        return cols;
+    }
+
+    private static String normIdent(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String s = raw.trim();
+        int dot = s.lastIndexOf('.');
+        if (dot >= 0 && dot + 1 < s.length()) {
+            s = s.substring(dot + 1);
+        }
+        s = s.replace("\"", "").replace("`", "").replace("[", "").replace("]", "").trim();
+        return s.toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean hasWord(String upperText, String word) {
+        return Pattern.compile("\\b" + Pattern.quote(word) + "\\b").matcher(upperText).find();
+    }
+
+    private static String xmlAttr(String attrs, String name) {
+        Matcher m = Pattern.compile("(?i)\\b" + Pattern.quote(name) + "\\s*=\\s*[\"']([^\"']*)[\"']").matcher(attrs);
+        return m.find() ? m.group(1).trim() : "";
+    }
+
+    private static String yamlField(String blk, String name) {
+        Matcher m = Pattern.compile("(?m)^\\s*" + Pattern.quote(name) + "\\s*:\\s*[\"']?([^\"'#\\r\\n]+?)[\"']?\\s*$").matcher(blk);
+        return m.find() ? m.group(1).trim() : "";
+    }
+
+    static String stripSqlCommentsAndLiterals(String sql) {
+        StringBuilder sb = new StringBuilder(sql.length());
+        int n = sql.length();
+        int i = 0;
+        while (i < n) {
+            char c = sql.charAt(i);
+            char next = i + 1 < n ? sql.charAt(i + 1) : '\0';
+            if (c == '-' && next == '-') {
+                i += 2;
+                while (i < n && sql.charAt(i) != '\n') {
+                    i++;
+                }
+            } else if (c == '/' && next == '*') {
+                i += 2;
+                while (i + 1 < n && !(sql.charAt(i) == '*' && sql.charAt(i + 1) == '/')) {
+                    if (sql.charAt(i) == '\n') {
+                        sb.append('\n');
+                    }
+                    i++;
+                }
+                i = Math.min(n, i + 2);
+            } else if (c == '\'') {
+                sb.append("' '");
+                i++;
+                while (i < n) {
+                    char sc = sql.charAt(i);
+                    if (sc == '\'' && i + 1 < n && sql.charAt(i + 1) == '\'') {
+                        i += 2;
+                    } else if (sc == '\'') {
+                        i++;
+                        break;
+                    } else {
+                        if (sc == '\n') {
+                            sb.append('\n');
+                        }
+                        i++;
+                    }
+                }
+            } else {
+                sb.append(c);
+                i++;
+            }
+        }
+        return sb.toString();
+    }
+
+    private static List<SqlStmt> splitSqlStatements(String stripped, int baseLine) {
+        List<SqlStmt> out = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        int line = baseLine;
+        int stmtLine = -1;
+        for (int i = 0; i < stripped.length(); i++) {
+            char c = stripped.charAt(i);
+            if (c == ';') {
+                String s = cur.toString().trim();
+                if (!s.isEmpty()) {
+                    out.add(new SqlStmt(stmtLine > 0 ? stmtLine : line, s));
+                }
+                cur.setLength(0);
+                stmtLine = -1;
+            } else {
+                if (stmtLine < 0 && !Character.isWhitespace(c)) {
+                    stmtLine = line;
+                }
+                cur.append(c);
+                if (c == '\n') {
+                    line++;
+                }
+            }
+        }
+        String tail = cur.toString().trim();
+        if (!tail.isEmpty()) {
+            out.add(new SqlStmt(stmtLine > 0 ? stmtLine : line, tail));
+        }
+        return out;
+    }
+
+    private static List<String> splitTopLevelCommas(String s) {
+        List<String> parts = new ArrayList<>();
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '(') {
+                depth++;
+            } else if (c == ')') {
+                depth = Math.max(0, depth - 1);
+            } else if (c == ',' && depth == 0) {
+                parts.add(s.substring(start, i));
+                start = i + 1;
+            }
+        }
+        parts.add(s.substring(start));
+        return parts;
+    }
+
+    private static String stripXmlComments(String xml) {
+        StringBuilder sb = new StringBuilder(xml.length());
+        int i = 0;
+        int n = xml.length();
+        while (i < n) {
+            if (xml.startsWith("<!--", i)) {
+                int end = xml.indexOf("-->", i + 4);
+                int stop = end < 0 ? n : end + 3;
+                for (int j = i; j < stop; j++) {
+                    sb.append(xml.charAt(j) == '\n' ? '\n' : ' ');
+                }
+                i = stop;
+            } else {
+                sb.append(xml.charAt(i++));
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String stripYamlLineComments(String yaml) {
+        StringBuilder sb = new StringBuilder(yaml.length());
+        for (String line : yaml.split("\r?\n", -1)) {
+            String t = line.trim();
+            sb.append(t.startsWith("#") ? "" : stripYamlInlineComment(line)).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private static String stripYamlInlineComment(String line) {
+        boolean sq = false;
+        boolean dq = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '\'' && !dq) {
+                sq = !sq;
+            } else if (c == '"' && !sq && (i == 0 || line.charAt(i - 1) != '\\')) {
+                dq = !dq;
+            } else if (c == '#' && !sq && !dq && i > 0 && Character.isWhitespace(line.charAt(i - 1))) {
+                return line.substring(0, i);
+            }
+        }
+        return line;
+    }
+
+    private static String unquoteScalar(String v) {
+        if (v.length() >= 2 && ((v.startsWith("\"") && v.endsWith("\"")) || (v.startsWith("'") && v.endsWith("'")))) {
+            return v.substring(1, v.length() - 1).trim();
+        }
+        return v;
+    }
+
+    private static int countIndent(String line) {
+        int n = 0;
+        while (n < line.length() && (line.charAt(n) == ' ' || line.charAt(n) == '\t')) {
+            n += line.charAt(n) == '\t' ? 2 : 1;
+        }
+        return n;
+    }
+
+    private static int lineAtOffset(String s, int offset) {
+        int ln = 1;
+        for (int i = 0, lim = Math.min(offset, s.length()); i < lim; i++) {
+            if (s.charAt(i) == '\n') {
+                ln++;
+            }
+        }
+        return ln;
+    }
+
+    private static int findLineContaining(String text, String needle) {
+        String[] lines = text.split("\r?\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            if (!lines[i].trim().startsWith("#") && lines[i].contains(needle)) {
+                return i + 1;
+            }
+        }
+        return 1;
+    }
+
+    private static String displayRel(Path root, Path base, Path file, String fallbackRel) {
+        return file.startsWith(base) ? relPath(base, file) : fallbackRel;
+    }
+
+    private static List<DbAllowRule> loadAllowlist(
+            Path gauntletDir, String module, Path root, Path base, List<String> findings) {
+        List<DbAllowRule> out = new ArrayList<>();
+        List<Path> files = new ArrayList<>();
+        files.add(gauntletDir.resolve("config/db-migrations-allowlist.txt").normalize());
+        if (!module.isEmpty()) {
+            files.add(gauntletDir.resolve("config/" + module + "/db-migrations-allowlist.txt").normalize());
+        }
+        for (Path p : files) {
+            for (Path cur = p; cur != null && !cur.equals(base) && !cur.equals(root); cur = cur.getParent()) {
+                if (Files.isSymbolicLink(cur)) {
+                    findings.add("dbMigrations [DB_ALLOWLIST] symbolic link not allowed: " + p);
+                    return out;
+                }
+            }
+            if (!Files.isRegularFile(p)) {
+                continue;
+            }
+            try {
+                List<String> lines = Files.readAllLines(p, StandardCharsets.UTF_8);
+                for (int i = 0; i < lines.size(); i++) {
+                    String line = i == 0 && lines.get(0).startsWith("\uFEFF") ? lines.get(0).substring(1) : lines.get(i);
+                    String raw = line.trim();
+                    if (raw.isEmpty() || raw.startsWith("#")) {
+                        continue;
+                    }
+                    int hash = raw.indexOf('#');
+                    String reason = hash >= 0 ? raw.substring(hash + 1).trim() : "";
+                    String body = (hash >= 0 ? raw.substring(0, hash) : raw).trim();
+                    String[] parts = body.split("\\s+", 2);
+                    if (parts.length < 2 || reason.isEmpty()) {
+                        findings.add("dbMigrations [DB_ALLOWLIST] " + p.getFileName() + ":" + (i + 1)
+                                + " - expected '<RULE_ID> <path-or-glob> # <non-empty reason>'");
+                        continue;
+                    }
+                    if (!KNOWN_DB_RULES.contains(parts[0])) {
+                        findings.add("dbMigrations [DB_ALLOWLIST] " + p.getFileName() + ":" + (i + 1)
+                                + " - unknown rule '" + parts[0] + "' (known: " + String.join(", ", new TreeSet<>(KNOWN_DB_RULES)) + ")");
+                        continue;
+                    }
+                    String pat = parts[1].trim().replace('\\', '/');
+                    if (pat.contains("..")) {
+                        findings.add("dbMigrations [DB_ALLOWLIST] " + p.getFileName() + ":" + (i + 1)
+                                + " - glob must not contain '..'");
+                        continue;
+                    }
+                    PathMatcher full = FileSystems.getDefault().getPathMatcher("glob:" + pat);
+                    PathMatcher sub = !pat.contains("/")
+                            ? FileSystems.getDefault().getPathMatcher("glob:**/" + pat) : full;
+                    out.add(new DbAllowRule(parts[0], pat, full, sub));
+                }
+            } catch (IOException e) {
+                findings.add("dbMigrations [DB_ALLOWLIST] cannot read " + p.getFileName() + ": " + e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    private static boolean isAllowed(DbFinding f, Path root, Path base, List<DbAllowRule> allowlist) {
+        List<Path> relCandidates = new ArrayList<>();
+        relCandidates.add(Path.of(f.relDisplay().replace('/', java.io.File.separatorChar)));
+        if (f.file().startsWith(root)) {
+            relCandidates.add(Path.of(relPath(root, f.file()).replace('/', java.io.File.separatorChar)));
+        }
+        if (f.file().startsWith(base)) {
+            relCandidates.add(Path.of(relPath(base, f.file()).replace('/', java.io.File.separatorChar)));
+        }
+        for (DbAllowRule r : allowlist) {
+            if (!r.ruleId().equals(f.ruleId())) {
+                continue;
+            }
+            for (Path cand : relCandidates) {
+                String norm = cand.toString().replace('\\', '/');
+                if (norm.equals(r.glob()) || r.fullMatcher().matches(cand) || r.subMatcher().matches(cand)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}
+
+===== END FILE gauntlet/tools/standards/StandardsDbMigrations.java =====
+
+===== BEGIN FILE gauntlet/tools/standards/StandardsPersistence.java =====
+package gauntlet.tools.standards;
+
+import java.io.IOException;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static gauntlet.tools.standards.StandardsCli.*;
+
+final class StandardsPersistence {
+
+    private static final Pattern JPA_CODE_MARKER = Pattern.compile(
+            "@(?:jakarta|javax)\\.persistence\\.(?:Entity|Table|Embeddable|MappedSuperclass)\\b"
+                    + "|\\bimport\\s+(?:jakarta|javax)\\.persistence\\.(?:Entity|Table|Embeddable|MappedSuperclass|\\*)\\s*;");
+    private static final Pattern JPA_BUILD_MARKER = Pattern.compile(
+            "(?i)spring-boot-starter-data-jpa|jakarta\\.persistence|javax\\.persistence|org\\.hibernate\\.orm|hibernate-core");
+    private static final Pattern ENTITY_ANN = Pattern.compile("@(?:(?:jakarta|javax)\\.persistence\\.)?Entity\\b");
+    private static final Pattern ENTITY_NAME_ATTR = Pattern.compile(
+            "@(?:(?:jakarta|javax)\\.persistence\\.)?Entity\\s*\\([^)]*\\bname\\s*=\\s*\"([^\"]+)\"");
+    private static final Pattern TABLE_NAME_ATTR = Pattern.compile(
+            "@(?:(?:jakarta|javax)\\.persistence\\.)?Table\\s*\\([^)]*\\bname\\s*=\\s*\"([^\"]+)\"");
+    private static final Pattern SQL_CLIENT_MARKER = Pattern.compile(
+            "@(?:org\\.springframework\\.data\\.[\\w.]+\\.)?Query\\b"
+                    + "|(?i:\\b(?:JdbcClient|JdbcTemplate|NamedParameterJdbcTemplate|EntityManager|PreparedStatement|DSLContext)\\b)"
+                    + "|\\b(?:create(?:Native)?Query|prepareStatement|executeQuery|executeUpdate)\\s*\\(");
+    private static final Pattern SQL_TABLE_REF = Pattern.compile(
+            "(?i)\\b(?:FROM|JOIN|INTO|UPDATE)\\s+(?:ONLY\\s+)?(?:[A-Za-z_][\\w$]*\\.)?\"?([A-Za-z_][\\w$]*)\"?\\b");
+    private static final Set<String> SQL_KEYWORDS = Set.of(
+            "select", "where", "set", "values", "dual", "unnest", "lateral", "json_table", "jsonb_each", "generate_series");
+    private static final Pattern SYNC_KEYWORD = Pattern.compile("\\bsynchronized\\b");
+    private static final Pattern BLOCKING_IO_IN_SYNC = Pattern.compile(
+            "(?i)\\b(?:restClient|restTemplate|webClient|httpClient|jdbcClient|jdbcTemplate|namedParameterJdbcTemplate"
+                    + "|rabbitTemplate|amqpTemplate|kafkaTemplate|jmsTemplate|entityManager)\\s*\\."
+                    + "|\\bThread\\s*\\.\\s*sleep\\s*\\(|\\bDriverManager\\s*\\.\\s*getConnection\\s*\\("
+                    + "|\\.\\s*(?:openConnection|openStream|executeQuery|executeUpdate|sendAndReceive)\\s*\\("
+                    + "|\\bnew\\s+Socket\\s*\\(");
+
+    record StringLit(int line, String value) {}
+
+    private StandardsPersistence() {}
+
+    static void check(
+            Path root, Path repo, Properties archProps, List<Path> mainRoots, List<Path> mainResRoots,
+            String basePkg, List<String> findings) {
+        Path base = repo != null ? repo : root;
+        boolean persOn = !"off".equals(prop(archProps, "persistence.checks", ""));
+        boolean idiomsOn = !"off".equals(prop(archProps, "idioms.checks", ""));
+        boolean vtOn = idiomsOn && !"off".equals(prop(archProps, "idioms.virtualThreads", ""));
+
+        List<Path> javaFiles = collectMainJavaFiles(mainRoots, findings);
+        if (persOn) {
+            if (usesJpa(root, javaFiles)) {
+                checkOpenInView(root, base, mainResRoots, findings);
+            }
+            if ("modular-ddd".equals(prop(archProps, "architecture.preset", "")) && !basePkg.isEmpty()) {
+                checkCrossSliceTables(base, archProps, javaFiles, basePkg, findings);
+            }
+        }
+        if (vtOn) {
+            Set<String> vtAllow = csv(prop(archProps, "idioms.virtualThreads.allow", ""));
+            checkVirtualThreadPinning(base, javaFiles, vtAllow, findings);
+        }
+    }
+
+    private static List<Path> collectMainJavaFiles(List<Path> mainRoots, List<String> findings) {
+        List<Path> out = new ArrayList<>();
+        for (Path r : mainRoots) {
+            if (!Files.isDirectory(r)) {
+                continue;
+            }
+            try (Stream<Path> walk = Files.walk(r)) {
+                walk.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".java"))
+                        .sorted().forEach(out::add);
+            } catch (IOException e) {
+                findings.add("persistence: cannot walk '" + r + "': " + e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    private static boolean usesJpa(Path root, List<Path> javaFiles) {
+        for (String bf : List.of("build.gradle", "build.gradle.kts")) {
+            Path p = root.resolve(bf);
+            if (Files.isRegularFile(p) && JPA_BUILD_MARKER.matcher(readUtf8(p)).find()) {
+                return true;
+            }
+        }
+        for (Path jf : javaFiles) {
+            if (JPA_CODE_MARKER.matcher(stripJavaComments(readUtf8(jf))).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void checkOpenInView(Path root, Path base, List<Path> mainResRoots, List<String> findings) {
+        Set<Path> cfgFiles = new LinkedHashSet<>();
+        List<Path> dirs = new ArrayList<>(mainResRoots);
+        Path rootCfg = root.resolve("config").toAbsolutePath().normalize();
+        if (Files.isDirectory(rootCfg) && !dirs.contains(rootCfg)) {
+            dirs.add(rootCfg);
+        }
+        for (Path dir : dirs) {
+            if (!Files.isDirectory(dir)) {
+                continue;
+            }
+            try (Stream<Path> walk = Files.walk(dir)) {
+                walk.filter(Files::isRegularFile).sorted().forEach(p -> {
+                    String fn = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                    if (fn.startsWith("application") && (fn.endsWith(".yml") || fn.endsWith(".yaml") || fn.endsWith(".properties"))) {
+                        cfgFiles.add(p);
+                    }
+                });
+            } catch (IOException e) {
+                findings.add("persistence: cannot walk resources '" + dir + "': " + e.getMessage());
+            }
+        }
+        boolean baseExplicitlyFalse = false;
+        for (Path cfg : cfgFiles) {
+            String fn = cfg.getFileName().toString().toLowerCase(Locale.ROOT);
+            boolean isBaseCfg = fn.equals("application.yml") || fn.equals("application.yaml") || fn.equals("application.properties");
+            String disp = relPath(base, cfg);
+            String raw = readUtf8(cfg);
+            if (fn.endsWith(".properties")) {
+                Properties p = new Properties();
+                try {
+                    p.load(new StringReader(raw));
+                } catch (IOException ignored) {
+                    continue;
+                }
+                String v = StandardsDbMigrations.resolvePlaceholder(p.getProperty("spring.jpa.open-in-view", "").trim());
+                if ("true".equalsIgnoreCase(v)) {
+                    findings.add("persistence [JPA_OPEN_IN_VIEW] " + disp
+                            + " - spring.jpa.open-in-view=true holds DB connections across HTTP rendering (set false)");
+                } else if (isBaseCfg && "false".equalsIgnoreCase(v)) {
+                    baseExplicitlyFalse = true;
+                }
+            } else {
+                Boolean yamlRes = scanYamlOpenInView(disp, raw, findings);
+                if (isBaseCfg && Boolean.FALSE.equals(yamlRes)) {
+                    baseExplicitlyFalse = true;
+                }
+            }
+        }
+        if (!baseExplicitlyFalse) {
+            findings.add("persistence [JPA_OPEN_IN_VIEW] src/main/resources/application.yml"
+                    + " - spring.jpa.open-in-view=false must be explicitly set when JPA is used (Spring Boot defaults to true)");
+        }
+    }
+
+    private static Boolean scanYamlOpenInView(String disp, String raw, List<String> findings) {
+        String[] lines = raw.split("\r?\n", -1);
+        List<String> stack = new ArrayList<>();
+        List<Integer> indents = new ArrayList<>();
+        boolean testDoc = false;
+        Boolean defaultDocVal = null;
+        boolean profileDoc = false;
+        for (int idx = 0; idx < lines.length; idx++) {
+            String line = lines[idx];
+            String trimmed = line.trim();
+            if (trimmed.equals("---")) {
+                stack.clear();
+                indents.clear();
+                testDoc = false;
+                profileDoc = false;
+                continue;
+            }
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                continue;
+            }
+            int colon = trimmed.indexOf(':');
+            if (colon <= 0) {
+                continue;
+            }
+            int indent = 0;
+            while (indent < line.length() && (line.charAt(indent) == ' ' || line.charAt(indent) == '\t')) {
+                indent += line.charAt(indent) == '\t' ? 2 : 1;
+            }
+            while (!indents.isEmpty() && indent <= indents.get(indents.size() - 1)) {
+                indents.remove(indents.size() - 1);
+                stack.remove(stack.size() - 1);
+            }
+            String key = trimmed.substring(0, colon).trim();
+            String valPart = trimmed.substring(colon + 1).trim();
+            int hash = valPart.indexOf(" #");
+            if (hash >= 0) {
+                valPart = valPart.substring(0, hash).trim();
+            }
+            if (valPart.length() >= 2 && ((valPart.startsWith("\"") && valPart.endsWith("\""))
+                    || (valPart.startsWith("'") && valPart.endsWith("'")))) {
+                valPart = valPart.substring(1, valPart.length() - 1).trim();
+            }
+            stack.add(key);
+            indents.add(indent);
+            String full = String.join(".", stack);
+            if (full.endsWith("on-profile")) {
+                profileDoc = true;
+                if ("test".equalsIgnoreCase(valPart)) {
+                    testDoc = true;
+                }
+            }
+            if (!testDoc && full.equals("spring.jpa.open-in-view")) {
+                String v = StandardsDbMigrations.resolvePlaceholder(valPart);
+                if ("true".equalsIgnoreCase(v)) {
+                    findings.add("persistence [JPA_OPEN_IN_VIEW] " + disp + ":" + (idx + 1)
+                            + " - spring.jpa.open-in-view=true holds DB connections across HTTP rendering (set false)");
+                } else if (!profileDoc && "false".equalsIgnoreCase(v)) {
+                    defaultDocVal = Boolean.FALSE;
+                }
+            }
+        }
+        return defaultDocVal;
+    }
+
+    private static void checkCrossSliceTables(
+            Path base, Properties archProps, List<Path> javaFiles, String basePkg, List<String> findings) {
+        Set<String> slices = csv(prop(archProps, "slices", ""));
+        if (slices.size() < 2) {
+            return;
+        }
+        Set<String> allow = new LinkedHashSet<>();
+        for (String a : csv(prop(archProps, "slice.table.allow", ""))) {
+            allow.add(a.toLowerCase(Locale.ROOT));
+        }
+        Map<String, String> ownerOf = new HashMap<>();
+        for (String slice : slices) {
+            for (String tbl : csv(prop(archProps, "slice.tables." + slice, ""))) {
+                ownerOf.put(normTable(tbl), slice);
+            }
+        }
+        Map<Path, String> fileToSlice = new HashMap<>();
+        for (Path jf : javaFiles) {
+            String fn = jf.getFileName().toString();
+            if (fn.equals("package-info.java") || fn.equals("module-info.java")) {
+                continue;
+            }
+            String src = readUtf8(jf);
+            String pkg = declaredPackage(src);
+            String slice = sliceOfPkg(pkg, basePkg, slices);
+            if (slice == null) {
+                continue;
+            }
+            fileToSlice.put(jf, slice);
+            String noComments = stripCommentsKeepLiterals(src);
+            if (ENTITY_ANN.matcher(stripJavaComments(src)).find()) {
+                String simple = fn.substring(0, fn.length() - 5);
+                Matcher em = ENTITY_NAME_ATTR.matcher(noComments);
+                String entityName = em.find() ? em.group(1).trim() : simple;
+                registerOwner(ownerOf, entityName.toLowerCase(Locale.ROOT), slice);
+                Matcher tm = TABLE_NAME_ATTR.matcher(noComments);
+                String tableName = tm.find() ? normTable(tm.group(1)) : camelToSnake(simple);
+                if (tableName.length() >= 3) {
+                    registerOwner(ownerOf, tableName, slice);
+                }
+            }
+        }
+        if (ownerOf.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<Path, String> e : fileToSlice.entrySet()) {
+            Path jf = e.getKey();
+            String callerSlice = e.getValue();
+            String src = readUtf8(jf);
+            if (!SQL_CLIENT_MARKER.matcher(stripJavaComments(src)).find()) {
+                continue;
+            }
+            String disp = relPath(base, jf);
+            for (StringLit lit : extractJavaStringLiterals(src)) {
+                Matcher m = SQL_TABLE_REF.matcher(lit.value());
+                while (m.find()) {
+                    String refRaw = m.group(1);
+                    String refKey = normTable(refRaw);
+                    if (SQL_KEYWORDS.contains(refKey)) {
+                        continue;
+                    }
+                    String owner = ownerOf.get(refKey);
+                    if (owner != null && !"AMBIGUOUS".equals(owner) && !owner.equals(callerSlice)
+                            && !allow.contains(callerSlice.toLowerCase(Locale.ROOT) + ":" + refKey)
+                            && !allow.contains(refKey)) {
+                        findings.add("persistence [JPA_CROSS_SLICE_TABLE] " + disp + ":" + lit.line()
+                                + " - slice '" + callerSlice + "' SQL/JPQL queries table/entity '" + refRaw
+                                + "' owned by slice '" + owner + "'");
+                    }
+                }
+            }
+        }
+    }
+
+    private static void registerOwner(Map<String, String> ownerOf, String key, String slice) {
+        if (key == null || key.isEmpty()) {
+            return;
+        }
+        String prev = ownerOf.get(key);
+        if (prev == null) {
+            ownerOf.put(key, slice);
+        } else if (!prev.equals(slice)) {
+            ownerOf.put(key, "AMBIGUOUS");
+        }
+    }
+
+    private static String sliceOfPkg(String pkg, String basePkg, Set<String> slices) {
+        for (String s : slices) {
+            String pfx = basePkg + "." + s;
+            if (pkg.equals(pfx) || pkg.startsWith(pfx + ".")) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    private static String normTable(String raw) {
+        String s = raw.trim();
+        int dot = s.lastIndexOf('.');
+        if (dot >= 0 && dot + 1 < s.length()) {
+            s = s.substring(dot + 1);
+        }
+        return s.replace("\"", "").replace("`", "").toLowerCase(Locale.ROOT);
+    }
+
+    private static String camelToSnake(String s) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (Character.isUpperCase(c)) {
+                if (i > 0 && (Character.isLowerCase(s.charAt(i - 1))
+                        || (i + 1 < s.length() && Character.isLowerCase(s.charAt(i + 1))))) {
+                    sb.append('_');
+                }
+                sb.append(Character.toLowerCase(c));
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static void checkVirtualThreadPinning(
+            Path base, List<Path> javaFiles, Set<String> allow, List<String> findings) {
+        for (Path jf : javaFiles) {
+            String fn = jf.getFileName().toString();
+            if (fn.equals("package-info.java") || fn.equals("module-info.java")) {
+                continue;
+            }
+            String simple = fn.substring(0, fn.length() - 5);
+            String src = readUtf8(jf);
+            String pkg = declaredPackage(src);
+            String fqcn = pkg.isEmpty() ? simple : pkg + "." + simple;
+            if (allow.contains(simple) || allow.contains(fqcn)) {
+                continue;
+            }
+            String stripped = stripJavaComments(src);
+            Matcher sm = SYNC_KEYWORD.matcher(stripped);
+            String disp = relPath(base, jf);
+            while (sm.find()) {
+                int pos = sm.end();
+                while (pos < stripped.length() && Character.isWhitespace(stripped.charAt(pos))) {
+                    pos++;
+                }
+                if (pos < stripped.length() && stripped.charAt(pos) == '(') {
+                    pos = skipBalancedParens(stripped, pos);
+                }
+                int brace = -1;
+                for (int j = pos; j < stripped.length(); j++) {
+                    char c = stripped.charAt(j);
+                    if (c == '{') {
+                        brace = j;
+                        break;
+                    }
+                    if (c == ';') {
+                        break;
+                    }
+                }
+                if (brace > 0) {
+                    int endBrace = findMatchingBrace(stripped, brace);
+                    String body = stripped.substring(brace + 1, endBrace);
+                    if (BLOCKING_IO_IN_SYNC.matcher(body).find()) {
+                        int ln = 1;
+                        for (int k = 0; k < sm.start(); k++) {
+                            if (stripped.charAt(k) == '\n') {
+                                ln++;
+                            }
+                        }
+                        findings.add("persistence [VT_PINNED_IO] " + disp + ":" + ln
+                                + " - blocking I/O or Thread.sleep inside synchronized pins virtual-thread carrier "
+                                + "(use ReentrantLock or move I/O outside lock)");
+                    }
+                }
+            }
+        }
+    }
+
+    private static int findMatchingBrace(String s, int openIdx) {
+        int depth = 1;
+        int i = openIdx + 1;
+        while (i < s.length() && depth > 0) {
+            char c = s.charAt(i++);
+            if (c == '{') {
+                depth++;
+            } else if (c == '}') {
+                depth--;
+            }
+        }
+        return Math.max(openIdx + 1, i - 1);
+    }
+
+    private static String stripCommentsKeepLiterals(String src) {
+        StringBuilder out = new StringBuilder(src.length());
+        int n = src.length();
+        int i = 0;
+        while (i < n) {
+            char c = src.charAt(i);
+            char next = i + 1 < n ? src.charAt(i + 1) : '\0';
+            if (c == '/' && next == '/') {
+                i += 2;
+                while (i < n && src.charAt(i) != '\n') {
+                    i++;
+                }
+            } else if (c == '/' && next == '*') {
+                i += 2;
+                while (i + 1 < n && !(src.charAt(i) == '*' && src.charAt(i + 1) == '/')) {
+                    if (src.charAt(i) == '\n') {
+                        out.append('\n');
+                    }
+                    i++;
+                }
+                i = Math.min(n, i + 2);
+            } else if (src.startsWith("\"\"\"", i)) {
+                out.append("\"\"\"");
+                i += 3;
+                while (i < n && !src.startsWith("\"\"\"", i)) {
+                    out.append(src.charAt(i++));
+                }
+                if (i < n) {
+                    out.append("\"\"\"");
+                    i += 3;
+                }
+            } else if (c == '"' || c == '\'') {
+                char q = c;
+                out.append(q);
+                i++;
+                while (i < n && src.charAt(i) != q) {
+                    if (src.charAt(i) == '\\' && i + 1 < n) {
+                        out.append(src.charAt(i)).append(src.charAt(i + 1));
+                        i += 2;
+                    } else {
+                        out.append(src.charAt(i++));
+                    }
+                }
+                if (i < n) {
+                    out.append(src.charAt(i++));
+                }
+            } else {
+                out.append(c);
+                i++;
+            }
+        }
+        return out.toString();
+    }
+
+    private static List<StringLit> extractJavaStringLiterals(String src) {
+        List<StringLit> out = new ArrayList<>();
+        int n = src.length();
+        int i = 0;
+        int line = 1;
+        while (i < n) {
+            char c = src.charAt(i);
+            char next = i + 1 < n ? src.charAt(i + 1) : '\0';
+            if (c == '\n') {
+                line++;
+                i++;
+            } else if (c == '/' && next == '/') {
+                i += 2;
+                while (i < n && src.charAt(i) != '\n') {
+                    i++;
+                }
+            } else if (c == '/' && next == '*') {
+                i += 2;
+                while (i + 1 < n && !(src.charAt(i) == '*' && src.charAt(i + 1) == '/')) {
+                    if (src.charAt(i) == '\n') {
+                        line++;
+                    }
+                    i++;
+                }
+                i = Math.min(n, i + 2);
+            } else if (src.startsWith("\"\"\"", i)) {
+                int startLine = line;
+                i += 3;
+                StringBuilder buf = new StringBuilder();
+                while (i < n && !src.startsWith("\"\"\"", i)) {
+                    char tc = src.charAt(i++);
+                    if (tc == '\n') {
+                        line++;
+                    }
+                    buf.append(tc);
+                }
+                if (i < n) {
+                    i += 3;
+                }
+                out.add(new StringLit(startLine, buf.toString()));
+            } else if (c == '"') {
+                int startLine = line;
+                i++;
+                StringBuilder buf = new StringBuilder();
+                while (i < n && src.charAt(i) != '"') {
+                    if (src.charAt(i) == '\\' && i + 1 < n) {
+                        buf.append(src.charAt(i + 1));
+                        i += 2;
+                    } else {
+                        char sc = src.charAt(i++);
+                        if (sc == '\n') {
+                            line++;
+                        }
+                        buf.append(sc);
+                    }
+                }
+                if (i < n) {
+                    i++;
+                }
+                out.add(new StringLit(startLine, buf.toString()));
+            } else if (c == '\'') {
+                i++;
+                while (i < n && src.charAt(i) != '\'') {
+                    if (src.charAt(i) == '\\' && i + 1 < n) {
+                        i += 2;
+                    } else {
+                        if (src.charAt(i) == '\n') {
+                            line++;
+                        }
+                        i++;
+                    }
+                }
+                if (i < n) {
+                    i++;
+                }
+            } else {
+                i++;
+            }
+        }
+        return out;
+    }
+}
+
+===== END FILE gauntlet/tools/standards/StandardsPersistence.java =====
+
+===== BEGIN FILE gauntlet/tools/standards/StandardsRedOnBase.java =====
+package gauntlet.tools.standards;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+
+import static gauntlet.tools.standards.StandardsCli.*;
+
+final class StandardsRedOnBase {
+
+    private StandardsRedOnBase() {}
+
+    static void checkRedOnBase(
+            Path repo, Path root, Path gauntletDir, String module, Properties props,
+            String scope, String baseRef, List<Path> mainRoots, List<Path> mainResRoots, List<Path> testRoots,
+            String greenOnBaseCli, String gradlewOpt, List<String> gradleArgs, List<String> findings) {
+        if (!"changed".equals(scope)) {
+            return;
+        }
+        if (repo == null) {
+            findings.add("redOnBase: requires a git repository");
+            return;
+        }
+        String mb = mergeBase(repo, baseRef);
+        if (mb == null) {
+            findings.add("redOnBase: cannot resolve merge-base of HEAD and '" + baseRef + "'");
+            return;
+        }
+        Set<String> allDiff = new LinkedHashSet<>();
+        allDiff.addAll(gitZ(root, findings, "diff", "-z", "--relative", "--name-only", "--no-renames", mb));
+        allDiff.addAll(gitZ(root, findings, "ls-files", "-z", "--others", "--exclude-standard"));
+        Set<String> testInputs = csv(prop(props, "test.inputs", ""));
+        boolean mainChanged = false;
+        for (String rel : allDiff) {
+            String normRel = rel.replace('\\', '/');
+            Path p = root.resolve(rel).normalize();
+            if (underAny(p, mainRoots) || underAny(p, mainResRoots)
+                    || normRel.startsWith("src/main/") || testInputs.contains(normRel)) {
+                mainChanged = true;
+                break;
+            }
+        }
+        if (!mainChanged) {
+            return;
+        }
+        Set<String> addedOrMod = new LinkedHashSet<>();
+        addedOrMod.addAll(gitZ(root, findings, "diff", "-z", "--relative", "--name-only", "--diff-filter=ACMR", mb));
+        addedOrMod.addAll(gitZ(root, findings, "ls-files", "-z", "--others", "--exclude-standard"));
+        Map<String, String> allowMap = loadGreenOnBaseAllowlist(
+                configFile(gauntletDir, module, "green-on-base-tests.txt"), greenOnBaseCli, findings);
+        runRedOnBaseWorktree(repo, root, module, mb, addedOrMod, testRoots, allowMap, gradlewOpt, gradleArgs, findings);
+    }
+
+    record TestTarget(String relPath, String fqcn, String simpleName, List<String> methods) {}
+
+    static void runRedOnBaseWorktree(
+            Path repo, Path root, String module, String mb, Set<String> addedOrMod, List<Path> testRoots,
+            Map<String, String> allowMap, String gradlewOpt, List<String> gradleArgs, List<String> findings) {
+        List<TestTarget> targets = new ArrayList<>();
+        List<String> supportTestFiles = new ArrayList<>();
+        for (String rel : addedOrMod) {
+            Path p = root.resolve(rel).normalize();
+            if (!Files.isRegularFile(p)) {
+                continue;
+            }
+            boolean inTestRoot = underAny(p, testRoots);
+            boolean inTestRes = rel.startsWith("src/test/");
+            if (!inTestRoot && !inTestRes) {
+                continue;
+            }
+            if (!inTestRoot || !rel.endsWith(".java")) {
+                supportTestFiles.add(rel);
+                continue;
+            }
+            String fn = p.getFileName().toString();
+            if (fn.equals("package-info.java") || fn.equals("module-info.java")) {
+                continue;
+            }
+            String text = readUtf8(p);
+            String pkg = declaredPackage(text);
+            if (isBlackboxPkg(pkg)) {
+                continue;
+            }
+            String stripped = stripJavaComments(text);
+            if (!JUNIT_TEST_ANN.matcher(stripped).find()) {
+                supportTestFiles.add(rel);
+                continue;
+            }
+            String simple = fn.substring(0, fn.length() - 5);
+            String fqcn = pkg.isEmpty() ? simple : pkg + "." + simple;
+            if (isWholeClassAllowed(allowMap, fqcn, simple)) {
+                continue;
+            }
+            Set<String> allowedMethods = allowedMethodsForClass(allowMap, fqcn, simple);
+            List<String> remainingMethods = Collections.emptyList();
+            if (!allowedMethods.isEmpty()) {
+                List<String> allMethods = extractTestMethods(stripped);
+                if (!allMethods.isEmpty()) {
+                    remainingMethods = allMethods.stream().filter(m -> !allowedMethods.contains(m)).toList();
+                    if (remainingMethods.isEmpty()) {
+                        continue;
+                    }
+                }
+            }
+            targets.add(new TestTarget(rel, fqcn, simple, remainingMethods));
+        }
+        if (targets.isEmpty()) {
+            return;
+        }
+        Path wtDir = null;
+        try {
+            wtDir = Files.createTempDirectory("gauntlet-red-on-base-");
+            CmdResult add = runGit(repo, "worktree", "add", "--detach", wtDir.toString(), mb);
+            if (add.code() != 0) {
+                findings.add("redOnBase: git worktree add failed: " + add.out().trim());
+                return;
+            }
+            Path wtMod = module.isEmpty() ? wtDir : wtDir.resolve(module);
+            String gradleCmd = resolveGradlew(wtMod, wtDir, gradlewOpt);
+            copyFiles(root, wtMod, supportTestFiles);
+            copyFiles(root, wtMod, targets.stream().map(TestTarget::relPath).toList());
+            CmdResult comp = runGradle(wtMod, gradleCmd, gradleArgs, "compileTestJava", "--no-daemon", "--rerun-tasks");
+            if (comp.code() == 0) {
+                for (TestTarget t : targets) {
+                    runTargetOnBase(wtMod, gradleCmd, gradleArgs, mb, t, findings);
+                }
+            } else if (targets.size() > 1 || !supportTestFiles.isEmpty()) {
+                verifyTargetsIndividually(repo, root, wtDir, wtMod, mb, gradleCmd, gradleArgs,
+                        supportTestFiles, targets, findings);
+            }
+        } catch (IOException e) {
+            findings.add("redOnBase: temp worktree error: " + e.getMessage());
+        } finally {
+            if (wtDir != null) {
+                runGit(repo, "worktree", "remove", "--force", wtDir.toString());
+                deleteTree(wtDir);
+            }
+        }
+    }
+
+    static void runTargetOnBase(
+            Path wtMod, String gradleCmd, List<String> gradleArgs, String mb,
+            TestTarget t, List<String> findings) {
+        String mbShort = mb.substring(0, Math.min(10, mb.length()));
+        if (t.methods().isEmpty()) {
+            CmdResult run = runGradle(wtMod, gradleCmd, gradleArgs,
+                    "test", "--tests", t.fqcn(), "--no-daemon", "--rerun-tasks");
+            if (run.code() == 0) {
+                findings.add("redOnBase: test " + t.fqcn() + " passed green on base " + mbShort
+                        + " (add with reason to green-on-base-tests.txt if intentional)");
+            }
+            return;
+        }
+        for (String method : t.methods()) {
+            CmdResult run = runGradle(wtMod, gradleCmd, gradleArgs,
+                    "test", "--tests", t.fqcn() + "." + method, "--no-daemon", "--rerun-tasks");
+            if (run.code() == 0) {
+                findings.add("redOnBase: test " + t.fqcn() + "#" + method + " passed green on base " + mbShort
+                        + " (add with reason to green-on-base-tests.txt if intentional)");
+            }
+        }
+    }
+
+    static void verifyTargetsIndividually(
+            Path repo, Path root, Path wtDir, Path wtMod, String mb, String gradleCmd,
+            List<String> gradleArgs, List<String> supportFiles, List<TestTarget> targets,
+            List<String> findings) throws IOException {
+        for (TestTarget t : targets) {
+            runGit(wtDir, "checkout", "--", ".");
+            runGit(wtDir, "clean", "-fd");
+            copyFiles(root, wtMod, supportFiles);
+            copyFiles(root, wtMod, List.of(t.relPath()));
+            CmdResult comp = runGradle(wtMod, gradleCmd, gradleArgs, "compileTestJava", "--no-daemon", "--rerun-tasks");
+            if (comp.code() != 0 && !supportFiles.isEmpty()) {
+                runGit(wtDir, "checkout", "--", ".");
+                runGit(wtDir, "clean", "-fd");
+                copyFiles(root, wtMod, List.of(t.relPath()));
+                comp = runGradle(wtMod, gradleCmd, gradleArgs, "compileTestJava", "--no-daemon", "--rerun-tasks");
+            }
+            if (comp.code() == 0) {
+                runTargetOnBase(wtMod, gradleCmd, gradleArgs, mb, t, findings);
+            }
+        }
+    }
+
+    static Map<String, String> loadGreenOnBaseAllowlist(
+            Path file, String cliValue, List<String> findings) {
+        Map<String, String> map = new LinkedHashMap<>();
+        if (file != null && Files.isRegularFile(file)) {
+            try {
+                List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+                for (int i = 0; i < lines.size(); i++) {
+                    String s = lines.get(i).trim();
+                    if (s.isEmpty() || s.startsWith("#")) {
+                        continue;
+                    }
+                    parseGreenEntry(s, "green-on-base-tests.txt:" + (i + 1), map, findings);
+                }
+            } catch (IOException e) {
+                findings.add("green-on-base-tests.txt: cannot read: " + e.getMessage());
+            }
+        }
+        if (cliValue != null && !cliValue.isEmpty()) {
+            for (String item : cliValue.split(",")) {
+                String s = item.trim();
+                if (!s.isEmpty()) {
+                    parseGreenEntry(s, "-Pgauntlet.greenOnBase", map, findings);
+                }
+            }
+        }
+        return map;
+    }
+
+    static void parseGreenEntry(String entry, String source, Map<String, String> out, List<String> findings) {
+        int sep = entry.indexOf(':');
+        if (sep < 0) {
+            sep = entry.indexOf(" #");
+        }
+        if (sep <= 0) {
+            findings.add(source + ": green-on-base entry '" + entry + "' must include a reason (ClassName: reason)");
+            return;
+        }
+        String key = entry.substring(0, sep).trim();
+        String reason = entry.substring(sep + 1).replaceFirst("^#", "").trim();
+        if (key.isEmpty() || reason.isEmpty()) {
+            findings.add(source + ": green-on-base entry '" + entry + "' has empty class or reason");
+            return;
+        }
+        out.put(key, reason);
+    }
+
+    static boolean isWholeClassAllowed(Map<String, String> map, String fqcn, String simple) {
+        for (String k : map.keySet()) {
+            if (!k.contains("#") && (k.equals(fqcn) || k.equals(simple))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static Set<String> allowedMethodsForClass(Map<String, String> map, String fqcn, String simple) {
+        Set<String> methods = new LinkedHashSet<>();
+        for (String k : map.keySet()) {
+            int hash = k.indexOf('#');
+            if (hash > 0 && hash < k.length() - 1) {
+                String cls = k.substring(0, hash).trim();
+                String method = k.substring(hash + 1).trim();
+                if ((cls.equals(fqcn) || cls.equals(simple)) && !method.isEmpty()) {
+                    methods.add(method);
+                }
+            }
+        }
+        return methods;
+    }
+
+}
+
+===== END FILE gauntlet/tools/standards/StandardsRedOnBase.java =====
 
 ===== BEGIN FILE gauntlet/tools/symbol_map.py =====
 #!/usr/bin/env python3

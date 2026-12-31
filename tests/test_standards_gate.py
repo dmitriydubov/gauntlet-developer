@@ -657,6 +657,114 @@ class StandardsGateTest(unittest.TestCase):
         self.assertEqual(self.run_gate("--override", "package.maxClasses=2",
                                        "--override", "package.maxClasses.allow=broken").code, 1)
 
+    def test_5_7_0_db_migrations_immutability_master_index_ddl_auto_and_zero_downtime_sql(self):
+        mig_dir = os.path.join(self.repo, "src", "main", "resources", "db", "migration")
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        cfg_yml = os.path.join(self.repo, "src", "main", "resources", "application.yml")
+        kit.write(cfg_yml, "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(os.path.join(mig_dir, "V1__init.sql"),
+                  "CREATE TABLE orders (\n"
+                  "    id UUID PRIMARY KEY,\n"
+                  "    created_at TIMESTAMPTZ NOT NULL,\n"
+                  "    total_amount NUMERIC(12, 2) NOT NULL DEFAULT 0\n);\n"
+                  "CREATE INDEX idx_orders_created ON orders (created_at);\n")
+        kit.write(os.path.join(mig_dir, "R__views.sql"), "SELECT 1;\n")
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  "<databaseChangeLog>\n  <include file=\"001-base.xml\"/>\n</databaseChangeLog>\n")
+        self.init_git()
+        self.assertEqual(self.run_gate("--override", "standards.dbMigrations=true").code, 1)
+        self.assertEqual(self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main").code, 0)
+
+        # Append-only Liquibase master index & repeatable Flyway R__ pass immutability
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  "<databaseChangeLog>\n  <include file=\"001-base.xml\"/>\n  <include file=\"002-next.xml\"/>\n</databaseChangeLog>\n")
+        kit.write(os.path.join(mig_dir, "R__views.sql"), "SELECT 2;\n")
+        self.assertEqual(self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main").code, 0)
+
+        # Modifying merged V1__init.sql or deleting master include fails DB_IMMUTABLE_MIGRATION
+        v1_orig = kit.read(os.path.join(mig_dir, "V1__init.sql"))
+        kit.write(os.path.join(mig_dir, "V1__init.sql"), v1_orig + "-- tweaked\n")
+        r_imm = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main")
+        self.assertEqual(r_imm.code, 1, r_imm)
+        self.assertIn("DB_IMMUTABLE_MIGRATION", r_imm.out)
+        kit.write(os.path.join(mig_dir, "V1__init.sql"), v1_orig)
+
+        # Unsafe ddl-auto (including ${ENV:update} fallback) fails DB_DDL_AUTO
+        kit.write(cfg_yml, "spring:\n  jpa:\n    hibernate:\n      ddl-auto: ${JPA_DDL:update}\n")
+        r_ddl = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main")
+        self.assertEqual(r_ddl.code, 1, r_ddl)
+        self.assertIn("DB_DDL_AUTO", r_ddl.out)
+        kit.write(cfg_yml, "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+
+        # V2 with destructive DDL, locking ADD COLUMN/CREATE INDEX, unindexed FK and unsafe TIMESTAMP/FLOAT fails all 4 rules
+        kit.write(os.path.join(mig_dir, "V2__bad.sql"),
+                  "-- DROP TABLE ignored_in_comment;\n"
+                  "ALTER TABLE orders DROP COLUMN created_at;\n"
+                  "ALTER TABLE orders ADD COLUMN code VARCHAR(16) NOT NULL;\n"
+                  "CREATE INDEX idx_orders_total ON orders (total_amount);\n"
+                  "CREATE TABLE order_items (\n"
+                  "    id UUID PRIMARY KEY,\n"
+                  "    order_id UUID NOT NULL REFERENCES orders(id),\n"
+                  "    issued_at TIMESTAMP NOT NULL,\n"
+                  "    item_price DOUBLE PRECISION NOT NULL\n);\n")
+        r_v2 = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main")
+        self.assertEqual(r_v2.code, 1, r_v2)
+        for rule in ("DB_DESTRUCTIVE_DDL", "DB_LOCKING_DDL", "DB_FK_WITHOUT_INDEX", "DB_UNSAFE_COLUMN_TYPE"):
+            self.assertIn(rule, r_v2.out)
+
+        # Clean V2 with NUMERIC(12, 2) NOT NULL DEFAULT 0, CONCURRENTLY, covering composite index & TIMESTAMPTZ passes
+        kit.write(os.path.join(mig_dir, "V2__bad.sql"),
+                  "ALTER TABLE orders ADD COLUMN discount_amount NUMERIC(12, 2) NOT NULL DEFAULT 0;\n"
+                  "ALTER TABLE orders ALTER COLUMN discount_amount DROP NOT NULL;\n"
+                  "CREATE INDEX CONCURRENTLY idx_orders_total ON orders (total_amount);\n"
+                  "CREATE TABLE order_items (\n"
+                  "    id UUID PRIMARY KEY,\n"
+                  "    order_id UUID NOT NULL REFERENCES orders(id),\n"
+                  "    issued_at TIMESTAMPTZ NOT NULL,\n"
+                  "    item_price NUMERIC(12, 2) NOT NULL\n);\n"
+                  "CREATE INDEX idx_items_order_seq ON order_items (order_id, issued_at);\n")
+        self.assertEqual(self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main").code, 0)
+
+    def test_5_7_0_persistence_open_in_view_cross_slice_sql_vt_pinning_and_jep330_launch(self):
+        self.assertEqual(self.run_gate("--override", "standards.persistence=true").code, 1)
+        base_dir = os.path.join(self.repo, "src", "main", "java", "com", "example", "service")
+        kit.write(os.path.join(base_dir, "order", "OrderEntity.java"),
+                  "package com.example.service.order;\nimport jakarta.persistence.*;\n"
+                  "@Entity\n@Table(name = \"orders\")\nclass OrderEntity {}\n")
+        r_no_oiv = self.run_gate("--override", "standards.persistence=on")
+        self.assertEqual(r_no_oiv.code, 1, r_no_oiv)
+        self.assertIn("JPA_OPEN_IN_VIEW", r_no_oiv.out)
+
+        cfg_yml = os.path.join(self.repo, "src", "main", "resources", "application.yml")
+        kit.write(cfg_yml, "spring:\n  jpa:\n    open-in-view: false\n")
+        self.assertEqual(self.run_gate("--override", "standards.persistence=on").code, 0)
+
+        kit.write(os.path.join(base_dir, "payment", "PaymentLeakRepo.java"),
+                  "package com.example.service.payment;\n"
+                  "class PaymentLeakRepo {\n"
+                  "    Object jdbcTemplate;\n"
+                  "    String q = \"SELECT * FROM orders WHERE id = 1\";\n"
+                  "    synchronized void syncCall() { Thread.sleep(10L); }\n}\n")
+        r_pers = self.run_gate("--override", "standards.persistence=on",
+                               "--override", "architecture.preset=modular-ddd",
+                               "--override", "slices=order,payment",
+                               "--override", "shared=domain",
+                               "--override", "technical=config")
+        self.assertEqual(r_pers.code, 1, r_pers)
+        self.assertIn("JPA_CROSS_SLICE_TABLE", r_pers.out)
+        self.assertIn("VT_PINNED_IO", r_pers.out)
+
+        # JEP-330 source launch of StandardsGate.java writes zero .class files next to sources
+        src_gate = os.path.join(kit.kit(), "gauntlet", "tools", "StandardsGate.java")
+        shutil.rmtree(os.path.join(base_dir, "payment"))
+        r_jep = kit.run(["java", src_gate, "--root", self.repo,
+                         "--gauntlet-dir", os.path.join(self.repo, "gauntlet"),
+                         "--override", "standards.persistence=on"])
+        self.assertEqual(r_jep.code, 0, r_jep)
+        for sub in ("", "standards"):
+            d = os.path.join(kit.kit(), "gauntlet", "tools", sub)
+            self.assertEqual([f for f in os.listdir(d) if f.endswith(".class")], [])
+
 
 if __name__ == "__main__":
     unittest.main()

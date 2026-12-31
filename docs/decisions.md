@@ -1,4 +1,4 @@
-# Решения по правкам ревизий 4.2–5.6.0
+# Решения по правкам ревизий 4.2–5.7.0
 
 Почему каждая правка сделана именно так. Сами файлы набора и инструкции намеренно кратки и нейтральны к
 проекту (это дистрибутив эталона); мотивация и разбор альтернатив живут здесь, чтобы будущий сопровождающий
@@ -7044,3 +7044,40 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   относительные точечные пути и `..`-префиксы в `package.naming.allow`; `noForbiddenTypeSuffixes` и `stereotypesFollowNaming`
   проверяют как верхнеуровневые, так и вложенные рукописные типы (`handwrittenNamedClasses`), а `checkstyle.xml` допускает
   цифры после первой буквы в первом сегменте `PackageName` и Unicode-буквы в `ConstantName`.
+
+## Ревизия 5.7.0: zero-downtime миграции БД, гигиена JPA/транзакций, детектор SQL `N+1` и идиомы Java 21–25
+
+- **5.7.0.1. Модульное разбиение `StandardsGate.java` и стандарт миграций БД (`standards.dbMigrations`, `default on`).**
+  `StandardsGate.java` (стоявший на `84 749` Б у лимита `85 000` Б) переведён на JEP-330 загрузчик в памяти (`10 590` Б) по
+  образцу `SecurityGate.java`/`IntegrityCheck.java` с выделением пакета `gauntlet/tools/standards/*` (`StandardsCli`,
+  `StandardsDbMigrations`, `StandardsPersistence`, `StandardsRedOnBase`). Новый стартовый ключ `standards.dbMigrations`
+  (`default on`; обновлён список `STANDARDS` в `LimitsOfTheHuman` и счётчики файлов/таблицы размеров в `tests/test_bundle.py`
+  плюс `NEW_KEYS` в `UpdateFrom5_3_1` `tests/test_install.py`) проверяет шесть инвариантов Liquibase и Flyway без поднятия БД:
+  `DB_IMMUTABLE_MIGRATION` (неизменяемость смерженных миграций относительно `merge-base` с допуском `R__*.sql` Flyway и
+  append-only мастер-индексов Liquibase без `changeSet`), `DB_DDL_AUTO` (только `validate`/`none`, с раскрытием `${VAR:default}`),
+  `DB_DESTRUCTIVE_DDL` (`DROP/RENAME/ALTER TYPE/TRUNCATE`), `DB_LOCKING_DDL` (`ADD COLUMN ... NOT NULL` без `DEFAULT` с учётом
+  скобок `NUMERIC(p, s)` и `CREATE INDEX` без `CONCURRENTLY` на уже существующих таблицах), `DB_FK_WITHOUT_INDEX` (покрытие
+  колонок внешнего ключа ведущим префиксом B-tree/PK/UNIQUE индекса по всем миграциям модуля) и `DB_UNSAFE_COLUMN_TYPE`
+  (`TIMESTAMP` без часового пояса и `FLOAT`/`DOUBLE` на денежных колонках). Исключения человека хранятся в охраняемом
+  `gauntlet/config/db-migrations-allowlist.txt`; `stop_gate.py` дополнен надзором за `db/changelog/**` и `db/migration/**`.
+- **5.7.0.2. Гигиена JPA/транзакций и межсрезовая изоляция SQL-таблиц (`standards.persistence`, `default on`).**
+  `StandardsPersistence` требует явный `spring.jpa.open-in-view=false` в базовом конфиге при наличии JPA (`JPA_OPEN_IN_VIEW`) и
+  запрещает межсрезовые SQL/JPQL-запросы к таблицам и `@Entity` чужих срезов `modular-ddd` (`JPA_CROSS_SLICE_TABLE`, с автосбором
+  `@Table(name = ...)` / snake_case `@Entity` и поддержкой `slice.tables.<slice>`). В `ArchitectureTest.java` метод
+  `persistenceAndTransactionBoundariesHold` блокирует `@Transactional` на контроллерах, вызовы HTTP/брокер-клиентов внутри
+  `@Transactional` (включая транзитивные вызовы внутриклассовых хелперов), внешние и межсрезовые вызовы из `@EventListener` без
+  `@TransactionalEventListener`, `FetchType.EAGER` на коллекциях, `CascadeType.ALL|REMOVE` на `@ManyToOne`/`@ManyToMany` и
+  безлимитный `findAll()` без `Pageable`. Счётчик методов `archTest` в `tests/test_gradle_e2e.py` обновлён с `20/20` на `22/22`.
+- **5.7.0.3. Потокобезопасный динамический детектор SQL `N+1` (`GauntletSqlInspector.java` и `gauntletSqlInspector`).**
+  При `standards.persistence=on` задача `gauntletSqlInspector` (защищённая префиксом `gauntlet\w*` в правиле `B4` и маркером
+  `.ready` против `-x`) при наличии Hibernate на `testRuntimeClasspath` компилирует с `--release 8` слушатель
+  `gauntlet/sql/GauntletSqlInspector.java` (`StatementInspector` + `TestExecutionListener`, без глобального включения
+  `junit.jupiter.extensions.autodetection.enabled`). Инспектор считает нормализованные формы `SELECT` между `executionStarted` и
+  `executionFinished` во всех потоках JVM (включая `RANDOM_PORT` и виртуальные потоки), игнорируя `@BeforeAll`/схему, и валит
+  `test` при превышении `persistence.maxSameSelect` (по умолчанию `10`).
+- **5.7.0.4. Детерминированное время (`Clock`), точность денег, `Optional` и готовность к Virtual Threads.**
+  Метод `modernJavaTimeMoneyOptionalAndConcurrencyHold` в `ArchitectureTest.java`, правило
+  `AvoidDecimalLiteralsInBigDecimalConstructor` в `pmd-ruleset.xml` и детектор `VT_PINNED_IO` в `StandardsPersistence`
+  механически закрывают классы риска `risk-time` и `risk-money`: запрещены `java.time.*.now()` без `Clock`, легаси `Date`/
+  `Calendar`/`SimpleDateFormat`, `new BigDecimal(double)` и `double`/`float` на денежных полях и геттерах, `Optional.get()` и
+  `Optional` в полях/параметрах, `Executors.newCachedThreadPool` и блокирующий I/O или `Thread.sleep` внутри `synchronized`.

@@ -497,7 +497,7 @@ class WholeGauntlet(GradleCase):
         self.assert_build(r, True)
         for line in ("Integrity check: OK", "Security gate: OK (containers, K8s/Helm, runtime ASM, Java SAST)",
                      "Checkstyle: OK", "PMD: OK", "Acceptance: 3 scenario(s), none skipped - OK",
-                     "Test census: OK - test methods run (ran/compiled): test 1/1 in 1 class, archTest 20/20 in 1 class",
+                     "Test census: OK - test methods run (ran/compiled): test 1/1 in 1 class, archTest 22/22 in 1 class",
                      "CRAP gate: OK", "DRY gate: OK", "PIT summary: 2 mutant(s) {KILLED=2}"):
             self.assertIn(line, r.out)
         self.assertEqual(kit.stop_gate().not_run("gauntlet", self.journal()), [])
@@ -1527,7 +1527,7 @@ class Census(GradleCase):
     def assert_census_ok(self, result, ran=CENSUS_COUNTED, classes=CENSUS_CLASSES):
         self.assert_build(result, True)
         self.assertIn(f"Test census: OK - test methods run (ran/compiled): test {ran}/{ran} in {classes} classes, archTest "
-                      "20/20 in 1 class", result.out)
+                      "22/22 in 1 class", result.out)
 
     def test_every_test_method_ran_and_each_filter_names_the_method_it_kept_out(self):
         self.census_project()
@@ -1550,7 +1550,7 @@ class Census(GradleCase):
                 self.assert_build(r, False)
                 self.assertEqual(self.not_run(r), slow)
                 self.assertIn(f"Test census: FAILED - 1 T6; test methods run (ran/compiled): test {CENSUS_COUNTED - 1}/"
-                              f"{CENSUS_COUNTED} in {CENSUS_CLASSES} classes, archTest 20/20 in 1 class.", r.out)
+                              f"{CENSUS_COUNTED} in {CENSUS_CLASSES} classes, archTest 22/22 in 1 class.", r.out)
         with self.subTest("a PostDiscoveryFilter of the test platform, outside the build script"):
             self.build("dependencies { testImplementation 'org.junit.platform:junit-platform-launcher' }")
             self.file(DOMAIN_TEST + "NoSlowTests.java", NO_SLOW_TESTS)
@@ -1575,7 +1575,7 @@ class Census(GradleCase):
                                            ("HollowOrdersTest.java", "zero"): zero,
                                            ("HollowOrdersTest.java", "empty"): zero})
         self.assertIn(f"Test census: FAILED - 5 T6; test methods run (ran/compiled): test {CENSUS_COUNTED - 1}/"
-                      f"{CENSUS_COUNTED + 4} in {CENSUS_CLASSES + 1} classes, archTest 20/20 in 1 class.", r.out)
+                      f"{CENSUS_COUNTED + 4} in {CENSUS_CLASSES + 1} classes, archTest 22/22 in 1 class.", r.out)
 
     def test_5_3_0_the_six_backlog_forms_with_a_filter_by_method_are_t6(self):
         # contract 5.3.0, section 1, item 3 and section 14, item 4: the census red on each, B2 as in 5.2.2
@@ -1918,7 +1918,7 @@ class OrdersKtTest {
                   "src/test/kotlin/**/OrdersKtTest.kt:subtracts the discount T6   # a name with spaces\n")
         r = self.gradle("testCensus")
         self.assert_build(r, True)
-        self.assertIn("Test census: OK - test methods run (ran/compiled): test 3/5 in 4 classes, archTest 20/20 in 1 class "
+        self.assertIn("Test census: OK - test methods run (ran/compiled): test 3/5 in 4 classes, archTest 22/22 in 1 class "
                       "(2 allowlisted)", r.out)
 
 
@@ -2050,7 +2050,7 @@ class Outcomes(GradleCase):
         self.assertEqual(set(Census.not_run(r, rule="T8")), {("FailingOrdersTest.java", "fails"),
                                                              ("AfterAllOrdersTest.java", None)})
         self.assertIn("Test census: FAILED - 6 T7, 2 T8; test methods run (ran/compiled): test 4/11 in 9 classes, "
-                      "archTest 20/20 in 1 class.", r.out)
+                      "archTest 22/22 in 1 class.", r.out)
         with self.subTest("junit.jupiter.conditions.deactivate runs the disabled and the conditional class"):
             for name in ("FailingOrdersTest", "AfterAllOrdersTest", "AssumingOrdersTest", "AssumeInTestOrdersTest",
                          "ConditionOrdersTest", "NeverOnCi", "DisabledMethodOrdersTest"):
@@ -4359,6 +4359,152 @@ class ModularDddPresetVisibilityStereotypesAndNamingOnGradle(GradleCase):
         r_cs = self.gradle("checkstyleGate")
         self.assert_build(r_cs, False)
         self.assertIn("MethodName", r_cs.out)
+
+
+class DataMigrationsPersistenceNPlusOneAndIdiomsOnGradle(GradleCase):
+    """5.7.0: standards.dbMigrations, standards.persistence, @Transactional/JPA bytecode rules,
+    Java 21-25 Clock/money/Optional/VT idioms, PMD BigDecimal rule and GauntletSqlInspector N+1 detector."""
+
+    def test_db_migrations_persistence_n_plus_one_and_java_idioms(self):
+        self.project(example=False)
+        os.remove(os.path.join(self.lab, DOMAIN + "Orders.java"))
+        os.remove(os.path.join(self.lab, DOMAIN_TEST + "OrdersTest.java"))
+        kit.set_property(self.lab, "standards.architecture", "on")
+        kit.set_property(self.lab, "standards.dbMigrations", "on")
+        kit.set_property(self.lab, "standards.persistence", "on")
+        arch_path = os.path.join(self.lab, "gauntlet", "config", "architecture.properties")
+        kit.write(arch_path, (
+            "base.package=com.example.service\n"
+            "architecture.preset=modular-ddd\n"
+            "slices=order,billing\n"
+            "shared=domain\n"
+            "technical=config\n"
+            "allowed.domain=\n"
+            "allowed.order=domain\n"
+            "allowed.billing=domain,order\n"
+            "allowed.config=order,billing\n"
+            "fail.on.cycles=true\n"
+            "persistence.maxSameSelect=2\n"
+        ))
+        self.file("src/main/resources/application.yml",
+                  "spring:\n  jpa:\n    open-in-view: false\n    hibernate:\n      ddl-auto: validate\n")
+        self.file("src/main/resources/db/migration/V1__init.sql",
+                  "CREATE TABLE orders (\n"
+                  "    id UUID PRIMARY KEY,\n"
+                  "    created_at TIMESTAMPTZ NOT NULL,\n"
+                  "    total_amount NUMERIC(12, 2) NOT NULL DEFAULT 0\n);\n"
+                  "CREATE INDEX idx_orders_created ON orders (created_at);\n")
+        self.file("src/main/java/jakarta/persistence/Entity.java",
+                  "package jakarta.persistence;\nimport java.lang.annotation.*;\n"
+                  "@Retention(RetentionPolicy.RUNTIME)\npublic @interface Entity { String name() default \"\"; }\n")
+        self.file("src/main/java/jakarta/persistence/Table.java",
+                  "package jakarta.persistence;\nimport java.lang.annotation.*;\n"
+                  "@Retention(RetentionPolicy.RUNTIME)\npublic @interface Table { String name() default \"\"; }\n")
+        self.file("src/main/java/jakarta/persistence/FetchType.java",
+                  "package jakarta.persistence;\npublic enum FetchType { LAZY, EAGER }\n")
+        self.file("src/main/java/jakarta/persistence/CascadeType.java",
+                  "package jakarta.persistence;\npublic enum CascadeType { PERSIST, MERGE, REMOVE, ALL }\n")
+        self.file("src/main/java/jakarta/persistence/OneToMany.java",
+                  "package jakarta.persistence;\nimport java.lang.annotation.*;\n"
+                  "@Retention(RetentionPolicy.RUNTIME)\npublic @interface OneToMany { FetchType fetch() default FetchType.LAZY; }\n")
+        self.file("src/main/java/jakarta/persistence/ManyToOne.java",
+                  "package jakarta.persistence;\nimport java.lang.annotation.*;\n"
+                  "@Retention(RetentionPolicy.RUNTIME)\npublic @interface ManyToOne { CascadeType[] cascade() default {}; }\n")
+        self.file("src/main/java/org/springframework/transaction/annotation/Transactional.java",
+                  "package org.springframework.transaction.annotation;\nimport java.lang.annotation.*;\n"
+                  "@Retention(RetentionPolicy.RUNTIME)\npublic @interface Transactional {}\n")
+        self.file("src/main/java/org/springframework/web/bind/annotation/RestController.java",
+                  "package org.springframework.web.bind.annotation;\nimport java.lang.annotation.*;\n"
+                  "@Retention(RetentionPolicy.RUNTIME)\npublic @interface RestController {}\n")
+        self.file("src/main/java/org/springframework/web/client/RestClient.java",
+                  "package org.springframework.web.client;\npublic class RestClient { public String ping() { return \"ok\"; } }\n")
+        self.file("src/main/java/org/springframework/data/repository/Repository.java",
+                  "package org.springframework.data.repository;\npublic interface Repository<T, I> {}\n")
+        self.file("src/test/java/org/hibernate/resource/jdbc/spi/StatementInspector.java",
+                  "package org.hibernate.resource.jdbc.spi;\nimport java.io.Serializable;\n"
+                  "public interface StatementInspector extends Serializable { String inspect(String sql); }\n")
+        self.file(DOMAIN + "Money.java",
+                  "package com.example.service.domain;\nimport java.math.BigDecimal;\n"
+                  "public record Money(BigDecimal amount) {}\n")
+        self.file("src/main/java/com/example/service/order/OrderPricing.java",
+                  "package com.example.service.order;\nimport com.example.service.domain.Money;\nimport java.time.Instant;\n"
+                  "public interface OrderPricing { Money quote(Instant at); }\n")
+        self.file("src/main/java/com/example/service/order/persistence/OrderEntity.java",
+                  "package com.example.service.order.persistence;\nimport jakarta.persistence.*;\n"
+                  "@Entity\n@Table(name = \"orders\")\npublic class OrderEntity {}\n")
+        self.file("src/main/java/com/example/service/order/JpaOrderPricing.java",
+                  "package com.example.service.order;\nimport com.example.service.domain.Money;\n"
+                  "import com.example.service.order.persistence.OrderEntity;\nimport java.math.BigDecimal;\n"
+                  "import java.time.Clock;\nimport java.time.Instant;\n"
+                  "class JpaOrderPricing implements OrderPricing {\n"
+                  "    private final Clock clock;\n"
+                  "    JpaOrderPricing(Clock clock) {\n        this.clock = clock;\n    }\n"
+                  "    @Override\n    public Money quote(Instant at) {\n"
+                  "        Instant now = Instant.now(clock);\n        OrderEntity e = new OrderEntity();\n"
+                  "        return now.isBefore(at) && e != null ? new Money(BigDecimal.ONE) : new Money(BigDecimal.ZERO);\n    }\n}\n")
+        self.file("src/main/java/com/example/service/billing/BillingCalc.java",
+                  "package com.example.service.billing;\nimport com.example.service.domain.Money;\n"
+                  "import com.example.service.order.OrderPricing;\nimport java.time.Instant;\n"
+                  "class BillingCalc {\n    Money bill(OrderPricing p, Instant t) {\n        return p.quote(t);\n    }\n}\n")
+        self.file("src/main/java/com/example/service/config/ClockConfig.java",
+                  "package com.example.service.config;\nimport java.time.Clock;\n"
+                  "class ClockConfig {\n    Clock utc() {\n        return Clock.systemUTC();\n    }\n}\n")
+        self.file("src/test/java/com/example/service/order/JpaOrderPricingTest.java",
+                  "package com.example.service.order;\nimport java.time.Clock;\nimport java.time.Instant;\n"
+                  "import java.time.ZoneOffset;\nimport org.hibernate.resource.jdbc.spi.StatementInspector;\n"
+                  "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.assertNotNull;\n"
+                  "class JpaOrderPricingTest {\n"
+                  "    @Test\n    void quotesDeterministicallyWithinSqlBudget() throws Exception {\n"
+                  "        String cls = System.getProperty(\"hibernate.session_factory.statement_inspector\");\n"
+                  "        StatementInspector insp = (StatementInspector) Class.forName(cls).getDeclaredConstructor().newInstance();\n"
+                  "        insp.inspect(\"SELECT id FROM orders WHERE id = 1\");\n"
+                  "        insp.inspect(\"SELECT id FROM orders WHERE id = 2\");\n"
+                  "        JpaOrderPricing svc = new JpaOrderPricing(Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));\n"
+                  "        assertNotNull(svc.quote(Instant.EPOCH));\n    }\n}\n")
+        self.commit("clean 5.7.0 baseline")
+        self.assert_build(self.gradle("standardsGate", "pmdGate", "test", "archTest"), True)
+
+        # 1. Dynamic N+1 SQL detector fails :test when identical SELECT shape exceeds persistence.maxSameSelect=2
+        test_file = "src/test/java/com/example/service/order/JpaOrderPricingTest.java"
+        clean_test = kit.read(os.path.join(self.lab, test_file))
+        self.file(test_file, clean_test.replace(
+            "insp.inspect(\"SELECT id FROM orders WHERE id = 2\");",
+            "insp.inspect(\"SELECT id FROM orders WHERE id = 2\");\n        insp.inspect(\"SELECT id FROM orders WHERE id = 3\");"
+        ))
+        r_n1 = self.gradle("test")
+        self.assert_build(r_n1, False)
+        self.assertIn("Gauntlet N+1 SQL detector (standards.persistence)", r_n1.out)
+        self.file(test_file, clean_test)
+
+        # 2. Bytecode rules in archTest + PMD BigDecimal + cross-slice SQL in standardsGate
+        self.file("src/main/java/com/example/service/billing/BadPersistenceController.java",
+                  "package com.example.service.billing;\nimport jakarta.persistence.*;\nimport java.math.BigDecimal;\n"
+                  "import java.time.Instant;\nimport java.util.Optional;\nimport java.util.concurrent.Executors;\n"
+                  "import org.springframework.data.repository.Repository;\n"
+                  "import org.springframework.transaction.annotation.Transactional;\n"
+                  "import org.springframework.web.bind.annotation.RestController;\n"
+                  "import org.springframework.web.client.RestClient;\n"
+                  "@RestController\nclass BadPersistenceController {\n"
+                  "    interface ItemRepository extends Repository<Object, Long> { Iterable<Object> findAll(); }\n"
+                  "    @OneToMany(fetch = FetchType.EAGER)\n    Object eagerItems;\n"
+                  "    @ManyToOne(cascade = CascadeType.REMOVE)\n    Object badParent;\n"
+                  "    double totalPrice;\n    Optional<String> badField;\n"
+                  "    Object jdbcTemplate;\n    String crossSql = \"SELECT * FROM orders\";\n"
+                  "    @Transactional\n    void run(RestClient rc, ItemRepository repo, Optional<String> opt) {\n"
+                  "        helper(rc);\n        repo.findAll();\n        Instant.now();\n"
+                  "        new BigDecimal(0.1);\n        opt.get();\n        Executors.newCachedThreadPool();\n    }\n"
+                  "    private void helper(RestClient rc) { rc.ping(); }\n}\n")
+        r_bad = self.gradle("standardsGate", "pmdGate", "archTest", "--continue")
+        self.assert_build(r_bad, False)
+        for expected_msg in (
+            "JPA_CROSS_SLICE_TABLE", "AvoidDecimalLiteralsInBigDecimalConstructor",
+            "must not be annotated with @Transactional", "invokes outbound network/broker client",
+            "FetchType.EAGER", "CascadeType.ALL/REMOVE", "#findAll without Pageable",
+            "Instant.now() without java.time.Clock", "floating-point type double for monetary value",
+            "new BigDecimal(double)", "Optional as a field type", "accepts Optional parameter",
+            "Optional.get()", "Executors.newCachedThreadPool",
+        ):
+            self.assertIn(expected_msg, r_bad.out)
 
 
 if __name__ == "__main__":

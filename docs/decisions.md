@@ -7073,10 +7073,10 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `gauntlet\w*` в правиле `B4` и маркером `.ready` против `-x`) при наличии Hibernate на classpath тестов компилирует на уровне
   `compileTestJava` слушатель `gauntlet/sql/GauntletSqlInspector.java` (`StatementInspector` + `TestExecutionListener`, исходный
   код совместим с Java 8+, без включения `junit.jupiter.extensions.autodetection.enabled`). Инспектор изолирует параллельные тесты
-  JUnit (`InheritableThreadLocal`-корзины под единым монитором `LOCK`, с откатом на единственную активную корзину для пулов
-  `RANDOM_PORT`/MockMvc), считает нормализованные формы `SELECT` (включая `SELECT 1 FROM ...` и CTE `WITH ... SELECT ...`, кроме
-  голого `SELECT 1` / `SELECT 1 FROM dual`), игнорирует `@BeforeAll`/схему и валит `test` при превышении `persistence.maxSameSelect`
-  (по умолчанию `10`).
+  JUnit (`InheritableThreadLocal`-корзины под единым монитором `LOCK`, с откатом на единственную активную корзину только при
+  `tid == null` для пулов `RANDOM_PORT`/MockMvc, чтобы дочерний поток уже завершённого теста не списывал `SELECT` в чужую корзину),
+  считает нормализованные формы `SELECT` (включая `SELECT 1 FROM ...` и CTE `WITH ... SELECT ...`, кроме голого `SELECT 1` /
+  `SELECT 1 FROM dual`), игнорирует `@BeforeAll`/схему и валит `test` при превышении `persistence.maxSameSelect` (по умолчанию `10`).
 - **5.7.0.4. Детерминированное время (`Clock`), точность денег, `Optional` и готовность к Virtual Threads.**
   Метод `modernJavaTimeMoneyOptionalAndConcurrencyHold` в `ArchitectureTest.java`, правило
   `AvoidDecimalLiteralsInBigDecimalConstructor` в `pmd-ruleset.xml` и детектор `VT_PINNED_IO` в `StandardsPersistence`
@@ -7084,12 +7084,16 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `java.time.Clock` (включая `now()` и `now(ZoneId)`), легаси `Date`/`Calendar`/`SimpleDateFormat`, `new BigDecimal(double)` и
   `double`/`float` на денежных полях и геттерах, `Optional.get()` и `Optional` в полях/параметрах, `Executors.newCachedThreadPool`
   и блокирующий I/O или `Thread.sleep` внутри `synchronized` (включая транзитивные вызовы внутриклассовых хелперов).
-- **5.7.0.5. Закрытие состязательного ревью 5.7.0 (R2).**
-  В `StandardsDbMigrations` добавлен полный разбор JSON-changelog Liquibase (`*.json`), блочных скаляров YAML `sql: |` / `sql: >`,
-  ссылок `<sqlFile>`/`sqlFile` внутри репозитория, вложенных комментариев PostgreSQL `/*...*/` с гарантированным пробелом между
-  токенами (`DROP/*c*/TABLE`) и dollar-quoted блоков `DO $tag$ ... $tag$` / `EXECUTE`; ужесточён белый список тегов/ключей
-  append-only мастер-индексов с обязательным содержательным линтингом всех `M`-миграций на `scope=changed`; `CREATE TABLE IF NOT
-  EXISTS` и таблицы из предыдущих миграций исключены из освобождения `CREATE INDEX` без `CONCURRENTLY`; обход `**/db/{changelog,
-  migration}/**` выровнен со `stop_gate.py`; голые `${VAR}` без безопасного fallback в `DB_DDL_AUTO` и булевы синонимы Spring
-  (`on`, `yes`, `1`) в `JPA_OPEN_IN_VIEW` блокируются fail-closed; разбор `@Table(..., name = ...)` учитывает вложенные скобки
-  `@Index(...)`, а ошибки чтения `.properties` и JAR не глушатся.
+- **5.7.0.5. Закрытие состязательного ревью 5.7.0 (R2–R3).**
+  В `StandardsDbMigrations` пути `--root`, `repo` и ресурсов канонизируются через `toRealPath` (`realOrNorm`, исключая повторный
+  обход файлов на корнях со симлинками вроде macOS `/tmp` → `/private/tmp`); добавлен разбор JSON-changelog Liquibase (`*.json`),
+  блочных скаляров YAML `sql: |` / `sql: >`, декодирование XML `CDATA` и символьных сущностей (`&#...;`, `&#x...;`), подстановка
+  свойств Liquibase `${prop}` и рекурсивный обход `<sqlFile>`/`sqlFile` и `<include>`/`include` внутри репозитория (включая пути
+  вне `db/changelog`); белый список append-only мастер-индексов сужен до `databaseChangeLog` + `include`/`includeAll` (запрещая
+  мутацию `<property>` в мастере) с обязательным содержательным линтингом всех `M`-миграций на `scope=changed`; `scanSqlStatements`
+  вставляет пробел на месте вложенных `/*...*/` (`DROP/*c*/TABLE`) и разбирает `DO $tag$ ... $tag$` (`BEGIN`, `IF/CASE/WHEN ...
+  THEN`, `FOR/FOREACH/WHILE ... LOOP`, `EXCEPTION ... THEN`) и склейку литералов `EXECUTE 'a' || 'b'` (динамический `EXECUTE
+  <переменная>` без строковых литералов — принятая граница статического анализа без исполнения PL/pgSQL); `CREATE TABLE IF NOT
+  EXISTS` и таблицы предыдущих миграций не снимают `CONCURRENTLY` с `CREATE INDEX`; обход `**/db/{changelog,migration}/**`
+  выровнен со `stop_gate.py`; голые `${VAR}` в `DB_DDL_AUTO` и синонимы `on`/`yes`/`1` в `JPA_OPEN_IN_VIEW` блокируются
+  fail-closed; `@Table(..., name = ...)` учитывает вложенные скобки `@Index(...)`, а ошибки чтения `.properties` и JAR не глушатся.

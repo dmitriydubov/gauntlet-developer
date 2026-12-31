@@ -4507,6 +4507,29 @@ class DataMigrationsPersistenceNPlusOneAndIdiomsOnGradle(GradleCase):
             r_m7 = self.gradle("test")
             self.assert_build(r_m7, False)
             self.assertIn("Gauntlet N+1 SQL detector (standards.persistence)", r_m7.out)
+
+        # 1c. R3 Finding 2: child thread outliving test A's executionFinished never spills SELECTs into sole active test B
+        self.file("src/test/resources/junit-platform.properties", "junit.jupiter.execution.parallel.enabled=false\n")
+        self.file(test_file,
+                  "package com.example.service.order;\nimport java.time.*;\nimport java.util.concurrent.CountDownLatch;\n"
+                  "import org.hibernate.resource.jdbc.spi.StatementInspector;\nimport org.junit.jupiter.api.*;\n"
+                  "import static org.junit.jupiter.api.Assertions.assertNotNull;\n"
+                  "@TestMethodOrder(MethodOrderer.OrderAnnotation.class)\nclass JpaOrderPricingTest {\n"
+                  "    private static final CountDownLatch B_ACTIVE = new CountDownLatch(1);\n"
+                  "    private static final CountDownLatch CHILD_DONE = new CountDownLatch(1);\n"
+                  "    private static StatementInspector insp() throws Exception {\n"
+                  "        return (StatementInspector) Class.forName(System.getProperty(\"hibernate.session_factory.statement_inspector\"))\n"
+                  "                .getDeclaredConstructor().newInstance();\n    }\n"
+                  "    @Test @Order(1) void spawnsOutlivingChild() throws Exception {\n"
+                  "        StatementInspector i = insp();\n"
+                  "        Thread t = new Thread(() -> {\n"
+                  "            try { B_ACTIVE.await(); for (int k = 0; k < 4; k++) i.inspect(\"SELECT id FROM orders WHERE id = 1\"); }\n"
+                  "            catch (InterruptedException ignored) {}\n            finally { CHILD_DONE.countDown(); }\n        });\n"
+                  "        t.start();\n    }\n"
+                  "    @Test @Order(2) void survivorTestStayClean() throws Exception {\n"
+                  "        B_ACTIVE.countDown(); CHILD_DONE.await();\n"
+                  "        assertNotNull(new JpaOrderPricing(Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)).quote(Instant.EPOCH));\n    }\n}\n")
+        self.assert_build(self.gradle("test"), True)
         self.file(test_file, clean_test)
 
         # 2. Bytecode rules in archTest (including LocalDate.now(ZoneId) & synchronized helper) + PMD BigDecimal + cross-slice SQL

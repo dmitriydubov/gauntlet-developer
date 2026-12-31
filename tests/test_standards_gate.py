@@ -859,6 +859,64 @@ class StandardsGateTest(unittest.TestCase):
         self.assertIn("JPA_CROSS_SLICE_TABLE", r_m6.out)
         self.assertIn("VT_PINNED_IO", r_m6.out)
 
+    def test_5_7_0_r3_symlink_root_cdata_entities_property_include_and_plpgsql_execute(self):
+        mig_dir = os.path.join(self.repo, "src", "main", "resources", "db", "migration")
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        kit.write(os.path.join(self.repo, "src", "main", "resources", "application.yml"),
+                  "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(os.path.join(mig_dir, "V1__init.sql"), "CREATE TABLE orders (id UUID PRIMARY KEY);\n")
+        kit.write(os.path.join(chg_dir, "001-base.xml"),
+                  "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql>${action}</sql></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  "<databaseChangeLog>\n  <include file=\"001-base.xml\"/>\n</databaseChangeLog>\n")
+        self.init_git()
+
+        # Finding 1: symlinked --root vs physical git toplevel visits new table+index migration once (no false DB_LOCKING_DDL)
+        sym_root = os.path.join(self.tmp, "sym-root")
+        os.symlink(self.repo, sym_root)
+        v2_ok = os.path.join(mig_dir, "V2__items.sql")
+        kit.write(v2_ok, "CREATE TABLE order_items (id UUID PRIMARY KEY, code TEXT NOT NULL);\n"
+                         "CREATE INDEX idx_order_items_code ON order_items (code);\n")
+        r_sym = kit.tool("StandardsGate", "--root", sym_root, "--gauntlet-dir", os.path.join(sym_root, "gauntlet"),
+                         "--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_sym.code, 0, r_sym)
+        os.remove(v2_ok)
+
+        # Rules 1-3: XML CDATA & &#32;, <property> mutation & ${action}, <include> outside db/changelog, CASE/FOREACH/EXECUTE ||
+        kit.write(os.path.join(self.repo, "src", "main", "resources", "db", "extra", "drop.xml"),
+                  "<databaseChangeLog><changeSet id=\"9\" author=\"a\"><dropTable tableName=\"orders\"/></changeSet></databaseChangeLog>\n")
+        orig_master = kit.read(os.path.join(chg_dir, "db.changelog-master.xml"))
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  "<databaseChangeLog><property name=\"action\" value=\"DROP TABLE orders;\"/><include file=\"001-base.xml\"/></databaseChangeLog>\n")
+        r_prop = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_prop.code, 1, r_prop)
+        self.assertIn("DB_IMMUTABLE_MIGRATION", r_prop.out)
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  "<databaseChangeLog>\n  <include file=\"001-base.xml\"/>\n  <include file=\"../extra/drop.xml\"/>\n</databaseChangeLog>\n")
+        r_inc = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_inc.code, 1, r_inc)
+        self.assertIn("DB_DESTRUCTIVE_DDL", r_inc.out)
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"), orig_master)
+
+        for rel, body in (
+            ("src/main/resources/db/changelog/002-cdata.xml",
+             "<databaseChangeLog><changeSet id=\"2\" author=\"a\"><sql><![CDATA[DROP TABLE orders;]]></sql></changeSet></databaseChangeLog>\n"),
+            ("src/main/resources/db/changelog/002-ent.xml",
+             "<databaseChangeLog><changeSet id=\"2\" author=\"a\"><sql>DROP&#32;TABLE orders;</sql></changeSet></databaseChangeLog>\n"),
+            ("src/main/resources/db/migration/V2__case.sql",
+             "DO $$ BEGIN CASE WHEN true THEN DROP TABLE orders; END CASE; END $$;\n"),
+            ("src/main/resources/db/migration/V2__foreach.sql",
+             "DO $$ DECLARE x int; BEGIN FOREACH x IN ARRAY ARRAY[1] LOOP DROP TABLE orders; END LOOP; END $$;\n"),
+            ("src/main/resources/db/migration/V2__exec_cat.sql",
+             "DO $$ BEGIN EXECUTE 'DROP ' || 'TABLE orders'; END $$;\n"),
+        ):
+            p = os.path.join(self.repo, *rel.split("/"))
+            kit.write(p, body)
+            r = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+            self.assertEqual(r.code, 1, f"{rel}: {r}")
+            self.assertIn("DB_DESTRUCTIVE_DDL", r.out)
+            os.remove(p)
+
 
 if __name__ == "__main__":
     unittest.main()

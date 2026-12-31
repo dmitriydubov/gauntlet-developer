@@ -1034,5 +1034,84 @@ class StandardsGateTest(unittest.TestCase):
         self.assertIn("DB_DESTRUCTIVE_DDL", r_wired.out)
 
 
+    def test_5_7_0_r6_17th_context_includeall_symlink_dbms_16chain_transitive_and_prop_diff(self):
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        db_dir = os.path.join(self.repo, "src", "main", "resources", "db")
+        kit.write(os.path.join(self.repo, "src", "main", "resources", "application.yml"),
+                  "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(os.path.join(chg_dir, "001-base.xml"),
+                  "<databaseChangeLog><property name=\"dyn_sql\" value=\"SELECT 1;\" context=\"dev\"/>"
+                  "<changeSet id=\"1\" author=\"a\"><sql>DROP TABLE legacy_base;</sql></changeSet>"
+                  "<changeSet id=\"2\" author=\"a\"><sql>${dyn_sql}</sql></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "old", "parent.xml"),
+                  "<databaseChangeLog><include file=\"nested_drop.xml\" relativeToChangelogFile=\"true\"/></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "old", "nested_drop.xml"),
+                  "<databaseChangeLog><changeSet id=\"9\" author=\"a\"><dropTable tableName=\"nested_tbl\"/></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(db_dir, "batch", "01-ok.xml"),
+                  "<databaseChangeLog><property name=\"dyn_inc\" value=\"001-base.xml\" context=\"dev\"/></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  "<databaseChangeLog>\n  <include file=\"${dyn_inc}\" relativeToChangelogFile=\"true\"/>\n"
+                  "  <includeAll path=\"../batch\" relativeToChangelogFile=\"true\"/>\n</databaseChangeLog>\n")
+        self.init_git()
+        orig_ok = kit.read(os.path.join(db_dir, "batch", "01-ok.xml"))
+        orig_master = kit.read(os.path.join(chg_dir, "db.changelog-master.xml"))
+
+        # 17th context value, dbms, 20-step chain, and duplicate key in propertyFile
+        props_17 = "".join(f"<property name=\"act\" value=\"SELECT {i};\" context=\"c{i}\"/>" for i in range(1, 17))
+        chain_20 = "".join(f"<property name=\"p{i}\" value=\"${{p{i + 1}}}\"/>" for i in range(1, 20)) + "<property name=\"p20\" value=\"DROP TABLE orders;\"/>"
+        kit.write(os.path.join(db_dir, "extra", "dup.properties"), "act=DROP TABLE orders;\nact=SELECT 1;\n")
+        for rel, body in (
+            ("020-c17.xml", f"<databaseChangeLog>{props_17}<property name=\"act\" value=\"DROP TABLE orders;\" context=\"c17\"/>"
+                            "<changeSet id=\"1\" author=\"a\"><sql>${act}</sql></changeSet></databaseChangeLog>\n"),
+            ("021-dbms.xml", "<databaseChangeLog><property name=\"act\" value=\"DROP TABLE orders;\" dbms=\"postgresql\"/>"
+                             "<property name=\"act\" value=\"SELECT 1;\" dbms=\"h2\"/><changeSet id=\"1\" author=\"a\"><sql>${act}</sql></changeSet></databaseChangeLog>\n"),
+            ("022-c20.xml", f"<databaseChangeLog>{chain_20}<changeSet id=\"1\" author=\"a\"><sql>${{p1}}</sql></changeSet></databaseChangeLog>\n"),
+            ("023-pfile.xml", "<databaseChangeLog><property file=\"../extra/dup.properties\" relativeToChangelogFile=\"true\"/>"
+                              "<changeSet id=\"1\" author=\"a\"><sql>${act}</sql></changeSet></databaseChangeLog>\n"),
+        ):
+            p = os.path.join(chg_dir, rel)
+            kit.write(p, body)
+            r = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+            self.assertEqual(r.code, 1, f"{rel}: {r}")
+            self.assertIn("DB_DESTRUCTIVE_DDL", r.out)
+            os.remove(p)
+
+        # Symlink in already-wired includeAll dir does NOT hide sibling 02-drop.xml and fails closed itself
+        sym_readme = os.path.join(db_dir, "batch", "README")
+        ext_drop = os.path.join(db_dir, "batch", "02-drop.xml")
+        os.symlink("01-ok.xml", sym_readme)
+        kit.write(ext_drop, "<databaseChangeLog><changeSet id=\"3\" author=\"a\"><dropTable tableName=\"orders\"/></changeSet></databaseChangeLog>\n")
+        r_sym = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_sym.code, 1, r_sym)
+        self.assertIn("DB_DESTRUCTIVE_DDL", r_sym.out)
+        self.assertIn("cannot be resolved inside repository", r_sym.out)
+        os.unlink(sym_readme)
+        os.remove(ext_drop)
+
+        # Modifying already-wired external file -> DB_IMMUTABLE_MIGRATION + DB_DESTRUCTIVE_DDL
+        kit.write(os.path.join(db_dir, "batch", "01-ok.xml"),
+                  "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><dropTable tableName=\"orders\"/></changeSet></databaseChangeLog>\n")
+        r_mod = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_mod.code, 1, r_mod)
+        self.assertIn("DB_IMMUTABLE_MIGRATION", r_mod.out)
+        self.assertIn("DB_DESTRUCTIVE_DDL", r_mod.out)
+        kit.write(os.path.join(db_dir, "batch", "01-ok.xml"), orig_ok)
+
+        # New context=prod property re-evaluates unchanged <sql>${dyn_sql}</sql> and unchanged <include file="${dyn_inc}"/> without flagging legacy_base
+        prod_prop = os.path.join(db_dir, "batch", "00-prod.xml")
+        kit.write(prod_prop, "<databaseChangeLog><property name=\"dyn_sql\" value=\"DROP TABLE dyn_orders;\" context=\"prod\"/></databaseChangeLog>\n")
+        r_dsql = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_dsql.code, 1, r_dsql)
+        self.assertIn("DB_DESTRUCTIVE_DDL", r_dsql.out)
+        self.assertNotIn("legacy_base", r_dsql.out)
+        kit.write(prod_prop, "<databaseChangeLog><property name=\"dyn_inc\" value=\"old/parent.xml\" context=\"prod\"/></databaseChangeLog>\n")
+        r_dinc = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_dinc.code, 1, r_dinc)
+        self.assertIn("nested_drop.xml", r_dinc.out)
+        self.assertNotIn("legacy_base", r_dinc.out)
+        os.remove(prod_prop)
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"), orig_master)
+
+
 if __name__ == "__main__":
     unittest.main()

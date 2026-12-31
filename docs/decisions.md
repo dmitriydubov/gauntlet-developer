@@ -7084,18 +7084,21 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `java.time.Clock` (включая `now()` и `now(ZoneId)`), легаси `Date`/`Calendar`/`SimpleDateFormat`, `new BigDecimal(double)` и
   `double`/`float` на денежных полях и геттерах, `Optional.get()` и `Optional` в полях/параметрах, `Executors.newCachedThreadPool`
   и блокирующий I/O или `Thread.sleep` внутри `synchronized` (включая транзитивные вызовы внутриклассовых хелперов).
-- **5.7.0.5. Закрытие состязательного ревью 5.7.0 (R2–R4).**
+- **5.7.0.5. Закрытие состязательного ревью 5.7.0 (R2–R5).**
   В `StandardsDbMigrations` пути `--root`, `repo` и ресурсов канонизируются через `toRealPath` (`realOrNorm`, исключая повторный
   обход файлов на корнях со симлинками вроде macOS `/tmp` → `/private/tmp`), а ссылки `sqlFile`, `include`, `includeAll` и
-  `propertyFile` разрешаются посегментно без предварительного лексического `normalize()` (`stepWalkInRepo` в `resolveRepoRef`,
+  `propertyFile` разрешаются посегментно без предварительного лексического `normalize()` (`stepWalkInRepo` в `resolveRepoRefs`,
   блокируя промежуточные симлинки вида `link/../hidden/drop.xml` и симлинки внутри каталогов `includeAll`); добавлен разбор
   JSON-changelog Liquibase (`*.json`), блочных скаляров YAML `sql: |` / `sql: >`, CDATA-устойчивое удаление XML-комментариев и
   извлечение `<sql>` (`stripXmlComments` + `blankXmlCdata` + `extractXmlSqlBlocks`, чтобы `<!--` или `</sql>` внутри `CDATA` не
-  скрывали последующие `changeSet`), декодирование символьных сущностей (`&#...;`, `&#x...;`), транзитивный сбор свойств Liquibase
-  `populateAllReachableProps` + `collectPropsFromRaw` по всем достижимым внешним `include`/`includeAll` до подстановки `${prop}` и
-  рекурсивный обход `<sqlFile>`/`sqlFile`, `<include>`/`include` и `<includeAll>`/`includeAll` внутри репозитория (включая пути вне
-  `db/changelog`); белый список append-only мастер-индексов сужен до `databaseChangeLog` + `include`/`includeAll` (запрещая мутацию
-  `<property>` и `CDATA` в мастере) с обязательным содержательным линтингом всех `M`-миграций на `scope=changed`;
+  скрывали последующие `changeSet`), декодирование символьных сущностей (`&#...;`, `&#x...;`), многозначный транзитивный сбор
+  свойств Liquibase `populateReachablePropsAndFiles` + `addPropValue` (`LinkedHashSet` всех определений ключа с сохранением
+  первого определения Liquibase и перебором вариантов `context`/`dbms`/повторных присваиваний до `16` шагов вложенности `${...}` в
+  `expandChangelogPropsVariants`) и рекурсивный обход `<sqlFile>`/`sqlFile`, `<include>`/`include` и `<includeAll>`/`includeAll`
+  внутри репозитория (при `scope=changed` цели дополняются новыми/изменёнными файлами в уже подключённых внешних каталогах
+  `include`/`includeAll`/`sqlFile` и транзитивным поддеревом `collectNewlyWiredTargets` для ранее не подключённых файлов, впервые
+  включённых в этом диффе); белый список append-only мастер-индексов сужен до `databaseChangeLog` + `include`/`includeAll` (запрещая
+  мутацию `<property>` и `CDATA` в мастере) с обязательным содержательным линтингом всех `M`-миграций на `scope=changed`;
   `scanSqlStatements` вставляет пробел на месте вложенных `/*...*/` (`DROP/*c*/TABLE`) и разбирает `DO $tag$ ... $tag$` (`BEGIN`,
   `IF/CASE/WHEN ... THEN`, `FOR/FOREACH/WHILE ... LOOP`, `EXCEPTION ... THEN`) и склейку литералов `EXECUTE 'a' || 'b'`
   (динамический `EXECUTE <переменная>` без строковых литералов — принятая граница статического анализа без исполнения PL/pgSQL);

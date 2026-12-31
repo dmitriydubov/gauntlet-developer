@@ -974,5 +974,65 @@ class StandardsGateTest(unittest.TestCase):
         self.assertIn("DB_DESTRUCTIVE_DDL", r_cd.out)
 
 
+    def test_5_7_0_r5_duplicate_property_shadowing_4deep_chain_and_scope_changed_reachability(self):
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        db_dir = os.path.join(self.repo, "src", "main", "resources", "db")
+        kit.write(os.path.join(self.repo, "src", "main", "resources", "application.yml"),
+                  "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(os.path.join(chg_dir, "001-base.xml"),
+                  "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql>SELECT 1;</sql></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "old", "unwired_drop.xml"),
+                  "<databaseChangeLog><changeSet id=\"9\" author=\"a\"><dropTable tableName=\"orders\"/></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(db_dir, "batch", "01-ok.xml"),
+                  "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql>SELECT 1;</sql></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  "<databaseChangeLog>\n  <include file=\"001-base.xml\" relativeToChangelogFile=\"true\"/>\n"
+                  "  <includeAll path=\"../batch\" relativeToChangelogFile=\"true\"/>\n</databaseChangeLog>\n")
+        self.init_git()
+        orig_master = kit.read(os.path.join(chg_dir, "db.changelog-master.xml"))
+
+        # R4 Finding 1 & Rule 1 & Unverified 1-2: duplicate <property> (cross-file, same-file, context) + 4-step ${a}->${d}
+        kit.write(os.path.join(db_dir, "extra", "benign.xml"),
+                  "<databaseChangeLog><property name=\"action\" value=\"SELECT 1;\"/></databaseChangeLog>\n")
+        for rel, body in (
+            ("010-cross-shadow.xml",
+             "<databaseChangeLog><property name=\"action\" value=\"DROP TABLE orders;\"/>"
+             "<include file=\"../extra/benign.xml\" relativeToChangelogFile=\"true\"/>"
+             "<changeSet id=\"2\" author=\"a\"><sql>${action}</sql></changeSet></databaseChangeLog>\n"),
+            ("011-same-file-first.xml",
+             "<databaseChangeLog><property name=\"action\" value=\"DROP TABLE orders;\"/>"
+             "<property name=\"action\" value=\"SELECT 1;\"/><changeSet id=\"2\" author=\"a\"><sql>${action}</sql></changeSet></databaseChangeLog>\n"),
+            ("012-context-second.xml",
+             "<databaseChangeLog><property name=\"action\" value=\"SELECT 1;\" context=\"dev\"/>"
+             "<property name=\"action\" value=\"DROP TABLE orders;\" context=\"prod\"/>"
+             "<changeSet id=\"2\" author=\"a\"><sql>${action}</sql></changeSet></databaseChangeLog>\n"),
+            ("013-chain-4.xml",
+             "<databaseChangeLog><property name=\"a\" value=\"${b}\"/><property name=\"b\" value=\"${c}\"/>"
+             "<property name=\"c\" value=\"${d}\"/><property name=\"d\" value=\"DROP TABLE orders;\"/>"
+             "<changeSet id=\"2\" author=\"a\"><sql>${a}</sql></changeSet></databaseChangeLog>\n"),
+        ):
+            p = os.path.join(chg_dir, rel)
+            kit.write(p, body)
+            r = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+            self.assertEqual(r.code, 1, f"{rel}: {r}")
+            self.assertIn("DB_DESTRUCTIVE_DDL", r.out)
+            os.remove(p)
+
+        # R4 Rule 2a / Residual risk: new file added to already-wired external includeAll directory with unchanged master
+        ext_new = os.path.join(db_dir, "batch", "02-drop.xml")
+        kit.write(ext_new, "<databaseChangeLog><changeSet id=\"3\" author=\"a\"><dropTable tableName=\"orders\"/></changeSet></databaseChangeLog>\n")
+        r_ext = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_ext.code, 1, r_ext)
+        self.assertIn("DB_DESTRUCTIVE_DDL", r_ext.out)
+        os.remove(ext_new)
+
+        # R4 Rule 2b: historically unwired db/changelog/old/unwired_drop.xml newly wired via master <include>
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  orig_master.replace("</databaseChangeLog>", "  <include file=\"old/unwired_drop.xml\" relativeToChangelogFile=\"true\"/>\n</databaseChangeLog>"))
+        r_wired = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_wired.code, 1, r_wired)
+        self.assertIn("DB_DESTRUCTIVE_DDL", r_wired.out)
+
+
 if __name__ == "__main__":
     unittest.main()

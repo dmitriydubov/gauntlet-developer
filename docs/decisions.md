@@ -7069,15 +7069,27 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `@TransactionalEventListener`, `FetchType.EAGER` на коллекциях, `CascadeType.ALL|REMOVE` на `@ManyToOne`/`@ManyToMany` и
   безлимитный `findAll()` без `Pageable`. Счётчик методов `archTest` в `tests/test_gradle_e2e.py` обновлён с `20/20` на `22/22`.
 - **5.7.0.3. Потокобезопасный динамический детектор SQL `N+1` (`GauntletSqlInspector.java` и `gauntletSqlInspector`).**
-  При `standards.persistence=on` задача `gauntletSqlInspector` (защищённая префиксом `gauntlet\w*` в правиле `B4` и маркером
-  `.ready` против `-x`) при наличии Hibernate на `testRuntimeClasspath` компилирует с `--release 8` слушатель
-  `gauntlet/sql/GauntletSqlInspector.java` (`StatementInspector` + `TestExecutionListener`, без глобального включения
-  `junit.jupiter.extensions.autodetection.enabled`). Инспектор считает нормализованные формы `SELECT` между `executionStarted` и
-  `executionFinished` во всех потоках JVM (включая `RANDOM_PORT` и виртуальные потоки), игнорируя `@BeforeAll`/схему, и валит
-  `test` при превышении `persistence.maxSameSelect` (по умолчанию `10`).
+  При `standards.persistence=on` задача `gauntletSqlInspector` (зарегистрированная в `stop_journal.KIT_TASKS`, защищённая префиксом
+  `gauntlet\w*` в правиле `B4` и маркером `.ready` против `-x`) при наличии Hibernate на classpath тестов компилирует на уровне
+  `compileTestJava` слушатель `gauntlet/sql/GauntletSqlInspector.java` (`StatementInspector` + `TestExecutionListener`, исходный
+  код совместим с Java 8+, без включения `junit.jupiter.extensions.autodetection.enabled`). Инспектор изолирует параллельные тесты
+  JUnit (`InheritableThreadLocal`-корзины под единым монитором `LOCK`, с откатом на единственную активную корзину для пулов
+  `RANDOM_PORT`/MockMvc), считает нормализованные формы `SELECT` (включая `SELECT 1 FROM ...` и CTE `WITH ... SELECT ...`, кроме
+  голого `SELECT 1` / `SELECT 1 FROM dual`), игнорирует `@BeforeAll`/схему и валит `test` при превышении `persistence.maxSameSelect`
+  (по умолчанию `10`).
 - **5.7.0.4. Детерминированное время (`Clock`), точность денег, `Optional` и готовность к Virtual Threads.**
   Метод `modernJavaTimeMoneyOptionalAndConcurrencyHold` в `ArchitectureTest.java`, правило
   `AvoidDecimalLiteralsInBigDecimalConstructor` в `pmd-ruleset.xml` и детектор `VT_PINNED_IO` в `StandardsPersistence`
-  механически закрывают классы риска `risk-time` и `risk-money`: запрещены `java.time.*.now()` без `Clock`, легаси `Date`/
-  `Calendar`/`SimpleDateFormat`, `new BigDecimal(double)` и `double`/`float` на денежных полях и геттерах, `Optional.get()` и
-  `Optional` в полях/параметрах, `Executors.newCachedThreadPool` и блокирующий I/O или `Thread.sleep` внутри `synchronized`.
+  механически закрывают классы риска `risk-time` и `risk-money`: запрещены все перегрузки `java.time.*.now(...)` без
+  `java.time.Clock` (включая `now()` и `now(ZoneId)`), легаси `Date`/`Calendar`/`SimpleDateFormat`, `new BigDecimal(double)` и
+  `double`/`float` на денежных полях и геттерах, `Optional.get()` и `Optional` в полях/параметрах, `Executors.newCachedThreadPool`
+  и блокирующий I/O или `Thread.sleep` внутри `synchronized` (включая транзитивные вызовы внутриклассовых хелперов).
+- **5.7.0.5. Закрытие состязательного ревью 5.7.0 (R2).**
+  В `StandardsDbMigrations` добавлен полный разбор JSON-changelog Liquibase (`*.json`), блочных скаляров YAML `sql: |` / `sql: >`,
+  ссылок `<sqlFile>`/`sqlFile` внутри репозитория, вложенных комментариев PostgreSQL `/*...*/` с гарантированным пробелом между
+  токенами (`DROP/*c*/TABLE`) и dollar-quoted блоков `DO $tag$ ... $tag$` / `EXECUTE`; ужесточён белый список тегов/ключей
+  append-only мастер-индексов с обязательным содержательным линтингом всех `M`-миграций на `scope=changed`; `CREATE TABLE IF NOT
+  EXISTS` и таблицы из предыдущих миграций исключены из освобождения `CREATE INDEX` без `CONCURRENTLY`; обход `**/db/{changelog,
+  migration}/**` выровнен со `stop_gate.py`; голые `${VAR}` без безопасного fallback в `DB_DDL_AUTO` и булевы синонимы Spring
+  (`on`, `yes`, `1`) в `JPA_OPEN_IN_VIEW` блокируются fail-closed; разбор `@Table(..., name = ...)` учитывает вложенные скобки
+  `@Index(...)`, а ошибки чтения `.properties` и JAR не глушатся.

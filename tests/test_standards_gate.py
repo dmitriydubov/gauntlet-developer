@@ -765,6 +765,100 @@ class StandardsGateTest(unittest.TestCase):
             d = os.path.join(kit.kit(), "gauntlet", "tools", sub)
             self.assertEqual([f for f in os.listdir(d) if f.endswith(".class")], [])
 
+    def test_5_7_0_r2_db_migrations_bypasses_and_persistence_edge_cases(self):
+        mig_dir = os.path.join(self.repo, "src", "main", "resources", "db", "migration")
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        cfg_yml = os.path.join(self.repo, "src", "main", "resources", "application.yml")
+        kit.write(cfg_yml, "spring:\n  jpa:\n    open-in-view: false\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(os.path.join(mig_dir, "V1__init.sql"),
+                  "CREATE TABLE orders (id UUID PRIMARY KEY, created_at TIMESTAMPTZ NOT NULL);\n")
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  "<databaseChangeLog>\n  <include file=\"001-base.xml\"/>\n</databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "db.changelog-master.json"),
+                  "{\"databaseChangeLog\":[{\"include\":{\"file\":\"001-base.json\"}}]}\n")
+        self.init_git()
+        run_db = lambda *a: self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed", *a)
+
+        # JSON append-only master passes; M1: master XML with <sql>DROP TABLE fails both IMMUTABLE and DESTRUCTIVE on scope=changed
+        kit.write(os.path.join(chg_dir, "db.changelog-master.json"),
+                  "{\"databaseChangeLog\":[{\"include\":{\"file\":\"001-base.json\"}},{\"include\":{\"file\":\"002.json\"}}]}\n")
+        self.assertEqual(run_db().code, 0)
+        orig_xml = kit.read(os.path.join(chg_dir, "db.changelog-master.xml"))
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  "<databaseChangeLog>\n  <include file=\"001-base.xml\"/>\n  <sql>DROP TABLE orders;</sql>\n</databaseChangeLog>\n")
+        r_m1 = run_db()
+        self.assertEqual(r_m1.code, 1, r_m1)
+        self.assertIn("DB_IMMUTABLE_MIGRATION", r_m1.out)
+        self.assertIn("DB_DESTRUCTIVE_DDL", r_m1.out)
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"), orig_xml)
+
+        # B1: JSON Liquibase dropTable; B2: YAML sql: | block; B3: DROP/*c*/TABLE; M2: IF NOT EXISTS + CREATE INDEX; M3: DO $body$
+        for rel, body, expected_rule in (
+            ("src/main/resources/db/changelog/002-drop.json",
+             "{\"databaseChangeLog\":[{\"changeSet\":{\"id\":\"2\",\"author\":\"a\",\"changes\":[{\"dropTable\":{\"tableName\":\"orders\"}}]}}]}\n",
+             "DB_DESTRUCTIVE_DDL"),
+            ("src/main/resources/db/changelog/002-drop.yaml",
+             "databaseChangeLog:\n  - changeSet:\n      id: 2\n      changes:\n        - sql:\n            sql: |\n              DROP TABLE orders;\n",
+             "DB_DESTRUCTIVE_DDL"),
+            ("src/main/resources/db/migration/V2__glue.sql", "DROP/*c*/TABLE orders;\n", "DB_DESTRUCTIVE_DDL"),
+            ("src/main/resources/db/migration/V2__ifne.sql",
+             "CREATE TABLE IF NOT EXISTS orders (id UUID PRIMARY KEY);\nCREATE INDEX idx_ord_c ON orders (id);\n",
+             "DB_LOCKING_DDL"),
+            ("src/main/resources/db/migration/V2__do.sql",
+             "DO $body$ BEGIN DROP TABLE orders; END $body$;\n", "DB_DESTRUCTIVE_DDL"),
+            ("shared/db/changelog/001.sql", "DROP TABLE orders;\n", "DB_DESTRUCTIVE_DDL"),
+        ):
+            p = os.path.join(self.repo, *rel.split("/"))
+            kit.write(p, body)
+            r = run_db()
+            self.assertEqual(r.code, 1, f"{rel}: {r}")
+            self.assertIn(expected_rule, r.out)
+            os.remove(p)
+
+        # M4: <sqlFile> resolution + bare ${JPA_DDL} without fallback + malformed .properties fail-closed
+        kit.write(os.path.join(self.repo, "src", "main", "resources", "scripts", "drop.sql"), "DROP TABLE orders;\n")
+        sf_xml = os.path.join(chg_dir, "002-sqlfile.xml")
+        kit.write(sf_xml, "<databaseChangeLog><changeSet id=\"2\" author=\"a\"><sqlFile path=\"../../scripts/drop.sql\"/></changeSet></databaseChangeLog>\n")
+        r_sf = run_db()
+        self.assertEqual(r_sf.code, 1, r_sf)
+        self.assertIn("DB_DESTRUCTIVE_DDL", r_sf.out)
+        os.remove(sf_xml)
+
+        prod_yml = os.path.join(self.repo, "src", "main", "resources", "application-prod.yml")
+        kit.write(prod_yml, "spring:\n  jpa:\n    hibernate:\n      ddl-auto: ${JPA_DDL}\n")
+        r_bare = run_db()
+        self.assertEqual(r_bare.code, 1, r_bare)
+        self.assertIn("DB_DDL_AUTO", r_bare.out)
+        os.remove(prod_yml)
+
+        bad_props = os.path.join(self.repo, "src", "main", "resources", "application-broken.properties")
+        kit.write(bad_props, "bad=\\uZZZZ\nspring.jpa.hibernate.ddl-auto=update\n")
+        self.assertEqual(run_db().code, 1)
+        os.remove(bad_props)
+
+        # M5: open-in-view: on/yes/1; M6: @Table(indexes = @Index(...), name = "orders"); VT_PINNED_IO intra-class helper
+        base_java = os.path.join(self.repo, "src", "main", "java", "com", "example", "service")
+        kit.write(os.path.join(base_java, "order", "OrderEntity.java"),
+                  "package com.example.service.order;\nimport jakarta.persistence.*;\n"
+                  "@Entity\n@Table(indexes = @Index(name = \"idx_orders_id\"), name = \"orders\")\nclass OrderEntity {}\n")
+        for syn in ("on", "yes", "1", "${OIV}"):
+            kit.write(prod_yml, f"spring:\n  jpa:\n    open-in-view: {syn}\n")
+            r_syn = self.run_gate("--override", "standards.persistence=on")
+            self.assertEqual(r_syn.code, 1, f"syn={syn}: {r_syn}")
+            self.assertIn("JPA_OPEN_IN_VIEW", r_syn.out)
+        os.remove(prod_yml)
+
+        kit.write(os.path.join(base_java, "payment", "PaymentPinRepo.java"),
+                  "package com.example.service.payment;\nclass PaymentPinRepo {\n"
+                  "    Object jdbcTemplate;\n    String q = \"SELECT id FROM orders\";\n"
+                  "    synchronized void pin() { helper(); }\n"
+                  "    void helper() { jdbcTemplate.executeQuery(); }\n}\n")
+        r_m6 = self.run_gate("--override", "standards.persistence=on", "--override", "architecture.preset=modular-ddd",
+                             "--override", "slices=order,payment", "--override", "shared=domain", "--override", "technical=config")
+        self.assertEqual(r_m6.code, 1, r_m6)
+        self.assertIn("JPA_CROSS_SLICE_TABLE", r_m6.out)
+        self.assertIn("VT_PINNED_IO", r_m6.out)
+
 
 if __name__ == "__main__":
     unittest.main()

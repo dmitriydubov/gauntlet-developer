@@ -4476,10 +4476,43 @@ class DataMigrationsPersistenceNPlusOneAndIdiomsOnGradle(GradleCase):
         self.assertIn("Gauntlet N+1 SQL detector (standards.persistence)", r_n1.out)
         self.file(test_file, clean_test)
 
-        # 2. Bytecode rules in archTest + PMD BigDecimal + cross-slice SQL in standardsGate
+        # 1b. M7 + parallel JUnit isolation: bare SELECT 1 x4 & two parallel tests each at 2 SELECTs pass; SELECT 1 FROM & WITH x3 fail
+        self.file("src/test/resources/junit-platform.properties",
+                  "junit.jupiter.execution.parallel.enabled=true\n"
+                  "junit.jupiter.execution.parallel.mode.default=concurrent\n")
+        self.file(test_file,
+                  "package com.example.service.order;\nimport java.time.*;\nimport java.util.concurrent.CountDownLatch;\n"
+                  "import org.hibernate.resource.jdbc.spi.StatementInspector;\nimport org.junit.jupiter.api.Test;\n"
+                  "import static org.junit.jupiter.api.Assertions.assertNotNull;\n"
+                  "class JpaOrderPricingTest {\n"
+                  "    private static final CountDownLatch BARRIER = new CountDownLatch(2);\n"
+                  "    private static StatementInspector insp() throws Exception {\n"
+                  "        return (StatementInspector) Class.forName(System.getProperty(\"hibernate.session_factory.statement_inspector\"))\n"
+                  "                .getDeclaredConstructor().newInstance();\n    }\n"
+                  "    @Test void parallelA() throws Exception {\n"
+                  "        StatementInspector i = insp();\n        for (int k = 0; k < 5; k++) i.inspect(\"SELECT 1\");\n"
+                  "        i.inspect(\"SELECT 1 FROM orders WHERE id = 1\");\n        BARRIER.countDown(); BARRIER.await();\n"
+                  "        i.inspect(\"SELECT 1 FROM orders WHERE id = 2\");\n"
+                  "        assertNotNull(new JpaOrderPricing(Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)).quote(Instant.EPOCH));\n    }\n"
+                  "    @Test void parallelB() throws Exception {\n"
+                  "        StatementInspector i = insp();\n        i.inspect(\"WITH c AS (SELECT id FROM orders WHERE id = 1) SELECT * FROM c\");\n"
+                  "        BARRIER.countDown(); BARRIER.await();\n"
+                  "        i.inspect(\"WITH c AS (SELECT id FROM orders WHERE id = 2) SELECT * FROM c\");\n    }\n}\n")
+        self.assert_build(self.gradle("test"), True)
+        par_clean = kit.read(os.path.join(self.lab, test_file))
+        for bad_q in ("SELECT 1 FROM orders WHERE id = 3", "WITH c AS (SELECT id FROM orders WHERE id = 3) SELECT * FROM c"):
+            self.file(test_file, par_clean.replace(
+                "SELECT 1 FROM orders WHERE id = 2\");",
+                f"SELECT 1 FROM orders WHERE id = 2\");\n        for (int q = 0; q < 3; q++) i.inspect(\"{bad_q}\");"))
+            r_m7 = self.gradle("test")
+            self.assert_build(r_m7, False)
+            self.assertIn("Gauntlet N+1 SQL detector (standards.persistence)", r_m7.out)
+        self.file(test_file, clean_test)
+
+        # 2. Bytecode rules in archTest (including LocalDate.now(ZoneId) & synchronized helper) + PMD BigDecimal + cross-slice SQL
         self.file("src/main/java/com/example/service/billing/BadPersistenceController.java",
                   "package com.example.service.billing;\nimport jakarta.persistence.*;\nimport java.math.BigDecimal;\n"
-                  "import java.time.Instant;\nimport java.util.Optional;\nimport java.util.concurrent.Executors;\n"
+                  "import java.time.*;\nimport java.util.Optional;\nimport java.util.concurrent.Executors;\n"
                   "import org.springframework.data.repository.Repository;\n"
                   "import org.springframework.transaction.annotation.Transactional;\n"
                   "import org.springframework.web.bind.annotation.RestController;\n"
@@ -4491,8 +4524,9 @@ class DataMigrationsPersistenceNPlusOneAndIdiomsOnGradle(GradleCase):
                   "    double totalPrice;\n    Optional<String> badField;\n"
                   "    Object jdbcTemplate;\n    String crossSql = \"SELECT * FROM orders\";\n"
                   "    @Transactional\n    void run(RestClient rc, ItemRepository repo, Optional<String> opt) {\n"
-                  "        helper(rc);\n        repo.findAll();\n        Instant.now();\n"
+                  "        helper(rc);\n        repo.findAll();\n        LocalDate.now(ZoneId.systemDefault());\n"
                   "        new BigDecimal(0.1);\n        opt.get();\n        Executors.newCachedThreadPool();\n    }\n"
+                  "    synchronized void syncPin(RestClient rc) { helper(rc); }\n"
                   "    private void helper(RestClient rc) { rc.ping(); }\n}\n")
         r_bad = self.gradle("standardsGate", "pmdGate", "archTest", "--continue")
         self.assert_build(r_bad, False)
@@ -4500,7 +4534,8 @@ class DataMigrationsPersistenceNPlusOneAndIdiomsOnGradle(GradleCase):
             "JPA_CROSS_SLICE_TABLE", "AvoidDecimalLiteralsInBigDecimalConstructor",
             "must not be annotated with @Transactional", "invokes outbound network/broker client",
             "FetchType.EAGER", "CascadeType.ALL/REMOVE", "#findAll without Pageable",
-            "Instant.now() without java.time.Clock", "floating-point type double for monetary value",
+            "LocalDate.now() without java.time.Clock", "Synchronized method",
+            "floating-point type double for monetary value",
             "new BigDecimal(double)", "Optional as a field type", "accepts Optional parameter",
             "Optional.get()", "Executors.newCachedThreadPool",
         ):

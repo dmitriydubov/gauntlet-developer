@@ -36,22 +36,22 @@
 |---|---:|---:|
 | `gauntlet/README.md` | 24973 | 25655 |
 | `gauntlet/REFERENCE.md` | 85369 | 88144 |
-| `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` | 49644 | 70669 |
+| `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` | 49644 | 72106 |
 | `gauntlet/config/architecture.properties` | 2799 | 3337 |
 | `gauntlet/config/db-migrations-allowlist.txt` | — | 886 |
 | `gauntlet/config/gauntlet.properties` | 14696 | 15041 |
 | `gauntlet/config/pmd-ruleset.xml` | 11443 | 11534 |
 | `gauntlet/gauntlet.gradle` | 28282 | 28475 |
-| `gauntlet/gradle/standards.gradle` | 21301 | 27997 |
+| `gauntlet/gradle/standards.gradle` | 21301 | 28128 |
 | `gauntlet/hooks/stop_gate.py` | 82962 | 83754 |
 | `gauntlet/hooks/stop_journal.py` | 43937 | 43961 |
 | `gauntlet/install.sh` | 45992 | 46136 |
 | `gauntlet/roles/executor.md` | 8551 | 9157 |
-| `gauntlet/sql/GauntletSqlInspector.java` | — | 8432 |
+| `gauntlet/sql/GauntletSqlInspector.java` | — | 10282 |
 | `gauntlet/tools/StandardsGate.java` | 84749 | 10590 |
 | `gauntlet/tools/standards/StandardsCli.java` | — | 74970 |
-| `gauntlet/tools/standards/StandardsDbMigrations.java` | — | 50003 |
-| `gauntlet/tools/standards/StandardsPersistence.java` | — | 23510 |
+| `gauntlet/tools/standards/StandardsDbMigrations.java` | — | 82167 |
+| `gauntlet/tools/standards/StandardsPersistence.java` | — | 34327 |
 | `gauntlet/tools/standards/StandardsRedOnBase.java` | — | 11720 |
 
 ## Ревизия 5.6.0 — 2026-12-31

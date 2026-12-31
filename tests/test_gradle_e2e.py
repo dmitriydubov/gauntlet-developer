@@ -497,7 +497,7 @@ class WholeGauntlet(GradleCase):
         self.assert_build(r, True)
         for line in ("Integrity check: OK", "Security gate: OK (containers, K8s/Helm, runtime ASM, Java SAST)",
                      "Checkstyle: OK", "PMD: OK", "Acceptance: 3 scenario(s), none skipped - OK",
-                     "Test census: OK - test methods run (ran/compiled): test 1/1 in 1 class, archTest 12/12 in 1 class",
+                     "Test census: OK - test methods run (ran/compiled): test 1/1 in 1 class, archTest 20/20 in 1 class",
                      "CRAP gate: OK", "DRY gate: OK", "PIT summary: 2 mutant(s) {KILLED=2}"):
             self.assertIn(line, r.out)
         self.assertEqual(kit.stop_gate().not_run("gauntlet", self.journal()), [])
@@ -1527,7 +1527,7 @@ class Census(GradleCase):
     def assert_census_ok(self, result, ran=CENSUS_COUNTED, classes=CENSUS_CLASSES):
         self.assert_build(result, True)
         self.assertIn(f"Test census: OK - test methods run (ran/compiled): test {ran}/{ran} in {classes} classes, archTest "
-                      "12/12 in 1 class", result.out)
+                      "20/20 in 1 class", result.out)
 
     def test_every_test_method_ran_and_each_filter_names_the_method_it_kept_out(self):
         self.census_project()
@@ -1550,7 +1550,7 @@ class Census(GradleCase):
                 self.assert_build(r, False)
                 self.assertEqual(self.not_run(r), slow)
                 self.assertIn(f"Test census: FAILED - 1 T6; test methods run (ran/compiled): test {CENSUS_COUNTED - 1}/"
-                              f"{CENSUS_COUNTED} in {CENSUS_CLASSES} classes, archTest 12/12 in 1 class.", r.out)
+                              f"{CENSUS_COUNTED} in {CENSUS_CLASSES} classes, archTest 20/20 in 1 class.", r.out)
         with self.subTest("a PostDiscoveryFilter of the test platform, outside the build script"):
             self.build("dependencies { testImplementation 'org.junit.platform:junit-platform-launcher' }")
             self.file(DOMAIN_TEST + "NoSlowTests.java", NO_SLOW_TESTS)
@@ -1575,7 +1575,7 @@ class Census(GradleCase):
                                            ("HollowOrdersTest.java", "zero"): zero,
                                            ("HollowOrdersTest.java", "empty"): zero})
         self.assertIn(f"Test census: FAILED - 5 T6; test methods run (ran/compiled): test {CENSUS_COUNTED - 1}/"
-                      f"{CENSUS_COUNTED + 4} in {CENSUS_CLASSES + 1} classes, archTest 12/12 in 1 class.", r.out)
+                      f"{CENSUS_COUNTED + 4} in {CENSUS_CLASSES + 1} classes, archTest 20/20 in 1 class.", r.out)
 
     def test_5_3_0_the_six_backlog_forms_with_a_filter_by_method_are_t6(self):
         # contract 5.3.0, section 1, item 3 and section 14, item 4: the census red on each, B2 as in 5.2.2
@@ -1918,7 +1918,7 @@ class OrdersKtTest {
                   "src/test/kotlin/**/OrdersKtTest.kt:subtracts the discount T6   # a name with spaces\n")
         r = self.gradle("testCensus")
         self.assert_build(r, True)
-        self.assertIn("Test census: OK - test methods run (ran/compiled): test 3/5 in 4 classes, archTest 12/12 in 1 class "
+        self.assertIn("Test census: OK - test methods run (ran/compiled): test 3/5 in 4 classes, archTest 20/20 in 1 class "
                       "(2 allowlisted)", r.out)
 
 
@@ -2050,7 +2050,7 @@ class Outcomes(GradleCase):
         self.assertEqual(set(Census.not_run(r, rule="T8")), {("FailingOrdersTest.java", "fails"),
                                                              ("AfterAllOrdersTest.java", None)})
         self.assertIn("Test census: FAILED - 6 T7, 2 T8; test methods run (ran/compiled): test 4/11 in 9 classes, "
-                      "archTest 12/12 in 1 class.", r.out)
+                      "archTest 20/20 in 1 class.", r.out)
         with self.subTest("junit.jupiter.conditions.deactivate runs the disabled and the conditional class"):
             for name in ("FailingOrdersTest", "AfterAllOrdersTest", "AssumingOrdersTest", "AssumeInTestOrdersTest",
                          "ConditionOrdersTest", "NeverOnCi", "DisabledMethodOrdersTest"):
@@ -4165,6 +4165,200 @@ class SecurityGateAndRecordProbeOnGradle(GradleCase):
         j_both = os.path.join(self.tmp, "sub-both.jsonl")
         self.assert_build(self.gradle("securityGate", env={"GAUNTLET_TASK_JOURNAL": j_both}), True)
         self.assertEqual(kit.run([sys.executable, "-B", sg_py, "--verify-ran", "securityGate", "--journal", j_both], cwd=self.lab).code, 0)
+
+
+class ModularDddPresetVisibilityStereotypesAndNamingOnGradle(GradleCase):
+    """5.6.0: architecture.preset=modular-ddd slice encapsulation, only.in.<scope>, noCyclesBetweenPackages,
+    package-private visibility, forbidden suffixes, stereotypes (including meta-annotations and generated mappers),
+    singular package naming, package.maxClasses.allow and Checkstyle JLS naming."""
+
+    def test_modular_ddd_preset_slice_encapsulation_visibility_stereotypes_and_jls_naming(self):
+        self.project(example=False)
+        os.remove(os.path.join(self.lab, DOMAIN + "Orders.java"))
+        os.remove(os.path.join(self.lab, DOMAIN_TEST + "OrdersTest.java"))
+        arch_path = os.path.join(self.lab, "gauntlet", "config", "architecture.properties")
+
+        # 1. standards.architecture=on fails closed when architecture.preset is empty
+        kit.set_property(self.lab, "standards.architecture", "on")
+        self.file(DOMAIN + "Money.java", "package com.example.service.domain;\npublic record Money(long amount) {}\n")
+        r_no_preset = self.gradle("standardsGate", "archTest", "--continue")
+        self.assert_build(r_no_preset, False)
+        self.assertIn("architecture.preset is empty", r_no_preset.out)
+
+        # 2. Valid modular-ddd layout (2 slices + pure shared domain + technical config + generated mapper + meta-annotation)
+        kit.write(arch_path, (
+            "base.package=com.example.service\n"
+            "architecture.preset=modular-ddd\n"
+            "slices=order,billing\n"
+            "shared=domain\n"
+            "technical=config,vault\n"
+            "allowed.domain=\n"
+            "allowed.vault=\n"
+            "allowed.order=domain\n"
+            "allowed.billing=domain,order,vault\n"
+            "allowed.config=order,vault\n"
+            "only.in.config=java.sql..,com.example.service.vault..\n"
+            "fail.on.cycles=true\n"
+        ))
+        for ann_pkg, ann_name in (
+            ("org.springframework.stereotype", "Service"),
+            ("org.springframework.web.bind.annotation", "RestController"),
+            ("org.springframework.context.annotation", "Configuration"),
+            ("org.springframework.boot.context.properties", "ConfigurationProperties"),
+            ("org.mapstruct", "Mapper"),
+        ):
+            self.file(f"src/main/java/{ann_pkg.replace('.', '/')}/{ann_name}.java",
+                      f"package {ann_pkg};\nimport java.lang.annotation.*;\n"
+                      f"@Retention(RetentionPolicy.RUNTIME)\npublic @interface {ann_name} {{}}\n")
+        self.file("src/main/java/com/example/service/order/OrderReads.java",
+                  "package com.example.service.order;\nimport com.example.service.domain.Money;\n"
+                  "public interface OrderReads { Money price(String id); }\n")
+        self.file("src/main/java/com/example/service/order/InternalApi.java",
+                  "package com.example.service.order;\nimport java.lang.annotation.*;\n"
+                  "import org.springframework.web.bind.annotation.RestController;\n"
+                  "@Retention(RetentionPolicy.RUNTIME)\n@RestController\npublic @interface InternalApi {}\n")
+        self.file("src/main/java/com/example/service/order/ClassRetentionApi.java",
+                  "package com.example.service.order;\nimport java.lang.annotation.*;\n"
+                  "import org.springframework.web.bind.annotation.RestController;\n"
+                  "@Retention(RetentionPolicy.CLASS)\n@RestController\npublic @interface ClassRetentionApi {}\n")
+        self.file("src/main/java/com/example/service/order/OrderController.java",
+                  "package com.example.service.order;\n@InternalApi\nclass OrderController {}\n")
+        self.file("src/main/java/com/example/service/order/OrderV2Controller.java",
+                  "package com.example.service.order;\n@ClassRetentionApi\nclass OrderV2Controller {\n"
+                  "    static final int КОНСТАНТА_ЛИМИТА = 1;\n}\n")
+        self.file("src/main/java/com/example/service/order/persistence/OrderRow.java",
+                  "package com.example.service.order.persistence;\npublic record OrderRow(String id, long amount) {}\n")
+        self.file("src/main/java/com/example/service/order/JpaOrderService.java",
+                  "package com.example.service.order;\nimport com.example.service.domain.Money;\n"
+                  "import com.example.service.order.persistence.OrderRow;\nimport org.springframework.stereotype.Service;\n"
+                  "@Service\nclass JpaOrderService implements OrderReads {\n"
+                  "    @Override public Money price(String id) { return new Money(new OrderRow(id, 1L).amount()); }\n}\n")
+        self.file("src/main/java/com/example/service/order/OrderMapper.java",
+                  "package com.example.service.order;\nimport org.mapstruct.Mapper;\n"
+                  "@Mapper\ninterface OrderMapper { String map(String s); }\n")
+        self.file("build.gradle", kit.read(os.path.join(self.lab, "build.gradle")) + (
+            "\ndef genDir = layout.buildDirectory.dir('generated/sources/annotationProcessor/java/main')\n"
+            "def genMapper = tasks.register('genMapper') { outputs.dir(genDir); doLast {\n"
+            "    def f = genDir.get().file('com/example/service/order/OrderMapperImpl.java').asFile\n"
+            "    f.parentFile.mkdirs()\n"
+            "    f.text = 'package com.example.service.order; public class OrderMapperImpl implements OrderMapper { public String map(String s) { return s; } }\\n'\n"
+            "} }\nsourceSets.main.java.srcDir(genMapper)\n"
+        ))
+        self.file("src/main/java/com/example/service/vault/VaultStore.java",
+                  "package com.example.service.vault;\npublic record VaultStore(String key) {}\n")
+        self.file("src/main/java/com/example/service/vault/VaultReader.java",
+                  "package com.example.service.vault;\nclass VaultReader { VaultStore s = new VaultStore(\"k\"); }\n")
+        self.file("src/main/java/com/example/service/billing/BillingCharge.java",
+                  "package com.example.service.billing;\nimport com.example.service.domain.Money;\n"
+                  "import com.example.service.order.OrderReads;\n"
+                  "class BillingCharge { Money run(OrderReads r) { return r.price(\"1\"); } }\n")
+        self.file("src/main/java/com/example/service/config/DbConfig.java",
+                  "package com.example.service.config;\nimport com.example.service.vault.VaultStore;\nimport java.sql.Driver;\n"
+                  "import org.springframework.context.annotation.Configuration;\n"
+                  "@Configuration\nclass DbConfig {\n"
+                  "    Class<?> driver() { return Driver.class; }\n"
+                  "    VaultStore v() { return new VaultStore(\"c\"); }\n}\n")
+        self.commit("clean modular-ddd baseline")
+        self.assert_build(self.gradle("standardsGate", "checkstyleGate", "archTest"), True)
+
+        # 3. Cross-slice access to internal subpackage (billing -> order.persistence) fails modularDddSlicesStayEncapsulated
+        self.file("src/main/java/com/example/service/billing/LeakyBilling.java",
+                  "package com.example.service.billing;\nimport com.example.service.order.persistence.OrderRow;\n"
+                  "class LeakyBilling { OrderRow leak() { return new OrderRow(\"x\", 1L); } }\n")
+        r_leak = self.gradle("archTest")
+        self.assert_build(r_leak, False)
+        self.assertIn("modularDddSlicesStayEncapsulated", r_leak.out)
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/billing/LeakyBilling.java"))
+
+        # 4. Public @Service implementation without cross-package callers fails visibility & slice root lock
+        self.file("src/main/java/com/example/service/billing/PublicBillingService.java",
+                  "package com.example.service.billing;\nimport org.springframework.stereotype.Service;\n"
+                  "@Service\npublic class PublicBillingService {}\n")
+        r_vis = self.gradle("archTest")
+        self.assert_build(r_vis, False)
+        self.assertIn("classesWithoutCrossPackageCallersArePackagePrivate", r_vis.out)
+        self.assertIn("modularDddSlicesStayEncapsulated", r_vis.out)
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/billing/PublicBillingService.java"))
+
+        # 5. only.in.config=java.sql..,com.example.service.vault.., subpackage cycle, forbidden suffixes, stereotypes
+        self.file("src/main/java/com/example/service/billing/SqlLeak.java",
+                  "package com.example.service.billing;\nimport com.example.service.vault.VaultStore;\nimport java.sql.Driver;\n"
+                  "class SqlLeak { Class<?> d = Driver.class; VaultStore v = new VaultStore(\"x\"); }\n")
+        r_only = self.gradle("archTest")
+        self.assert_build(r_only, False)
+        self.assertIn("restricts java.sql.. to [config]", r_only.out)
+        self.assertIn("restricts com.example.service.vault.. to [config]", r_only.out)
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/billing/SqlLeak.java"))
+
+        self.file("src/main/java/com/example/service/order/alpha/A.java",
+                  "package com.example.service.order.alpha;\nimport com.example.service.order.beta.B;\npublic class A { B b; }\n")
+        self.file("src/main/java/com/example/service/order/beta/B.java",
+                  "package com.example.service.order.beta;\nimport com.example.service.order.alpha.A;\npublic class B { A a; }\n")
+        r_cyc = self.gradle("archTest")
+        self.assert_build(r_cyc, False)
+        self.assertIn("noCyclesBetweenPackages", r_cyc.out)
+        shutil.rmtree(os.path.join(self.lab, "src/main/java/com/example/service/order/alpha"))
+        shutil.rmtree(os.path.join(self.lab, "src/main/java/com/example/service/order/beta"))
+
+        self.file("src/main/java/com/example/service/order/StringUtil.java",
+                  "package com.example.service.order;\npublic class StringUtil implements OrderMapper {\n"
+                  "    @Override public String map(String s) { return s; }\n}\n")
+        self.file("src/main/java/com/example/service/billing/OuterHolder.java",
+                  "package com.example.service.billing;\nclass OuterHolder { static class NestedUtil {} }\n")
+        self.file("src/main/java/com/example/service/order/BadClassEndpoint.java",
+                  "package com.example.service.order;\n@ClassRetentionApi\nclass BadClassEndpoint {}\n")
+        self.file("src/main/java/com/example/service/order/OrderBoot.java",
+                  "package com.example.service.order;\npublic class OrderBoot { public static void main(String[] args) {} }\n")
+        self.file("src/main/java/com/example/service/billing/BootCaller.java",
+                  "package com.example.service.billing;\nimport com.example.service.order.OrderBoot;\n"
+                  "class BootCaller { OrderBoot b; }\n")
+        self.file("src/main/java/com/example/service/order/OrderProperties.java",
+                  "package com.example.service.order;\nimport org.springframework.boot.context.properties.ConfigurationProperties;\n"
+                  "@ConfigurationProperties\npublic class OrderProperties {}\n")
+        r_suf_st = self.gradle("archTest")
+        self.assert_build(r_suf_st, False)
+        self.assertIn("StringUtil uses forbidden suffix 'Util'", r_suf_st.out)
+        self.assertIn("Class com.example.service.order.StringUtil is public without any cross-package references", r_suf_st.out)
+        self.assertIn("OuterHolder$NestedUtil uses forbidden suffix 'Util'", r_suf_st.out)
+        self.assertIn("BadClassEndpoint must end with 'Controller'", r_suf_st.out)
+        self.assertIn("exposes public non-contract type com.example.service.order.OrderBoot", r_suf_st.out)
+        self.assertIn("internal type com.example.service.order.OrderBoot is referenced from outside the slice", r_suf_st.out)
+        self.assertIn("exposes public non-contract type com.example.service.order.OrderProperties", r_suf_st.out)
+        for rel in ("order/StringUtil.java", "billing/OuterHolder.java", "order/BadClassEndpoint.java",
+                    "order/OrderBoot.java", "billing/BootCaller.java", "order/OrderProperties.java"):
+            os.remove(os.path.join(self.lab, "src/main/java/com/example/service", rel))
+
+        # 6. Parity between standardsGate and archTest on package.naming.allow, package.maxClasses.allow, layered-transitional allowed.domain and first-segment digit
+        self.file("src/main/java/org2/example/DigitPkgOk.java",
+                  "package org2.example;\nclass DigitPkgOk {\n    static final int КОНСТАНТА = 2;\n}\n")
+        self.assert_build(self.gradle("checkstyleGate"), True)
+        os.remove(os.path.join(self.lab, "src/main/java/org2/example/DigitPkgOk.java"))
+
+        self.file("src/main/java/com/example/service/order/controllers/LegacyController.java",
+                  "package com.example.service.order.controllers;\nclass LegacyController {}\n")
+        base_arch = kit.read(arch_path)
+        kit.write(arch_path, base_arch + "package.naming.allow=order.controllers\n")
+        self.assert_build(self.gradle("standardsGate", "archTest"), True)
+        kit.write(arch_path, base_arch + "package.naming.allow=order.controllers\npackage.maxClasses.allow=order:01\n")
+        r_bad_lim = self.gradle("standardsGate", "archTest", "--continue")
+        self.assert_build(r_bad_lim, False)
+        self.assertIn("Task :standardsGate FAILED", r_bad_lim.out)
+        self.assertIn("Task :archTest FAILED", r_bad_lim.out)
+        kit.write(arch_path, base_arch.replace("architecture.preset=modular-ddd", "architecture.preset=layered-transitional")
+                                      .replace("allowed.domain=", "allowed.domain=vault")
+                             + "package.naming.allow=order.controllers\n")
+        r_bad_lay = self.gradle("standardsGate", "archTest", "--continue")
+        self.assert_build(r_bad_lay, False)
+        self.assertIn("Task :standardsGate FAILED", r_bad_lay.out)
+        self.assertIn("Task :archTest FAILED", r_bad_lay.out)
+        shutil.rmtree(os.path.join(self.lab, "src/main/java/com/example/service/order/controllers"))
+        kit.write(arch_path, base_arch)
+
+        self.file("src/main/java/com/example/service/billing/BadMethod.java",
+                  "package com.example.service.billing;\nclass BadMethod {\n    int bad_snake_case() {\n        return 1;\n    }\n}\n")
+        r_cs = self.gradle("checkstyleGate")
+        self.assert_build(r_cs, False)
+        self.assertIn("MethodName", r_cs.out)
 
 
 if __name__ == "__main__":

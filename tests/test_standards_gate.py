@@ -553,6 +553,110 @@ class StandardsGateTest(unittest.TestCase):
         self.assertEqual(self.run_gate("--override", "standards.sast=on").code, 0)
         self.assertEqual(self.run_gate("--override", "standards.supplyChain=on").code, 0)
 
+    def test_5_6_0_architecture_preset_fail_closed_modular_ddd_hexagonal_and_layered(self):
+        r_empty = self.run_gate("--override", "standards.architecture=on")
+        self.assertEqual(r_empty.code, 1, r_empty)
+        self.assertIn("architecture.preset is empty", r_empty.out)
+
+        r_bad = self.run_gate("--override", "architecture.preset=unknown-style")
+        self.assertEqual(r_bad.code, 1, r_bad)
+        self.assertIn("invalid architecture.preset='unknown-style'", r_bad.out)
+
+        r_unclass = self.run_gate("--override", "standards.architecture=on", "--override", "architecture.preset=modular-ddd",
+                                  "--override", "slices=order", "--override", "shared=domain")
+        self.assertEqual(r_unclass.code, 1, r_unclass)
+        self.assertIn("must be listed in slices, shared or technical", r_unclass.out)
+
+        r_overlap = self.run_gate("--override", "standards.architecture=on", "--override", "architecture.preset=modular-ddd",
+                                  "--override", "slices=order,payment", "--override", "shared=domain,order",
+                                  "--override", "technical=config")
+        self.assertEqual(r_overlap.code, 1, r_overlap)
+        self.assertIn("multiple roles", r_overlap.out)
+
+        r_sh_dep = self.run_gate("--override", "standards.architecture=on", "--override", "architecture.preset=modular-ddd",
+                                 "--override", "slices=order,payment", "--override", "shared=domain",
+                                 "--override", "technical=config", "--override", "allowed.domain=config")
+        self.assertEqual(r_sh_dep.code, 1, r_sh_dep)
+        self.assertIn("shared component 'domain' cannot depend on non-shared 'config'", r_sh_dep.out)
+
+        r_mod_ok = self.run_gate("--override", "standards.architecture=on", "--override", "architecture.preset=modular-ddd",
+                                 "--override", "slices=order,payment", "--override", "shared=domain",
+                                 "--override", "technical=config")
+        self.assertEqual(r_mod_ok.code, 0, r_mod_ok)
+
+        r_hex_miss = self.run_gate("--override", "standards.architecture=on", "--override", "architecture.preset=hexagonal-ddd")
+        self.assertEqual(r_hex_miss.code, 1, r_hex_miss)
+        self.assertIn("allowed.domain and allowed.application must be declared", r_hex_miss.out)
+
+        r_hex_bad = self.run_gate("--override", "standards.architecture=on", "--override", "architecture.preset=hexagonal-ddd",
+                                  "--override", "allowed.application=domain,config")
+        self.assertEqual(r_hex_bad.code, 1, r_hex_bad)
+        self.assertIn("allowed.application may only contain 'domain'", r_hex_bad.out)
+
+        r_hex_ok = self.run_gate("--override", "standards.architecture=on", "--override", "architecture.preset=hexagonal-ddd",
+                                 "--override", "allowed.application=domain")
+        self.assertEqual(r_hex_ok.code, 0, r_hex_ok)
+        self.assertEqual(self.run_gate("--override", "standards.architecture=on",
+                                       "--override", "architecture.preset=layered-transitional").code, 0)
+        r_lay_dom = self.run_gate("--override", "standards.architecture=on",
+                                  "--override", "architecture.preset=layered-transitional",
+                                  "--override", "allowed.domain=config")
+        self.assertEqual(r_lay_dom.code, 1, r_lay_dom)
+        self.assertIn("architecture.preset=layered-transitional: allowed.domain must be empty", r_lay_dom.out)
+        self.assertEqual(self.run_gate("--override", "only.in.=java.sql..").code, 1)
+        self.assertEqual(self.run_gate("--override", "package.stereotypes=yes").code, 1)
+        self.assertEqual(self.run_gate("--override", "package.strictVisibility=yes").code, 1)
+
+    def test_5_6_0_package_naming_singular_lowercase_and_max_classes_allow(self):
+        base_dir = os.path.join(self.repo, "src", "main", "java", "com", "example", "service")
+        for seg in ("status", "address", "process", "metrics", "redis", "series", "postgres", "cors", "tls"):
+            kit.write(os.path.join(base_dir, seg, "Valid.java"),
+                      f"package com.example.service.{seg};\npublic class Valid {{}}\n")
+        self.assertEqual(self.run_gate("--override", "package.naming=on").code, 0)
+        self.assertEqual(self.run_gate("--override", "package.naming=yes").code, 1)
+
+        kit.write(os.path.join(base_dir, "order_item", "Bad1.java"),
+                  "package com.example.service.order_item;\nclass Bad1 {}\n")
+        kit.write(os.path.join(base_dir, "controllers", "Bad2.java"),
+                  "package com.example.service.controllers;\nclass Bad2 {}\n")
+        r_nam = self.run_gate("--override", "package.naming=on")
+        self.assertEqual(r_nam.code, 1, r_nam)
+        self.assertIn("segment 'order_item'", r_nam.out)
+        self.assertIn("segment 'controllers'", r_nam.out)
+        shutil.rmtree(os.path.join(base_dir, "order_item"))
+        self.assertEqual(self.run_gate("--override", "package.naming=on",
+                                       "--override", "package.naming.allow=controllers").code, 0)
+        self.assertEqual(self.run_gate("--override", "package.naming=on",
+                                       "--override", "package.naming.allow=.controllers").code, 0)
+        kit.write(os.path.join(base_dir, "order", "controllers", "Sub1.java"),
+                  "package com.example.service.order.controllers;\nclass Sub1 {}\n")
+        self.assertEqual(self.run_gate("--override", "package.naming=on",
+                                       "--override", "package.naming.allow=.controllers").code, 1)
+        shutil.rmtree(os.path.join(base_dir, "controllers"))
+        self.assertEqual(self.run_gate("--override", "package.naming=on",
+                                       "--override", "package.naming.allow=order.controllers").code, 0)
+        kit.write(os.path.join(base_dir, "order", "controllers", "v2_api", "Sub2.java"),
+                  "package com.example.service.order.controllers.v2_api;\nclass Sub2 {}\n")
+        self.assertEqual(self.run_gate("--override", "package.naming=on",
+                                       "--override", "package.naming.allow=order.controllers").code, 1)
+        self.assertEqual(self.run_gate("--override", "package.naming=on",
+                                       "--override", "package.naming.allow=order.controllers..").code, 0)
+        shutil.rmtree(os.path.join(base_dir, "order"))
+
+        for i in range(3):
+            kit.write(os.path.join(base_dir, "legacy", f"L{i}.java"),
+                      f"package com.example.service.legacy;\nclass L{i} {{}}\n")
+        self.assertEqual(self.run_gate("--override", "package.maxClasses=2").code, 1)
+        self.assertEqual(self.run_gate("--override", "package.maxClasses=02").code, 1)
+        self.assertEqual(self.run_gate("--override", "package.maxClasses=2",
+                                       "--override", "package.maxClasses.allow=legacy:3").code, 0)
+        self.assertEqual(self.run_gate("--override", "package.maxClasses=2",
+                                       "--override", "package.maxClasses.allow=legacy:01").code, 1)
+        self.assertEqual(self.run_gate("--override", "package.maxClasses=2",
+                                       "--override", "package.maxClasses.allow=legacy:2").code, 1)
+        self.assertEqual(self.run_gate("--override", "package.maxClasses=2",
+                                       "--override", "package.maxClasses.allow=broken").code, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

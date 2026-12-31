@@ -3,6 +3,51 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.6.0 — 2026-12-31
+
+Стандарт структуры пакетов, интерфейсов, `package-private` видимости и именования Java-приложений
+(`docs/drafts/kit-5.4.0/contract.md`, редакция 12; `architecture.preset` со стандартом `modular-ddd` по умолчанию; в
+манифесте `131` файл):
+
+- **Пресеты архитектуры и стартовый выбор с рекомендацией ИИ (`architecture.preset`)**: `standards.architecture` и
+  `standards.packageStructure` переведены в стартовый каталог `gauntlet.properties` (`default on`); в `coordinator.md`
+  закреплён выбор `architecture.preset` после чтения ТЗ (`start`) или осмотра `src/main` (`scan`) до каркаса сборки и первой
+  карточки с рекомендацией по фактам проекта (`modular-ddd` — стандарт по умолчанию для сервисов от двух срезов/интеграций;
+  `hexagonal-ddd` — одно расчётное ядро; `layered-transitional` — временный режим `scan` перед поэтапной нарезкой на
+  `modular-ddd` с проверкой сохранённых FQN). `StandardsGate.java` и `ArchitectureTest.java` fail-closed проверяют
+  обязательность и корректность `architecture.preset`, непересекаемость групп `slices`/`shared`/`technical` и чистоту
+  `shared`/`domain` от Spring, JPA, Jackson, Servlet и AMQP.
+- **Инкапсуляция срезов `modular-ddd`, подпакеты и `package-private` видимость (`ArchitectureTest.java`)**: внутренние
+  подпакеты среза `<base>.<slice>.<subpkg>..` и любые неконтрактные типы среза закрыты от внешних срезов, а корень
+  `<base>.<slice>` экспортирует только ролевые `interface` (кроме репозиториев и `@Mapper`), `record`, `enum`, `@interface` и
+  `*Exception` (без JPA, `@ConfigurationProperties`, `@SpringBootApplication` и `main(String[])`); добавлены
+  `noCyclesBetweenPackages` (`<base>.(**)`), эксклюзивный доступ `only.in.<подпакет>` (с неявным разрешением целевому
+  пакету/классу обращаться к самому себе) и проверка `classesWithoutCrossPackageCallersArePackagePrivate`
+  (`package.strictVisibility`, автоматизация строки 27 чек-листа ревьюера; приоритет рукописных корней `gauntlet.main.roots`
+  перед отсевом генераторов `@Generated`/MapStruct `*Impl`).
+- **Сингулярный нейминг пакетов, запрет мусорных суффиксов, стереотипы и JLS-имена**: `StandardsGate.java` и
+  `ArchitectureTest.java` единым правилом проверяют `allowed.domain=` в `layered-transitional`, строчные сингулярные имена
+  подпакетов без `_` (`package.naming`, относительные пути и `..` в `package.naming.allow`) и заморозку легаси-потолков
+  `package.maxClasses.allow=pkg:limit` (`[1-9]\d*`); `ArchitectureTest.java` запрещает `*Util`/`*Utils`/`*Helper`/`*Helpers`/
+  `*Manager`/`*Managers`/`*ServiceImpl` и `*Impl` вне `repository`/`persistence` (включая вложенные типы,
+  `package.forbiddenSuffixes`) и проверяет суффиксы стереотипов (`*Controller`, `*Advice`/`*ExceptionHandler`, `*Properties`,
+  `*Config`/`*Configuration`, `*Repository`, `*Exception` с учётом мета-аннотаций); в `checkstyle.xml` включены правила
+  JLS-именования пакетов, типов, методов, констант (включая Unicode), полей, параметров и компонентов `record` (с допуском `_`).
+
+| Файл | Было, Б | Стало, Б |
+|---|---:|---:|
+| `gauntlet/README.md` | 24556 | 24973 |
+| `gauntlet/REFERENCE.md` | 82545 | 85369 |
+| `gauntlet/RULES.md` | 8977 | 9212 |
+| `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` | 20397 | 49644 |
+| `gauntlet/config/architecture.properties` | 2266 | 2799 |
+| `gauntlet/config/checkstyle.xml` | 4946 | 6506 |
+| `gauntlet/config/gauntlet.properties` | 14478 | 14696 |
+| `gauntlet/gradle/standards.gradle` | 20517 | 21301 |
+| `gauntlet/roles/coordinator.md` | 15756 | 16201 |
+| `gauntlet/roles/executor.md` | 7725 | 8551 |
+| `gauntlet/tools/StandardsGate.java` | 77342 | 84749 |
+
 ## Ревизия 5.5.1 — 2026-12-30
 
 Модульное разбиение трёх файлов у потолка размера (`SecurityGate.java`, `IntegrityCheck.java`, `stop_gate.py`;

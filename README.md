@@ -16,14 +16,14 @@
 | [`gauntlet-method-universal.md`](gauntlet-method-universal.md) | Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS и Node, другие). Метод, правила, роли, протоколы `start` / `scan` / `coordinate` / `contract`. Рассчитана на двух читателей: человека (разделы 1–7) и агента (раздел 8). |
 | [`gauntlet-kit-bundle.md`](gauntlet-kit-bundle.md) | Бандл эталонного набора: файлы `gauntlet/` (включая адаптеры `gauntlet/adapters/antigravity/` и `gauntlet/adapters/grok/`), `.claude/`, `CLAUDE.md` и CI-workflow эталона (Java 21, Gradle, Spring Boot 4), очищенные от имён и предметной области эталонного проекта, как текст между маркерами `===== BEGIN FILE … =====` со скриптом распаковки в заголовке. Нужен только для протокола `start`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | История ревизий: что изменилось и что было до правок. |
-| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–5.5.1: почему каждая мера и каждый фикс сделаны именно так. |
+| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–5.6.0: почему каждая мера и каждый фикс сделаны именно так. |
 | [`docs/review-audit.md`](docs/review-audit.md) | Аудит ревью ревизии 4.3: 131 замечание ревьюеров воспроизведено на своём коммите и на голове PR — что подтвердилось, что завышено, что исполнители закрыли не полностью; что нашло независимое ревью правок этой ветки |
 | [`docs/vendors/`](docs/vendors/README.md) | Пошаговые руководства и скрипты настройки вендоров: матрица ролей и моделей, облако Antigravity ([`cloud.md`](docs/vendors/antigravity/cloud.md), [`setup-cloud-vm.sh`](docs/vendors/antigravity/setup-cloud-vm.sh)) и локальный CLI ([`antigravity/cli.md`](docs/vendors/antigravity/cli.md)), резервная платформа Grok Build ([`grok-build/cloud.md`](docs/vendors/grok-build/cloud.md), [`grok-build/desktop.md`](docs/vendors/grok-build/desktop.md), [`grok-build/cli.md`](docs/vendors/grok-build/cli.md), [`mac-reviewer.md`](docs/vendors/grok-build/mac-reviewer.md)) и миграция с Claude Code. В бандл не входят. |
 | [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, черновики адаптеров вендоров (активный черновик сессий Grok Build и замороженные с 4.18.0 Codex, Kimi Code и Qwen Code; адаптер Antigravity в 4.17.0 перенесён в бандл `gauntlet/adapters/antigravity/`, а `gemini.md` оставлен историческим справочником) и пакет теневого пилота. В бандл не входят. `tests/run.py` по умолчанию гоняет хуки Grok (`test_grok_draft.py`, `test_reviewer_verdict_parity.py`); тесты замороженных черновиков (`test_codex_hooks.py` и ветка Codex в `test_reviewer_verdict_parity.py`) включаются переменной `GAUNTLET_VENDORS=all`. |
 | [`.github/workflows/kit-tests.yml`](.github/workflows/kit-tests.yml) | CI этого репозитория: регрессионный набор `tests/` двумя параллельными заданиями на каждый pull request и push в `main` — `tests` без сценариев Gradle и `gradle-scenarios` с `--gradle-only`; на pull request при правке `IntegrityCheck.java` в бандле — переборы `tests/diff/` (задание `integrity-diffs`) |
 | [`tests/`](tests/README.md) | Регрессионный набор самого дистрибутива: `python3 tests/run.py` распаковывает бандл скриптом из его шапки и проверяет манифест, побайтную пересборку, хуки, Java-инструменты набора, установщик, shell-шаги CI и механическую сверку отчётов сабагентов и документации контура. В бандл не входит. |
 
-Текущая ревизия обоих документов — **5.5.1 (2026-12-30)**. Эталонный набор в бандле — Java-референс; при
+Текущая ревизия обоих документов — **5.6.0 (2026-12-31)**. Эталонный набор в бандле — Java-референс; при
 `start` агент переписывает всё стек-зависимое под целевой проект, сохраняя смысл ролей, права и формат итога.
 
 ## Как это работает
@@ -189,6 +189,18 @@
 `GAUNTLET_VENDORS=codex,kimi,qwen` (или `GAUNTLET_VENDORS=all`).
 
 ## Ревизии
+
+- **5.6.0 (2026-12-31)** — стандарт организации пакетов `modular-ddd` (`docs/drafts/kit-5.4.0/contract.md`, редакция 12;
+  вертикальные предметные срезы + ролевые интерфейсы + `package-private` реализации, стиль Spring Modulith), обязательный
+  выбор `architecture.preset` (`modular-ddd` по
+  умолчанию, `hexagonal-ddd`, `layered-transitional`) с рекомендацией координатора по фактам ТЗ/кода при старте и `scan`,
+  включение `standards.architecture` и `standards.packageStructure` в стартовый каталог (`default on`), механическая
+  инкапсуляция подпакетов и деталей хранения среза в `ArchitectureTest.java`, директива `only.in.<подпакет>`, запрет циклов
+  подпакетов `noCyclesBetweenPackages`, сингулярные строчные имена пакетов без `_` (`package.naming`), потолки легаси
+  `package.maxClasses.allow`, запрет `*Util`/`*Helper`/`*Manager`/`*ServiceImpl` и `*Impl` вне `repository..` (с отсевом
+  сгенерированных классов `@Generated`/MapStruct), суффиксы стереотипов (`package.stereotypes`), байткод-проверка
+  `package-private` видимости классов без межпакетных ссылок (`package.strictVisibility`, строка 27 чек-листа ревьюера) и
+  правила JLS-нейминга в `checkstyle.xml`.
 
 - **5.5.1 (2026-12-30)** — модульное разбиение файлов у потолка размера (`SecurityGate.java` → `tools/security/*`,
   `IntegrityCheck.java` → `tools/integrity/*`, `stop_gate.py` → `hooks/stop_journal.py`; `docs/drafts/kit-5.4.0/contract.md`,

@@ -1,4 +1,4 @@
-# Решения по правкам ревизий 4.2–5.5.1
+# Решения по правкам ревизий 4.2–5.6.0
 
 Почему каждая правка сделана именно так. Сами файлы набора и инструкции намеренно кратки и нейтральны к
 проекту (это дистрибутив эталона); мотивация и разбор альтернатив живут здесь, чтобы будущий сопровождающий
@@ -6995,3 +6995,52 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   сворачивании сводки и префикс `Осмотрено:` в короткой форме строки при `M > 15`. Класс `DockerPauseShim` в
   `tests/test_hooks_session_start.py` помечен `@unittest.skipUnless(sys.platform.startswith("linux"), ...)` с объяснением
   опоры на `/proc` и короткие пути `AF_UNIX`.
+
+## Ревизия 5.6.0: стандарт пакетов `modular-ddd`, выбор пресета с рекомендацией ИИ, видимость и нейминг
+
+- **5.6.0.1. Стандарт `modular-ddd` и обязательный выбор `architecture.preset` после осмотра ТЗ/кода.**
+  Аудит `rvl-online` (`1 158` классов, `150` интерфейсов) и `medius` (`infoclinica-adapter`) показал, что в слоистых
+  проектах стихийно вырастают ролевые интерфейсы (`*Reads`, порты внешних систем) и чистые расчётные ядра без фреймворков,
+  но плоские технические слои мешают их защищать, а `78–79 %` классов остаются `public`. В `5.6.0` главным стандартом по
+  умолчанию принят `modular-ddd` (вертикальные предметные срезы `slices`, чистое ядро `shared` без Spring/JPA/Jackson/Web/AMQP
+  и технические адаптеры `technical`), рядом оставлены `hexagonal-ddd` (для однодоменных расчётных ядер) и
+  `layered-transitional` (переходный режим `scan` перед поэтапной нарезкой на `modular-ddd` с проверкой сохранённых вовне
+  FQN классов). Ключи `standards.architecture` и `standards.packageStructure` переведены в стартовый каталог
+  `gauntlet.properties` (`default on`: список `NEW_KEYS` в существующем тесте `UpdateFrom5_3_1` /
+  `test_the_update_adds_the_new_files_and_keys_and_leaves_the_rules_the_profile_and_the_prompts` в `tests/test_install.py`
+  и `STANDARDS` в `test_the_catalog_of_standards_is_keys_of_the_template_with_its_description` в `tests/test_bundle.py`
+  дополнены этими двумя ключами; в `tests/test_bundle.py` также обновлены
+  `test_the_rules_of_code_packages_and_documents_stand_in_the_roles` под правила `modular-ddd` в п. 9 `executor.md` и
+  `test_changelog_5_5_1_size_table_covers_every_changed_and_added_file_since_5_5_0` для привязки сравнения `5.5.0 → 5.5.1`
+  к коммиту релиза `255c940e` вместо `HEAD`-бандла `5.6.0`). Вопрос о выборе `architecture.preset` поставлен в
+  `coordinator.md` строго после
+  чтения ТЗ (`start`) или осмотра `src/main` (`scan`) до каркаса сборки и первой карточки, чтобы рекомендация ИИ опиралась
+  на число срезов, интеграций и масштаб кода. При `standards.architecture=on` пустой или неизвестный `architecture.preset`
+  отклоняется fail-closed и в `StandardsGate.java`, и в `ArchitectureTest.java`; в `layered-transitional` непустой
+  `allowed.domain` также отвергается обоими гейтами.
+- **5.6.0.2. Механическая инкапсуляция срезов `modular-ddd`, циклы подпакетов и `only.in.<подпакет>`.**
+  В `ArchitectureTest.java` (сохранён чистый синтаксис Java 8 `--release 8` для сборок со старым `compileTestJava`)
+  встроены `modularDddSlicesStayEncapsulated` (внутренние подпакеты `<base>.<slice>.<subpkg>..` и любые неконтрактные типы
+  среза закрыты от внешних срезов, а корень `<base>.<slice>` экспортирует только ролевые `interface` без репозиториев и
+  `@Mapper`, `record`, `enum`, `@interface` и `*Exception` — без JPA, `@ConfigurationProperties`, `@SpringBootApplication` и
+  `main(String[])`), `noCyclesBetweenPackages` (`<base>.(**)`) и групповой запрет `only.in.<подпакет>` (с неявным разрешением
+  целевому пакету/классу обращаться к самому себе, ограничивая только внешних вызывающих). В `tests/test_gradle_e2e.py`
+  ожидаемый счётчик методов `archTest` в сводке `testCensus` обновлён с `12/12` на `20/20` (`+8` новых `@Test` в
+  `ArchitectureTest.java`) в `WholeGauntlet.test_shipped_example_passes_every_gate`, `Census.assert_census_ok`,
+  `Census.test_every_test_method_ran_and_each_filter_names_the_method_it_kept_out`,
+  `Census.test_5_3_0_a_filter_by_method_tag_or_engine_and_a_template_without_a_call_are_t6`,
+  `Census.test_kotlin_test_classes_in_a_module_build` и
+  `Outcomes.test_5_3_0_skipped_aborted_and_ignored_failures_are_t7_and_t8_once_each`.
+- **5.6.0.3. Байткод-проверка `package-private` видимости и приоритет `gauntlet.main.roots` перед отсевом генераторов.**
+  Метод `classesWithoutCrossPackageCallersArePackagePrivate` (`package.strictVisibility`, включён по умолчанию в `modular-ddd`,
+  `hexagonal-ddd` и при `standards.packageStructure=on`) автоматизирует строку 27 чек-листа ревьюера по графу `Dependency`
+  ArchUnit (с подъёмом вложенных классов к внешнему типу). Чтобы генераторы аннотаций (MapStruct `*MapperImpl` в
+  `build/generated/sources/annotationProcessor`) не давали ложных срабатываний, но рукописные классы из `src/main/java` с
+  `implements @Mapper` не ускользали от проверок суффиксов и видимости, `isGeneratedClass` проверяет физическое наличие
+  `.java`-исходника в `-Dgauntlet.main.roots` до резервной эвристики `<Mapper>Impl`.
+- **5.6.0.4. Сингулярные пакеты, запрет мусорных суффиксов (включая вложенные типы), стереотипы и JLS-нейминг.**
+  `StandardsGate.java` и `ArchitectureTest.java` идентичным правилом разбирают положительные целые (`^[1-9][0-9]*$` без
+  ведущих нулей) в `package.maxDepth`, `package.maxClasses` и `package.maxClasses.allow=pkg:limit`, а также сегменты,
+  относительные точечные пути и `..`-префиксы в `package.naming.allow`; `noForbiddenTypeSuffixes` и `stereotypesFollowNaming`
+  проверяют как верхнеуровневые, так и вложенные рукописные типы (`handwrittenNamedClasses`), а `checkstyle.xml` допускает
+  цифры после первой буквы в первом сегменте `PackageName` и Unicode-буквы в `ConstantName`.

@@ -1170,6 +1170,74 @@ class StandardsGateTest(unittest.TestCase):
         self.assertNotIn("legacy_base", r_sf.out)
         os.remove(p_sf)
 
+    def test_5_7_0_r8_multi_changelog_shared_sqlfile_self_cycle_sqlfile_overflow_and_12pass_props(self):
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        db_dir = os.path.join(self.repo, "src", "main", "resources", "db")
+        kit.write(os.path.join(self.repo, "src", "main", "resources", "application.yml"),
+                  "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(os.path.join(db_dir, "sql", "safe.sql"), "SELECT 1;\n")
+        kit.write(os.path.join(db_dir, "sql", "fresh.sql"),
+                  "CREATE TABLE fresh_tbl (id BIGINT PRIMARY KEY);\nCREATE INDEX idx_fresh ON fresh_tbl (id);\n")
+        kit.write(os.path.join(db_dir, "sql", "lock_existing.sql"), "CREATE INDEX idx_orders ON existing_orders (id);\n")
+        x_props = "".join(f"<property name=\"x\" value=\"X{i}\" context=\"c{i}\"/>" for i in range(23))
+        kit.write(os.path.join(chg_dir, "000-init.sql"), "CREATE TABLE existing_orders (id BIGINT PRIMARY KEY);\n")
+        kit.write(os.path.join(chg_dir, "001-a.yaml"),
+                  "databaseChangeLog:\n  - changeSet:\n      id: 1\n      author: a\n      changes:\n"
+                  "        - sqlFile:\n            path: ../sql/${sf}\n            relativeToChangelogFile: true\n")
+        kit.write(os.path.join(chg_dir, "002-b.xml"),
+                  f"<databaseChangeLog>{x_props}<property name=\"y\" value=\"Y0\"/><property name=\"y0_ok\" value=\"safe\"/>"
+                  "<property name=\"old_self\" value=\"${old_self}\"/>"
+                  "<property name=\"sf\" value=\"safe.sql\" context=\"dev\"/><property name=\"ddl\" value=\"SELECT 1;\" context=\"dev\"/>"
+                  "<changeSet id=\"1\" author=\"a\"><sql>DROP TABLE legacy_base;</sql></changeSet>"
+                  "<changeSet id=\"2\" author=\"a\"><sql>${old_self}</sql></changeSet>"
+                  "<changeSet id=\"3\" author=\"a\"><sql>${ddl}</sql></changeSet>"
+                  "<changeSet id=\"4\" author=\"a\"><sqlFile path=\"../sql/${sf}\" relativeToChangelogFile=\"true\"/></changeSet>"
+                  "</databaseChangeLog>\n")
+        kit.write(os.path.join(db_dir, "sql", "X0-Y0.sql"), "SELECT 1;\n")
+        kit.write(os.path.join(chg_dir, "003-ov.xml"),
+                  "<databaseChangeLog><property name=\"x\" value=\"safe\"/><changeSet id=\"1\" author=\"a\">"
+                  "<sqlFile path=\"../sql/${sf}\" relativeToChangelogFile=\"true\"/></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "020-sf-ov.xml"),
+                  "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sqlFile path=\"../sql/${x}-${y}.sql\" relativeToChangelogFile=\"true\"/></changeSet></databaseChangeLog>\n")
+        self.init_git()
+
+        p_tmp = os.path.join(chg_dir, "010-stage.xml")
+        kit.write(p_tmp, "<databaseChangeLog><property name=\"sf\" value=\"fresh.sql\" context=\"stage\"/>"
+                         "<property name=\"ddl\" value=\"CREATE TABLE dyn_tbl (id BIGINT PRIMARY KEY); CREATE INDEX idx_dyn ON dyn_tbl (id);\" context=\"stage\"/></databaseChangeLog>\n")
+        r_ok = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_ok.code, 0, r_ok)
+
+        kit.write(p_tmp, "<databaseChangeLog><property name=\"sf\" value=\"lock_existing.sql\" context=\"prod\"/></databaseChangeLog>\n")
+        r_lk = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_lk.code, 1, r_lk)
+        self.assertIn("DB_LOCKING_DDL", r_lk.out)
+
+        kit.write(p_tmp, "<databaseChangeLog><property name=\"self_p\" value=\"${self_p}\"/>"
+                         "<changeSet id=\"1\" author=\"a\"><sql>${self_p}</sql></changeSet></databaseChangeLog>\n")
+        r_sc = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_sc.code, 1, r_sc)
+        self.assertIn("exceeds 512 variants or 64 hops", r_sc.out)
+
+        y_props = "".join(f"<property name=\"y\" value=\"Y{i}\" context=\"c{i}\"/>" for i in range(1, 23))
+        kit.write(p_tmp, f"<databaseChangeLog>{y_props}</databaseChangeLog>\n")
+        r_sfov = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_sfov.code, 1, r_sfov)
+        self.assertIn("exceeds 512 variants or 64 hops in src/main/resources/db/changelog/020-sf-ov.xml:", r_sfov.out)
+        self.assertNotIn("cannot be resolved", r_sfov.out)
+
+        for idx in range(1, 12):
+            kit.write(os.path.join(db_dir, "deep", f"s{idx}.xml"),
+                      f"<databaseChangeLog><property name=\"inc{idx + 1}\" value=\"s{idx + 1}.xml\"/>"
+                      f"<include file=\"${{inc{idx + 1}}}\" relativeToChangelogFile=\"true\"/></databaseChangeLog>\n")
+        kit.write(os.path.join(db_dir, "deep", "s12.xml"),
+                  "<databaseChangeLog><property name=\"p1\" value=\"SELECT 1\"/><property name=\"p10\" value=\"DROP TABLE deep_orders\"/></databaseChangeLog>\n")
+        kit.write(p_tmp, "<databaseChangeLog><property name=\"inc1\" value=\"../deep/s1.xml\"/>"
+                         "<include file=\"${inc1}\" relativeToChangelogFile=\"true\"/>"
+                         "<changeSet id=\"1\" author=\"a\"><sql>${p1}; ${p10};</sql></changeSet></databaseChangeLog>\n")
+        r_deep = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_deep.code, 1, r_deep)
+        self.assertIn("DB_DESTRUCTIVE_DDL", r_deep.out)
+
 
 if __name__ == "__main__":
     unittest.main()

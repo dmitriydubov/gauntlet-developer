@@ -191,9 +191,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/security/SecurityCli.java` (14712 байт)
 - `gauntlet/tools/security/SecurityJavaSast.java` (37474 байт)
 - `gauntlet/tools/standards/StandardsCli.java` (74970 байт)
-- `gauntlet/tools/standards/StandardsDbMigrations.java` (84091 байт)
-- `gauntlet/tools/standards/StandardsPersistence.java` (81278 байт)
-- `gauntlet/tools/standards/StandardsRedOnBase.java` (15541 байт)
+- `gauntlet/tools/standards/StandardsDbMigrations.java` (83569 байт)
+- `gauntlet/tools/standards/StandardsPersistence.java` (82225 байт)
+- `gauntlet/tools/standards/StandardsRedOnBase.java` (16673 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 
 ## Файлы
@@ -54692,7 +54692,8 @@ final class StandardsDbMigrations {
     record SqlBody(int line, String text) {}
     record ParsedSqlStmt(int line, String sql, List<SqlBody> bodies) {}
     record ScanCtx(Path normRoot, Path base, List<Path> resRoots, Set<Path> stopDirs,
-                   Set<Path> migrationSet, Map<String, LinkedHashSet<String>> props, Set<Path> visitedIncludes) {}
+                   Set<Path> migrationSet, Map<String, LinkedHashSet<String>> props,
+                   Set<Path> visitedIncludes, Map<Path, Set<String>> sqlFileNewTables) {}
 
     private StandardsDbMigrations() {}
 
@@ -54724,7 +54725,7 @@ final class StandardsDbMigrations {
 
         List<Path> allMigrations = collectMigrationFiles(normRoot, base, siblingModules, realResRoots, findings);
         ScanCtx ctx = new ScanCtx(normRoot, base, realResRoots, stopDirs,
-                new HashSet<>(allMigrations), new HashMap<>(), new HashSet<>());
+                new HashSet<>(allMigrations), new HashMap<>(), new HashSet<>(), new HashMap<>());
         Map<Path, Set<Path>> sqlFileOwners = new HashMap<>();
         Set<Path> includeAllDirs = new HashSet<>();
         Set<Path> reachableIncludes = populateReachablePropsAndFiles(allMigrations, ctx, sqlFileOwners, includeAllDirs);
@@ -54742,16 +54743,18 @@ final class StandardsDbMigrations {
         Set<String> knownTables = new HashSet<>();
         Map<Path, List<DbFinding>> perFileFindings = new LinkedHashMap<>();
         Map<Path, List<FkRef>> perFileFks = new LinkedHashMap<>();
-
         Map<Path, Set<String>> knownBeforeFile = new HashMap<>();
+        boolean useBaseForUnchanged = "changed".equals(scope) && baseCtx != null;
 
         for (Path mig : allMigrations) {
+            boolean isTarget = targetFiles.contains(mig);
             knownBeforeFile.put(mig, new HashSet<>(knownTables));
-            ctx.visitedIncludes().clear();
+            ScanCtx migCtx = (useBaseForUnchanged && !isTarget) ? copyScanCtx(baseCtx) : ctx;
+            migCtx.visitedIncludes().clear();
             List<DbFinding> localFindings = new ArrayList<>();
             List<FkRef> localFks = new ArrayList<>();
-            analyzeMigrationFile(mig, relPath(base, mig), ctx,
-                    knownTables, globalIndexes, localFindings, localFks, findings, targetFiles.contains(mig));
+            analyzeMigrationFile(mig, relPath(base, mig), migCtx,
+                    knownTables, globalIndexes, localFindings, localFks, findings, isTarget);
             perFileFindings.put(mig, localFindings);
             perFileFks.put(mig, localFks);
         }
@@ -54786,42 +54789,6 @@ final class StandardsDbMigrations {
                         + (f.line() > 0 ? ":" + f.line() : "") + " - " + f.detail());
             }
         }
-    }
-
-    private static Set<Path> loadSiblingModules(Path normRoot, Path base, Path gauntletDir) {
-        Set<Path> out = new HashSet<>();
-        if (normRoot.equals(base)) {
-            return out;
-        }
-        Path gp = gauntletDir.resolve("config/gauntlet.properties").normalize();
-        if (!Files.isRegularFile(gp)) {
-            return out;
-        }
-        Properties p = new Properties();
-        try {
-            p.load(new StringReader(readUtf8(gp)));
-        } catch (IOException | IllegalArgumentException e) {
-            return out;
-        }
-        for (String m : csv(p.getProperty("module", ""))) {
-            if (!".".equals(m)) {
-                Path mp = realOrNorm(base.resolve(m));
-                if (!mp.equals(normRoot)) {
-                    out.add(mp);
-                }
-            }
-        }
-        return out;
-    }
-
-    private static boolean belongsToScope(Path file, Set<Path> siblingModules) {
-        Path norm = realOrNorm(file);
-        for (Path sib : siblingModules) {
-            if (norm.startsWith(sib)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private static ScanCtx checkImmutabilityAndCollectChanged(
@@ -55456,8 +55423,12 @@ final class StandardsDbMigrations {
                     + " cannot be resolved inside repository");
         }
         for (Path resolved : resolvedList) {
-            analyzeSqlVariants(changelogFile, disp, readUtf8(resolved), ln, ctx, knownTables,
-                    tablesGuaranteedNewInFile, tablesTouchedInFile, globalIndexes, outFindings, outFks, directFindings, isTarget);
+            Set<String> effKnown = minusSet(knownTables, ctx.sqlFileNewTables().get(resolved));
+            Set<String> sfNew = new HashSet<>(tablesGuaranteedNewInFile);
+            analyzeSqlVariants(changelogFile, disp, readUtf8(resolved), ln, ctx, effKnown,
+                    sfNew, tablesTouchedInFile, globalIndexes, outFindings, outFks, directFindings, isTarget);
+            tablesGuaranteedNewInFile.addAll(sfNew);
+            if (!sfNew.isEmpty()) ctx.sqlFileNewTables().computeIfAbsent(resolved, k -> new HashSet<>()).addAll(sfNew);
         }
     }
 
@@ -57275,6 +57246,22 @@ final class StandardsPersistence {
         return false;
     }
 
+    static StandardsDbMigrations.ScanCtx copyScanCtx(StandardsDbMigrations.ScanCtx src) {
+        Map<String, LinkedHashSet<String>> cp = new HashMap<>();
+        for (Map.Entry<String, LinkedHashSet<String>> e : src.props().entrySet()) {
+            cp.put(e.getKey(), new LinkedHashSet<>(e.getValue()));
+        }
+        return new StandardsDbMigrations.ScanCtx(src.normRoot(), src.base(), src.resRoots(),
+                src.stopDirs(), src.migrationSet(), cp, new HashSet<>(), new HashMap<>());
+    }
+
+    static Set<String> minusSet(Set<String> base, Set<String> sub) {
+        if (sub == null || sub.isEmpty()) return base;
+        Set<String> out = new HashSet<>(base);
+        out.removeAll(sub);
+        return out;
+    }
+
     static List<String> expandChangelogPropsVariants(String sql, Map<String, LinkedHashSet<String>> props) {
         return expandChangelogPropsVariants(sql, props, null);
     }
@@ -57286,7 +57273,6 @@ final class StandardsPersistence {
         }
         Pattern pat = Pattern.compile("\\$\\{([^{}:]+)}");
         LinkedHashSet<String> current = new LinkedHashSet<>(List.of(sql));
-        boolean settled = false;
         for (int r = 0; r < 64; r++) {
             LinkedHashSet<String> next = new LinkedHashSet<>();
             boolean changed = false;
@@ -57321,12 +57307,11 @@ final class StandardsPersistence {
             }
             if (!changed || next.equals(current)) {
                 current = next;
-                settled = true;
                 break;
             }
             current = next;
         }
-        if (!settled && overflow != null && hasExpandableProp(current, pat, props)) overflow[0] = true;
+        if (overflow != null && hasExpandableProp(current, pat, props)) overflow[0] = true;
         return new ArrayList<>(current);
     }
 
@@ -57528,7 +57513,7 @@ final class StandardsPersistence {
         List<String> sink = new ArrayList<>();
         Set<Path> baseMigs = new HashSet<>(allMigrations);
         LinkedHashSet<Path> reachableIncludes = new LinkedHashSet<>();
-        for (int pass = 0; pass < 8; pass++) {
+        for (int pass = 0; pass < 64; pass++) {
             int beforeProps = ctx.props().values().stream().mapToInt(Set::size).sum();
             int beforeFiles = reachableIncludes.size();
             List<Path> seeds = new ArrayList<>(allMigrations);
@@ -57577,13 +57562,13 @@ final class StandardsPersistence {
             Set<Path> gitChanged, StandardsDbMigrations.ScanCtx headCtx) {
         StandardsDbMigrations.ScanCtx baseCtx = new StandardsDbMigrations.ScanCtx(
                 headCtx.normRoot(), base, headCtx.resRoots(), headCtx.stopDirs(),
-                headCtx.migrationSet(), new HashMap<>(), new HashSet<>());
+                headCtx.migrationSet(), new HashMap<>(), new HashSet<>(), new HashMap<>());
         List<String> sink = new ArrayList<>();
         List<Path> seeds = new ArrayList<>();
         for (Path f : allMigrations) {
             if (!reachableIncludes.contains(f)) seeds.add(f);
         }
-        for (int pass = 0; pass < 8; pass++) {
+        for (int pass = 0; pass < 64; pass++) {
             int before = baseCtx.props().values().stream().mapToInt(Set::size).sum();
             Deque<Path> q = new ArrayDeque<>(seeds);
             Set<Path> seen = new HashSet<>(seeds);
@@ -57653,12 +57638,12 @@ final class StandardsPersistence {
             boolean[] baseOv = {false}, headOv = {false};
             List<String> baseVars = expandChangelogPropsVariants(rawRef, baseCtx.props(), baseOv);
             List<String> headVars = expandChangelogPropsVariants(rawRef, headCtx.props(), headOv);
+            int before = directFindings.size();
             if (headOv[0] && (!baseOv[0] || !headVars.equals(baseVars) || exprTouchesChangedProp(rawRef, headCtx.props(), baseCtx.props()))) {
                 addUnique(directFindings, overflowMsg(disp, ir.line()));
             }
             Set<String> baseVarSet = new HashSet<>(baseVars);
             String kindName = ir.kind() == 1 ? "includeAll" : (ir.kind() == 2 ? "sqlFile" : (ir.kind() == 3 ? "propertyFile" : "include"));
-            int before = directFindings.size();
             boolean sawNew = false, anyOk = false;
             for (String hv : headVars) {
                 boolean isNew = !baseVarSet.contains(hv);
@@ -57790,8 +57775,11 @@ final class StandardsPersistence {
             for (Path sf : resolveRepoRefs(file, "", ir.line(), "sqlFile", ir.ref(), ir.rel(), false, false, headCtx, sink, false)) {
                 String sqlBody = readUtf8(sf);
                 if (!baseSql.contains(sf)) {
-                    StandardsDbMigrations.analyzeSqlVariants(file, disp, sqlBody, ir.line(), headCtx, knownTables,
-                            new HashSet<>(), new HashSet<>(), globalIndexes, dbFindings, extraFks, directFindings, true);
+                    Set<String> effKnown = minusSet(knownTables, headCtx.sqlFileNewTables().get(sf));
+                    Set<String> sfNew = new HashSet<>();
+                    StandardsDbMigrations.analyzeSqlVariants(file, disp, sqlBody, ir.line(), headCtx, effKnown,
+                            sfNew, new HashSet<>(), globalIndexes, dbFindings, extraFks, directFindings, true);
+                    if (!sfNew.isEmpty()) headCtx.sqlFileNewTables().computeIfAbsent(sf, k -> new HashSet<>()).addAll(sfNew);
                 } else {
                     analyzeNewSqlExpr(file, disp, sqlBody, ir.line(), headCtx, baseCtx, knownTables, globalIndexes, dbFindings, extraFks, directFindings);
                 }
@@ -58005,11 +57993,13 @@ final class StandardsPersistence {
 package gauntlet.tools.standards;
 
 import java.io.IOException;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -58021,6 +58011,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static gauntlet.tools.standards.StandardsCli.*;
+import static gauntlet.tools.standards.StandardsPersistence.realOrNorm;
 
 final class StandardsRedOnBase {
 
@@ -58356,6 +58347,34 @@ final class StandardsRedOnBase {
             n += line.charAt(n) == '\t' ? 2 : 1;
         }
         return n;
+    }
+
+    static Set<Path> loadSiblingModules(Path normRoot, Path base, Path gauntletDir) {
+        Set<Path> out = new HashSet<>();
+        if (normRoot.equals(base)) return out;
+        Path gp = gauntletDir.resolve("config/gauntlet.properties").normalize();
+        if (!Files.isRegularFile(gp)) return out;
+        Properties p = new Properties();
+        try {
+            p.load(new StringReader(readUtf8(gp)));
+        } catch (IOException | IllegalArgumentException e) {
+            return out;
+        }
+        for (String m : csv(p.getProperty("module", ""))) {
+            if (!".".equals(m)) {
+                Path mp = realOrNorm(base.resolve(m));
+                if (!mp.equals(normRoot)) out.add(mp);
+            }
+        }
+        return out;
+    }
+
+    static boolean belongsToScope(Path file, Set<Path> siblingModules) {
+        Path norm = realOrNorm(file);
+        for (Path sib : siblingModules) {
+            if (norm.startsWith(sib)) return false;
+        }
+        return true;
     }
 }
 

@@ -4167,5 +4167,139 @@ class SecurityGateAndRecordProbeOnGradle(GradleCase):
         self.assertEqual(kit.run([sys.executable, "-B", sg_py, "--verify-ran", "securityGate", "--journal", j_both], cwd=self.lab).code, 0)
 
 
+class ModularDddPresetVisibilityStereotypesAndNamingOnGradle(GradleCase):
+    """5.6.0: architecture.preset=modular-ddd slice encapsulation, only.in.<scope>, noCyclesBetweenPackages,
+    package-private visibility, forbidden suffixes, stereotypes (including meta-annotations and generated mappers),
+    singular package naming, package.maxClasses.allow and Checkstyle JLS naming."""
+
+    def test_modular_ddd_preset_slice_encapsulation_visibility_stereotypes_and_jls_naming(self):
+        self.project(example=False)
+        os.remove(os.path.join(self.lab, DOMAIN + "Orders.java"))
+        os.remove(os.path.join(self.lab, DOMAIN_TEST + "OrdersTest.java"))
+        arch_path = os.path.join(self.lab, "gauntlet", "config", "architecture.properties")
+
+        # 1. standards.architecture=on fails closed when architecture.preset is empty
+        kit.set_property(self.lab, "standards.architecture", "on")
+        self.file(DOMAIN + "Money.java", "package com.example.service.domain;\npublic record Money(long amount) {}\n")
+        r_no_preset = self.gradle("standardsGate", "archTest", "--continue")
+        self.assert_build(r_no_preset, False)
+        self.assertIn("architecture.preset is empty", r_no_preset.out)
+
+        # 2. Valid modular-ddd layout (2 slices + pure shared domain + technical config + generated mapper + meta-annotation)
+        kit.write(arch_path, (
+            "base.package=com.example.service\n"
+            "architecture.preset=modular-ddd\n"
+            "slices=order,billing\n"
+            "shared=domain\n"
+            "technical=config\n"
+            "allowed.domain=\n"
+            "allowed.order=domain\n"
+            "allowed.billing=domain,order\n"
+            "allowed.config=order\n"
+            "only.in.config=java.sql..\n"
+            "fail.on.cycles=true\n"
+        ))
+        for ann_pkg, ann_name in (
+            ("org.springframework.stereotype", "Service"),
+            ("org.springframework.web.bind.annotation", "RestController"),
+            ("org.springframework.context.annotation", "Configuration"),
+            ("org.mapstruct", "Mapper"),
+        ):
+            self.file(f"src/main/java/{ann_pkg.replace('.', '/')}/{ann_name}.java",
+                      f"package {ann_pkg};\nimport java.lang.annotation.*;\n"
+                      f"@Retention(RetentionPolicy.RUNTIME)\npublic @interface {ann_name} {{}}\n")
+        self.file("src/main/java/com/example/service/order/OrderReads.java",
+                  "package com.example.service.order;\nimport com.example.service.domain.Money;\n"
+                  "public interface OrderReads { Money price(String id); }\n")
+        self.file("src/main/java/com/example/service/order/InternalApi.java",
+                  "package com.example.service.order;\nimport java.lang.annotation.*;\n"
+                  "import org.springframework.web.bind.annotation.RestController;\n"
+                  "@Retention(RetentionPolicy.RUNTIME)\n@RestController\npublic @interface InternalApi {}\n")
+        self.file("src/main/java/com/example/service/order/OrderController.java",
+                  "package com.example.service.order;\n@InternalApi\nclass OrderController {}\n")
+        self.file("src/main/java/com/example/service/order/persistence/OrderRow.java",
+                  "package com.example.service.order.persistence;\npublic record OrderRow(String id, long amount) {}\n")
+        self.file("src/main/java/com/example/service/order/JpaOrderService.java",
+                  "package com.example.service.order;\nimport com.example.service.domain.Money;\n"
+                  "import com.example.service.order.persistence.OrderRow;\nimport org.springframework.stereotype.Service;\n"
+                  "@Service\nclass JpaOrderService implements OrderReads {\n"
+                  "    @Override public Money price(String id) { return new Money(new OrderRow(id, 1L).amount()); }\n}\n")
+        self.file("src/main/java/com/example/service/order/OrderMapper.java",
+                  "package com.example.service.order;\nimport org.mapstruct.Mapper;\n"
+                  "@Mapper\npublic interface OrderMapper { String map(String s); }\n")
+        self.file("build.gradle", kit.read(os.path.join(self.lab, "build.gradle")) + (
+            "\ndef genDir = layout.buildDirectory.dir('generated/sources/annotationProcessor/java/main')\n"
+            "def genMapper = tasks.register('genMapper') { outputs.dir(genDir); doLast {\n"
+            "    def f = genDir.get().file('com/example/service/order/OrderMapperImpl.java').asFile\n"
+            "    f.parentFile.mkdirs()\n"
+            "    f.text = 'package com.example.service.order; public class OrderMapperImpl implements OrderMapper { public String map(String s) { return s; } }\\n'\n"
+            "} }\nsourceSets.main.java.srcDir(genMapper)\n"
+        ))
+        self.file("src/main/java/com/example/service/billing/BillingCharge.java",
+                  "package com.example.service.billing;\nimport com.example.service.domain.Money;\n"
+                  "import com.example.service.order.OrderReads;\n"
+                  "class BillingCharge { Money run(OrderReads r) { return r.price(\"1\"); } }\n")
+        self.file("src/main/java/com/example/service/config/DbConfig.java",
+                  "package com.example.service.config;\nimport java.sql.Driver;\n"
+                  "import org.springframework.context.annotation.Configuration;\n"
+                  "@Configuration\nclass DbConfig { Class<?> driver() { return Driver.class; } }\n")
+        self.commit("clean modular-ddd baseline")
+        self.assert_build(self.gradle("standardsGate", "checkstyleGate", "archTest"), True)
+
+        # 3. Cross-slice access to internal subpackage (billing -> order.persistence) fails modularDddSlicesStayEncapsulated
+        self.file("src/main/java/com/example/service/billing/LeakyBilling.java",
+                  "package com.example.service.billing;\nimport com.example.service.order.persistence.OrderRow;\n"
+                  "class LeakyBilling { OrderRow leak() { return new OrderRow(\"x\", 1L); } }\n")
+        r_leak = self.gradle("archTest")
+        self.assert_build(r_leak, False)
+        self.assertIn("modularDddSlicesStayEncapsulated", r_leak.out)
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/billing/LeakyBilling.java"))
+
+        # 4. Public @Service implementation without cross-package callers fails visibility & slice root lock
+        self.file("src/main/java/com/example/service/billing/PublicBillingService.java",
+                  "package com.example.service.billing;\nimport org.springframework.stereotype.Service;\n"
+                  "@Service\npublic class PublicBillingService {}\n")
+        r_vis = self.gradle("archTest")
+        self.assert_build(r_vis, False)
+        self.assertIn("classesWithoutCrossPackageCallersArePackagePrivate", r_vis.out)
+        self.assertIn("modularDddSlicesStayEncapsulated", r_vis.out)
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/billing/PublicBillingService.java"))
+
+        # 5. only.in.config=java.sql.., subpackage cycle, forbidden suffixes, stereotypes and Checkstyle JLS naming
+        self.file("src/main/java/com/example/service/billing/SqlLeak.java",
+                  "package com.example.service.billing;\nimport java.sql.Driver;\nclass SqlLeak { Class<?> d = Driver.class; }\n")
+        r_only = self.gradle("archTest")
+        self.assert_build(r_only, False)
+        self.assertIn("onlyAllowedScopesAccessRestrictedPackages", r_only.out)
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/billing/SqlLeak.java"))
+
+        self.file("src/main/java/com/example/service/order/alpha/A.java",
+                  "package com.example.service.order.alpha;\nimport com.example.service.order.beta.B;\npublic class A { B b; }\n")
+        self.file("src/main/java/com/example/service/order/beta/B.java",
+                  "package com.example.service.order.beta;\nimport com.example.service.order.alpha.A;\npublic class B { A a; }\n")
+        r_cyc = self.gradle("archTest")
+        self.assert_build(r_cyc, False)
+        self.assertIn("noCyclesBetweenPackages", r_cyc.out)
+        shutil.rmtree(os.path.join(self.lab, "src/main/java/com/example/service/order/alpha"))
+        shutil.rmtree(os.path.join(self.lab, "src/main/java/com/example/service/order/beta"))
+
+        self.file("src/main/java/com/example/service/billing/StringUtil.java",
+                  "package com.example.service.billing;\nclass StringUtil {}\n")
+        self.file("src/main/java/com/example/service/order/BadEndpoint.java",
+                  "package com.example.service.order;\n@InternalApi\nclass BadEndpoint {}\n")
+        r_suf_st = self.gradle("archTest")
+        self.assert_build(r_suf_st, False)
+        self.assertIn("noForbiddenTypeSuffixes", r_suf_st.out)
+        self.assertIn("stereotypesFollowNaming", r_suf_st.out)
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/billing/StringUtil.java"))
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/order/BadEndpoint.java"))
+
+        self.file("src/main/java/com/example/service/billing/BadMethod.java",
+                  "package com.example.service.billing;\nclass BadMethod {\n    int bad_snake_case() {\n        return 1;\n    }\n}\n")
+        r_cs = self.gradle("checkstyleGate")
+        self.assert_build(r_cs, False)
+        self.assertIn("MethodName", r_cs.out)
+
+
 if __name__ == "__main__":
     unittest.main()

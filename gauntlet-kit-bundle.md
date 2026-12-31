@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.5.1 от 2026-12-30)
+# Бандл эталонного набора gauntlet (ревизия 5.6.0 от 2026-12-31)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли `gauntlet/roles/*.md`, настройки, `CLAUDE.md`, `RULES.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая проверку стандартов `tools/StandardsGate.java`, контур безопасности кода и артефактов `tools/SecurityGate.java` и SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, выбор проб `tools/probe_scope.py` и статус CI `tools/ci_status.py` — Python 3), каталог 15 классов риска `risks.md` с движком проб `risk/probe/`, адаптеры Google Antigravity (`gauntlet/adapters/antigravity/`) и Grok Build (`gauntlet/adapters/grok/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.5.1 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.6.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -64,9 +64,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet.yml` (30796 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (16758 байт)
-- `gauntlet/README.md` (24556 байт)
-- `gauntlet/REFERENCE.md` (82545 байт)
-- `gauntlet/RULES.md` (8977 байт)
+- `gauntlet/README.md` (24973 байт)
+- `gauntlet/REFERENCE.md` (84629 байт)
+- `gauntlet/RULES.md` (9212 байт)
 - `gauntlet/SOURCES.md` (16917 байт)
 - `gauntlet/adapters/antigravity/README.md` (10743 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (56902 байт)
@@ -95,12 +95,12 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/grok/project/.grok/config.toml` (712 байт)
 - `gauntlet/adapters/grok/project/.grok/hooks/gauntlet.json` (2265 байт)
 - `gauntlet/adapters/grok/project/AGENTS.md` (7339 байт)
-- `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (20397 байт)
+- `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (46301 байт)
 - `gauntlet/census/GauntletCensusListener.java` (6431 байт)
-- `gauntlet/config/architecture.properties` (2266 байт)
-- `gauntlet/config/checkstyle.xml` (4946 байт)
+- `gauntlet/config/architecture.properties` (2799 байт)
+- `gauntlet/config/checkstyle.xml` (6487 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (14478 байт)
+- `gauntlet/config/gauntlet.properties` (14696 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1182 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
@@ -118,7 +118,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/risks.gradle` (17419 байт)
 - `gauntlet/gradle/scope.gradle` (23900 байт)
 - `gauntlet/gradle/security.gradle` (9318 байт)
-- `gauntlet/gradle/standards.gradle` (20517 байт)
+- `gauntlet/gradle/standards.gradle` (21301 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/diff_digest.py` (9285 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -141,8 +141,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RiskProbes.java` (4639 байт)
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
 - `gauntlet/risks.md` (23487 байт)
-- `gauntlet/roles/coordinator.md` (15756 байт)
-- `gauntlet/roles/executor.md` (7725 байт)
+- `gauntlet/roles/coordinator.md` (16201 байт)
+- `gauntlet/roles/executor.md` (8551 байт)
 - `gauntlet/roles/reviewer-checklist.md` (8385 байт)
 - `gauntlet/roles/reviewer.md` (11548 байт)
 - `gauntlet/roles/tester.md` (7775 байт)
@@ -164,7 +164,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (10830 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/SecurityGate.java` (10678 байт)
-- `gauntlet/tools/StandardsGate.java` (77342 байт)
+- `gauntlet/tools/StandardsGate.java` (84039 байт)
 - `gauntlet/tools/TestCensus.java` (78873 байт)
 - `gauntlet/tools/ci_status.py` (54445 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
@@ -1479,11 +1479,11 @@ gauntlet/
 | Gradle-задача | Инструмент | Порог по умолчанию | Где менять |
 |---|---|---|---|
 | `integrityCheck` | `IntegrityCheck.java` | 0 находок ослабления тестов/гейтов (`T1`–`T5`, `M1`–`M3`, `F1`, `B1`–`B5`, `P1`) | `config/integrity-allowlist.txt` |
-| `standardsGate` | `StandardsGate.java`, `gradle/standards.gradle` | 0 находок: fail-closed проверка ключей `standards.*`, `format`, `nullSafety` (`NullAway`/`CheckerFramework` + `@NullMarked`), `compilerChecks`, `dependencyLocking`, `secretScan`, `gitConventions`, `docStructure`, `packageStructure`, `apiLint`, `sast`, `supplyChain`, `releaseTags`, `tests.redOnBase`, `prose_check.py` | `config/gauntlet.properties`, `config/architecture.properties`, `config/prose.properties` |
+| `standardsGate` | `StandardsGate.java`, `gradle/standards.gradle` | 0 находок: fail-closed проверка ключей `standards.*` и `architecture.preset`, `format`, `nullSafety` (`NullAway`/`CheckerFramework` + `@NullMarked`), `compilerChecks`, `dependencyLocking`, `secretScan`, `gitConventions`, `docStructure`, `packageStructure` (глубина, размер, сингулярный нейминг пакетов, `navigation.md`), `apiLint`, `sast`, `supplyChain`, `releaseTags`, `tests.redOnBase`, `prose_check.py` | `config/gauntlet.properties`, `config/architecture.properties`, `config/prose.properties` |
 | `securityGate` | `SecurityGate.java`, `gradle/security.gradle` | 0 находок (безусловно, без `later`/`off`): полный скан `Dockerfile`/`.dockerignore` (`SEC_DOCKER_*`), K8s/Helm (`SEC_K8S_*`), конфигов `src/main/resources` и OpenAPI `maxItems`/`maxLength` (`SEC_ASM_*`), а также SAST по `src/main/java` в `scope=changed\|all` (`SEC_JAVA_*`) | `config/security-allowlist.txt` (`<RULE_ID> <путь-или-glob> # <причина>`) |
-| `checkstyleGate` + `checkstyleBlackbox` | Checkstyle 12.3.1 | метод ≤ 25 строк, ≤ 4 параметров, CC ≤ 3, NPath ≤ 20, файл ≤ 300 строк, fan-out ≤ 20, вложенность `if` ≤ 2 | `config/checkstyle.xml` |
+| `checkstyleGate` + `checkstyleBlackbox` | Checkstyle 12.3.1 | метод ≤ 25 строк, ≤ 4 параметров, CC ≤ 3, NPath ≤ 20, файл ≤ 300 строк, fan-out ≤ 20, вложенность `if` ≤ 2, JLS-имена пакетов, типов, методов, полей и констант | `config/checkstyle.xml` |
 | `pmdGate` + `pmdBlackbox` | PMD 7.27 | 0 антипаттернов (включая `src/test/**/blackbox/**/*.java` в `blackboxStyleGate` и `gauntletQuick`) | `config/pmd-ruleset.xml` |
-| `test` + `archTest` | JUnit + ArchUnit 1.5.1 | все тесты зелёные, архитектура соответствует разрешённым рёбрам без циклов | `config/architecture.properties` |
+| `test` + `archTest` | JUnit + ArchUnit 1.5.1 | все тесты зелёные, пресет `architecture.preset` (`modular-ddd`), инкапсуляция срезов, `only.in.*`, отсутствие циклов компонентов и подпакетов, запрет `*Util`/`*Helper`/`*Manager`/`*ServiceImpl`, стереотипы и `package-private` видимость | `config/architecture.properties` |
 | `testCensus` | `TestCensus.java`, `GauntletCensusListener.java` | выполнен каждый скомпилированный тестовый метод `test` и `archTest`, ни один не пропущен и не прерван (`T6`–`T9`) | `config/integrity-allowlist.txt` |
 | `crapGate` | `CrapGate.java` (JaCoCo XML) | CRAP ≤ **8** | `crap.threshold`, `config/crap-allowlist.txt` |
 | `dryGate` | PMD CPD 7.27 | 0 дублей ≥ 60 токенов | `dry.*` |
@@ -1576,7 +1576,7 @@ judge …`.
 
 - Поддерживаемые значения `subagents.route` в `config/gauntlet.properties` — `ask`, `own`, `agy`, `grok`; маршруты
   `codex`, `kimi` и `qwen` заморожены (явное значение даёт отказ по п. 5.4 `gauntlet/subagents.md`).
-- Ревизия `5.5.1` проверена полным набором модульных и интеграционных тестов дистрибутива (`tests/run.py` и Gradle E2E
+- Ревизия `5.6.0` проверена полным набором модульных и интеграционных тестов дистрибутива (`tests/run.py` и Gradle E2E
   `tests/test_gradle_e2e.py`), самопроверками `hooks/selftest.py`, 3770 проверок, `agy_hooks.py selftest` и
   `grok_hooks.py selftest`, а также парными прогонами связок Antigravity (Gemini 4 Neon/Helium/Carbon) и Grok Build (`Grok 4.7`).
 
@@ -1935,6 +1935,19 @@ judge …`.
   о предметной области живёт в документах модуля, которые карточка называет в «Ресурсах». Поклассовые перечни
   содержимого пакетов туда не пишутся: состав пакетов определяется по коду (`rg`, `gauntletScope`) и
   `architecture.properties`.
+- **Пресеты архитектуры, пакеты и нейминг (`architecture.preset`, 5.6.0)**: при `standards.architecture=on` ключ
+  `architecture.preset` обязателен (`standardsGate` и `archTest` падают на пустом или неизвестном значении):
+  - `modular-ddd` (стандарт по умолчанию): каждый компонент входит ровно в одну группу `slices`, `shared` (чистое ядро без
+    Spring, JPA, Jackson, Servlet и AMQP) или `technical`; внутренние подпакеты среза `<base>.<slice>.<subpkg>..` и его
+    `@Entity`, `*Repository`, контроллеры и реализации `@Service`/`@Component` закрыты от других срезов, а корень
+    `<base>.<slice>` экспортирует только ролевые `interface`, `record`, `enum` и `*Exception`;
+  - `hexagonal-ddd`: однодоменное расчётное ядро `domain` ← `application` ← `api` / `infrastructure`;
+  - `layered-transitional`: временный режим `scan` существующего слоистого сервиса на время поэтапной нарезки в
+    `modular-ddd` (с обязательной проверкой сериализуемых вовне FQN классов и точечной изоляцией `only.in.<подпакет>`).
+  Во всех пресетах действуют `noCyclesBetweenPackages`, строчные сингулярные имена подпакетов без `_` (`package.naming`),
+  потолок `package.maxClasses` с заморозкой легаси `package.maxClasses.allow=pkg:limit`, запрет `*Util`/`*Helper`/
+  `*Manager`/`*ServiceImpl` и `*Impl` вне `repository..`, суффиксы стереотипов (`package.stereotypes`), JLS-имена в
+  `checkstyle.xml` и обязательная `package-private` видимость классов без межпакетных ссылок (`package.strictVisibility`).
 - **Бюджет действующего модуля**: прежние 24 000 байт держатся, пока не закрыта серия задач деления его документов.
   Серия закрыта, когда инструкция модуля укладывается в 10 000 байт.
 - **Деление проектной документации (`docs/design.md`)**: когда файл дизайна модуля превышает 40 КБ, он делится по темам
@@ -2171,7 +2184,9 @@ judge …`.
    рекомендован.
 5. **Лимиты размера** (`checkstyle.xml`, `pmd-ruleset.xml`, `gauntlet.properties`): <CC ≤ 3, NPath ≤ 20, метод ≤ 25
    строк, ≤ 4 параметров, файл ≤ 300 строк, ≤ 12 методов, cognitive < 10, CRAP ≤ 8>. Старый файл режь отдельной задачей.
-6. **Архитектура** (`gauntlet/config/architecture.properties`): без циклов и обратных рёбер; домен без транспорта и БД.
+6. **Архитектура** (`architecture.properties`, `architecture.preset`, стандарт `modular-ddd`): без циклов; домен без
+   фреймворка и БД; срез открывает ролевые `interface`, `record`, `enum`, `*Exception`; внутри — `package-private`; пакеты
+   в ед. числе без `_`, без `*Util`/`*Helper`/`*Manager`/`*ServiceImpl`.
 7. **Тесты проверяют наблюдаемый исход** (ответ, состояние, сообщение) и используют каждый параметр.
 8. **`@Tag("no-mutate")`** — только медленные интеграционные тесты; логику держи под модульными тестами.
 9. **Без секретов и ПДн (`securityGate`)**: ни секретов, ПДн и ошибок БД в коде, логах, тегах метрик, фикстурах и ответах;
@@ -5611,12 +5626,15 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 import static org.junit.jupiter.api.Assertions.fail;
 
 import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaAnnotation;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
 import com.tngtech.archunit.core.domain.JavaField;
+import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaMethodCall;
+import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.domain.JavaPackage;
 import com.tngtech.archunit.core.domain.JavaParameter;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -5628,6 +5646,7 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.metrics.ArchitectureMetrics;
 import com.tngtech.archunit.library.metrics.ComponentDependencyMetrics;
 import com.tngtech.archunit.library.metrics.MetricsComponents;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -5635,7 +5654,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -5644,6 +5665,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
@@ -5658,6 +5680,19 @@ class ArchitectureTest {
     private static final JavaClasses CLASSES = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages(BASE);
+    private static final Set<String> KNOWN_PRESETS = new HashSet<>(
+            Arrays.asList("modular-ddd", "hexagonal-ddd", "layered-transitional"));
+    private static final Pattern PKG_SEGMENT = Pattern.compile("^[a-z][a-z0-9]*$");
+    private static final Set<String> SINGULAR_S_SEGMENTS = new HashSet<>(Arrays.asList(
+            "news", "series", "species", "means", "goods", "customs", "headquarters",
+            "jms", "aws", "gcs", "k8s", "tls", "mtls", "https", "dns", "sms", "cors", "ops", "postgres"));
+    private static final String[] PURE_DOMAIN_FORBIDDEN = {
+            "org.springframework..", "jakarta.persistence..", "javax.persistence..", "org.hibernate..",
+            "com.fasterxml.jackson..", "tools.jackson..", "jakarta.servlet..", "javax.servlet..",
+            "org.springframework.amqp..", "com.rabbitmq.."
+    };
+    private static final List<String> DEFAULT_FORBIDDEN_SUFFIXES = Arrays.asList(
+            "Util", "Utils", "Helper", "Helpers", "Manager", "Managers", "ServiceImpl");
 
     @Test
     void basePackageContainsProductionClasses() {
@@ -5806,15 +5841,17 @@ class ArchitectureTest {
         if (maxClasses < 0) {
             return;
         }
+        List<String> violations = new ArrayList<>();
+        Map<String, Integer> allow = parseMaxClassesAllow(violations);
         Map<String, Integer> counts = new TreeMap<>();
         for (JavaClass c : topLevelClasses()) {
             counts.merge(c.getPackageName(), 1, Integer::sum);
         }
-        List<String> violations = new ArrayList<>();
         for (Map.Entry<String, Integer> e : counts.entrySet()) {
-            if (e.getValue() > maxClasses) {
+            int limit = allow.containsKey(e.getKey()) ? allow.get(e.getKey()) : maxClasses;
+            if (e.getValue() > limit) {
                 violations.add("Package " + e.getKey() + " has " + e.getValue()
-                        + " top-level classes (max " + maxClasses + ")");
+                        + " top-level classes (max " + limit + ")");
             }
         }
         failIfAny(violations);
@@ -5848,6 +5885,13 @@ class ArchitectureTest {
     }
 
     @Test
+    void noCyclesBetweenPackages() {
+        if (Boolean.parseBoolean(POLICY.getProperty("fail.on.cycles", "true"))) {
+            slices().matching(BASE + ".(**)").should().beFreeOfCycles().allowEmptyShould(true).check(CLASSES);
+        }
+    }
+
+    @Test
     void componentMetrics() {
         JavaPackage base = CLASSES.getPackage(BASE);
         ComponentDependencyMetrics metrics =
@@ -5871,6 +5915,280 @@ class ArchitectureTest {
             fail("Components too far from the main sequence (max " + maxDistance + "): " + tooFar
                     + ". Stable components should be abstract, unstable ones concrete.");
         }
+    }
+
+    @Test
+    void architecturePresetAndPureDomainHold() {
+        boolean archOn = "on".equals(System.getProperty("gauntlet.standards.architecture", "").trim());
+        String preset = prop("architecture.preset");
+        if (preset.isEmpty()) {
+            if (archOn) {
+                fail("architecture.preset is empty in architecture.properties while standards.architecture=on "
+                        + "(allowed: modular-ddd, hexagonal-ddd, layered-transitional)");
+            }
+            return;
+        }
+        if (!KNOWN_PRESETS.contains(preset)) {
+            fail("Invalid architecture.preset='" + preset + "' (allowed: modular-ddd, hexagonal-ddd, layered-transitional)");
+        }
+        List<String> violations = new ArrayList<>();
+        Set<String> all = allComponents();
+        if ("modular-ddd".equals(preset)) {
+            Set<String> slices = csv(prop("slices"));
+            Set<String> shared = csv(prop("shared"));
+            Set<String> technical = csv(prop("technical"));
+            for (String c : all) {
+                int roles = (slices.contains(c) ? 1 : 0) + (shared.contains(c) ? 1 : 0) + (technical.contains(c) ? 1 : 0);
+                if (roles == 0) {
+                    violations.add("architecture.preset=modular-ddd: component '" + c + "' must be listed in slices, shared or technical");
+                } else if (roles > 1) {
+                    violations.add("architecture.preset=modular-ddd: component '" + c + "' is listed in multiple roles (slices/shared/technical)");
+                }
+            }
+            for (String sh : shared) {
+                for (String dep : csv(prop("allowed." + sh))) {
+                    if (!shared.contains(dep)) {
+                        violations.add("architecture.preset=modular-ddd: shared component '" + sh + "' cannot depend on non-shared '" + dep + "'");
+                    }
+                }
+                checkPureDomain(sh, violations);
+            }
+        } else if ("hexagonal-ddd".equals(preset)) {
+            if (!all.contains("domain") || !all.contains("application")) {
+                violations.add("architecture.preset=hexagonal-ddd: allowed.domain and allowed.application must be declared");
+            } else {
+                if (!csv(prop("allowed.domain")).isEmpty()) {
+                    violations.add("architecture.preset=hexagonal-ddd: allowed.domain must be empty");
+                }
+                Set<String> appDeps = csv(prop("allowed.application"));
+                if (!Collections.singleton("domain").containsAll(appDeps)) {
+                    violations.add("architecture.preset=hexagonal-ddd: allowed.application may only contain 'domain' (found " + appDeps + ")");
+                }
+                checkPureDomain("domain", violations);
+                check(noClasses().that().resideInAPackage(BASE + ".application..")
+                        .should().dependOnClassesThat().resideInAnyPackage(
+                                "org.springframework.web..", "jakarta.servlet..", "javax.servlet..",
+                                "jakarta.persistence..", "javax.persistence..", "org.springframework.amqp..", "com.rabbitmq..")
+                        .because("hexagonal-ddd keeps application free of web, servlet, persistence and AMQP")
+                        .allowEmptyShould(true), violations);
+            }
+        } else if ("layered-transitional".equals(preset) && all.contains("domain")) {
+            if (!csv(prop("allowed.domain")).isEmpty()) {
+                violations.add("architecture.preset=layered-transitional: allowed.domain must be empty");
+            }
+            checkPureDomain("domain", violations);
+        }
+        failIfAny(violations);
+    }
+
+    @Test
+    void modularDddSlicesStayEncapsulated() {
+        if (!"modular-ddd".equals(prop("architecture.preset"))) {
+            return;
+        }
+        Set<String> slices = csv(prop("slices"));
+        Set<String> exposedAllow = csv(prop("slice.exposed.allow"));
+        List<String> violations = new ArrayList<>();
+        for (String slice : slices) {
+            final String sliceRoot = BASE + "." + slice;
+            final String sliceSubPrefix = sliceRoot + ".";
+            for (JavaClass c : CLASSES) {
+                String targetPkg = c.getPackageName();
+                if (!targetPkg.equals(sliceRoot) && !targetPkg.startsWith(sliceSubPrefix)) {
+                    continue;
+                }
+                boolean inSubpkg = targetPkg.startsWith(sliceSubPrefix);
+                boolean internalDetail = isSliceInternalDetail(c);
+                if (!inSubpkg && !internalDetail) {
+                    continue;
+                }
+                for (Dependency d : c.getDirectDependenciesToSelf()) {
+                    String origPkg = d.getOriginClass().getPackageName();
+                    if (!origPkg.equals(sliceRoot) && !origPkg.startsWith(sliceSubPrefix)) {
+                        violations.add("modular-ddd slice '" + slice + "' internal type " + c.getName()
+                                + " is referenced from outside the slice by " + d.getOriginClass().getName());
+                    }
+                }
+            }
+            for (JavaClass c : handwrittenTopLevelClasses()) {
+                if (c.getPackageName().equals(sliceRoot) && c.getModifiers().contains(JavaModifier.PUBLIC)
+                        && !exposedAllow.contains(c.getName()) && !isAllowedPublicSliceContract(c)) {
+                    violations.add("modular-ddd slice root '" + sliceRoot + "' exposes public non-contract type "
+                            + c.getName() + " (make it package-private, expose a role interface, or move to an internal sub-package)");
+                }
+            }
+        }
+        failIfAny(violations);
+    }
+
+    @Test
+    void onlyAllowedScopesAccessRestrictedPackages() {
+        Map<String, Set<String>> targetToScopes = new LinkedHashMap<>();
+        for (String key : new TreeSet<>(POLICY.stringPropertyNames())) {
+            if (!key.startsWith("only.in.")) {
+                continue;
+            }
+            String scope = key.substring("only.in.".length()).trim();
+            for (String target : csv(POLICY.getProperty(key, ""))) {
+                targetToScopes.computeIfAbsent(target, k -> new TreeSet<>()).add(scope);
+            }
+        }
+        if (targetToScopes.isEmpty()) {
+            return;
+        }
+        List<String> violations = new ArrayList<>();
+        for (Map.Entry<String, Set<String>> e : targetToScopes.entrySet()) {
+            final Set<String> scopes = e.getValue();
+            DescribedPredicate<JavaClass> outside = new DescribedPredicate<JavaClass>("outside " + scopes) {
+                @Override
+                public boolean test(JavaClass cls) {
+                    return !residesInAnyComponent(cls.getPackageName(), scopes);
+                }
+            };
+            check(noClasses().that(outside)
+                    .should().dependOnClassesThat(matchesForbiddenClass(Collections.singleton(e.getKey())))
+                    .because("architecture.properties restricts " + e.getKey() + " to " + scopes)
+                    .allowEmptyShould(true), violations);
+        }
+        failIfAny(violations);
+    }
+
+    @Test
+    void packageNamesAreLowercaseAndSingular() {
+        String raw = prop("package.naming");
+        if (!raw.isEmpty() && !"on".equals(raw) && !"off".equals(raw)) {
+            fail("Invalid package.naming='" + raw + "' (allowed: empty, on, off)");
+        }
+        if ("off".equals(raw) || (raw.isEmpty() && !pkgRulesActive())) {
+            return;
+        }
+        Set<String> allow = csv(prop("package.naming.allow"));
+        Set<String> pkgs = new TreeSet<>();
+        for (JavaClass c : topLevelClasses()) {
+            pkgs.add(c.getPackageName());
+        }
+        List<String> violations = new ArrayList<>();
+        for (String pkg : pkgs) {
+            if (pkg.equals(BASE) || !pkg.startsWith(BASE + ".") || isPkgAllowed(pkg, allow)) {
+                continue;
+            }
+            for (String seg : pkg.substring(BASE.length() + 1).split("\\.")) {
+                if (allow.contains(seg)) {
+                    continue;
+                }
+                if (!PKG_SEGMENT.matcher(seg).matches()) {
+                    violations.add("Package '" + pkg + "' segment '" + seg + "' must match ^[a-z][a-z0-9]*$");
+                } else if (isPluralSegment(seg)) {
+                    violations.add("Package '" + pkg + "' segment '" + seg + "' must be singular (or listed in package.naming.allow)");
+                }
+            }
+        }
+        failIfAny(violations);
+    }
+
+    @Test
+    void noForbiddenTypeSuffixes() {
+        String raw = prop("package.forbiddenSuffixes");
+        if ("off".equals(raw) || (raw.isEmpty() && !pkgRulesActive())) {
+            return;
+        }
+        List<String> banned = raw.isEmpty() ? DEFAULT_FORBIDDEN_SUFFIXES : new ArrayList<>(csv(raw));
+        Set<String> allow = csv(prop("package.forbiddenSuffixes.allow"));
+        List<String> violations = new ArrayList<>();
+        for (JavaClass c : handwrittenTopLevelClasses()) {
+            if (allow.contains(c.getName()) || allow.contains(c.getSimpleName())) {
+                continue;
+            }
+            String simple = c.getSimpleName();
+            for (String suf : banned) {
+                if (simple.endsWith(suf)) {
+                    violations.add("Type " + c.getName() + " uses forbidden suffix '" + suf + "'");
+                }
+            }
+            if (!simple.endsWith("ServiceImpl") && simple.endsWith("Impl") && !isInRepositoryPackage(c.getPackageName())) {
+                violations.add("Type " + c.getName() + " uses '*Impl' suffix outside repository/persistence package "
+                        + "(name implementations after their mechanism or role, e.g. Jpa*, S3*, Rest*)");
+            }
+        }
+        failIfAny(violations);
+    }
+
+    @Test
+    void stereotypesFollowNaming() {
+        String raw = prop("package.stereotypes");
+        if (!raw.isEmpty() && !"on".equals(raw) && !"off".equals(raw)) {
+            fail("Invalid package.stereotypes='" + raw + "' (allowed: empty, on, off)");
+        }
+        if ("off".equals(raw) || (raw.isEmpty() && !pkgRulesActive())) {
+            return;
+        }
+        Set<String> allow = csv(prop("package.stereotypes.allow"));
+        List<String> violations = new ArrayList<>();
+        for (JavaClass c : handwrittenTopLevelClasses()) {
+            if (c.isAnnotation() || allow.contains(c.getName()) || allow.contains(c.getSimpleName())) {
+                continue;
+            }
+            String s = c.getSimpleName();
+            if (hasAnnOrMeta(c, "org.springframework.web.bind.annotation.RestController")
+                    || hasAnnOrMeta(c, "org.springframework.stereotype.Controller")) {
+                if (!s.endsWith("Controller")) {
+                    violations.add("Controller " + c.getName() + " must end with 'Controller'");
+                }
+            } else if (hasAnnOrMeta(c, "org.springframework.web.bind.annotation.RestControllerAdvice")
+                    || hasAnnOrMeta(c, "org.springframework.web.bind.annotation.ControllerAdvice")) {
+                if (!s.endsWith("Advice") && !s.endsWith("ExceptionHandler") && !s.endsWith("ErrorHandler")) {
+                    violations.add("Controller advice " + c.getName() + " must end with 'Advice' or 'ExceptionHandler'");
+                }
+            } else if (hasAnnOrMeta(c, "org.springframework.boot.context.properties.ConfigurationProperties")) {
+                if (!s.endsWith("Properties")) {
+                    violations.add("@ConfigurationProperties type " + c.getName() + " must end with 'Properties'");
+                }
+            } else if (hasAnnOrMeta(c, "org.springframework.context.annotation.Configuration")
+                    && !hasAnnOrMeta(c, "org.springframework.boot.autoconfigure.SpringBootApplication")) {
+                if (!s.endsWith("Config") && !s.endsWith("Configuration")) {
+                    violations.add("@Configuration class " + c.getName() + " must end with 'Config' or 'Configuration'");
+                }
+            }
+            if (c.isAssignableTo(Throwable.class) && !s.endsWith("Exception")) {
+                violations.add("Throwable " + c.getName() + " must end with 'Exception'");
+            }
+            if (isSpringRepository(c) && !s.endsWith("Repository")) {
+                violations.add("Repository " + c.getName() + " must end with 'Repository'");
+            }
+        }
+        failIfAny(violations);
+    }
+
+    @Test
+    void classesWithoutCrossPackageCallersArePackagePrivate() {
+        String raw = prop("package.strictVisibility");
+        if (!raw.isEmpty() && !"on".equals(raw) && !"off".equals(raw) && !"all".equals(raw)) {
+            fail("Invalid package.strictVisibility='" + raw + "' (allowed: empty, on, off, all)");
+        }
+        boolean defaultOn = "modular-ddd".equals(prop("architecture.preset"))
+                || "hexagonal-ddd".equals(prop("architecture.preset"))
+                || "on".equals(System.getProperty("gauntlet.standards.packageStructure", "").trim());
+        if ("off".equals(raw) || (raw.isEmpty() && !defaultOn)) {
+            return;
+        }
+        boolean strictAll = "all".equals(raw);
+        Set<String> allow = csv(prop("package.strictVisibility.allow"));
+        Set<String> usedAcrossPackages = crossPackageReferencedTopNames();
+        List<String> violations = new ArrayList<>();
+        for (JavaClass c : handwrittenTopLevelClasses()) {
+            if (!c.getModifiers().contains(JavaModifier.PUBLIC)
+                    || allow.contains(c.getName()) || allow.contains(c.getSimpleName())
+                    || usedAcrossPackages.contains(c.getName())
+                    || isFrameworkEntryOrManagedModel(c)) {
+                continue;
+            }
+            if (!strictAll && isContractBoundaryPackage(c.getPackageName()) && isAllowedPublicSliceContract(c)) {
+                continue;
+            }
+            violations.add("Class " + c.getName() + " is public without any cross-package references in src/main "
+                    + "- make it package-private (or list in package.strictVisibility.allow)");
+        }
+        failIfAny(violations);
     }
 
     // ------------------------------------------------------------------ helpers
@@ -6054,6 +6372,232 @@ class ArchitectureTest {
         return set;
     }
 
+    private static String prop(String key) {
+        return POLICY.getProperty(key, "").trim();
+    }
+
+    private static boolean pkgRulesActive() {
+        return "on".equals(System.getProperty("gauntlet.standards.packageStructure", "").trim())
+                || KNOWN_PRESETS.contains(prop("architecture.preset"));
+    }
+
+    private static void checkPureDomain(String comp, List<String> violations) {
+        check(noClasses().that().resideInAPackage(BASE + "." + comp + "..")
+                .should().dependOnClassesThat().resideInAnyPackage(PURE_DOMAIN_FORBIDDEN)
+                .because("pure domain component '" + comp + "' must stay free of Spring, JPA, Jackson, Servlet and AMQP")
+                .allowEmptyShould(true), violations);
+    }
+
+    private static Map<String, Integer> parseMaxClassesAllow(List<String> violations) {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        for (String item : csv(prop("package.maxClasses.allow"))) {
+            int colon = item.indexOf(':');
+            if (colon <= 0 || colon == item.length() - 1) {
+                violations.add("Invalid package.maxClasses.allow entry '" + item + "' (expected pkg:limit)");
+                continue;
+            }
+            String key = item.substring(0, colon).trim();
+            String full = (!key.equals(BASE) && !key.startsWith(BASE + "."))
+                    ? BASE + "." + (key.startsWith(".") ? key.substring(1) : key) : key;
+            try {
+                int lim = Integer.parseInt(item.substring(colon + 1).trim());
+                if (lim <= 0) {
+                    violations.add("Invalid package.maxClasses.allow[" + key + "]: limit must be > 0");
+                } else {
+                    out.put(full, lim);
+                }
+            } catch (NumberFormatException e) {
+                violations.add("Invalid package.maxClasses.allow[" + key + "]: not an integer");
+            }
+        }
+        return out;
+    }
+
+    private static boolean isPluralSegment(String s) {
+        return s.length() >= 4 && s.endsWith("s") && !s.endsWith("ss") && !s.endsWith("us")
+                && !s.endsWith("is") && !s.endsWith("os") && !s.endsWith("ics")
+                && !SINGULAR_S_SEGMENTS.contains(s);
+    }
+
+    private static boolean isPkgAllowed(String pkg, Set<String> allow) {
+        for (String pat : allow) {
+            boolean pfx = pat.endsWith("..");
+            String core = pfx ? pat.substring(0, pat.length() - 2) : pat;
+            if (core.endsWith(".")) {
+                core = core.substring(0, core.length() - 1);
+            }
+            String full = (!core.startsWith(BASE) && !core.contains(".")) ? BASE + "." + core
+                    : (!core.startsWith(BASE) ? BASE + "." + (core.startsWith(".") ? core.substring(1) : core) : core);
+            if (pfx ? (pkg.equals(full) || pkg.startsWith(full + ".")) : pkg.equals(full)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isInRepositoryPackage(String pkg) {
+        for (String seg : pkg.split("\\.")) {
+            if ("repository".equals(seg) || "persistence".equals(seg)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasAnnOrMeta(JavaClass c, String fqcn) {
+        return c.isAnnotatedWith(fqcn) || c.isMetaAnnotatedWith(fqcn);
+    }
+
+    private static boolean isSpringRepository(JavaClass c) {
+        return hasAnnOrMeta(c, "org.springframework.stereotype.Repository")
+                || c.isAssignableTo("org.springframework.data.repository.Repository");
+    }
+
+    private static boolean isJavaRecord(JavaClass c) {
+        return c.isAssignableTo("java.lang.Record");
+    }
+
+    private static boolean isSliceInternalDetail(JavaClass c) {
+        if (c.isAnnotation()) {
+            return false;
+        }
+        return isJpaType(c) || isSpringRepository(c) || c.getSimpleName().endsWith("Repository")
+                || hasAnnOrMeta(c, "org.springframework.web.bind.annotation.RestController")
+                || hasAnnOrMeta(c, "org.springframework.stereotype.Controller")
+                || hasAnnOrMeta(c, "org.springframework.web.bind.annotation.RestControllerAdvice")
+                || hasAnnOrMeta(c, "org.springframework.web.bind.annotation.ControllerAdvice")
+                || (!c.isInterface() && (hasAnnOrMeta(c, "org.springframework.stereotype.Service")
+                        || hasAnnOrMeta(c, "org.springframework.stereotype.Component")
+                        || hasAnnOrMeta(c, "org.springframework.context.annotation.Configuration")));
+    }
+
+    private static boolean isAllowedPublicSliceContract(JavaClass c) {
+        return (c.isInterface() && !isSpringRepository(c) && !c.getSimpleName().endsWith("Repository"))
+                || isJavaRecord(c) || c.isEnum() || c.isAnnotation() || c.isAssignableTo(Throwable.class)
+                || isFrameworkEntryOrManagedModel(c);
+    }
+
+    private static boolean isJpaType(JavaClass c) {
+        return hasAnnOrMeta(c, "jakarta.persistence.Entity") || hasAnnOrMeta(c, "javax.persistence.Entity")
+                || hasAnnOrMeta(c, "jakarta.persistence.MappedSuperclass") || hasAnnOrMeta(c, "javax.persistence.MappedSuperclass")
+                || hasAnnOrMeta(c, "jakarta.persistence.Embeddable") || hasAnnOrMeta(c, "javax.persistence.Embeddable")
+                || hasAnnOrMeta(c, "jakarta.persistence.Converter") || hasAnnOrMeta(c, "javax.persistence.Converter");
+    }
+
+    private static boolean isFrameworkEntryOrManagedModel(JavaClass c) {
+        if (hasAnnOrMeta(c, "org.springframework.boot.autoconfigure.SpringBootApplication")
+                || hasAnnOrMeta(c, "org.springframework.boot.context.properties.ConfigurationProperties")
+                || isJpaType(c)) {
+            return true;
+        }
+        for (JavaMethod m : c.getMethods()) {
+            if ("main".equals(m.getName()) && m.getModifiers().contains(JavaModifier.PUBLIC)
+                    && m.getModifiers().contains(JavaModifier.STATIC)
+                    && m.getRawParameterTypes().size() == 1
+                    && String[].class.getName().equals(m.getRawParameterTypes().get(0).getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isContractBoundaryPackage(String pkg) {
+        String preset = prop("architecture.preset");
+        if ("modular-ddd".equals(preset)) {
+            for (String s : csv(prop("slices"))) {
+                if (pkg.equals(BASE + "." + s)) {
+                    return true;
+                }
+            }
+            return residesInAnyComponent(pkg, csv(prop("shared")));
+        }
+        if ("hexagonal-ddd".equals(preset)) {
+            return residesInAnyComponent(pkg, Collections.singleton("domain"))
+                    || pkg.equals(BASE + ".application") || pkg.equals(BASE + ".api");
+        }
+        return residesInAnyComponent(pkg, new HashSet<>(Arrays.asList("domain", "dto", "message", "api", "exception", "contract")));
+    }
+
+    private static Set<String> crossPackageReferencedTopNames() {
+        Set<String> used = new HashSet<>();
+        for (JavaClass cls : CLASSES) {
+            JavaClass top = topLevelOf(cls);
+            String targetPkg = top.getPackageName();
+            for (Dependency dep : cls.getDirectDependenciesToSelf()) {
+                if (!dep.getOriginClass().getPackageName().equals(targetPkg)) {
+                    used.add(top.getName());
+                    break;
+                }
+            }
+        }
+        return used;
+    }
+
+    private static JavaClass topLevelOf(JavaClass c) {
+        JavaClass cur = c;
+        while (cur.getEnclosingClass().isPresent()) {
+            cur = cur.getEnclosingClass().get();
+        }
+        return cur;
+    }
+
+    private static List<JavaClass> handwrittenTopLevelClasses() {
+        List<Path> roots = mainSourceRoots();
+        List<JavaClass> out = new ArrayList<>();
+        for (JavaClass c : topLevelClasses()) {
+            if (isGeneratedClass(c, roots)) {
+                continue;
+            }
+            out.add(c);
+        }
+        return out;
+    }
+
+    private static boolean isGeneratedClass(JavaClass c, List<Path> roots) {
+        for (JavaAnnotation<?> ann : c.getAnnotations()) {
+            String n = ann.getRawType().getSimpleName();
+            if ("Generated".equals(n)) {
+                return true;
+            }
+        }
+        for (JavaClass iface : c.getAllRawInterfaces()) {
+            if (iface.isAnnotatedWith("org.mapstruct.Mapper")) {
+                return true;
+            }
+        }
+        if (!roots.isEmpty() && c.getSource().isPresent()) {
+            String fileName = c.getSource().get().getFileName().orElse(null);
+            if (fileName != null && fileName.endsWith(".java")) {
+                String rel = c.getPackageName().replace('.', '/') + "/" + fileName;
+                for (Path r : roots) {
+                    if (Files.isRegularFile(r.resolve(rel))) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<Path> mainSourceRoots() {
+        String raw = System.getProperty("gauntlet.main.roots", "").trim();
+        List<Path> out = new ArrayList<>();
+        if (!raw.isEmpty()) {
+            for (String part : raw.split(Pattern.quote(File.pathSeparator))) {
+                if (!part.trim().isEmpty()) {
+                    Path p = Paths.get(part.trim());
+                    if (Files.isDirectory(p)) {
+                        out.add(p);
+                    }
+                }
+            }
+        } else if (Files.isDirectory(Paths.get("src/main/java"))) {
+            out.add(Paths.get("src/main/java"));
+        }
+        return out;
+    }
+
     private static Properties load() {
         Path file = Paths.get(System.getProperty("gauntlet.architecture", "gauntlet/config/architecture.properties"));
         Properties p = new Properties();
@@ -6229,47 +6773,59 @@ public final class GauntletCensusListener implements TestExecutionListener {
 #  modelled on unclebob/dependency-checker: components, allowed edges, no cycles, metrics.
 # =============================================================================
 
-# Root package. Components are its direct sub-packages (e.g. com.example.service.domain).
+# Root package. Components are its direct sub-packages (e.g. com.example.service.order).
 base.package=com.example.service
 
-# allowed.<component> = components it MAY depend on (comma-separated, empty = none).
-# Anything not listed is a violation. Every component found in the code must be declared.
-# Dependencies point toward policy: adapters -> application -> domain, never back.
+# Architectural preset (5.6.0; required when standards.architecture=on, empty = not asked yet):
+#   modular-ddd          default standard: vertical business slices (slices=...) + pure shared domain (shared=...) +
+#                        technical adapters (technical=...). Slice sub-packages are private; implementations are package-private.
+#   hexagonal-ddd        single-domain rule/calculation engine: domain <- application <- api / infrastructure.
+#   layered-transitional temporary onboarding mode for existing layered code during slice-by-slice migration to modular-ddd.
+architecture.preset=
+
+# --- Preset 1 (default standard): modular-ddd --------------------------------
+# slices=order,payment
+# shared=domain
+# technical=config
 allowed.domain=
-allowed.application=domain
-allowed.api=application,domain
-allowed.infrastructure=application,domain
+allowed.order=domain
+allowed.payment=domain,order
+allowed.config=
+# --- Alternative Preset 2: hexagonal-ddd (uncomment instead of slices above) --
+# allowed.application=domain
+# allowed.api=application,domain
+# allowed.infrastructure=application,domain
 
-# forbidden.<component> = outside packages it must not touch (ArchUnit package syntax).
-# Keeps the domain free of framework, persistence and transport details.
-forbidden.domain=org.springframework..,jakarta.persistence..,org.hibernate..,com.fasterxml.jackson..,tools.jackson..
-forbidden.application=org.springframework.web..,jakarta.persistence..
+# forbidden.<component|subpackage> = outside packages it must not touch; only.in.<component|subpackage> = exclusive access.
+forbidden.domain=org.springframework..,jakarta.persistence..,org.hibernate..,com.fasterxml.jackson..,tools.jackson..,jakarta.servlet..,org.springframework.amqp..,com.rabbitmq..
+# only.in.messaging=org.springframework.amqp..,com.rabbitmq..
 
-# Fail on dependency cycles between components.
+# Fail on dependency cycles between components and between any two packages under base.package.
 fail.on.cycles=true
-
-# Martin's "distance from the main sequence" D = |A + I - 1| per component (0..1).
-# Empty = report only. Uncle Bob's dependency-checker flags the zones of pain/uselessness.
 max.distance=
 
-# Point bans (5.4.1; empty/commented = off by default). Global or scoped with .<component>:
+# Point bans (global or scoped with .<component|subpackage>):
 # forbidden.classes=java.util.Date
-# forbidden.classes.domain=java.lang.System
 # forbidden.methods=java.lang.System#exit
-# forbidden.methods.domain=java.util.Date#getYear
 # forbidden.annotations=org.springframework.beans.factory.annotation.Autowired
-# forbidden.annotations.domain=jakarta.transaction.Transactional
 
-# Package structure and bidirectional docs/navigation.md check (5.4.1; empty/commented = off unless
-# standards.packageStructure=on in gauntlet.properties, which defaults to maxDepth=3, maxClasses=25,
-# mirrorTests=on, navigation.check=on):
-# package.maxDepth=
-# package.maxClasses=
+# Package structure, naming, stereotypes, package-private visibility and docs/navigation.md (5.4.1 / 5.6.0):
+# package.maxDepth=3
+# package.maxClasses=25
+# package.maxClasses.allow=legacy.slice:40
+# package.naming=on
+# package.naming.allow=
+# package.forbiddenSuffixes=Util,Utils,Helper,Helpers,Manager,Managers,ServiceImpl
+# package.forbiddenSuffixes.allow=
+# package.stereotypes=on
+# package.stereotypes.allow=
+# package.strictVisibility=on
+# package.strictVisibility.allow=
+# slice.exposed.allow=
 # package.layerSuffixes=
-# suffixes.adapter=
-# package.mirrorTests=
+# package.mirrorTests=on
 # package.mirrorTests.exclude=
-# navigation.check=
+# navigation.check=on
 # navigation.file=
 
 ===== END FILE gauntlet/config/architecture.properties =====
@@ -6370,6 +6926,38 @@ max.distance=
             <property name="ignoreHashCodeMethod" value="true"/>
             <property name="ignoreAnnotation" value="true"/>
         </module>
+        <!-- JLS naming: lowercase packages without underscores, UpperCamelCase types, lowerCamelCase members/methods/locals,
+             UPPER_SNAKE_CASE constants (plus conventional log/logger), Java 22+ unnamed '_' allowed in locals/lambdas/catch. -->
+        <module name="PackageName">
+            <property name="format" value="^[a-z]+(\.[a-z][a-z0-9]*)*$"/>
+        </module>
+        <module name="TypeName">
+            <property name="format" value="^\p{Lu}[\p{L}\p{N}]*$"/>
+        </module>
+        <module name="MethodName">
+            <property name="format" value="^\p{Ll}[\p{L}\p{N}]*$"/>
+        </module>
+        <module name="ConstantName">
+            <property name="format" value="^log(ger)?$|^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$"/>
+        </module>
+        <module name="MemberName">
+            <property name="format" value="^\p{Ll}[\p{L}\p{N}]*$"/>
+        </module>
+        <module name="ParameterName">
+            <property name="format" value="^\p{Ll}[\p{L}\p{N}]*$"/>
+        </module>
+        <module name="LambdaParameterName">
+            <property name="format" value="^(_|\p{Ll}[\p{L}\p{N}]*)$"/>
+        </module>
+        <module name="CatchParameterName">
+            <property name="format" value="^(_|\p{Ll}[\p{L}\p{N}]*)$"/>
+        </module>
+        <module name="LocalVariableName">
+            <property name="format" value="^(_|\p{Ll}[\p{L}\p{N}]*)$"/>
+        </module>
+        <module name="RecordComponentName">
+            <property name="format" value="^\p{Ll}[\p{L}\p{N}]*$"/>
+        </module>
         <!-- Catching Exception/RuntimeException is a human decision: the service catches broadly at its
              boundaries (listeners, dispatchers, parsers) on purpose. Enable here (per-file exceptions in
              checkstyle-suppressions.xml) or extend AvoidCatchingGenericException in pmd-ruleset.xml, which
@@ -6433,6 +7021,8 @@ registry.dir=
 #   standards.dependencyLocking  dependency locking - the lock file of the build (default on)
 #   standards.secretScan         secret scanning - a check in CI (default on)
 #   standards.docStructure       decision records and the structure of documents - size limits of files (default on)
+#   standards.architecture       architecture policy and preset - archTest + architecture.preset (default on)
+#   standards.packageStructure   package limits, naming, stereotypes, visibility and navigation.md (default on)
 #   standards.supplyChain        vulnerabilities, licenses, bill of materials - the nightly run and release (the
 #                                human's choice)
 #   standards.sast               static application security testing - CI (the human's choice)
@@ -6445,6 +7035,8 @@ standards.gitConventions=
 standards.dependencyLocking=
 standards.secretScan=
 standards.docStructure=
+standards.architecture=
+standards.packageStructure=
 standards.supplyChain=
 standards.sast=
 standards.apiLint=
@@ -6455,8 +7047,6 @@ standards.apiLint=
 # git.commitPattern=
 # standards.style=
 # standards.staticAnalysis=
-# standards.architecture=
-# standards.packageStructure=
 # tests.redOnBase=
 
 # --- securityGate & process ---------------------------------------------------
@@ -10820,10 +11410,12 @@ def effectiveStd = { String key, String fallback = '' ->
 def collectOverrides = { ->
     def out = new LinkedHashMap<String, String>()
     def prefixes = ['gauntlet.standards.', 'gauntlet.tests.', 'gauntlet.git.',
-                    'gauntlet.package.', 'gauntlet.navigation.']
+                    'gauntlet.package.', 'gauntlet.navigation.', 'gauntlet.architecture.',
+                    'gauntlet.slice.']
+    def exactKeys = ['gauntlet.slices', 'gauntlet.shared', 'gauntlet.technical'] as Set
     project.properties.each { k, v ->
         String ks = k.toString()
-        if (prefixes.any { ks.startsWith(it) }) {
+        if (exactKeys.contains(ks) || prefixes.any { ks.startsWith(it) }) {
             out[ks.substring('gauntlet.'.length())] = (v ?: '').toString().trim()
         }
     }
@@ -11193,9 +11785,19 @@ def runProseStandards = { ->
 }
 
 tasks.named('archTest', Test) { Test t ->
+    def archStd = effectiveStd('standards.architecture', '')
     def pkgStd = effectiveStd('standards.packageStructure', '')
+    t.systemProperty 'gauntlet.standards.architecture', archStd
     t.systemProperty 'gauntlet.standards.packageStructure', pkgStd
+    t.inputs.property('standardsArchitecture', archStd)
     t.inputs.property('standardsPackageStructure', pkgStd)
+    def buildRoot = layout.buildDirectory.get().asFile.toPath().toAbsolutePath().normalize()
+    def handwrittenRoots = {
+        mainSourceRoots().findAll { File d ->
+            !d.toPath().toAbsolutePath().normalize().startsWith(buildRoot)
+        }*.absolutePath.join(File.pathSeparator)
+    }
+    t.jvmArgumentProviders.add({ ["-Dgauntlet.main.roots=${handwrittenRoots()}".toString()] } as CommandLineArgumentProvider)
 }
 
 tasks.register('standardsGate', Exec) {
@@ -29685,8 +30287,10 @@ final class Shapes {
 
 Ответы — ключи `contour=inside|outside`, `contour.transfer=true|false` и `jira.tasks=true|false`. Затем покажи
 каталог стандартов — комментарии к ключам `standards.*` шаблона `gauntlet.properties`. По каждому стандарту человек
-выбирает `on`, `off` или `later`. Задай эти вопросы в `start`, в `scan` и в первой задаче после обновления с 5.3.1:
-пока ответов нет, карточка не пишется.
+выбирает `on`, `off` или `later`. После чтения ТЗ (`start`) или `src/main` (`scan`), до каркаса и первой карточки,
+предложи `architecture.preset` (`modular-ddd` — стандарт по умолчанию; `hexagonal-ddd` — одно расчётное ядро;
+`layered-transitional` — перенос в `scan` с проверкой сохранённых FQN) с рекомендацией по фактам проекта. Задай эти
+вопросы в `start`, в `scan` и в первой задаче после обновления с 5.3.1: пока ответов нет, карточка не пишется.
 
 Ключи применяются в карточке и PR:
 - `jira.tasks=false` — нет раздела «Задача для Jira» и оценки для трекера;
@@ -29853,11 +30457,16 @@ final class Shapes {
    PR зелёные пред-PR `test`, `gauntletQuick`, `riskProbes` (при `HTTP 403` без раннера `ci_status.py` вернёт `not-started`).
 7. Вышла задача за вдвое больше времени или расхода оценки — остановись и напиши координатору.
 8. Дефект вне карточки не чини — строка «найдено вне задачи» в PR (мешает задаче — блокер).
-9. Новый класс клади по `docs/navigation.md` модуля:
-   - слой, затем обязанность, при переполнении ещё уровень по роли файлов;
-   - не больше трёх уровней от базового пакета, не больше 25 классов;
-   - суффикс роли в имени класса — только в пакете своего слоя; тест лежит в пакете своего класса;
-   - класс публичный, только если им пользуется другой пакет; правила без фреймворка и БД — в слое `domain`.
+9. Новый класс клади по `docs/navigation.md` модуля и `architecture.preset` (`architecture.properties`):
+   - в стандарте `modular-ddd` верхний уровень — бизнес-срезы (`slices`), чистое ядро без фреймворка и БД (`shared`,
+     например `domain`) и технические адаптеры (`technical`); корень среза открывает наружу только ролевые `interface`
+     (входы и порты), `record`/VO, `enum` и `*Exception`, а подпакеты среза, `@Entity`, `*Repository` и реализации
+     `@Service`/`@RestController` закрыты от других срезов;
+   - имена подпакетов — строчные, в единственном числе, без `_`; не больше трёх уровней от базового пакета, не больше 25 классов;
+   - реализации именуй по механизму (`Jpa*`, `S3*`, `Rest*`), без `*ServiceImpl`, `*Impl` вне `repository..` и без
+     `*Util`/`*Utils`/`*Helper`/`*Manager`; стереотипы — `*Controller`, `*Advice`/`*ExceptionHandler`, `*Properties`,
+     `*Config`/`*Configuration`, `*Repository`, `*Exception`;
+   - класс публичный, только если им пользуется другой пакет (`package-private` по умолчанию); тест лежит в пакете своего класса.
 10. Документы: одна тема в одном файле, не больше 30 000 байт; архитектурное решение — `docs/adr/NNNN-<решение>.md`;
     новый пакет — в `docs/navigation.md` (`gauntlet/templates/navigation.md`); тексты — по разделу «Тексты» `gauntlet/RULES.md`.
 
@@ -33220,6 +33829,11 @@ class StandardsGate {
             "sast", "apiLint");
     static final Set<String> ALLOWED_VALUES = Set.of("", "on", "off", "later");
     static final Set<String> ALLOWED_TOGGLES = Set.of("", "on", "off");
+    static final Set<String> KNOWN_PRESETS = Set.of("modular-ddd", "hexagonal-ddd", "layered-transitional");
+    static final Pattern PKG_SEGMENT = Pattern.compile("^[a-z][a-z0-9]*$");
+    static final Set<String> SINGULAR_S_SEGMENTS = Set.of(
+            "news", "series", "species", "means", "goods", "customs", "headquarters",
+            "jms", "aws", "gcs", "k8s", "tls", "mtls", "https", "dns", "sms", "cors", "ops", "postgres");
     static final Pattern SINGLE_STD_KEY = Pattern.compile("^standards\\.([^.]+)$");
     static final Pattern PKG_DECL = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
     static final Pattern TYPE_DECL = Pattern.compile(
@@ -33343,8 +33957,11 @@ class StandardsGate {
             loadProperties(archFile, archProps);
         }
         for (Map.Entry<String, String> ov : overrides.entrySet()) {
-            if (ov.getKey().startsWith("package.") || ov.getKey().startsWith("navigation.")) {
-                archProps.setProperty(ov.getKey(), ov.getValue());
+            String k = ov.getKey();
+            if (k.startsWith("package.") || k.startsWith("navigation.") || k.startsWith("architecture.")
+                    || k.startsWith("slice.") || k.startsWith("allowed.") || k.startsWith("forbidden.")
+                    || k.equals("slices") || k.equals("shared") || k.equals("technical")) {
+                archProps.setProperty(k, ov.getValue());
             }
         }
 
@@ -33359,6 +33976,7 @@ class StandardsGate {
 
         List<String> findings = new ArrayList<>();
         validateStandardsKeys(props, findings);
+        checkArchitecturePolicy(props, archProps, findings);
 
         if ("on".equals(prop(props, "standards.dependencyLocking", ""))) {
             checkDependencyLocking(root, findings);
@@ -33965,25 +34583,82 @@ class StandardsGate {
         }
     }
 
+    static void checkArchitecturePolicy(Properties props, Properties archProps, List<String> findings) {
+        boolean archOn = "on".equals(prop(props, "standards.architecture", ""));
+        String preset = prop(archProps, "architecture.preset", "");
+        if (preset.isEmpty()) {
+            if (archOn) {
+                findings.add("standards.architecture=on: architecture.preset is empty in architecture.properties "
+                        + "(allowed: modular-ddd, hexagonal-ddd, layered-transitional)");
+            }
+            return;
+        }
+        if (!KNOWN_PRESETS.contains(preset)) {
+            findings.add("invalid architecture.preset='" + preset + "' (allowed: " + String.join(", ", new TreeSet<>(KNOWN_PRESETS)) + ")");
+            return;
+        }
+        Set<String> declared = new TreeSet<>();
+        for (String k : archProps.stringPropertyNames()) {
+            if (k.startsWith("allowed.")) {
+                declared.add(k.substring("allowed.".length()).trim());
+            }
+        }
+        if ("modular-ddd".equals(preset)) {
+            Set<String> slices = csv(prop(archProps, "slices", ""));
+            Set<String> shared = csv(prop(archProps, "shared", ""));
+            Set<String> technical = csv(prop(archProps, "technical", ""));
+            for (String c : declared) {
+                int roles = (slices.contains(c) ? 1 : 0) + (shared.contains(c) ? 1 : 0) + (technical.contains(c) ? 1 : 0);
+                if (roles == 0) {
+                    findings.add("architecture.preset=modular-ddd: component '" + c + "' must be listed in slices, shared or technical");
+                } else if (roles > 1) {
+                    findings.add("architecture.preset=modular-ddd: component '" + c + "' is listed in multiple roles (slices/shared/technical)");
+                }
+            }
+            for (String sh : shared) {
+                for (String dep : csv(prop(archProps, "allowed." + sh, ""))) {
+                    if (!shared.contains(dep)) {
+                        findings.add("architecture.preset=modular-ddd: shared component '" + sh + "' cannot depend on non-shared '" + dep + "'");
+                    }
+                }
+            }
+        } else if ("hexagonal-ddd".equals(preset)) {
+            if (!declared.contains("domain") || !declared.contains("application")) {
+                findings.add("architecture.preset=hexagonal-ddd: allowed.domain and allowed.application must be declared");
+            } else {
+                if (!csv(prop(archProps, "allowed.domain", "")).isEmpty()) {
+                    findings.add("architecture.preset=hexagonal-ddd: allowed.domain must be empty");
+                }
+                Set<String> appDeps = csv(prop(archProps, "allowed.application", ""));
+                if (!Set.of("domain").containsAll(appDeps)) {
+                    findings.add("architecture.preset=hexagonal-ddd: allowed.application may only contain 'domain' (found " + appDeps + ")");
+                }
+            }
+        }
+    }
+
     static void checkPackageStructure(
             Path root, Path repo, Properties props, Properties archProps,
             List<Path> mainRoots, List<Path> testRoots, String basePkg, List<String> findings) {
         boolean pkgStd = "on".equals(prop(props, "standards.packageStructure", ""));
+        boolean hasPreset = KNOWN_PRESETS.contains(prop(archProps, "architecture.preset", ""));
         String rawDepth = prop(archProps, "package.maxDepth", "");
         String rawClasses = prop(archProps, "package.maxClasses", "");
         String rawMirror = prop(archProps, "package.mirrorTests", "");
         String rawNav = prop(archProps, "navigation.check", "");
-        if (!ALLOWED_TOGGLES.contains(rawMirror)) {
-            findings.add("invalid package.mirrorTests='" + rawMirror + "' (allowed: empty, on, off)");
-        }
-        if (!ALLOWED_TOGGLES.contains(rawNav)) {
-            findings.add("invalid navigation.check='" + rawNav + "' (allowed: empty, on, off)");
+        String rawNaming = prop(archProps, "package.naming", "");
+        for (String[] pair : new String[][]{{"package.mirrorTests", rawMirror}, {"navigation.check", rawNav}, {"package.naming", rawNaming}}) {
+            if (!ALLOWED_TOGGLES.contains(pair[1])) {
+                findings.add("invalid " + pair[0] + "='" + pair[1] + "' (allowed: empty, on, off)");
+            }
         }
         int maxDepth = parsePositiveOpt(rawDepth, pkgStd ? 3 : -1, "package.maxDepth", findings);
         int maxClasses = parsePositiveOpt(rawClasses, pkgStd ? 25 : -1, "package.maxClasses", findings);
+        Map<String, Integer> maxClassesAllow = parseMaxClassesAllow(prop(archProps, "package.maxClasses.allow", ""), basePkg, findings);
         boolean mirrorOn = "on".equals(rawMirror) || (rawMirror.isEmpty() && pkgStd);
         boolean navOn = "on".equals(rawNav) || (rawNav.isEmpty() && pkgStd);
-        if (maxDepth < 0 && maxClasses < 0 && !mirrorOn && !navOn) {
+        boolean namingOn = "on".equals(rawNaming) || (rawNaming.isEmpty() && (pkgStd || hasPreset));
+        if (maxDepth < 0 && maxClasses < 0 && !mirrorOn && !navOn && !namingOn) {
             return;
         }
         Map<String, List<JavaFileInfo>> mainPkgs = scanJavaPackages(mainRoots, basePkg, findings);
@@ -33997,12 +34672,16 @@ class StandardsGate {
         }
         if (maxClasses >= 0) {
             for (Map.Entry<String, List<JavaFileInfo>> e : mainPkgs.entrySet()) {
+                int limit = maxClassesAllow.getOrDefault(e.getKey(), maxClasses);
                 int totalTypes = e.getValue().stream().mapToInt(f -> Math.max(1, f.types().size())).sum();
-                if (totalTypes > maxClasses) {
+                if (totalTypes > limit) {
                     findings.add("package.maxClasses: package '" + e.getKey() + "' has "
-                            + totalTypes + " top-level classes (max " + maxClasses + ")");
+                            + totalTypes + " top-level classes (max " + limit + ")");
                 }
             }
+        }
+        if (namingOn && !basePkg.isEmpty()) {
+            checkPackageNaming(mainPkgs.keySet(), basePkg, csv(prop(archProps, "package.naming.allow", "")), findings);
         }
         if (mirrorOn) {
             checkMirrorTests(testRoots, mainPkgs, basePkg, csv(prop(archProps, "package.mirrorTests.exclude", "")), findings);
@@ -34010,6 +34689,52 @@ class StandardsGate {
         if (navOn) {
             checkNavigation(root, repo, archProps, mainPkgs, basePkg, findings);
         }
+    }
+
+    static Map<String, Integer> parseMaxClassesAllow(String raw, String basePkg, List<String> findings) {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        for (String item : csv(raw)) {
+            int colon = item.indexOf(':');
+            if (colon <= 0 || colon == item.length() - 1) {
+                findings.add("invalid package.maxClasses.allow entry '" + item + "' (expected pkg:limit)");
+                continue;
+            }
+            String key = item.substring(0, colon).trim();
+            String full = (!basePkg.isEmpty() && !key.equals(basePkg) && !key.startsWith(basePkg + "."))
+                    ? basePkg + "." + (key.startsWith(".") ? key.substring(1) : key) : key;
+            int lim = parsePositiveOpt(item.substring(colon + 1).trim(), -1, "package.maxClasses.allow[" + key + "]", findings);
+            if (lim > 0) {
+                out.put(full, lim);
+            }
+        }
+        return out;
+    }
+
+    static void checkPackageNaming(Set<String> pkgs, String basePkg, Set<String> allow, List<String> findings) {
+        for (String pkg : pkgs) {
+            if (pkg.equals(basePkg) || !pkg.startsWith(basePkg + ".") || isMirrorExcluded(pkg, basePkg, allow)) {
+                continue;
+            }
+            String rel = pkg.substring(basePkg.length() + 1);
+            for (String seg : rel.split("\\.")) {
+                if (allow.contains(seg)) {
+                    continue;
+                }
+                if (!PKG_SEGMENT.matcher(seg).matches()) {
+                    findings.add("package.naming: segment '" + seg + "' in package '" + pkg
+                            + "' must match ^[a-z][a-z0-9]*$ (lowercase without underscores)");
+                } else if (isPluralSegment(seg)) {
+                    findings.add("package.naming: segment '" + seg + "' in package '" + pkg
+                            + "' must be singular (add to package.naming.allow if uncountable domain noun)");
+                }
+            }
+        }
+    }
+
+    static boolean isPluralSegment(String s) {
+        return s.length() >= 4 && s.endsWith("s") && !s.endsWith("ss") && !s.endsWith("us")
+                && !s.endsWith("is") && !s.endsWith("os") && !s.endsWith("ics")
+                && !SINGULAR_S_SEGMENTS.contains(s);
     }
 
     static void checkMirrorTests(

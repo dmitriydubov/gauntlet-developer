@@ -768,7 +768,27 @@ class RevisionMarks(unittest.TestCase):
 
     def test_changelog_5_5_1_size_table_covers_every_changed_and_added_file_since_5_5_0(self):
         released_5_5_0 = "9d3b0d8a9aee234d2a68bbfccd6a8b15fd8304c0"
+        released_5_5_1 = "255c940e79f4392b152194202101fa56a63ac62d"
         r_old = subprocess.run(["git", "-C", kit.REPO, "show", f"{released_5_5_0}:gauntlet-kit-bundle.md"],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        r_551 = subprocess.run(["git", "-C", kit.REPO, "show", f"{released_5_5_1}:gauntlet-kit-bundle.md"],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(0, r_old.returncode, r_old.stderr.decode("utf-8", "replace"))
+        self.assertEqual(0, r_551.returncode, r_551.stderr.decode("utf-8", "replace"))
+        old_bundle, b_551 = r_old.stdout.decode("utf-8"), r_551.stdout.decode("utf-8")
+        old_sizes, new_sizes = manifest(old_bundle), manifest(b_551)
+        body_re = re.compile(r"^===== BEGIN FILE (.+?) =====\n(.*?)\n===== END FILE \1 =====$", re.S | re.M)
+        old_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(old_bundle)}
+        new_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(b_551)}
+        expected = {path: (str(old_sizes[path]) if path in old_sizes else "—", str(new_sizes[path]))
+                    for path in sorted(set(old_sizes) | set(new_sizes)) if old_hashes.get(path) != new_hashes.get(path)}
+        section = self.changelog.split("## Ревизия 5.5.1 ", 1)[1].split("\n## Ревизия ", 1)[0]
+        rows = re.findall(r"^\| `(.+?)` \| (\d+|—) \| (\d+) \|$", section, re.M)
+        self.assertEqual({p: (old, new) for p, old, new in rows}, expected)
+
+    def test_changelog_5_6_0_size_table_covers_every_changed_and_added_file_since_5_5_1(self):
+        released_5_5_1 = "255c940e79f4392b152194202101fa56a63ac62d"
+        r_old = subprocess.run(["git", "-C", kit.REPO, "show", f"{released_5_5_1}:gauntlet-kit-bundle.md"],
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.assertEqual(0, r_old.returncode, r_old.stderr.decode("utf-8", "replace"))
         old_bundle = r_old.stdout.decode("utf-8")
@@ -778,9 +798,18 @@ class RevisionMarks(unittest.TestCase):
         new_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(self.bundle)}
         expected = {path: (str(old_sizes[path]) if path in old_sizes else "—", str(new_sizes[path]))
                     for path in sorted(set(old_sizes) | set(new_sizes)) if old_hashes.get(path) != new_hashes.get(path)}
-        section = self.changelog.split("## Ревизия 5.5.1 ", 1)[1].split("\n## Ревизия ", 1)[0]
+        section = self.changelog.split("## Ревизия 5.6.0 ", 1)[1].split("\n## Ревизия ", 1)[0]
         rows = re.findall(r"^\| `(.+?)` \| (\d+|—) \| (\d+) \|$", section, re.M)
         self.assertEqual({p: (old, new) for p, old, new in rows}, expected)
+        props = kit.read(os.path.join(kit.kit(), "gauntlet", "config", "gauntlet.properties"))
+        self.assertRegex(props, r"(?m)^standards\.architecture=$")
+        self.assertRegex(props, r"(?m)^standards\.packageStructure=$")
+        arch = kit.read(os.path.join(kit.kit(), "gauntlet", "config", "architecture.properties"))
+        self.assertRegex(arch, r"(?m)^architecture\.preset=$")
+        self.assertIn("modular-ddd", arch)
+        cs = kit.read(os.path.join(kit.kit(), "gauntlet", "config", "checkstyle.xml"))
+        for mod_name in ("PackageName", "TypeName", "MethodName", "ConstantName", "RecordComponentName"):
+            self.assertIn(f'<module name="{mod_name}">', cs)
 
     def test_5_4_2_standards_gate_task_description_lists_api_lint_sast_and_supply_chain(self):
         gradle = kit.read(os.path.join(kit.kit(), "gauntlet", "gradle", "standards.gradle"))
@@ -1050,7 +1079,7 @@ class LimitsOfTheHuman(unittest.TestCase):
     RULES.md - without the numbers of the thresholds, which live in the full rules and the project's settings."""
 
     STANDARDS = ("format", "nullSafety", "compilerChecks", "releaseTags", "gitConventions", "dependencyLocking",
-                 "secretScan", "docStructure", "supplyChain", "sast", "apiLint")
+                 "secretScan", "docStructure", "architecture", "packageStructure", "supplyChain", "sast", "apiLint")
 
     @classmethod
     def setUpClass(cls):
@@ -1077,10 +1106,10 @@ class LimitsOfTheHuman(unittest.TestCase):
 
     def test_the_rules_of_code_packages_and_documents_stand_in_the_roles(self):
         executor = re.sub(r"\s+", " ", self.text("gauntlet/roles/executor.md"))
-        for needle in ("по `docs/navigation.md` модуля", "слой, затем обязанность, при переполнении ещё уровень по роли файлов",
+        for needle in ("по `docs/navigation.md` модуля", "`architecture.preset`", "в стандарте `modular-ddd`",
                        "не больше трёх уровней от базового пакета", "не больше 25 классов",
-                       "суффикс роли в имени класса — только в пакете своего слоя", "тест лежит в пакете своего класса",
-                       "класс публичный, только если им пользуется другой пакет", "в слое `domain`",
+                       "без `*ServiceImpl`, `*Impl` вне `repository..`", "тест лежит в пакете своего класса",
+                       "класс публичный, только если им пользуется другой пакет", "чистое ядро без фреймворка и БД",
                        "одна тема в одном файле, не больше 30 000 байт", "`docs/adr/NNNN-<решение>.md`",
                        "`gauntlet/templates/navigation.md`", "по разделу «Тексты» `gauntlet/RULES.md`"):
             self.assertIn(needle, executor)

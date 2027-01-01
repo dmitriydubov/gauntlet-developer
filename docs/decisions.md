@@ -7084,7 +7084,7 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `java.time.Clock` (включая `now()` и `now(ZoneId)`), легаси `Date`/`Calendar`/`SimpleDateFormat`, `new BigDecimal(double)` и
   `double`/`float` на денежных полях и геттерах, `Optional.get()` и `Optional` в полях/параметрах, `Executors.newCachedThreadPool`
   и блокирующий I/O или `Thread.sleep` внутри `synchronized` (включая транзитивные вызовы внутриклассовых хелперов).
-- **5.7.0.5. Закрытие состязательного ревью 5.7.0 (R2–R10).**
+- **5.7.0.5. Закрытие состязательного ревью 5.7.0 (R2–R11).**
   В `StandardsDbMigrations` пути `--root`, `repo` и ресурсов канонизируются через `toRealPath` (`realOrNorm`, исключая повторный
   обход файлов на корнях со симлинками вроде macOS `/tmp` → `/private/tmp`), а ссылки `sqlFile`, `include`, `includeAll` и
   `propertyFile` разрешаются посегментно без предварительного лексического `normalize()` (`stepWalkInRepo` в `resolveRepoRefs`,
@@ -7093,20 +7093,33 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   добавлен разбор JSON-changelog Liquibase (`*.json`), блочных скаляров YAML `sql: |` / `sql: >`, CDATA-устойчивое удаление
   XML-комментариев и извлечение `<sql>` (`stripXmlComments` + `blankXmlCdata` + `extractXmlSqlBlocks`), декодирование символьных
   сущностей (`&#...;`, `&#x...;`), многозначный транзитивный сбор свойств Liquibase `populateReachablePropsAndFiles` + `addPropValue`
-  (`LinkedHashSet` всех определений ключа включая дубли ключей внутри `<property file="..."/>`, без потолка на число значений одного
-  свойства `context`/`dbms`, с единым fail-closed отказом `exceeds 512 variants or 64 hops` без дублирующего `cannot be resolved` при
-  декартовом взрыве нескольких многозначных переменных `> 512` комбинаций, любом цикле длины `>= 1` включая `a=${a}`, цепочке `> 64`
-  шагов подстановки `${...}` или несходимости неподвижной точки `include`/`propertyFile` за `64` прохода по дельте `ovDelta`, не будя
-  историческую цепочку при постороннем новом свойстве) и рекурсивный обход `<sqlFile>`/`sqlFile`, `<include>`/`include` и
-  `<includeAll>`/`includeAll` внутри репозитория (при `scope=changed` все таблицы базовых миграций `baseTables` и статических DDL
-  фиксируются в `fixedTables` до главного цикла и никогда не вычитаются через `minusKnown`, а `sqlFileNewTables` по `Path` и
-  `dynPropNewTables` по точному тексту раскрытого варианта `v.trim()` снимают ложный `DB_LOCKING_DDL` только для одного и того же
-  нового `CREATE TABLE` + `CREATE INDEX` независимо от порядка changelog-файлов); белый список append-only мастер-индексов сужен до
-  `databaseChangeLog` + `include`/`includeAll` (запрещая мутацию `<property>` и `CDATA` в мастере) с обязательным содержательным
-  линтингом всех `M`-миграций на `scope=changed`; `scanSqlStatements` вставляет пробел на месте вложенных `/*...*/` (`DROP/*c*/TABLE`)
-  и разбирает `DO $tag$ ... $tag$` (`BEGIN`, `IF/CASE/WHEN ... THEN`, `FOR/FOREACH/WHILE ... LOOP`, `EXCEPTION ... THEN`) и склейку
-  литералов `EXECUTE 'a' || 'b'` (динамический `EXECUTE <переменная>` без строковых литералов — принятая граница статического анализа
-  без исполнения PL/pgSQL); `CREATE TABLE IF NOT EXISTS` и таблицы предыдущих миграций не снимают `CONCURRENTLY` с `CREATE INDEX`;
-  обход `**/db/{changelog,migration}/**` выровнен со `stop_gate.py`; голые `${VAR}` в `DB_DDL_AUTO` и синонимы `on`/`yes`/`1` в
-  `JPA_OPEN_IN_VIEW` блокируются fail-closed; `@Table(..., name = ...)` учитывает вложенные скобки `@Index(...)`, а ошибки чтения
-  `.properties` и JAR не глушатся.
+  (`LinkedHashSet` всех определений ключа включая имена с `:`, явные пустые `value=""` и дубли ключей внутри `<property file="..."/>`,
+  без потолка на число значений одного свойства `context`/`dbms`, с единым fail-closed отказом `exceeds 512 variants or 64 hops` без
+  дублирующего `cannot be resolved` при декартовом взрыве нескольких многозначных переменных `> 512` комбинаций, длине раскрытой строки
+  `> 65 536` символов, любом цикле длины `>= 1` включая `a=${a}`, цепочке `> 64` шагов подстановки `${...}` или несходимости неподвижной
+  точки `include`/`propertyFile` за `64` прохода по дельте `ovDelta` + сигнатуре достижимого хвоста `extendTailSignature`, не будя
+  историческую цепочку при правках любых несвязанных с графом Liquibase файлов вроде `README.md`, `application.yml`,
+  `logback-spring.xml` или `.java`), единообразное раскрытие `${...}` во всех структурных атрибутах DDL Liquibase (`tableName`,
+  `columnName`, `baseTableName`, `columnNames`, `baseColumnNames`, `name`, `type`, `nullable`, `defaultValue*`/`valueComputed`,
+  `defaultNullValue`) в XML (включая точечные префиксы namespace `NCName` и самозакрывающиеся теги), YAML (включая кавычечные ключи,
+  разэкранирование `\"`/`''`/`\n`/`\uXXXX`/`\xXX` и YAML-склейку завершающего `\` и многострочных `"..."`, сохранение `#` внутри блочных
+  `|`/`>` только при `flowDepth == 0`, запятые и `${...}` в блочных скалярах, кавычки только на начале токена, flow-объекты `{ ... }`,
+  многострочные `sql:` с `rerunnable`, `null`/`~`, срезание `!tag`/`&anchor` и fail-closed отказ на YAML `*alias`, `!!binary` и явных ключах `?`) и
+  JSON (включая все регистронезависимые/дублирующиеся ключи, с пересечением
+  многоконтекстных `createTable`, попозиционным декартовым произведением колонок `createIndex` и переоценкой неизменённых changelog через
+  `analyzeUnchangedStructuredDiff`) и рекурсивный обход `<sqlFile>`/`sqlFile`, `<include>`/`include`, `<includeAll>`/`includeAll` и
+  `<property file>` внутри репозитория (с fail-closed запретом симлинков в миграциях, каталогах-предках `src`/`src/main`/`src/main/resources`/`.../db` и внешних базовых
+  зависимостях `baseExtDeps` и контролем `DB_IMMUTABLE_MIGRATION` на `M`/`D`/`R`/`T` в `baseExtDeps`;
+  при `scope=changed` снимок `baseCtx` лексически разрешает пути и читает файлы строго по git-дереву `merge-base`, все таблицы базовых миграций
+  `baseTables` с учётом подстановки `${...}` и таблицы статических DDL фиксируются в `fixedTables` до главного цикла и никогда не
+  вычитаются через `minusKnown`, а повторяемые Flyway `R__*.sql` сортируются после `V*` и получают `fixedTables`, тогда как `--scope all`
+  без `baseRef` проверяет полный набор миграций от пустой схемы в порядке обхода; `sqlFileNewTables` по `Path` и `dynPropNewTables` по
+  раскрытому варианту `v.trim()` снимают ложный `DB_LOCKING_DDL` только для одного нового `CREATE TABLE` + `CREATE INDEX`); белый список
+  append-only мастер-индексов сужен до `databaseChangeLog` + `include`/`includeAll` с единой сигнатурой `tag:ref:rel` в XML/YAML/JSON (запрещая мутацию `<property>`, flow-удаление и `CDATA` в мастере) с
+  обязательным содержательным линтингом всех `M`-миграций на `scope=changed`; `scanSqlStatements` вставляет пробел на месте вложенных
+  `/*...*/` (`DROP/*c*/TABLE`) и разбирает `DO $tag$ ... $tag$` (`BEGIN`, `IF/CASE/WHEN ... THEN`, `FOR/FOREACH/WHILE ... LOOP`,
+  `EXCEPTION ... THEN`) и склейку литералов `EXECUTE 'a' || 'b'` (динамический `EXECUTE <переменная>` без строковых литералов — принятая
+  граница статического анализа без исполнения PL/pgSQL); `CREATE TABLE IF NOT EXISTS` и таблицы предыдущих миграций не снимают
+  `CONCURRENTLY` с `CREATE INDEX`; обход `**/db/{changelog,migration}/**` выровнен со `stop_gate.py`; голые `${VAR}` в `DB_DDL_AUTO` и
+  синонимы `on`/`yes`/`1` в `JPA_OPEN_IN_VIEW` блокируются fail-closed; `@Table(..., name = ...)` учитывает вложенные скобки `@Index(...)`,
+  а ошибки чтения `.properties` и JAR не глушатся.

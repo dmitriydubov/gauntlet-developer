@@ -190,10 +190,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/security/SecurityArtifacts.java` (34470 байт)
 - `gauntlet/tools/security/SecurityCli.java` (14712 байт)
 - `gauntlet/tools/security/SecurityJavaSast.java` (37474 байт)
-- `gauntlet/tools/standards/StandardsCli.java` (74970 байт)
-- `gauntlet/tools/standards/StandardsDbMigrations.java` (80994 байт)
-- `gauntlet/tools/standards/StandardsPersistence.java` (81274 байт)
-- `gauntlet/tools/standards/StandardsRedOnBase.java` (25710 байт)
+- `gauntlet/tools/standards/StandardsCli.java` (81198 байт)
+- `gauntlet/tools/standards/StandardsDbMigrations.java` (82993 байт)
+- `gauntlet/tools/standards/StandardsPersistence.java` (84496 байт)
+- `gauntlet/tools/standards/StandardsRedOnBase.java` (79942 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 
 ## Файлы
@@ -52918,7 +52918,9 @@ import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.PathMatcher;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
@@ -54589,6 +54591,115 @@ public final class StandardsCli {
         }
         return args[i];
     }
+
+    static boolean belongsToScope(Path file, Set<Path> siblingModules) {
+        Path norm = StandardsPersistence.realOrNorm(file);
+        for (Path sib : siblingModules) {
+            if (norm.startsWith(sib)) return false;
+        }
+        return true;
+    }
+
+    static boolean belongsToScopeLexical(Path lexFile, Set<Path> siblingModules) {
+        Path norm = lexFile.toAbsolutePath().normalize();
+        for (Path sib : siblingModules) {
+            if (norm.startsWith(sib)) return false;
+        }
+        return true;
+    }
+
+    static boolean isSymlinkAffectingMigrations(Path lexPath, String rel) {
+        if (StandardsDbMigrations.isMigrationPathOrDirRel(rel)) return true;
+        String low = rel.replace('\\', '/').toLowerCase(Locale.ROOT);
+        for (String bad : List.of(".github/", ".git/", "gauntlet/", "tests/", "build/", "target/",
+                ".gradle/", "node_modules/", "docs/", "src/test/", "src/acceptancetest/")) {
+            if (low.startsWith(bad) || low.contains("/" + bad)) return false;
+        }
+        if (low.equals("db") || low.endsWith("/db")) return true;
+        if (Files.isDirectory(lexPath)) {
+            try (java.util.stream.Stream<Path> walk = Files.walk(lexPath, 8, java.nio.file.FileVisitOption.FOLLOW_LINKS)) {
+                return walk.anyMatch(p -> {
+                    String sub = lexPath.relativize(p).toString().replace('\\', '/').toLowerCase(Locale.ROOT);
+                    return sub.equals("db") || sub.endsWith("/db")
+                            || sub.equals("db/migration") || sub.equals("db/changelog")
+                            || sub.startsWith("db/migration/") || sub.startsWith("db/changelog/")
+                            || sub.contains("/db/migration/") || sub.contains("/db/changelog/")
+                            || sub.equals("migration") || sub.equals("changelog")
+                            || sub.startsWith("migration/") || sub.startsWith("changelog/");
+                });
+            } catch (IOException | java.io.UncheckedIOException e) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+
+    static List<StandardsDbMigrations.DbAllowRule> loadDbAllowlist(
+            Path gauntletDir, String module, Set<Path> stopDirs, List<String> findings) {
+        List<StandardsDbMigrations.DbAllowRule> out = new ArrayList<>();
+        List<Path> files = new ArrayList<>();
+        files.add(gauntletDir.resolve("config/db-migrations-allowlist.txt").normalize());
+        if (!module.isEmpty()) files.add(gauntletDir.resolve("config/" + module + "/db-migrations-allowlist.txt").normalize());
+        for (Path p : files) {
+            if (StandardsPersistence.hasSymlinkInside(p, stopDirs)) {
+                findings.add("dbMigrations [DB_ALLOWLIST] symbolic link not allowed: " + p);
+                return out;
+            }
+            if (!Files.isRegularFile(p)) continue;
+            try {
+                List<String> lines = Files.readAllLines(p, StandardCharsets.UTF_8);
+                for (int i = 0; i < lines.size(); i++) {
+                    String line = i == 0 && lines.get(0).startsWith("\uFEFF") ? lines.get(0).substring(1) : lines.get(i);
+                    String raw = line.trim();
+                    if (raw.isEmpty() || raw.startsWith("#")) continue;
+                    int hash = raw.indexOf('#');
+                    String reason = hash >= 0 ? raw.substring(hash + 1).trim() : "";
+                    String body = (hash >= 0 ? raw.substring(0, hash) : raw).trim();
+                    String[] parts = body.split("\\s+", 2);
+                    if (parts.length < 2 || reason.isEmpty()) {
+                        findings.add("dbMigrations [DB_ALLOWLIST] " + p.getFileName() + ":" + (i + 1)
+                                + " - expected '<RULE_ID> <path-or-glob> # <non-empty reason>'");
+                        continue;
+                    }
+                    if (!StandardsDbMigrations.KNOWN_DB_RULES.contains(parts[0])) {
+                        findings.add("dbMigrations [DB_ALLOWLIST] " + p.getFileName() + ":" + (i + 1)
+                                + " - unknown rule '" + parts[0] + "' (known: "
+                                + String.join(", ", new TreeSet<>(StandardsDbMigrations.KNOWN_DB_RULES)) + ")");
+                        continue;
+                    }
+                    String pat = parts[1].trim().replace('\\', '/');
+                    if (pat.contains("..")) {
+                        findings.add("dbMigrations [DB_ALLOWLIST] " + p.getFileName() + ":" + (i + 1) + " - glob must not contain '..'");
+                        continue;
+                    }
+                    PathMatcher full = FileSystems.getDefault().getPathMatcher("glob:" + pat);
+                    PathMatcher sub = !pat.contains("/") ? FileSystems.getDefault().getPathMatcher("glob:**/" + pat) : full;
+                    out.add(new StandardsDbMigrations.DbAllowRule(parts[0], pat, full, sub));
+                }
+            } catch (IOException e) {
+                findings.add("dbMigrations [DB_ALLOWLIST] cannot read " + p.getFileName() + ": " + e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    static boolean isDbAllowed(
+            StandardsDbMigrations.DbFinding f, Path root, Path base, List<StandardsDbMigrations.DbAllowRule> allowlist) {
+        List<Path> relCandidates = new ArrayList<>();
+        relCandidates.add(Path.of(f.relDisplay().replace('/', java.io.File.separatorChar)));
+        if (f.file().startsWith(root)) relCandidates.add(Path.of(relPath(root, f.file()).replace('/', java.io.File.separatorChar)));
+        if (f.file().startsWith(base)) relCandidates.add(Path.of(relPath(base, f.file()).replace('/', java.io.File.separatorChar)));
+        for (StandardsDbMigrations.DbAllowRule r : allowlist) {
+            if (!r.ruleId().equals(f.ruleId())) continue;
+            for (Path cand : relCandidates) {
+                String norm = cand.toString().replace('\\', '/');
+                if (norm.equals(r.glob()) || r.fullMatcher().matches(cand) || r.subMatcher().matches(cand)) return true;
+            }
+        }
+        return false;
+    }
+
 }
 
 ===== END FILE gauntlet/tools/standards/StandardsCli.java =====
@@ -54668,10 +54779,17 @@ final class StandardsDbMigrations {
     private static final Pattern MONEY_COL = Pattern.compile(
             "(?i)^(?:.*_)?(?:amount|price|balance|total|sum|fee|cost|tax|discount|salary|tariff)(?:_.*)?$"
                     + "|^.*(?:Amount|Price|Balance|Total|Fee|Cost|Tax|Discount|Salary|Tariff)$");
+    static final String XML_NS = "(?:[\\w.-]+:)?";
+    static final String XML_OPEN_ATTRS = "((?:[^>\"'/]|/(?!>)|\"[^\"]*\"|'[^']*')*)";
+    static final String XML_ANY_ATTRS = "((?:[^>\"\']|\"[^\"]*\"|'[^']*')*)";
     private static final Pattern XML_DESTRUCTIVE = Pattern.compile(
-            "(?i)<\\s*(?:[\\w-]+:)?(dropTable|dropColumn|renameTable|renameColumn|modifyDataType)\\b");
+            "(?i)<\\s*" + XML_NS + "(dropTable|dropColumn|renameTable|renameColumn|modifyDataType)\\b");
+    static final String YAML_TAG_ANC = "(?:(?:![^\\s]+|&[^\\s]+)\\s+)*";
+    static final String YAML_FLOW_PLAIN = "((?:\\$\\{(?:\\$\\{[^}\\r\\n]*}|[^}\\r\\n])*}|\\([^)\\r\\n]*\\)|[^#,}\\]\\r\\n])+)";
+    static final String YAML_VAL_RE = YAML_TAG_ANC + "(?:\"((?:[^\"\\\\]|\\\\.)*)\"|'((?:[^']|'')*)'|" + YAML_FLOW_PLAIN + ")";
+    static final String YAML_LINE_VAL_RE = YAML_TAG_ANC + "(?:\"((?:[^\"\\\\]|\\\\.)*)\"|'((?:[^']|'')*)'|([^\\s\\r\\n][^\\r\\n]*))";
     private static final Pattern YAML_DESTRUCTIVE = Pattern.compile(
-            "(?m)^\\s*(?:-\\s*)?(dropTable|dropColumn|renameTable|renameColumn|modifyDataType)\\s*:");
+            "(?im)(?:^\\s*(?:-\\s*)?|[\\{,]\\s*)" + YAML_TAG_ANC + "[\"\']?(dropTable|dropColumn|renameTable|renameColumn|modifyDataType)[\"\']?\\s*:");
     private static final Pattern PLPGSQL_PREFIX = Pattern.compile(
             "(?is)^(?:\\s*(?:<<\\s*\\w+\\s*>>|BEGIN\\b|EXCEPTION\\b[^;]*?\\bTHEN\\b"
                     + "|(?:ELS)?IF\\b[^;]*?\\bTHEN\\b|CASE\\b[^;]*?\\bTHEN\\b|WHEN\\b[^;]*?\\bTHEN\\b"
@@ -54686,7 +54804,10 @@ final class StandardsDbMigrations {
                    Set<Path> migrationSet, Map<String, LinkedHashSet<String>> props,
                    Set<Path> visitedIncludes, Map<Path, Set<String>> sqlFileNewTables,
                    Map<String, Set<String>> dynPropNewTables, Set<String> fixedTables,
-                   Set<String> ovDelta, boolean[] fixpointOv) {}
+                   Set<Path> graphFiles, Set<Path> virtualFiles,
+                   Set<String> ovDelta, boolean[] fixpointOv,
+                   java.util.function.Function<Path, String> reader,
+                   Map<String, LinkedHashSet<String>> basePropsOpt) {}
 
     private StandardsDbMigrations() {}
 
@@ -54697,10 +54818,29 @@ final class StandardsDbMigrations {
         Path rawRoot = root.toAbsolutePath().normalize();
         Path base = realOrNorm(rawBase);
         Path normRoot = realOrNorm(rawRoot);
-        List<Path> realResRoots = new ArrayList<>();
-        for (Path r : mainResRoots) realResRoots.add(realOrNorm(r));
         Set<Path> stopDirs = new HashSet<>(List.of(
                 rawBase, rawRoot, base, normRoot, gauntletDir.toAbsolutePath().normalize(), realOrNorm(gauntletDir)));
+        Set<Path> repoStop = new HashSet<>(List.of(rawBase, base));
+        if (!rawRoot.equals(rawBase) && (rawRoot.startsWith(rawBase) || rawRoot.startsWith(base))
+                && (Files.isSymbolicLink(rawRoot) || hasSymlinkInside(rawRoot, repoStop))) {
+            String rrel = rawRoot.startsWith(rawBase) ? relPath(rawBase, rawRoot) : relPath(base, rawRoot);
+            if (isSymlinkAffectingMigrations(rawRoot, rrel)) {
+                addUnique(findings, "dbMigrations: symbolic link not allowed in migrations: '" + rrel + "' (cannot be resolved inside repository)");
+            }
+        }
+        List<Path> realResRoots = new ArrayList<>();
+        for (Path r : mainResRoots) {
+            Path lexR = r.toAbsolutePath().normalize();
+            Set<Path> resStop = (lexR.startsWith(rawBase) || lexR.startsWith(base)) ? repoStop : stopDirs;
+            if (!resStop.contains(lexR) && (Files.isSymbolicLink(lexR) || hasSymlinkInside(lexR, resStop))) {
+                String rrel = lexR.startsWith(rawBase) ? relPath(rawBase, lexR) : (lexR.startsWith(rawRoot) ? relPath(rawRoot, lexR) : lexR.toString());
+                if (isSymlinkAffectingMigrations(lexR, rrel)) {
+                    addUnique(findings, "dbMigrations: symbolic link not allowed in migrations: '" + rrel + "' (cannot be resolved inside repository)");
+                }
+            } else {
+                realResRoots.add(realOrNorm(lexR));
+            }
+        }
         List<DbAllowRule> allowlist = loadDbAllowlist(gauntletDir, module, stopDirs, findings);
         Set<Path> siblingModules = loadSiblingModules(normRoot, base, gauntletDir);
         List<DbFinding> dbFindings = new ArrayList<>();
@@ -54719,16 +54859,18 @@ final class StandardsDbMigrations {
         List<Path> allMigrations = collectMigrationFiles(normRoot, base, siblingModules, realResRoots, findings);
         ScanCtx ctx = new ScanCtx(normRoot, base, realResRoots, stopDirs,
                 new HashSet<>(allMigrations), new HashMap<>(), new HashSet<>(),
-                new HashMap<>(), new HashMap<>(), new HashSet<>(), new LinkedHashSet<>(), new boolean[]{false});
+                new HashMap<>(), new HashMap<>(), new HashSet<>(), new HashSet<>(), null,
+                new LinkedHashSet<>(), new boolean[]{false}, StandardsCli::readUtf8, null);
         Map<Path, Set<Path>> sqlFileOwners = new HashMap<>();
+        Map<Path, Set<Path>> propFileOwners = new HashMap<>();
         Set<Path> includeAllDirs = new HashSet<>();
-        Set<Path> reachableIncludes = populateReachablePropsAndFiles(allMigrations, ctx, sqlFileOwners, includeAllDirs);
+        Set<Path> reachableIncludes = populateReachablePropsAndFiles(allMigrations, ctx, sqlFileOwners, propFileOwners, includeAllDirs);
 
         Set<Path> changedMigrations = new LinkedHashSet<>();
         ScanCtx baseCtx = null;
         if (repo != null && mb != null) {
             baseCtx = checkImmutabilityAndCollectChanged(repo, base, siblingModules, mb, allMigrations,
-                    reachableIncludes, sqlFileOwners, includeAllDirs, ctx, dbFindings, changedMigrations, findings);
+                    reachableIncludes, sqlFileOwners, propFileOwners, includeAllDirs, ctx, dbFindings, changedMigrations, findings);
         }
         if (ctx.fixpointOv()[0] && (!"changed".equals(scope) || baseCtx == null
                 || !baseCtx.fixpointOv()[0] || !ctx.ovDelta().equals(baseCtx.ovDelta()))) {
@@ -54746,17 +54888,24 @@ final class StandardsDbMigrations {
 
         for (Path mig : allMigrations) {
             boolean isTarget = targetFiles.contains(mig);
+            String migRel = relPath(base, mig);
             boolean existedOnBase = useBaseForUnchanged && baseCtx.migrationSet().contains(mig);
-            Set<String> fileKnown = (useBaseForUnchanged && !existedOnBase)
+            Set<String> initKnown = (useBaseForUnchanged && (!existedOnBase || isRepeatableFlyway(migRel)))
                     ? unionSet(knownTables, ctx.fixedTables()) : new HashSet<>(knownTables);
-            knownBeforeFile.put(mig, new HashSet<>(fileKnown));
+            Set<String> fileKnown = new HashSet<>(initKnown);
+            knownBeforeFile.put(mig, new HashSet<>(initKnown));
             ScanCtx migCtx = (useBaseForUnchanged && !isTarget) ? copyScanCtx(baseCtx) : ctx;
             migCtx.visitedIncludes().clear();
             List<DbFinding> localFindings = new ArrayList<>();
             List<FkRef> localFks = new ArrayList<>();
-            analyzeMigrationFile(mig, relPath(base, mig), migCtx,
+            analyzeMigrationFile(mig, migRel, migCtx,
                     fileKnown, globalIndexes, localFindings, localFks, findings, isTarget);
-            knownTables.addAll(fileKnown);
+            for (String t : fileKnown) {
+                if (!initKnown.contains(t) || knownTables.contains(t)) knownTables.add(t);
+            }
+            if (existedOnBase) {
+                for (String t : fileKnown) if (baseCtx.fixedTables().contains(t)) knownTables.add(t);
+            }
             perFileFindings.put(mig, localFindings);
             perFileFks.put(mig, localFks);
         }
@@ -54795,12 +54944,15 @@ final class StandardsDbMigrations {
 
     private static ScanCtx checkImmutabilityAndCollectChanged(
             Path repo, Path base, Set<Path> siblingModules, String mb, List<Path> allMigrations,
-            Set<Path> reachableIncludes, Map<Path, Set<Path>> sqlFileOwners, Set<Path> includeAllDirs,
-            ScanCtx ctx, List<DbFinding> dbFindings, Set<Path> changedMigrations, List<String> findings) {
+            Set<Path> reachableIncludes, Map<Path, Set<Path>> sqlFileOwners, Map<Path, Set<Path>> propFileOwners,
+            Set<Path> includeAllDirs, ScanCtx ctx, List<DbFinding> dbFindings,
+            Set<Path> changedMigrations, List<String> findings) {
         List<String> tokens = gitZ(base, findings, "diff", "-z", "--name-status", "-M", mb);
-        List<Map.Entry<Path, String>> modExternal = new ArrayList<>();
+        record DiffEntry(char code, String oldRel, Path oldPath, String rel, Path path) {}
+        List<DiffEntry> entries = new ArrayList<>();
         Set<Path> gitChanged = new HashSet<>(), repoStop = Set.of(base);
         int i = 0;
+        List<Map.Entry<Path, String>> symCandidates = new ArrayList<>();
         while (i < tokens.size()) {
             String status = tokens.get(i++);
             if (status.isEmpty()) continue;
@@ -54808,97 +54960,121 @@ final class StandardsDbMigrations {
             if (code == 'R' || code == 'C') {
                 if (i + 1 >= tokens.size()) break;
                 String oldRel = tokens.get(i++).replace('\\', '/'), newRel = tokens.get(i++).replace('\\', '/');
-                Path oldPath = realOrNorm(base.resolve(oldRel)), lexNew = base.resolve(newRel).normalize();
-                if (isUnderAnyDir(lexNew, includeAllDirs) && (Files.isSymbolicLink(lexNew) || hasSymlinkInside(lexNew, repoStop))) {
-                    findings.add("dbMigrations: includeAll directory contains symbolic link '" + newRel + "' (cannot be resolved inside repository)");
-                    continue;
-                }
-                Path newPath = realOrNorm(lexNew);
+                Path lexOld = base.resolve(oldRel).normalize(), lexNew = base.resolve(newRel).normalize();
+                Path oldPath = (Files.isSymbolicLink(lexOld) || hasSymlinkInside(lexOld, repoStop)) ? lexOld : realOrNorm(lexOld);
+                boolean symNew = Files.isSymbolicLink(lexNew) || hasSymlinkInside(lexNew, repoStop);
+                if (symNew) symCandidates.add(Map.entry(lexNew, newRel));
+                Path newPath = symNew ? lexNew : realOrNorm(lexNew);
+                gitChanged.add(lexOld);
+                gitChanged.add(oldPath);
                 gitChanged.add(newPath);
-                if (code == 'R' && belongsToScope(oldPath, siblingModules)
-                        && isMigrationRelPath(oldRel) && !isRepeatableFlyway(oldRel)) {
-                    dbFindings.add(new DbFinding("DB_IMMUTABLE_MIGRATION", oldPath, oldRel, 1,
-                            "existing merged migration '" + oldRel + "' was renamed to '" + newRel
-                                    + "' (add a new forward migration instead)"));
-                }
-                if (Files.isRegularFile(newPath)) {
-                    if ((belongsToScope(newPath, siblingModules) && isMigrationRelPath(newRel))
-                            || reachableIncludes.contains(newPath)) changedMigrations.add(newPath);
-                    if (sqlFileOwners.containsKey(newPath)) changedMigrations.addAll(sqlFileOwners.get(newPath));
-                }
+                entries.add(new DiffEntry(code, oldRel, lexOld, newRel, newPath));
             } else {
                 if (i >= tokens.size()) break;
                 String rel = tokens.get(i++).replace('\\', '/');
                 Path lexP = base.resolve(rel).normalize();
-                if (code != 'D' && isUnderAnyDir(lexP, includeAllDirs)
-                        && (Files.isSymbolicLink(lexP) || hasSymlinkInside(lexP, repoStop))) {
-                    findings.add("dbMigrations: includeAll directory contains symbolic link '" + rel + "' (cannot be resolved inside repository)");
-                    continue;
-                }
-                Path p = realOrNorm(lexP);
+                boolean symP = code != 'D' && (Files.isSymbolicLink(lexP) || hasSymlinkInside(lexP, repoStop));
+                if (symP) symCandidates.add(Map.entry(lexP, rel));
+                Path p = (code == 'D' || symP) ? lexP : realOrNorm(lexP);
+                gitChanged.add(lexP);
                 gitChanged.add(p);
-                boolean stdMig = belongsToScope(p, siblingModules) && isMigrationRelPath(rel);
-                boolean extInc = reachableIncludes.contains(p);
-                boolean extSql = sqlFileOwners.containsKey(p);
-                if (!stdMig && !extInc && !extSql) continue;
-                if (code == 'D') {
-                    if (stdMig && !isRepeatableFlyway(rel)) {
-                        dbFindings.add(new DbFinding("DB_IMMUTABLE_MIGRATION", p, rel, 1,
-                                "existing merged migration '" + rel + "' was deleted"));
-                    }
-                } else if (code == 'M' && Files.isRegularFile(p)) {
-                    if (stdMig) {
-                        if (!isRepeatableFlyway(rel) && !isAppendOnlyMasterIndex(repo, mb, rel, p)) {
-                            dbFindings.add(new DbFinding("DB_IMMUTABLE_MIGRATION", p, rel, 1,
-                                    "existing merged migration '" + rel + "' was modified against baseRef"));
-                        }
-                        changedMigrations.add(p);
-                    } else if (extInc) {
-                        modExternal.add(Map.entry(p, rel));
-                        changedMigrations.add(p);
-                    }
-                    if (extSql) {
-                        modExternal.add(Map.entry(p, rel));
-                        changedMigrations.addAll(sqlFileOwners.get(p));
-                    }
-                } else if (code == 'A' && Files.isRegularFile(p)) {
-                    if (stdMig || extInc) changedMigrations.add(p);
-                    if (extSql) changedMigrations.addAll(sqlFileOwners.get(p));
-                }
+                entries.add(new DiffEntry(code, rel, lexP, rel, p));
             }
         }
         for (String untracked : gitZ(base, findings, "ls-files", "-z", "--others", "--exclude-standard")) {
             String norm = untracked.replace('\\', '/');
             Path lexP = base.resolve(norm).normalize();
-            if (isUnderAnyDir(lexP, includeAllDirs) && (Files.isSymbolicLink(lexP) || hasSymlinkInside(lexP, repoStop))) {
-                findings.add("dbMigrations: includeAll directory contains symbolic link '" + norm + "' (cannot be resolved inside repository)");
+            boolean symP = Files.isSymbolicLink(lexP) || hasSymlinkInside(lexP, repoStop);
+            gitChanged.add(lexP);
+            if (symP) {
+                symCandidates.add(Map.entry(lexP, norm));
                 continue;
             }
             Path p = realOrNorm(lexP);
             gitChanged.add(p);
-            if (!Files.isRegularFile(p)) continue;
-            if ((belongsToScope(p, siblingModules) && isMigrationRelPath(norm)) || reachableIncludes.contains(p)) {
-                changedMigrations.add(p);
-            }
-            if (sqlFileOwners.containsKey(p)) changedMigrations.addAll(sqlFileOwners.get(p));
+            if (Files.isRegularFile(p)) entries.add(new DiffEntry('A', norm, p, norm, p));
         }
-        ScanCtx baseCtx = buildBaseCtx(repo, base, mb, allMigrations, reachableIncludes, gitChanged, ctx);
-        if (ctx.fixpointOv()[0]) {
-            for (Path gp : gitChanged) {
-                if (Files.isRegularFile(gp) && gp.startsWith(base) && !isMigrationRelPath(relPath(base, gp))) {
-                    ctx.ovDelta().add("EXT:" + relPath(base, gp));
+
+        Set<Path> baseExtDeps = new LinkedHashSet<>();
+        ScanCtx baseCtx = buildBaseCtx(repo, base, siblingModules, mb, allMigrations, reachableIncludes, gitChanged, ctx, baseExtDeps);
+        for (Map.Entry<Path, String> sc : symCandidates) {
+            Path sp = sc.getKey();
+            String srel = sc.getValue();
+            if (belongsToScopeLexical(sp, siblingModules)
+                    && (isUnderAnyDir(sp, includeAllDirs) || baseExtDeps.contains(sp) || isSymlinkAffectingMigrations(sp, srel))) {
+                addUnique(findings, "dbMigrations: symbolic link not allowed in migrations: '" + srel + "' (cannot be resolved inside repository)");
+            }
+        }
+        List<Map.Entry<Path, String>> modExternal = new ArrayList<>();
+
+        for (DiffEntry e : entries) {
+            if (e.code() == 'R' || e.code() == 'C') {
+                boolean oldStd = belongsToScopeLexical(e.oldPath(), siblingModules)
+                        && isMigrationRelPath(e.oldRel()) && !isRepeatableFlyway(e.oldRel());
+                boolean oldExt = baseExtDeps.contains(e.oldPath());
+                if (e.code() == 'R' && (oldStd || oldExt)) {
+                    dbFindings.add(new DbFinding("DB_IMMUTABLE_MIGRATION", e.oldPath(), e.oldRel(), 1,
+                            "existing merged migration '" + e.oldRel() + "' was renamed to '" + e.rel()
+                                    + "' (add a new forward migration instead)"));
                 }
+                if (Files.isRegularFile(e.path())) {
+                    if ((belongsToScope(e.path(), siblingModules) && isMigrationRelPath(e.rel()))
+                            || reachableIncludes.contains(e.path())) changedMigrations.add(e.path());
+                    if (sqlFileOwners.containsKey(e.path())) changedMigrations.addAll(sqlFileOwners.get(e.path()));
+                    if (propFileOwners.containsKey(e.path())) changedMigrations.addAll(propFileOwners.get(e.path()));
+                }
+                continue;
+            }
+            Path p = e.path();
+            String rel = e.rel();
+            boolean stdMig = belongsToScopeLexical(p, siblingModules) && isMigrationRelPath(rel);
+            boolean extInc = reachableIncludes.contains(p);
+            boolean extSql = sqlFileOwners.containsKey(p);
+            boolean extProp = propFileOwners.containsKey(p);
+            boolean wasBaseExt = baseExtDeps.contains(p);
+            if (!stdMig && !extInc && !extSql && !extProp && !wasBaseExt) continue;
+            if (e.code() == 'D' || e.code() == 'T') {
+                if (e.code() == 'T' && (Files.isSymbolicLink(base.resolve(rel).normalize()) || hasSymlinkInside(base.resolve(rel).normalize(), repoStop))) {
+                    addUnique(findings, "dbMigrations: symbolic link not allowed in migrations: '" + rel + "' (cannot be resolved inside repository)");
+                }
+                if ((stdMig && !isRepeatableFlyway(rel)) || wasBaseExt) {
+                    dbFindings.add(new DbFinding("DB_IMMUTABLE_MIGRATION", p, rel, 1,
+                            "existing merged migration '" + rel + "' was deleted or replaced"));
+                }
+            } else if (e.code() == 'M' && Files.isRegularFile(p)) {
+                if (stdMig) {
+                    if (!isRepeatableFlyway(rel) && !isAppendOnlyMasterIndex(repo, mb, rel, p)) {
+                        dbFindings.add(new DbFinding("DB_IMMUTABLE_MIGRATION", p, rel, 1,
+                                "existing merged migration '" + rel + "' was modified against baseRef"));
+                    }
+                    changedMigrations.add(p);
+                } else if (wasBaseExt || extInc || extSql || extProp) {
+                    if (wasBaseExt) modExternal.add(Map.entry(p, rel));
+                    if (extInc) changedMigrations.add(p);
+                }
+                if (extSql) changedMigrations.addAll(sqlFileOwners.get(p));
+                if (extProp) changedMigrations.addAll(propFileOwners.get(p));
+            } else if (e.code() == 'A' && Files.isRegularFile(p)) {
+                if (stdMig || extInc) changedMigrations.add(p);
+                if (extSql) changedMigrations.addAll(sqlFileOwners.get(p));
+                if (extProp) changedMigrations.addAll(propFileOwners.get(p));
             }
         }
+
+        if (ctx.fixpointOv()[0]) {
+            appendOverflowTailDelta(allMigrations, reachableIncludes, ctx, gitChanged);
+        }
+        if (baseCtx.fixpointOv()[0]) {
+            appendBaseOverflowTailDelta(repo, base, siblingModules, mb, baseCtx);
+        }
+
         Set<Path> newlyWiredSql = new HashSet<>();
         Set<Path> newlyWired = collectNewlyWiredTargets(
                 repo, base, mb, allMigrations, gitChanged, changedMigrations, newlyWiredSql, ctx, baseCtx, findings);
         changedMigrations.addAll(newlyWired);
         for (Map.Entry<Path, String> e : new LinkedHashSet<>(modExternal)) {
-            if (!newlyWired.contains(e.getKey()) && !newlyWiredSql.contains(e.getKey())) {
-                dbFindings.add(new DbFinding("DB_IMMUTABLE_MIGRATION", e.getKey(), e.getValue(), 1,
-                        "existing merged migration '" + e.getValue() + "' was modified against baseRef"));
-            }
+            dbFindings.add(new DbFinding("DB_IMMUTABLE_MIGRATION", e.getKey(), e.getValue(), 1,
+                    "existing merged migration '" + e.getValue() + "' was modified against baseRef"));
         }
         return baseCtx;
     }
@@ -55036,9 +55212,7 @@ final class StandardsDbMigrations {
             Path normRoot, Path base, Set<Path> siblingModules, List<Path> mainResRoots, List<String> findings) {
         Set<Path> found = new LinkedHashSet<>();
         Set<Path> roots = new LinkedHashSet<>();
-        for (Path r : mainResRoots) {
-            roots.add(realOrNorm(r));
-        }
+        roots.addAll(mainResRoots);
         roots.add(normRoot);
         if (!normRoot.equals(base)) {
             roots.add(base);
@@ -55052,6 +55226,14 @@ final class StandardsDbMigrations {
                 Files.walkFileTree(walkRoot, new SimpleFileVisitor<>() {
                     @Override
                     public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                        Path lexDir = dir.toAbsolutePath().normalize();
+                        if (Files.isSymbolicLink(dir) || attrs.isSymbolicLink()) {
+                            String lrel = lexDir.startsWith(base) ? relPath(base, lexDir) : relPath(normRoot, lexDir);
+                            if (belongsToScopeLexical(lexDir, siblingModules) && isSymlinkAffectingMigrations(lexDir, lrel)) {
+                                addUnique(findings, "dbMigrations: symbolic link not allowed in migrations: '" + lrel + "' (cannot be resolved inside repository)");
+                            }
+                            return FileVisitResult.SKIP_SUBTREE;
+                        }
                         Path normDir = realOrNorm(dir);
                         if (!normDir.equals(walkRoot)) {
                             String dn = normDir.getFileName() != null ? normDir.getFileName().toString() : "";
@@ -55064,6 +55246,14 @@ final class StandardsDbMigrations {
 
                     @Override
                     public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                        Path lexFile = file.toAbsolutePath().normalize();
+                        String lrel = lexFile.startsWith(base) ? relPath(base, lexFile) : relPath(normRoot, lexFile);
+                        if (Files.isSymbolicLink(file) || attrs.isSymbolicLink()) {
+                            if (belongsToScopeLexical(lexFile, siblingModules) && isSymlinkAffectingMigrations(lexFile, lrel)) {
+                                addUnique(findings, "dbMigrations: symbolic link not allowed in migrations: '" + lrel + "' (cannot be resolved inside repository)");
+                            }
+                            return FileVisitResult.CONTINUE;
+                        }
                         if (attrs.isRegularFile()) {
                             Path norm = realOrNorm(file);
                             String rel = norm.startsWith(base) ? relPath(base, norm) : relPath(normRoot, norm);
@@ -55074,13 +55264,31 @@ final class StandardsDbMigrations {
                         return FileVisitResult.CONTINUE;
                     }
                 });
-                batch.sort(Path::compareTo);
+                batch.sort((a, b) -> {
+                    String ra = a.startsWith(base) ? relPath(base, a) : relPath(normRoot, a);
+                    String rb = b.startsWith(base) ? relPath(base, b) : relPath(normRoot, b);
+                    int rc = Boolean.compare(isRepeatableFlyway(ra), isRepeatableFlyway(rb));
+                    return rc != 0 ? rc : a.compareTo(b);
+                });
                 found.addAll(batch);
             } catch (IOException e) {
                 findings.add("dbMigrations: cannot walk '" + walkRoot + "': " + e.getMessage());
             }
         }
         return new ArrayList<>(found);
+    }
+
+    static boolean isMigrationPathOrDirRel(String rel) {
+        if (isMigrationRelPath(rel)) return true;
+        String low = rel.replace('\\', '/').toLowerCase(Locale.ROOT);
+        for (String bad : List.of(".github/", ".git/", "gauntlet/", "tests/", "build/", "target/",
+                ".gradle/", "node_modules/", "docs/", "src/test/", "src/acceptancetest/")) {
+            if (low.startsWith(bad) || low.contains("/" + bad)) return false;
+        }
+        return low.equals("db/changelog") || low.endsWith("/db/changelog")
+                || low.startsWith("db/changelog/") || low.contains("/db/changelog/")
+                || low.equals("db/migration") || low.endsWith("/db/migration")
+                || low.startsWith("db/migration/") || low.contains("/db/migration/");
     }
 
     static boolean isMigrationRelPath(String rel) {
@@ -55097,7 +55305,7 @@ final class StandardsDbMigrations {
                 || low.endsWith(".yaml") || low.endsWith(".yml") || low.endsWith(".json"));
     }
 
-    private static boolean isRepeatableFlyway(String rel) {
+    static boolean isRepeatableFlyway(String rel) {
         String low = rel.replace('\\', '/').toLowerCase(Locale.ROOT);
         if (!low.startsWith("db/migration/") && !low.contains("/db/migration/")) {
             return false;
@@ -55110,32 +55318,40 @@ final class StandardsDbMigrations {
             Path file, String disp, ScanCtx ctx,
             Set<String> knownTables, Map<String, List<List<String>>> globalIndexes,
             List<DbFinding> outFindings, List<FkRef> outFks, List<String> directFindings, boolean isTarget) {
-        analyzeMigrationRaw(file, disp, readUtf8(file), ctx, knownTables, globalIndexes, outFindings, outFks, directFindings, isTarget);
+        analyzeMigrationRaw(file, disp, ctx.reader().apply(file), ctx, knownTables, globalIndexes, outFindings, outFks, directFindings, isTarget, false);
     }
 
     static void analyzeMigrationRaw(
             Path file, String disp, String raw, ScanCtx ctx,
             Set<String> knownTables, Map<String, List<List<String>>> globalIndexes,
             List<DbFinding> outFindings, List<FkRef> outFks, List<String> directFindings, boolean isTarget) {
+        analyzeMigrationRaw(file, disp, raw, ctx, knownTables, globalIndexes, outFindings, outFks, directFindings, isTarget, false);
+    }
+
+    static void analyzeMigrationRaw(
+            Path file, String disp, String raw, ScanCtx ctx,
+            Set<String> knownTables, Map<String, List<List<String>>> globalIndexes,
+            List<DbFinding> outFindings, List<FkRef> outFks, List<String> directFindings,
+            boolean isTarget, boolean structuredOnly) {
         String low = disp.toLowerCase(Locale.ROOT);
-        if (isTarget) collectPropsFromRaw(file, disp, raw, ctx, directFindings, true);
+        if (isTarget && !structuredOnly) collectPropsFromRaw(file, disp, raw, ctx, directFindings, true);
         Set<String> tablesGuaranteedNewInFile = new HashSet<>();
         Set<String> tablesTouchedInFile = new HashSet<>();
-        if (low.endsWith(".sql")) {
+        if (low.endsWith(".sql") && !structuredOnly) {
             analyzeSqlText(file, disp, raw, 1, false, 0, knownTables, tablesGuaranteedNewInFile,
                     tablesTouchedInFile, globalIndexes, outFindings, outFks);
             ctx.fixedTables().addAll(tablesTouchedInFile);
         } else if (low.endsWith(".xml")) {
             analyzeXmlChangelog(file, disp, raw, ctx, knownTables,
-                    tablesGuaranteedNewInFile, tablesTouchedInFile, globalIndexes, outFindings, outFks, directFindings, isTarget);
+                    tablesGuaranteedNewInFile, tablesTouchedInFile, globalIndexes, outFindings, outFks, directFindings, isTarget, structuredOnly);
         } else if (low.endsWith(".yaml") || low.endsWith(".yml")) {
             analyzeYamlChangelog(file, disp, raw, ctx, knownTables,
-                    tablesGuaranteedNewInFile, tablesTouchedInFile, globalIndexes, outFindings, outFks, directFindings, isTarget);
+                    tablesGuaranteedNewInFile, tablesTouchedInFile, globalIndexes, outFindings, outFks, directFindings, isTarget, structuredOnly);
         } else if (low.endsWith(".json")) {
             analyzeJsonChangelog(file, disp, raw, ctx, knownTables,
-                    tablesGuaranteedNewInFile, tablesTouchedInFile, globalIndexes, outFindings, outFks, directFindings, isTarget);
+                    tablesGuaranteedNewInFile, tablesTouchedInFile, globalIndexes, outFindings, outFks, directFindings, isTarget, structuredOnly);
         }
-        knownTables.addAll(tablesTouchedInFile);
+        if (!structuredOnly) knownTables.addAll(tablesTouchedInFile);
     }
 
     static void analyzeSqlText(
@@ -55333,7 +55549,7 @@ final class StandardsDbMigrations {
         }
     }
 
-    private static void resolveAndAnalyzeSqlFile(
+    static void resolveAndAnalyzeSqlFile(
             Path changelogFile, String disp, int ln, String rawRef, boolean relToChangelog, ScanCtx ctx,
             Set<String> knownTables, Set<String> tablesGuaranteedNewInFile, Set<String> tablesTouchedInFile,
             Map<String, List<List<String>>> globalIndexes, List<DbFinding> outFindings,
@@ -55349,7 +55565,7 @@ final class StandardsDbMigrations {
         for (Path resolved : resolvedList) {
             Set<String> effKnown = minusKnown(knownTables, ctx.sqlFileNewTables().get(resolved), ctx.fixedTables());
             Set<String> sfNew = new HashSet<>(tablesGuaranteedNewInFile);
-            analyzeSqlVariants(changelogFile, disp, readUtf8(resolved), ln, ctx, effKnown,
+            analyzeSqlVariants(changelogFile, disp, ctx.reader().apply(resolved), ln, ctx, effKnown,
                     sfNew, tablesTouchedInFile, globalIndexes, outFindings, outFks, directFindings, isTarget, true);
             tablesGuaranteedNewInFile.addAll(sfNew);
             for (String nt : sfNew) {
@@ -55358,7 +55574,7 @@ final class StandardsDbMigrations {
         }
     }
 
-    private static void resolveAndAnalyzeIncludedChangelog(
+    static void resolveAndAnalyzeIncludedChangelog(
             Path changelogFile, String disp, int ln, String rawRef, boolean relToChangelog, ScanCtx ctx,
             Set<String> knownTables, Map<String, List<List<String>>> globalIndexes,
             List<DbFinding> outFindings, List<FkRef> outFks, List<String> directFindings, boolean isTarget) {
@@ -55370,14 +55586,14 @@ final class StandardsDbMigrations {
         }
     }
 
-    private static void resolveAndAnalyzeIncludeAll(
+    static void resolveAndAnalyzeIncludeAll(
             Path changelogFile, String disp, int ln, String rawRef, boolean relToChangelog, ScanCtx ctx,
             Set<String> knownTables, Map<String, List<List<String>>> globalIndexes,
             List<DbFinding> outFindings, List<FkRef> outFks, List<String> directFindings, boolean isTarget) {
         for (Path dir : resolveRepoRefs(changelogFile, disp, ln, "includeAll", rawRef, relToChangelog, true, false, ctx, directFindings, isTarget)) {
             List<Path> incFiles = walkIncludeAllDir(dir, disp, ln, rawRef, ctx, directFindings, isTarget);
             for (Path inc : incFiles) {
-                collectPropsFromRaw(inc, relPath(ctx.base(), inc), readUtf8(inc), ctx, directFindings, isTarget);
+                collectPropsFromRaw(inc, relPath(ctx.base(), inc), ctx.reader().apply(inc), ctx, directFindings, isTarget);
             }
             for (Path inc : incFiles) {
                 if (!ctx.migrationSet().contains(inc) && ctx.visitedIncludes().add(inc)) {
@@ -55392,8 +55608,8 @@ final class StandardsDbMigrations {
             Path file, String disp, String raw, ScanCtx ctx,
             Set<String> knownTables, Set<String> tablesGuaranteedNewInFile, Set<String> tablesTouchedInFile,
             Map<String, List<List<String>>> globalIndexes, List<DbFinding> outFindings,
-            List<FkRef> outFks, List<String> directFindings, boolean isTarget) {
-        if (isTarget && hasUnclosedXmlCommentOrCdata(raw)) {
+            List<FkRef> outFks, List<String> directFindings, boolean isTarget, boolean structuredOnly) {
+        if (isTarget && !structuredOnly && hasUnclosedXmlCommentOrCdata(raw)) {
             directFindings.add("dbMigrations: malformed XML comment or CDATA in '" + disp + "'");
         }
         String stripped = stripXmlComments(raw);
@@ -55403,68 +55619,79 @@ final class StandardsDbMigrations {
             outFindings.add(new DbFinding("DB_DESTRUCTIVE_DDL", file, disp, lineAtOffset(noCdata, dest.start()),
                     "Liquibase <" + dest.group(1) + "> breaks zero-downtime rolling deploy"));
         }
-        Matcher nnTag = Pattern.compile("(?i)<\\s*(?:[\\w-]+:)?addNotNullConstraint\\b((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>").matcher(noCdata);
+        Matcher nnTag = Pattern.compile("(?i)<\\s*" + XML_NS + "addNotNullConstraint\\b" + XML_ANY_ATTRS + ">").matcher(noCdata);
         while (nnTag.find()) {
-            if (xmlAttr(nnTag.group(1), "defaultNullValue").isEmpty()) {
-                outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, lineAtOffset(noCdata, nnTag.start()),
-                        "Liquibase <addNotNullConstraint> without defaultNullValue locks/fails on existing rows"));
+            int ln = lineAtOffset(noCdata, nnTag.start());
+            String a = nnTag.group(1);
+            List<String> tbls = expandTableIdents(xmlAttr(a, "tableName"), disp, ln, ctx, directFindings, isTarget, true);
+            List<String> cols = expandTableIdents(xmlAttr(a, "columnName"), disp, ln, ctx, directFindings, isTarget, true);
+            if (hasEmptyOrUnresolvedAttr(xmlAttr(a, "defaultNullValue"), disp, ln, ctx, directFindings, isTarget)) {
+                emitAddNotNullFindings("Liquibase <addNotNullConstraint>", file, disp, ln, tbls, cols, outFindings);
             }
         }
-        Matcher ctm = Pattern.compile("(?is)<\\s*(?:[\\w-]+:)?createTable\\b([^>]*)>(.*?)</\\s*(?:[\\w-]+:)?createTable\\s*>").matcher(noCdata);
+        Matcher ctm = Pattern.compile("(?is)<\\s*" + XML_NS + "createTable\\b" + XML_OPEN_ATTRS + ">(.*?)</\\s*" + XML_NS + "createTable\\s*>").matcher(noCdata);
         while (ctm.find()) {
-            String tbl = normIdent(xmlAttr(ctm.group(1), "tableName"));
-            if (!tbl.isEmpty()) {
+            int ln = lineAtOffset(noCdata, ctm.start());
+            List<String> tbls = expandTableIdents(xmlAttr(ctm.group(1), "tableName"), disp, ln, ctx, directFindings, isTarget, false);
+            for (String tbl : tbls) {
                 tablesTouchedInFile.add(tbl);
-                ctx.fixedTables().add(tbl);
-                if (!knownTables.contains(tbl)) tablesGuaranteedNewInFile.add(tbl);
-                inspectXmlColumns(file, disp, noCdata, ctm.start(2), ctm.group(2), tbl, false, globalIndexes, outFindings, outFks);
+                if (!structuredOnly) ctx.fixedTables().add(tbl);
+                if (tbls.size() == 1 && !knownTables.contains(tbl)) tablesGuaranteedNewInFile.add(tbl);
+                inspectXmlColumns(file, disp, noCdata, ctm.start(2), ctm.group(2), tbl, false, ctx, globalIndexes, outFindings, outFks, directFindings, isTarget);
             }
         }
-        Matcher acm = Pattern.compile("(?is)<\\s*(?:[\\w-]+:)?addColumn\\b([^>]*)>(.*?)</\\s*(?:[\\w-]+:)?addColumn\\s*>").matcher(noCdata);
+        Matcher acm = Pattern.compile("(?is)<\\s*" + XML_NS + "addColumn\\b" + XML_OPEN_ATTRS + ">(.*?)</\\s*" + XML_NS + "addColumn\\s*>").matcher(noCdata);
         while (acm.find()) {
-            String tbl = normIdent(xmlAttr(acm.group(1), "tableName"));
-            if (!tbl.isEmpty()) {
-                inspectXmlColumns(file, disp, noCdata, acm.start(2), acm.group(2), tbl, true, globalIndexes, outFindings, outFks);
+            int ln = lineAtOffset(noCdata, acm.start());
+            for (String tbl : expandTableIdents(xmlAttr(acm.group(1), "tableName"), disp, ln, ctx, directFindings, isTarget, true)) {
+                inspectXmlColumns(file, disp, noCdata, acm.start(2), acm.group(2), tbl, true, ctx, globalIndexes, outFindings, outFks, directFindings, isTarget);
             }
         }
-        Matcher cim = Pattern.compile("(?is)<\\s*(?:[\\w-]+:)?createIndex\\b([^>]*)>(.*?)</\\s*(?:[\\w-]+:)?createIndex\\s*>").matcher(noCdata);
+        Matcher cim = Pattern.compile("(?is)<\\s*" + XML_NS + "createIndex\\b" + XML_OPEN_ATTRS + ">(.*?)</\\s*" + XML_NS + "createIndex\\s*>").matcher(noCdata);
         while (cim.find()) {
-            String tbl = normIdent(xmlAttr(cim.group(1), "tableName"));
             int ln = lineAtOffset(noCdata, cim.start());
-            List<String> cols = new ArrayList<>();
-            Matcher colTag = Pattern.compile("(?i)<\\s*(?:[\\w-]+:)?column\\b([^>]*)>").matcher(cim.group(2));
+            List<List<String>> colPositions = new ArrayList<>();
+            Matcher colTag = Pattern.compile("(?i)<\\s*" + XML_NS + "column\\b" + XML_ANY_ATTRS + ">").matcher(cim.group(2));
             while (colTag.find()) {
-                String cn = normIdent(xmlAttr(colTag.group(1), "name"));
-                if (!cn.isEmpty()) cols.add(cn);
+                List<String> posVars = expandTableIdents(xmlAttr(colTag.group(1), "name"), disp, ln, ctx, directFindings, isTarget, false);
+                if (!posVars.isEmpty()) colPositions.add(posVars);
             }
-            if (!tbl.isEmpty() && !cols.isEmpty()) addIndexCols(globalIndexes, tbl, cols);
-            if (!tbl.isEmpty() && !tablesGuaranteedNewInFile.contains(tbl)) {
-                outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, ln,
-                        "Liquibase <createIndex> on existing table '" + tbl + "' runs without CONCURRENTLY"));
+            List<List<String>> colTuples = cartesianColumns(colPositions, disp, ln, directFindings, isTarget);
+            for (String tbl : expandTableIdents(xmlAttr(cim.group(1), "tableName"), disp, ln, ctx, directFindings, isTarget, true)) {
+                if (!tbl.contains("${")) for (List<String> tuple : colTuples) addIndexCols(globalIndexes, tbl, tuple);
+                if (tbl.contains("${") || !tablesGuaranteedNewInFile.contains(tbl)) {
+                    outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, ln,
+                            "Liquibase <createIndex> on existing table '" + tbl + "' runs without CONCURRENTLY"));
+                }
             }
         }
-        Matcher pkTag = Pattern.compile("(?i)<\\s*(?:[\\w-]+:)?(?:addPrimaryKey|addUniqueConstraint)\\b([^>]*)>").matcher(noCdata);
+        Matcher pkTag = Pattern.compile("(?i)<\\s*" + XML_NS + "(?:addPrimaryKey|addUniqueConstraint)\\b" + XML_ANY_ATTRS + ">").matcher(noCdata);
         while (pkTag.find()) {
-            String tbl = normIdent(xmlAttr(pkTag.group(1), "tableName"));
-            List<String> cols = parseColList(xmlAttr(pkTag.group(1), "columnNames"));
-            if (!tbl.isEmpty() && !cols.isEmpty()) addIndexCols(globalIndexes, tbl, cols);
-        }
-        Matcher fkTag = Pattern.compile("(?i)<\\s*(?:[\\w-]+:)?addForeignKeyConstraint\\b([^>]*)>").matcher(noCdata);
-        while (fkTag.find()) {
-            String tbl = normIdent(xmlAttr(fkTag.group(1), "baseTableName"));
-            List<String> cols = parseColList(xmlAttr(fkTag.group(1), "baseColumnNames"));
-            if (!tbl.isEmpty() && !cols.isEmpty()) {
-                outFks.add(new FkRef(file, disp, lineAtOffset(noCdata, fkTag.start()), tbl, cols));
+            int ln = lineAtOffset(noCdata, pkTag.start());
+            List<String> tbls = expandTableIdents(xmlAttr(pkTag.group(1), "tableName"), disp, ln, ctx, directFindings, isTarget, false);
+            for (String cStr : expandAttrVals(xmlAttr(pkTag.group(1), "columnNames"), disp, ln, ctx, directFindings, isTarget)) {
+                List<String> cols = parseColList(cStr);
+                for (String tbl : tbls) if (!cols.isEmpty()) addIndexCols(globalIndexes, tbl, cols);
             }
         }
-        Matcher incTag = Pattern.compile("(?i)<\\s*(?:[\\w-]+:)?include\\b((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>").matcher(noCdata);
+        Matcher fkTag = Pattern.compile("(?i)<\\s*" + XML_NS + "addForeignKeyConstraint\\b" + XML_ANY_ATTRS + ">").matcher(noCdata);
+        while (fkTag.find()) {
+            int ln = lineAtOffset(noCdata, fkTag.start());
+            List<String> tbls = expandTableIdents(xmlAttr(fkTag.group(1), "baseTableName"), disp, ln, ctx, directFindings, isTarget, true);
+            for (String cStr : expandAttrVals(xmlAttr(fkTag.group(1), "baseColumnNames"), disp, ln, ctx, directFindings, isTarget)) {
+                List<String> cols = parseColList(cStr);
+                for (String tbl : tbls) if (!cols.isEmpty()) outFks.add(new FkRef(file, disp, ln, tbl, cols));
+            }
+        }
+        if (structuredOnly) return;
+        Matcher incTag = Pattern.compile("(?i)<\\s*" + XML_NS + "include\\b" + XML_ANY_ATTRS + ">").matcher(noCdata);
         while (incTag.find()) {
             String a = incTag.group(1), inc = xmlAttr(a, "file");
             resolveAndAnalyzeIncludedChangelog(file, disp, lineAtOffset(noCdata, incTag.start()),
                     inc.isEmpty() ? xmlAttr(a, "path") : inc, "true".equalsIgnoreCase(xmlAttr(a, "relativeToChangelogFile")),
                     ctx, knownTables, globalIndexes, outFindings, outFks, directFindings, isTarget);
         }
-        Matcher incAllTag = Pattern.compile("(?i)<\\s*(?:[\\w-]+:)?includeAll\\b((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>").matcher(noCdata);
+        Matcher incAllTag = Pattern.compile("(?i)<\\s*" + XML_NS + "includeAll\\b" + XML_ANY_ATTRS + ">").matcher(noCdata);
         while (incAllTag.find()) {
             String a = incAllTag.group(1), p = xmlAttr(a, "path");
             resolveAndAnalyzeIncludeAll(file, disp, lineAtOffset(noCdata, incAllTag.start()),
@@ -55475,7 +55702,7 @@ final class StandardsDbMigrations {
             analyzeSqlVariants(file, disp, decodeXmlText(sb.text()), sb.line(), ctx,
                     knownTables, tablesGuaranteedNewInFile, tablesTouchedInFile, globalIndexes, outFindings, outFks, directFindings, isTarget);
         }
-        Matcher sfTag = Pattern.compile("(?i)<\\s*(?:[\\w-]+:)?sqlFile\\b((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>").matcher(noCdata);
+        Matcher sfTag = Pattern.compile("(?i)<\\s*" + XML_NS + "sqlFile\\b" + XML_ANY_ATTRS + ">").matcher(noCdata);
         while (sfTag.find()) {
             String a = sfTag.group(1);
             resolveAndAnalyzeSqlFile(file, disp, lineAtOffset(noCdata, sfTag.start()), xmlAttr(a, "path"),
@@ -55486,32 +55713,42 @@ final class StandardsDbMigrations {
 
     private static void inspectXmlColumns(
             Path file, String disp, String fullDoc, int bodyOffset, String body, String tbl, boolean isAddColumn,
-            Map<String, List<List<String>>> globalIndexes, List<DbFinding> outFindings, List<FkRef> outFks) {
-        Pattern colPat = Pattern.compile("(?is)<\\s*(?:[\\w-]+:)?column\\b([^>]*?)(?:/>|>(.*?)</\\s*(?:[\\w-]+:)?column\\s*>)");
+            ScanCtx ctx, Map<String, List<List<String>>> globalIndexes, List<DbFinding> outFindings,
+            List<FkRef> outFks, List<String> directFindings, boolean isTarget) {
+        Pattern colPat = Pattern.compile("(?is)<\\s*" + XML_NS + "column\\b" + XML_OPEN_ATTRS + "(?:/>|>(.*?)</\\s*" + XML_NS + "column\\s*>)");
         Matcher cm = colPat.matcher(body);
         while (cm.find()) {
             String attrs = cm.group(1);
             String inner = cm.group(2) == null ? "" : cm.group(2);
             int ln = lineAtOffset(fullDoc, bodyOffset + cm.start());
-            String col = normIdent(xmlAttr(attrs, "name"));
-            String type = xmlAttr(attrs, "type");
-            if (!col.isEmpty() && !type.isEmpty()) {
-                checkColumnTypes(file, disp, ln, tbl, col, type, outFindings);
+            List<String> cols = expandTableIdents(xmlAttr(attrs, "name"), disp, ln, ctx, directFindings, isTarget, true);
+            List<String> types = expandAttrVals(xmlAttr(attrs, "type"), disp, ln, ctx, directFindings, isTarget);
+            for (String col : cols) {
+                for (String type : types) {
+                    if (!col.isEmpty() && !type.trim().isEmpty()) checkColumnTypes(file, disp, ln, tbl, col, type, outFindings);
+                }
             }
-            String lowAttrs = attrs.toLowerCase(Locale.ROOT);
-            boolean hasDefault = lowAttrs.contains("defaultvalue") || lowAttrs.contains("valuecomputed");
-            Matcher cons = Pattern.compile("(?i)<\\s*(?:[\\w-]+:)?constraints\\b([^>]*)>").matcher(inner);
+            boolean hasDefault = hasNonEmptyXmlDefault(attrs, disp, ln, ctx, directFindings, isTarget);
+            Matcher cons = Pattern.compile("(?i)<\\s*" + XML_NS + "constraints\\b" + XML_ANY_ATTRS + ">").matcher(inner);
             while (cons.find()) {
                 String ca = cons.group(1);
-                if ("true".equalsIgnoreCase(xmlAttr(ca, "primaryKey")) || "true".equalsIgnoreCase(xmlAttr(ca, "unique"))) {
-                    addIndexCols(globalIndexes, tbl, List.of(col));
+                boolean pkOrUq = anyAttrEquals(xmlAttr(ca, "primaryKey"), "true", disp, ln, ctx, directFindings, isTarget)
+                        | anyAttrEquals(xmlAttr(ca, "unique"), "true", disp, ln, ctx, directFindings, isTarget);
+                if (pkOrUq) {
+                    for (String col : cols) if (!col.isEmpty() && !col.contains("${")) addIndexCols(globalIndexes, tbl, List.of(col));
                 }
-                if (!xmlAttr(ca, "references").isEmpty() || !xmlAttr(ca, "referencedTableName").isEmpty()) {
-                    outFks.add(new FkRef(file, disp, ln, tbl, List.of(col)));
+                boolean hasRef = anyAttrPresent(xmlAttr(ca, "references"), disp, ln, ctx, directFindings, isTarget)
+                        | anyAttrPresent(xmlAttr(ca, "referencedTableName"), disp, ln, ctx, directFindings, isTarget);
+                if (hasRef) {
+                    for (String col : cols) if (!col.isEmpty()) outFks.add(new FkRef(file, disp, ln, tbl, List.of(col)));
                 }
-                if (isAddColumn && "false".equalsIgnoreCase(xmlAttr(ca, "nullable")) && !hasDefault) {
-                    outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, ln,
-                            "Liquibase <addColumn> " + tbl + "." + col + " nullable=false without defaultValue*"));
+                boolean nulFalse = anyAttrEquals(xmlAttr(ca, "nullable"), "false", disp, ln, ctx, directFindings, isTarget);
+                if (isAddColumn && !hasDefault && nulFalse) {
+                    List<String> labels = cols.isEmpty() ? List.of(normIdent(xmlAttr(attrs, "name"))) : cols;
+                    for (String colLabel : labels) {
+                        outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, ln,
+                                "Liquibase <addColumn> " + tbl + "." + colLabel + " nullable=false without defaultValue*"));
+                    }
                 }
             }
         }
@@ -55521,8 +55758,11 @@ final class StandardsDbMigrations {
             Path file, String disp, String raw, ScanCtx ctx,
             Set<String> knownTables, Set<String> tablesGuaranteedNewInFile, Set<String> tablesTouchedInFile,
             Map<String, List<List<String>>> globalIndexes, List<DbFinding> outFindings,
-            List<FkRef> outFks, List<String> directFindings, boolean isTarget) {
+            List<FkRef> outFks, List<String> directFindings, boolean isTarget, boolean structuredOnly) {
         String stripped = stripYamlLineComments(raw);
+        if (isTarget && !structuredOnly && hasUnsupportedYamlAliasOrExplicitKey(raw)) {
+            addUnique(directFindings, "dbMigrations: unsupported YAML alias or explicit '?' key in '" + disp + "'");
+        }
         Matcher dest = YAML_DESTRUCTIVE.matcher(stripped);
         while (dest.find()) {
             outFindings.add(new DbFinding("DB_DESTRUCTIVE_DDL", file, disp, lineAtOffset(stripped, dest.start()),
@@ -55530,59 +55770,65 @@ final class StandardsDbMigrations {
         }
         for (Map.Entry<Integer, String> blkEntry : extractYamlChangeBlocks(stripped, "createTable")) {
             String blk = blkEntry.getValue();
-            String tbl = normIdent(yamlField(blk, "tableName"));
-            if (!tbl.isEmpty()) {
+            int ln = blkEntry.getKey();
+            List<String> tbls = expandTableIdents(yamlField(blk, "tableName"), disp, ln, ctx, directFindings, isTarget, false);
+            for (String tbl : tbls) {
                 tablesTouchedInFile.add(tbl);
-                ctx.fixedTables().add(tbl);
-                if (!knownTables.contains(tbl)) {
-                    tablesGuaranteedNewInFile.add(tbl);
-                }
-                inspectYamlColumns(file, disp, blkEntry.getKey(), blk, tbl, false, globalIndexes, outFindings, outFks);
+                if (!structuredOnly) ctx.fixedTables().add(tbl);
+                if (tbls.size() == 1 && !knownTables.contains(tbl)) tablesGuaranteedNewInFile.add(tbl);
+                inspectYamlColumns(file, disp, ln, blk, tbl, false, ctx, globalIndexes, outFindings, outFks, directFindings, isTarget);
             }
         }
         for (Map.Entry<Integer, String> blkEntry : extractYamlChangeBlocks(stripped, "addColumn")) {
             String blk = blkEntry.getValue();
-            String tbl = normIdent(yamlField(blk, "tableName"));
-            if (!tbl.isEmpty()) {
-                inspectYamlColumns(file, disp, blkEntry.getKey(), blk, tbl, true, globalIndexes, outFindings, outFks);
+            int ln = blkEntry.getKey();
+            for (String tbl : expandTableIdents(yamlField(blk, "tableName"), disp, ln, ctx, directFindings, isTarget, true)) {
+                inspectYamlColumns(file, disp, ln, blk, tbl, true, ctx, globalIndexes, outFindings, outFks, directFindings, isTarget);
             }
         }
         for (Map.Entry<Integer, String> blkEntry : extractYamlChangeBlocks(stripped, "addNotNullConstraint")) {
-            if (yamlField(blkEntry.getValue(), "defaultNullValue").isEmpty()) {
-                outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, blkEntry.getKey(),
-                        "Liquibase addNotNullConstraint without defaultNullValue locks/fails on existing rows"));
+            String blk = blkEntry.getValue();
+            int ln = blkEntry.getKey();
+            List<String> tbls = expandTableIdents(yamlField(blk, "tableName"), disp, ln, ctx, directFindings, isTarget, true);
+            List<String> cols = expandTableIdents(yamlField(blk, "columnName"), disp, ln, ctx, directFindings, isTarget, true);
+            if (hasEmptyOrUnresolvedYamlDefault(blk, "defaultNullValue", disp, ln, ctx, directFindings, isTarget)) {
+                emitAddNotNullFindings("Liquibase addNotNullConstraint", file, disp, ln, tbls, cols, outFindings);
             }
         }
         for (Map.Entry<Integer, String> blkEntry : extractYamlChangeBlocks(stripped, "createIndex")) {
             String blk = blkEntry.getValue();
-            String tbl = normIdent(yamlField(blk, "tableName"));
-            List<String> cols = new ArrayList<>();
-            Matcher cm = Pattern.compile("(?m)^\\s*(?:-\\s*)?name\\s*:\\s*([\\w\"`]+)").matcher(blk);
-            while (cm.find()) {
-                cols.add(normIdent(cm.group(1)));
-            }
-            if (!tbl.isEmpty() && !cols.isEmpty()) {
-                addIndexCols(globalIndexes, tbl, cols);
-            }
-            if (!tbl.isEmpty() && !tablesGuaranteedNewInFile.contains(tbl)) {
-                outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, blkEntry.getKey(),
-                        "Liquibase createIndex on existing table '" + tbl + "' runs without CONCURRENTLY"));
+            int ln = blkEntry.getKey();
+            List<List<String>> colPositions = extractYamlIndexColumnPositions(blk, disp, ln, ctx, directFindings, isTarget);
+            List<List<String>> colTuples = cartesianColumns(colPositions, disp, ln, directFindings, isTarget);
+            for (String tbl : expandTableIdents(yamlField(blk, "tableName"), disp, ln, ctx, directFindings, isTarget, true)) {
+                if (!tbl.contains("${")) for (List<String> tuple : colTuples) addIndexCols(globalIndexes, tbl, tuple);
+                if (tbl.contains("${") || !tablesGuaranteedNewInFile.contains(tbl)) {
+                    outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, ln,
+                            "Liquibase createIndex on existing table '" + tbl + "' runs without CONCURRENTLY"));
+                }
             }
         }
         for (String idxKey : List.of("addPrimaryKey", "addUniqueConstraint")) {
             for (Map.Entry<Integer, String> blkEntry : extractYamlChangeBlocks(stripped, idxKey)) {
                 String blk = blkEntry.getValue();
-                addIndexCols(globalIndexes, normIdent(yamlField(blk, "tableName")), parseColList(yamlField(blk, "columnNames")));
+                int ln = blkEntry.getKey();
+                List<String> tbls = expandTableIdents(yamlField(blk, "tableName"), disp, ln, ctx, directFindings, isTarget, false);
+                for (String cStr : expandAttrVals(yamlField(blk, "columnNames"), disp, ln, ctx, directFindings, isTarget)) {
+                    List<String> cols = parseColList(cStr);
+                    for (String tbl : tbls) if (!cols.isEmpty()) addIndexCols(globalIndexes, tbl, cols);
+                }
             }
         }
         for (Map.Entry<Integer, String> blkEntry : extractYamlChangeBlocks(stripped, "addForeignKeyConstraint")) {
             String blk = blkEntry.getValue();
-            String tbl = normIdent(yamlField(blk, "baseTableName"));
-            List<String> cols = parseColList(yamlField(blk, "baseColumnNames"));
-            if (!tbl.isEmpty() && !cols.isEmpty()) {
-                outFks.add(new FkRef(file, disp, blkEntry.getKey(), tbl, cols));
+            int ln = blkEntry.getKey();
+            List<String> tbls = expandTableIdents(yamlField(blk, "baseTableName"), disp, ln, ctx, directFindings, isTarget, true);
+            for (String cStr : expandAttrVals(yamlField(blk, "baseColumnNames"), disp, ln, ctx, directFindings, isTarget)) {
+                List<String> cols = parseColList(cStr);
+                for (String tbl : tbls) if (!cols.isEmpty()) outFks.add(new FkRef(file, disp, ln, tbl, cols));
             }
         }
+        if (structuredOnly) return;
         for (Map.Entry<Integer, String> blkEntry : extractYamlChangeBlocks(stripped, "include")) {
             String blk = blkEntry.getValue();
             String inc = yamlField(blk, "file");
@@ -55612,210 +55858,35 @@ final class StandardsDbMigrations {
 
     private static void inspectYamlColumns(
             Path file, String disp, int baseLine, String blk, String tbl, boolean isAddColumn,
-            Map<String, List<List<String>>> globalIndexes, List<DbFinding> outFindings, List<FkRef> outFks) {
-        for (Map.Entry<Integer, String> colEntry : extractYamlChangeBlocks(blk, "column")) {
+            ScanCtx ctx, Map<String, List<List<String>>> globalIndexes, List<DbFinding> outFindings,
+            List<FkRef> outFks, List<String> directFindings, boolean isTarget) {
+        for (Map.Entry<Integer, String> colEntry : extractYamlColumnBlocks(blk)) {
             String cblk = colEntry.getValue();
             int ln = baseLine + colEntry.getKey() - 1;
-            String col = normIdent(yamlField(cblk, "name"));
-            String type = yamlField(cblk, "type");
-            if (!col.isEmpty() && !type.isEmpty()) {
-                checkColumnTypes(file, disp, ln, tbl, col, type, outFindings);
-            }
-            if ("true".equalsIgnoreCase(yamlField(cblk, "primaryKey")) || "true".equalsIgnoreCase(yamlField(cblk, "unique"))) {
-                addIndexCols(globalIndexes, tbl, List.of(col));
-            }
-            if (!yamlField(cblk, "references").isEmpty() || !yamlField(cblk, "referencedTableName").isEmpty()) {
-                outFks.add(new FkRef(file, disp, ln, tbl, List.of(col)));
-            }
-            String lowBlk = cblk.toLowerCase(Locale.ROOT);
-            boolean hasDef = lowBlk.contains("defaultvalue") || lowBlk.contains("valuecomputed");
-            if (isAddColumn && "false".equalsIgnoreCase(yamlField(cblk, "nullable")) && !hasDef) {
-                outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, ln,
-                        "Liquibase addColumn " + tbl + "." + col + " nullable=false without defaultValue*"));
-            }
-        }
-    }
-
-    private static void analyzeJsonChangelog(
-            Path file, String disp, String raw, ScanCtx ctx,
-            Set<String> knownTables, Set<String> tablesGuaranteedNewInFile, Set<String> tablesTouchedInFile,
-            Map<String, List<List<String>>> globalIndexes, List<DbFinding> outFindings,
-            List<FkRef> outFks, List<String> directFindings, boolean isTarget) {
-        JsonVal rootVal = parseJson(raw);
-        if (rootVal == null || !(rootVal.value() instanceof Map<?, ?> rm)) {
-            if (isTarget) {
-                directFindings.add("dbMigrations: malformed JSON changelog '" + disp + "'");
-            }
-            return;
-        }
-        Object dcl = jsonField(rm, "databaseChangeLog");
-        if (dcl instanceof List<?> list) {
-            for (Object item : list) {
-                if (item instanceof JsonVal jv && jv.value() instanceof Map<?, ?> em) {
-                    Object cs = jsonField(em, "changeSet");
-                    if (cs instanceof Map<?, ?> csMap) {
-                        Object chgs = jsonField(csMap, "changes");
-                        if (chgs instanceof List<?> chgList) {
-                            for (Object chg : chgList) {
-                                if (chg instanceof JsonVal cjv && cjv.value() instanceof Map<?, ?> cm) {
-                                    inspectJsonChangeMap(file, disp, cjv.line(), cm, ctx,
-                                            knownTables, tablesGuaranteedNewInFile, tablesTouchedInFile,
-                                            globalIndexes, outFindings, outFks, directFindings, isTarget);
-                                }
-                            }
-                        }
-                    } else {
-                        inspectJsonChangeMap(file, disp, jv.line(), em, ctx,
-                                knownTables, tablesGuaranteedNewInFile, tablesTouchedInFile,
-                                globalIndexes, outFindings, outFks, directFindings, isTarget);
-                    }
+            List<String> cols = expandTableIdents(yamlField(cblk, "name"), disp, ln, ctx, directFindings, isTarget, true);
+            List<String> types = expandAttrVals(yamlField(cblk, "type"), disp, ln, ctx, directFindings, isTarget);
+            for (String col : cols) {
+                for (String type : types) {
+                    if (!col.isEmpty() && !type.trim().isEmpty()) checkColumnTypes(file, disp, ln, tbl, col, type, outFindings);
                 }
             }
-        }
-    }
-
-    private static void inspectJsonChangeMap(
-            Path file, String disp, int defaultLine, Map<?, ?> cm, ScanCtx ctx,
-            Set<String> knownTables, Set<String> tablesGuaranteedNewInFile,
-            Set<String> tablesTouchedInFile, Map<String, List<List<String>>> globalIndexes,
-            List<DbFinding> outFindings, List<FkRef> outFks, List<String> directFindings, boolean isTarget) {
-        for (Map.Entry<?, ?> e : cm.entrySet()) {
-            String rawKey = e.getKey().toString();
-            String k = rawKey.toLowerCase(Locale.ROOT);
-            int ln = e.getValue() instanceof JsonVal jv ? jv.line() : defaultLine;
-            Object bodyObj = e.getValue() instanceof JsonVal jv ? jv.value() : e.getValue();
-            if (DESTRUCTIVE_TAGS.contains(k)) {
-                outFindings.add(new DbFinding("DB_DESTRUCTIVE_DDL", file, disp, ln,
-                        "Liquibase JSON " + rawKey + " breaks zero-downtime rolling deploy"));
-                continue;
+            boolean pkOrUq = anyAttrEquals(yamlField(cblk, "primaryKey"), "true", disp, ln, ctx, directFindings, isTarget)
+                    | anyAttrEquals(yamlField(cblk, "unique"), "true", disp, ln, ctx, directFindings, isTarget);
+            if (pkOrUq) {
+                for (String col : cols) if (!col.isEmpty() && !col.contains("${")) addIndexCols(globalIndexes, tbl, List.of(col));
             }
-            if (k.equals("sql")) {
-                String sqlText = bodyObj instanceof String s ? s
-                        : (bodyObj instanceof Map<?, ?> m ? jsonStr(m, "sql") : "");
-                if (!sqlText.isEmpty()) {
-                    analyzeSqlVariants(file, disp, sqlText, ln, ctx, knownTables,
-                            tablesGuaranteedNewInFile, tablesTouchedInFile, globalIndexes, outFindings, outFks, directFindings, isTarget);
-                }
-                continue;
+            boolean hasRef = anyAttrPresent(yamlField(cblk, "references"), disp, ln, ctx, directFindings, isTarget)
+                    | anyAttrPresent(yamlField(cblk, "referencedTableName"), disp, ln, ctx, directFindings, isTarget);
+            if (hasRef) {
+                for (String col : cols) if (!col.isEmpty()) outFks.add(new FkRef(file, disp, ln, tbl, List.of(col)));
             }
-            if (!(bodyObj instanceof Map<?, ?> bm)) {
-                continue;
-            }
-            if (k.equals("sqlfile")) {
-                resolveAndAnalyzeSqlFile(file, disp, ln, jsonStr(bm, "path"), jsonBool(bm, "relativeToChangelogFile"),
-                        ctx, knownTables, tablesGuaranteedNewInFile, tablesTouchedInFile,
-                        globalIndexes, outFindings, outFks, directFindings, isTarget);
-            } else if (k.equals("include")) {
-                String inc = jsonStr(bm, "file");
-                resolveAndAnalyzeIncludedChangelog(file, disp, ln, inc.isEmpty() ? jsonStr(bm, "path") : inc,
-                        jsonBool(bm, "relativeToChangelogFile"), ctx, knownTables, globalIndexes,
-                        outFindings, outFks, directFindings, isTarget);
-            } else if (k.equals("includeall")) {
-                String p = jsonStr(bm, "path");
-                resolveAndAnalyzeIncludeAll(file, disp, ln, p.isEmpty() ? jsonStr(bm, "file") : p,
-                        jsonBool(bm, "relativeToChangelogFile"), ctx, knownTables, globalIndexes,
-                        outFindings, outFks, directFindings, isTarget);
-            } else if (k.equals("addnotnullconstraint")) {
-                if (jsonStr(bm, "defaultNullValue").isEmpty()) {
+            boolean hasDef = hasNonEmptyYamlDefault(cblk, disp, ln, ctx, directFindings, isTarget);
+            boolean nulFalse = anyAttrEquals(yamlField(cblk, "nullable"), "false", disp, ln, ctx, directFindings, isTarget);
+            if (isAddColumn && !hasDef && nulFalse) {
+                List<String> labels = cols.isEmpty() ? List.of(normIdent(yamlField(cblk, "name"))) : cols;
+                for (String colLabel : labels) {
                     outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, ln,
-                            "Liquibase JSON addNotNullConstraint without defaultNullValue locks/fails on existing rows"));
-                }
-            } else if (k.equals("createtable")) {
-                String tbl = normIdent(jsonStr(bm, "tableName"));
-                if (!tbl.isEmpty()) {
-                    tablesTouchedInFile.add(tbl);
-                    ctx.fixedTables().add(tbl);
-                    if (!knownTables.contains(tbl)) {
-                        tablesGuaranteedNewInFile.add(tbl);
-                    }
-                    inspectJsonColumns(file, disp, ln, bm, tbl, false, globalIndexes, outFindings, outFks);
-                }
-            } else if (k.equals("addcolumn")) {
-                String tbl = normIdent(jsonStr(bm, "tableName"));
-                if (!tbl.isEmpty()) {
-                    inspectJsonColumns(file, disp, ln, bm, tbl, true, globalIndexes, outFindings, outFks);
-                }
-            } else if (k.equals("createindex")) {
-                String tbl = normIdent(jsonStr(bm, "tableName"));
-                List<String> cols = extractJsonColNames(bm);
-                if (!tbl.isEmpty() && !cols.isEmpty()) {
-                    addIndexCols(globalIndexes, tbl, cols);
-                }
-                if (!tbl.isEmpty() && !tablesGuaranteedNewInFile.contains(tbl)) {
-                    outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, ln,
-                            "Liquibase JSON createIndex on existing table '" + tbl + "' runs without CONCURRENTLY"));
-                }
-            } else if (k.equals("addprimarykey") || k.equals("adduniqueconstraint")) {
-                addIndexCols(globalIndexes, normIdent(jsonStr(bm, "tableName")), parseColList(jsonStr(bm, "columnNames")));
-            } else if (k.equals("addforeignkeyconstraint")) {
-                String tbl = normIdent(jsonStr(bm, "baseTableName"));
-                List<String> cols = parseColList(jsonStr(bm, "baseColumnNames"));
-                if (!tbl.isEmpty() && !cols.isEmpty()) {
-                    outFks.add(new FkRef(file, disp, ln, tbl, cols));
-                }
-            }
-        }
-    }
-
-    private static List<String> extractJsonColNames(Map<?, ?> bm) {
-        List<String> cols = new ArrayList<>();
-        Object cl = jsonField(bm, "columns");
-        if (cl instanceof List<?> list) {
-            for (Object item : list) {
-                Object unwrapped = item instanceof JsonVal jv ? jv.value() : item;
-                if (unwrapped instanceof Map<?, ?> cm) {
-                    Object inner = jsonField(cm, "column");
-                    Map<?, ?> target = inner instanceof Map<?, ?> im ? im : cm;
-                    String cn = normIdent(jsonStr(target, "name"));
-                    if (!cn.isEmpty()) {
-                        cols.add(cn);
-                    }
-                }
-            }
-        }
-        return cols;
-    }
-
-    private static void inspectJsonColumns(
-            Path file, String disp, int baseLine, Map<?, ?> bm, String tbl, boolean isAddColumn,
-            Map<String, List<List<String>>> globalIndexes, List<DbFinding> outFindings, List<FkRef> outFks) {
-        Object cl = jsonField(bm, "columns");
-        if (!(cl instanceof List<?> list)) {
-            return;
-        }
-        for (Object item : list) {
-            int ln = item instanceof JsonVal jv ? jv.line() : baseLine;
-            Object unwrapped = item instanceof JsonVal jv ? jv.value() : item;
-            if (!(unwrapped instanceof Map<?, ?> cm)) {
-                continue;
-            }
-            Object inner = jsonField(cm, "column");
-            Map<?, ?> colMap = inner instanceof Map<?, ?> im ? im : cm;
-            String col = normIdent(jsonStr(colMap, "name"));
-            String type = jsonStr(colMap, "type");
-            if (!col.isEmpty() && !type.isEmpty()) {
-                checkColumnTypes(file, disp, ln, tbl, col, type, outFindings);
-            }
-            boolean hasDef = false;
-            for (Object ck : colMap.keySet()) {
-                String ckl = ck.toString().toLowerCase(Locale.ROOT);
-                if (ckl.startsWith("defaultvalue") || ckl.equals("valuecomputed")) {
-                    hasDef = true;
-                }
-            }
-            Object consObj = jsonField(colMap, "constraints");
-            if (consObj instanceof Map<?, ?> cons) {
-                if (jsonBool(cons, "primaryKey") || jsonBool(cons, "unique")) {
-                    addIndexCols(globalIndexes, tbl, List.of(col));
-                }
-                if (!jsonStr(cons, "references").isEmpty() || !jsonStr(cons, "referencedTableName").isEmpty()) {
-                    outFks.add(new FkRef(file, disp, ln, tbl, List.of(col)));
-                }
-                Object nul = jsonField(cons, "nullable");
-                boolean isNotNull = Boolean.FALSE.equals(nul) || "false".equalsIgnoreCase(String.valueOf(nul));
-                if (isAddColumn && isNotNull && !hasDef) {
-                    outFindings.add(new DbFinding("DB_LOCKING_DDL", file, disp, ln,
-                            "Liquibase JSON addColumn " + tbl + "." + col + " nullable=false without defaultValue*"));
+                            "Liquibase addColumn " + tbl + "." + colLabel + " nullable=false without defaultValue*"));
                 }
             }
         }
@@ -55989,15 +56060,16 @@ final class StandardsDbMigrations {
         return null;
     }
 
-    private static void checkColumnTypes(
+    static void checkColumnTypes(
             Path file, String disp, int line, String tbl, String col, String typeAndMods, List<DbFinding> outFindings) {
-        if (TIMESTAMP_NO_TZ.matcher(typeAndMods).find()) {
+        String tl = typeAndMods.trim();
+        if (TIMESTAMP_NO_TZ.matcher(tl).find()) {
             outFindings.add(new DbFinding("DB_UNSAFE_COLUMN_TYPE", file, disp, line,
-                    "column " + tbl + "." + col + " uses TIMESTAMP without time zone (use TIMESTAMPTZ / TIMESTAMP WITH TIME ZONE)"));
+                    "column " + tbl + "." + col + " uses " + tl + " without time zone (use TIMESTAMPTZ / TIMESTAMP WITH TIME ZONE)"));
         }
-        if (MONEY_COL.matcher(col).matches() && FLOAT_TYPE.matcher(typeAndMods).find()) {
+        if (MONEY_COL.matcher(col).matches() && FLOAT_TYPE.matcher(tl).find()) {
             outFindings.add(new DbFinding("DB_UNSAFE_COLUMN_TYPE", file, disp, line,
-                    "monetary column " + tbl + "." + col + " uses binary floating-point type (use NUMERIC/DECIMAL or BIGINT minor units)"));
+                    "monetary column " + tbl + "." + col + " uses binary floating-point type " + tl + " (use NUMERIC/DECIMAL or BIGINT minor units)"));
         }
     }
 
@@ -56013,13 +56085,13 @@ final class StandardsDbMigrations {
         return false;
     }
 
-    private static void addIndexCols(Map<String, List<List<String>>> globalIndexes, String tbl, List<String> cols) {
+    static void addIndexCols(Map<String, List<List<String>>> globalIndexes, String tbl, List<String> cols) {
         if (!tbl.isEmpty() && !cols.isEmpty()) {
             globalIndexes.computeIfAbsent(tbl, k -> new ArrayList<>()).add(cols);
         }
     }
 
-    private static List<String> parseColList(String raw) {
+    static List<String> parseColList(String raw) {
         List<String> cols = new ArrayList<>();
         if (raw == null || raw.isBlank()) {
             return cols;
@@ -56045,7 +56117,7 @@ final class StandardsDbMigrations {
         return cols;
     }
 
-    private static String normIdent(String raw) {
+    static String normIdent(String raw) {
         if (raw == null) {
             return "";
         }
@@ -56069,17 +56141,18 @@ final class StandardsDbMigrations {
     }
 
     static String yamlField(String blk, String name) {
-        Matcher m = Pattern.compile("(?im)^\\s*(?:-\\s*)?" + Pattern.quote(name)
-                + "\\s*:\\s*(?:\"([^\"]*)\"|'([^']*)'|([^#\\r\\n]+))\\s*$").matcher(blk);
-        boolean found = m.find();
-        if (!found && blk.trim().startsWith("{")) {
-            m = Pattern.compile("(?i)(?:^|[{,\\s])" + Pattern.quote(name)
-                    + "\\s*:\\s*(?:\"([^\"]*)\"|'([^']*)'|([^#,}\\r\\n]+))").matcher(blk);
-            found = m.find();
+        if (!blk.trim().startsWith("{")) {
+            String blockVal = yamlBlockField(blk, name);
+            if (blockVal != null) return blockVal;
         }
-        if (!found) return "";
-        String v = m.group(1) != null ? m.group(1) : (m.group(2) != null ? m.group(2) : m.group(3));
-        return v.trim();
+        Matcher fm = Pattern.compile("(?i)(?:^|[{,\\s])" + YAML_TAG_ANC + "[\"\']?" + Pattern.quote(name)
+                + "[\"\']?\\s*:\\s*" + YAML_VAL_RE).matcher(blk);
+        if (fm.find()) {
+            if (fm.group(3) != null && isYamlUnquotedNull(stripYamlTagAnchor(fm.group(3)))) return "";
+            String ft = decodeYamlMatched(fm.group(1), fm.group(2), fm.group(3));
+            if (!ft.startsWith("{") && !ft.startsWith("[")) return ft;
+        }
+        return "";
     }
 
     private static List<String> splitTopLevelCommas(String s) {
@@ -56157,6 +56230,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static gauntlet.tools.standards.StandardsCli.*;
+import static gauntlet.tools.standards.StandardsDbMigrations.*;
+import static gauntlet.tools.standards.StandardsRedOnBase.*;
 import static gauntlet.tools.standards.StandardsRedOnBase.*;
 
 final class StandardsPersistence {
@@ -56802,13 +56877,25 @@ final class StandardsPersistence {
         return out;
     }
 
-    static Object jsonField(Map<?, ?> map, String key) {
+    static String cleanJsonKey(Object k) {
+        String s = String.valueOf(k);
+        int z = s.indexOf('\0');
+        return z >= 0 ? s.substring(0, z) : s;
+    }
+
+    static List<Object> jsonFields(Map<?, ?> map, String key) {
+        List<Object> out = new ArrayList<>();
         for (Map.Entry<?, ?> e : map.entrySet()) {
-            if (e.getKey().toString().equalsIgnoreCase(key)) {
-                return e.getValue() instanceof JsonVal jv ? jv.value() : e.getValue();
+            if (cleanJsonKey(e.getKey()).equalsIgnoreCase(key)) {
+                out.add(e.getValue() instanceof JsonVal jv ? jv.value() : e.getValue());
             }
         }
-        return null;
+        return out;
+    }
+
+    static Object jsonField(Map<?, ?> map, String key) {
+        List<Object> all = jsonFields(map, key);
+        return all.isEmpty() ? null : all.get(all.size() - 1);
     }
 
     static String jsonStr(Map<?, ?> map, String key) {
@@ -56870,7 +56957,8 @@ final class StandardsPersistence {
                     throw new IllegalArgumentException("colon");
                 }
                 pos[0]++;
-                map.put(key, readJsonValue(s, pos));
+                String sk = map.containsKey(key) ? key + "\0" + pos[0] : key;
+                map.put(sk, readJsonValue(s, pos));
                 skipJsonWs(s, pos);
                 if (pos[0] >= s.length()) {
                     throw new IllegalArgumentException("obj");
@@ -57075,14 +57163,13 @@ final class StandardsPersistence {
     static List<StandardsDbMigrations.SqlBody> extractXmlSqlBlocks(String stripped, String noCdata) {
         List<StandardsDbMigrations.SqlBody> out = new ArrayList<>();
         Matcher m = Pattern.compile(
-                "(?is)<\\s*(?:[\\w-]+:)?sql\\b((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>(.*?)</\\s*(?:[\\w-]+:)?sql\\s*>")
+                "(?is)<\\s*" + StandardsDbMigrations.XML_NS + "sql\\b"
+                        + StandardsDbMigrations.XML_OPEN_ATTRS + ">(.*?)</\\s*" + StandardsDbMigrations.XML_NS + "sql\\s*>")
                 .matcher(noCdata);
         while (m.find()) {
-            if (!m.group(1).trim().endsWith("/")) {
-                out.add(new StandardsDbMigrations.SqlBody(
-                        StandardsDbMigrations.lineAtOffset(noCdata, m.start(2)),
-                        stripped.substring(m.start(2), m.end(2))));
-            }
+            out.add(new StandardsDbMigrations.SqlBody(
+                    StandardsDbMigrations.lineAtOffset(noCdata, m.start(2)),
+                    stripped.substring(m.start(2), m.end(2))));
         }
         return out;
     }
@@ -57132,7 +57219,11 @@ final class StandardsPersistence {
     }
 
     static void addPropValue(StandardsDbMigrations.ScanCtx ctx, String name, String val) {
-        if (!name.isEmpty() && !val.isEmpty()) {
+        addPropValue(ctx, name, val, false);
+    }
+
+    static void addPropValue(StandardsDbMigrations.ScanCtx ctx, String name, String val, boolean allowEmpty) {
+        if (!name.isEmpty() && (allowEmpty || !val.isEmpty())) {
             ctx.props().computeIfAbsent(name, k -> new LinkedHashSet<>()).add(val);
         }
     }
@@ -57158,7 +57249,7 @@ final class StandardsPersistence {
     static boolean exprTouchesChangedProp(
             String expr, Map<String, LinkedHashSet<String>> headProps, Map<String, LinkedHashSet<String>> baseProps) {
         if (expr == null || !expr.contains("${")) return false;
-        Pattern pat = Pattern.compile("\\$\\{([^{}:]+)}");
+        Pattern pat = Pattern.compile("\\$\\{([^{}]+)}");
         Deque<String> q = new ArrayDeque<>();
         Set<String> seen = new HashSet<>();
         Matcher m = pat.matcher(expr);
@@ -57176,6 +57267,11 @@ final class StandardsPersistence {
     }
 
     static StandardsDbMigrations.ScanCtx copyScanCtx(StandardsDbMigrations.ScanCtx src) {
+        return copyScanCtxWithBaseProps(src, src.basePropsOpt());
+    }
+
+    static StandardsDbMigrations.ScanCtx copyScanCtxWithBaseProps(
+            StandardsDbMigrations.ScanCtx src, Map<String, LinkedHashSet<String>> basePropsOpt) {
         Map<String, LinkedHashSet<String>> cp = new HashMap<>();
         for (Map.Entry<String, LinkedHashSet<String>> e : src.props().entrySet()) {
             cp.put(e.getKey(), new LinkedHashSet<>(e.getValue()));
@@ -57183,7 +57279,8 @@ final class StandardsPersistence {
         return new StandardsDbMigrations.ScanCtx(src.normRoot(), src.base(), src.resRoots(),
                 src.stopDirs(), src.migrationSet(), cp, new HashSet<>(),
                 new HashMap<>(), new HashMap<>(), new HashSet<>(src.fixedTables()),
-                new LinkedHashSet<>(src.ovDelta()), new boolean[]{false});
+                new HashSet<>(src.graphFiles()), src.virtualFiles(),
+                new LinkedHashSet<>(src.ovDelta()), new boolean[]{false}, src.reader(), basePropsOpt);
     }
 
     static Set<String> minusKnown(Set<String> base, Set<String> exempt, Set<String> fixed) {
@@ -57200,7 +57297,7 @@ final class StandardsPersistence {
         return out;
     }
 
-    private static Set<String> snapFixpoint(Path base, Map<String, LinkedHashSet<String>> props, Set<Path> files) {
+    static Set<String> snapFixpoint(Path base, Map<String, LinkedHashSet<String>> props, Set<Path> files) {
         Set<String> out = new LinkedHashSet<>();
         for (Path f : files) out.add("F:" + relPath(base, f));
         for (Map.Entry<String, LinkedHashSet<String>> e : props.entrySet()) {
@@ -57218,7 +57315,7 @@ final class StandardsPersistence {
         if (sql == null || sql.isEmpty() || props.isEmpty() || !sql.contains("${")) {
             return List.of(sql == null ? "" : sql);
         }
-        Pattern pat = Pattern.compile("\\$\\{([^{}:]+)}");
+        Pattern pat = Pattern.compile("\\$\\{([^{}]+)}");
         LinkedHashSet<String> current = new LinkedHashSet<>(List.of(sql));
         for (int r = 0; r < 64; r++) {
             LinkedHashSet<String> next = new LinkedHashSet<>();
@@ -57246,6 +57343,10 @@ final class StandardsPersistence {
                             break;
                         }
                         String rep = s.replace(tok, v);
+                        if (rep.length() > 65_536) {
+                            if (overflow != null) overflow[0] = true;
+                            break;
+                        }
                         next.add(rep);
                         if (!rep.equals(s)) changed = true;
                     }
@@ -57275,6 +57376,23 @@ final class StandardsPersistence {
     }
 
     record StepRes(Path path, boolean inRepo, boolean sawSymlink) {}
+
+    static Path lexicalWalkInRepo(Path anchor, String cleanRef, Path repoBase) {
+        String normSlash = cleanRef.replace('\\', '/');
+        if (normSlash.startsWith("/") || normSlash.matches("^[A-Za-z]:.*") || normSlash.indexOf('\0') >= 0) return null;
+        Path cur = anchor;
+        for (String seg : normSlash.split("/", -1)) {
+            if (seg.isEmpty() || ".".equals(seg)) continue;
+            if ("..".equals(seg)) {
+                cur = cur.getParent();
+                if (cur == null || !cur.startsWith(repoBase)) return null;
+                continue;
+            }
+            cur = cur.resolve(seg);
+        }
+        Path norm = cur.normalize();
+        return norm.startsWith(repoBase) ? norm : null;
+    }
 
     private static StepRes stepWalkInRepo(Path anchor, String cleanRef, Path repoBase) {
         String normSlash = cleanRef.replace('\\', '/');
@@ -57318,7 +57436,7 @@ final class StandardsPersistence {
         return new ArrayList<>(out);
     }
 
-    private static Path resolveRepoRefLiteral(
+    static Path resolveRepoRefLiteral(
             Path changelogFile, String disp, int ln, String kind, String ref, boolean relToChangelog,
             boolean expectDir, boolean failOnMissing, StandardsDbMigrations.ScanCtx ctx,
             List<String> directFindings, boolean isTarget) {
@@ -57349,6 +57467,24 @@ final class StandardsPersistence {
         Set<Path> repoStop = Set.of(ctx.base());
         for (Path rawAnchor : anchors) {
             if (rawAnchor == null) continue;
+            if (ctx.virtualFiles() != null) {
+                Path lexAnchor = rawAnchor.toAbsolutePath().normalize();
+                if (!lexAnchor.startsWith(ctx.base())) continue;
+                Path cand = lexicalWalkInRepo(lexAnchor, cleanRef, ctx.base());
+                if (cand == null) continue;
+                anySafe = true;
+                if (expectDir) {
+                    for (Path vf : ctx.virtualFiles()) {
+                        if (!vf.equals(cand) && vf.startsWith(cand)) {
+                            if (found == null) found = cand;
+                            break;
+                        }
+                    }
+                } else if (ctx.virtualFiles().contains(cand)) {
+                    if (found == null) found = cand;
+                }
+                continue;
+            }
             Path anchor = realOrNorm(rawAnchor);
             if (!anchor.startsWith(ctx.base())) continue;
             if (hasSymlinkInside(rawAnchor, ctx.stopDirs()) || hasSymlinkInside(anchor, repoStop)) {
@@ -57399,6 +57535,18 @@ final class StandardsPersistence {
     static List<Path> walkIncludeAllDir(
             Path dir, String disp, int ln, String rawRef, StandardsDbMigrations.ScanCtx ctx,
             List<String> directFindings, boolean isTarget) {
+        if (ctx.virtualFiles() != null) {
+            List<Path> vfs = new ArrayList<>();
+            for (Path vf : ctx.virtualFiles()) {
+                if (!vf.equals(dir) && vf.startsWith(dir)) {
+                    String low = vf.getFileName().toString().toLowerCase(Locale.ROOT);
+                    if (low.endsWith(".sql") || low.endsWith(".xml") || low.endsWith(".yaml")
+                            || low.endsWith(".yml") || low.endsWith(".json")) vfs.add(vf);
+                }
+            }
+            vfs.sort(Path::compareTo);
+            return vfs;
+        }
         List<Path> files = new ArrayList<>();
         boolean[] sawSym = {false};
         try {
@@ -57452,353 +57600,216 @@ final class StandardsPersistence {
         return false;
     }
 
-    record IncRef(int kind, int line, String ref, boolean rel) {}
 
-    static Set<Path> populateReachablePropsAndFiles(
-            List<Path> allMigrations, StandardsDbMigrations.ScanCtx ctx,
-            Map<Path, Set<Path>> sqlFileOwners, Set<Path> includeAllDirs) {
-        List<String> sink = new ArrayList<>();
-        Set<Path> baseMigs = new HashSet<>(allMigrations);
-        LinkedHashSet<Path> reachableIncludes = new LinkedHashSet<>();
-        for (int pass = 0; pass <= 64; pass++) {
-            int beforeProps = ctx.props().values().stream().mapToInt(Set::size).sum();
-            int beforeFiles = reachableIncludes.size();
-            Set<String> pre64 = pass == 64 ? snapFixpoint(ctx.base(), ctx.props(), reachableIncludes) : Set.of();
-            List<Path> seeds = new ArrayList<>(allMigrations);
-            seeds.addAll(reachableIncludes);
-            Deque<Path> q = new ArrayDeque<>(seeds);
-            Set<Path> seen = new HashSet<>(seeds);
-            while (!q.isEmpty()) {
-                Path f = q.poll();
-                if (!Files.isRegularFile(f)) continue;
-                String raw = readUtf8(f);
-                collectPropsFromRaw(f, "", raw, ctx, sink, false);
-                for (IncRef ir : extractIncludeRefs(f, raw)) {
-                    if (ir.kind() == 2) {
-                        for (Path sf : resolveRepoRefs(f, "", 1, "sqlFile", ir.ref(), ir.rel(), false, false, ctx, sink, false)) {
-                            if (!baseMigs.contains(sf)) {
-                                sqlFileOwners.computeIfAbsent(sf, k -> new LinkedHashSet<>()).add(f);
+    static void analyzeJsonChangelog(
+            Path file, String disp, String raw, StandardsDbMigrations.ScanCtx ctx,
+            Set<String> knownTables, Set<String> tablesGuaranteedNewInFile, Set<String> tablesTouchedInFile,
+            Map<String, List<List<String>>> globalIndexes, List<StandardsDbMigrations.DbFinding> outFindings,
+            List<StandardsDbMigrations.FkRef> outFks, List<String> directFindings, boolean isTarget, boolean structuredOnly) {
+        JsonVal rootVal = parseJson(raw);
+        if (rootVal == null || !(rootVal.value() instanceof Map<?, ?> rm)) {
+            if (isTarget && !structuredOnly) {
+                directFindings.add("dbMigrations: malformed JSON changelog '" + disp + "'");
+            }
+            return;
+        }
+        for (Object dcl : jsonFields(rm, "databaseChangeLog")) {
+            if (!(dcl instanceof List<?> list)) continue;
+            for (Object item : list) {
+                if (!(item instanceof JsonVal jv) || !(jv.value() instanceof Map<?, ?> em)) continue;
+                List<Object> csList = jsonFields(em, "changeSet");
+                if (!csList.isEmpty()) {
+                    for (Object cs : csList) {
+                        if (cs instanceof Map<?, ?> csMap) {
+                            for (Object chgs : jsonFields(csMap, "changes")) {
+                                if (chgs instanceof List<?> chgList) {
+                                    for (Object chg : chgList) {
+                                        if (chg instanceof JsonVal cjv && cjv.value() instanceof Map<?, ?> cm) {
+                                            inspectJsonChangeMap(file, disp, cjv.line(), cm, ctx,
+                                                    knownTables, tablesGuaranteedNewInFile, tablesTouchedInFile,
+                                                    globalIndexes, outFindings, outFks, directFindings, isTarget, structuredOnly);
+                                        }
+                                    }
+                                }
                             }
                         }
-                    } else if (ir.kind() == 1) {
-                        for (Path d : resolveRepoRefs(f, "", 1, "includeAll", ir.ref(), ir.rel(), true, false, ctx, sink, false)) {
-                            includeAllDirs.add(d);
-                            for (Path cf : walkIncludeAllDir(d, "", 1, ir.ref(), ctx, sink, false)) {
-                                if (!baseMigs.contains(cf)) reachableIncludes.add(cf);
-                                if (seen.add(cf)) q.add(cf);
+                    }
+                }
+                inspectJsonChangeMap(file, disp, jv.line(), em, ctx,
+                        knownTables, tablesGuaranteedNewInFile, tablesTouchedInFile,
+                        globalIndexes, outFindings, outFks, directFindings, isTarget, structuredOnly);
+            }
+        }
+    }
+
+    private static void inspectJsonChangeMap(
+            Path file, String disp, int defaultLine, Map<?, ?> cm, StandardsDbMigrations.ScanCtx ctx,
+            Set<String> knownTables, Set<String> tablesGuaranteedNewInFile,
+            Set<String> tablesTouchedInFile, Map<String, List<List<String>>> globalIndexes,
+            List<StandardsDbMigrations.DbFinding> outFindings, List<StandardsDbMigrations.FkRef> outFks,
+            List<String> directFindings, boolean isTarget, boolean structuredOnly) {
+        for (Map.Entry<?, ?> e : cm.entrySet()) {
+            String rawKey = cleanJsonKey(e.getKey());
+            String k = rawKey.toLowerCase(Locale.ROOT);
+            if (k.equals("changeset") || k.equals("property") || k.equals("preconditions")) continue;
+            int ln = e.getValue() instanceof JsonVal jv ? jv.line() : defaultLine;
+            Object bodyObj = e.getValue() instanceof JsonVal jv ? jv.value() : e.getValue();
+            if (StandardsDbMigrations.DESTRUCTIVE_TAGS.contains(k)) {
+                outFindings.add(new StandardsDbMigrations.DbFinding("DB_DESTRUCTIVE_DDL", file, disp, ln,
+                        "Liquibase JSON " + rawKey + " breaks zero-downtime rolling deploy"));
+                continue;
+            }
+            if (k.equals("sql")) {
+                if (!structuredOnly) {
+                    if (bodyObj instanceof String s && !s.isEmpty()) {
+                        StandardsDbMigrations.analyzeSqlVariants(file, disp, s, ln, ctx, knownTables,
+                                tablesGuaranteedNewInFile, tablesTouchedInFile, globalIndexes, outFindings, outFks, directFindings, isTarget);
+                    } else if (bodyObj instanceof Map<?, ?> m) {
+                        for (Object sv : jsonFields(m, "sql")) {
+                            if (sv != null && !sv.toString().trim().isEmpty()) {
+                                StandardsDbMigrations.analyzeSqlVariants(file, disp, sv.toString().trim(), ln, ctx, knownTables,
+                                        tablesGuaranteedNewInFile, tablesTouchedInFile, globalIndexes, outFindings, outFks, directFindings, isTarget);
                             }
                         }
-                    } else if (ir.kind() == 0) {
-                        for (Path p : resolveRepoRefs(f, "", 1, "include", ir.ref(), ir.rel(), false, false, ctx, sink, false)) {
-                            if (!baseMigs.contains(p)) reachableIncludes.add(p);
-                            if (seen.add(p)) q.add(p);
-                        }
                     }
                 }
+                continue;
             }
-            if (ctx.props().values().stream().mapToInt(Set::size).sum() == beforeProps
-                    && reachableIncludes.size() == beforeFiles) break;
-            if (pass == 64) {
-                ctx.fixpointOv()[0] = true;
-                Set<String> post64 = snapFixpoint(ctx.base(), ctx.props(), reachableIncludes);
-                post64.removeAll(pre64);
-                ctx.ovDelta().addAll(post64);
-            }
-        }
-        for (Path inc : reachableIncludes) {
-            if (ctx.migrationSet().add(inc)) allMigrations.add(inc);
-        }
-        return reachableIncludes;
-    }
-
-    static StandardsDbMigrations.ScanCtx buildBaseCtx(
-            Path repo, Path base, String mb, List<Path> allMigrations, Set<Path> reachableIncludes,
-            Set<Path> gitChanged, StandardsDbMigrations.ScanCtx headCtx) {
-        Set<Path> existingOnBase = new LinkedHashSet<>();
-        StandardsDbMigrations.ScanCtx baseCtx = new StandardsDbMigrations.ScanCtx(
-                headCtx.normRoot(), base, headCtx.resRoots(), headCtx.stopDirs(),
-                existingOnBase, new HashMap<>(), new HashSet<>(),
-                new HashMap<>(), new HashMap<>(), new HashSet<>(), new LinkedHashSet<>(), new boolean[]{false});
-        List<String> sink = new ArrayList<>();
-        List<Path> baseMigs = new ArrayList<>();
-        for (Path f : allMigrations) {
-            if (!reachableIncludes.contains(f)) baseMigs.add(f);
-        }
-        Set<Path> baseMigSet = new HashSet<>(baseMigs);
-        LinkedHashSet<Path> baseReachable = new LinkedHashSet<>();
-        for (int pass = 0; pass <= 64; pass++) {
-            int beforeProps = baseCtx.props().values().stream().mapToInt(Set::size).sum();
-            int beforeFiles = baseReachable.size();
-            Set<String> pre64 = pass == 64 ? snapFixpoint(base, baseCtx.props(), baseReachable) : Set.of();
-            List<Path> seeds = new ArrayList<>(baseMigs);
-            seeds.addAll(baseReachable);
-            Deque<Path> q = new ArrayDeque<>(seeds);
-            Set<Path> seen = new HashSet<>(seeds);
-            while (!q.isEmpty()) {
-                Path f = q.poll();
-                String raw = readAtBase(repo, base, mb, gitChanged, f);
-                if (raw.isEmpty()) continue;
-                existingOnBase.add(f);
-                collectPropsFromRawAt(f, "", raw, baseCtx, sink, false, repo, base, mb, gitChanged);
-                for (Path inc : resolveDirectRefs(f, raw, baseCtx, true)) {
-                    if (!baseMigSet.contains(inc)) baseReachable.add(inc);
-                    if (seen.add(inc)) q.add(inc);
+            if (!(bodyObj instanceof Map<?, ?> bm)) continue;
+            if (k.equals("sqlfile")) {
+                if (!structuredOnly) {
+                    resolveAndAnalyzeSqlFile(file, disp, ln, jsonStr(bm, "path"), jsonBool(bm, "relativeToChangelogFile"),
+                            ctx, knownTables, tablesGuaranteedNewInFile, tablesTouchedInFile,
+                            globalIndexes, outFindings, outFks, directFindings, isTarget);
                 }
-            }
-            if (baseCtx.props().values().stream().mapToInt(Set::size).sum() == beforeProps
-                    && baseReachable.size() == beforeFiles) break;
-            if (pass == 64) {
-                baseCtx.fixpointOv()[0] = true;
-                Set<String> post64 = snapFixpoint(base, baseCtx.props(), baseReachable);
-                post64.removeAll(pre64);
-                baseCtx.ovDelta().addAll(post64);
-            }
-        }
-        Set<String> baseTables = new HashSet<>();
-        for (Path bf : new ArrayList<>(existingOnBase)) {
-            String raw = readAtBase(repo, base, mb, gitChanged, bf);
-            if (!raw.isEmpty()) {
-                StandardsDbMigrations.analyzeMigrationRaw(bf, relPath(base, bf), raw, copyScanCtx(baseCtx),
-                        baseTables, new HashMap<>(), new ArrayList<>(), new ArrayList<>(), sink, false);
-            }
-        }
-        baseCtx.fixedTables().addAll(baseTables);
-        headCtx.fixedTables().addAll(baseTables);
-        return baseCtx;
-    }
-
-    private static String readAtBase(Path repo, Path base, String mb, Set<Path> gitChanged, Path f) {
-        if (mb == null || !gitChanged.contains(f)) return Files.isRegularFile(f) ? readUtf8(f) : "";
-        CmdResult show = runGit(repo, "show", mb + ":" + relPath(base, f));
-        return show.code() == 0 ? show.out() : "";
-    }
-
-    static Set<Path> collectNewlyWiredTargets(
-            Path repo, Path base, String mb, List<Path> allMigrations, Set<Path> gitChanged,
-            Set<Path> changedMigrations, Set<Path> newlyWiredSqlFiles,
-            StandardsDbMigrations.ScanCtx headCtx, StandardsDbMigrations.ScanCtx baseCtx,
-            List<String> directFindings) {
-        LinkedHashSet<Path> newlyWired = new LinkedHashSet<>();
-        Deque<Path> q = new ArrayDeque<>();
-        boolean propsChanged = !propsOrderEquals(headCtx.props(), baseCtx.props());
-        for (Path mig : allMigrations) {
-            if (!Files.isRegularFile(mig)) continue;
-            String headRaw = readUtf8(mig);
-            boolean isChanged = changedMigrations.contains(mig);
-            if (!isChanged && (!propsChanged || !headRaw.contains("${"))) continue;
-            String baseRaw = readAtBase(repo, base, mb, gitChanged, mig);
-            Set<Path> baseInc = !baseRaw.isEmpty() ? resolveDirectRefs(mig, baseRaw, baseCtx, true) : Set.of();
-            Set<Path> baseSql = !baseRaw.isEmpty() ? resolveDirectRefs(mig, baseRaw, baseCtx, false) : Set.of();
-            if (isChanged) {
-                for (Path p : resolveDirectRefs(mig, headRaw, headCtx, true)) if (!baseInc.contains(p) && newlyWired.add(p)) q.add(p);
-                for (Path sf : resolveDirectRefs(mig, headRaw, headCtx, false)) if (!baseSql.contains(sf)) newlyWiredSqlFiles.add(sf);
-            } else {
-                inspectUnchangedMigrationRefs(mig, relPath(base, mig), headRaw, headCtx, baseCtx,
-                        baseInc, baseSql, newlyWired, newlyWiredSqlFiles, q, directFindings);
-            }
-        }
-        while (!q.isEmpty()) {
-            Path cur = q.poll();
-            if (!Files.isRegularFile(cur)) continue;
-            String curRaw = readUtf8(cur);
-            for (Path p : resolveDirectRefs(cur, curRaw, headCtx, true)) if (newlyWired.add(p)) q.add(p);
-            newlyWiredSqlFiles.addAll(resolveDirectRefs(cur, curRaw, headCtx, false));
-        }
-        for (Path nw : newlyWired) if (headCtx.migrationSet().add(nw)) allMigrations.add(nw);
-        return newlyWired;
-    }
-
-    private static void inspectUnchangedMigrationRefs(
-            Path mig, String disp, String headRaw,
-            StandardsDbMigrations.ScanCtx headCtx, StandardsDbMigrations.ScanCtx baseCtx,
-            Set<Path> baseInc, Set<Path> baseSql, Set<Path> newlyWired, Set<Path> newlyWiredSqlFiles,
-            Deque<Path> q, List<String> directFindings) {
-        for (IncRef ir : extractIncludeRefs(mig, headRaw)) {
-            String rawRef = ir.ref() == null ? "" : ir.ref().trim();
-            if (!rawRef.contains("${")) continue;
-            boolean[] baseOv = {false}, headOv = {false};
-            List<String> baseVars = expandChangelogPropsVariants(rawRef, baseCtx.props(), baseOv);
-            List<String> headVars = expandChangelogPropsVariants(rawRef, headCtx.props(), headOv);
-            int before = directFindings.size();
-            if (headOv[0] && (!baseOv[0] || !headVars.equals(baseVars) || exprTouchesChangedProp(rawRef, headCtx.props(), baseCtx.props()))) {
-                addUnique(directFindings, overflowMsg(disp, ir.line()));
-            }
-            Set<String> baseVarSet = new HashSet<>(baseVars);
-            String kindName = ir.kind() == 1 ? "includeAll" : (ir.kind() == 2 ? "sqlFile" : (ir.kind() == 3 ? "propertyFile" : "include"));
-            boolean sawNew = false, anyOk = false;
-            for (String hv : headVars) {
-                boolean isNew = !baseVarSet.contains(hv);
-                if (isNew) sawNew = true;
-                Path p = resolveRepoRefLiteral(mig, disp, ir.line(), kindName, hv.trim(), ir.rel(),
-                        ir.kind() == 1, false, headCtx, directFindings, isNew);
-                if (p == null) continue;
-                anyOk = true;
-                if (!isNew) continue;
-                if (ir.kind() == 0 && !baseInc.contains(p) && newlyWired.add(p)) q.add(p);
-                else if (ir.kind() == 1) {
-                    for (Path cf : walkIncludeAllDir(p, disp, ir.line(), hv.trim(), headCtx, directFindings, true)) {
-                        if (!baseInc.contains(cf) && newlyWired.add(cf)) q.add(cf);
-                    }
-                } else if (ir.kind() == 2 && !baseSql.contains(p)) newlyWiredSqlFiles.add(p);
-                else if (ir.kind() == 3) {
-                    try {
-                        new Properties().load(new StringReader(readUtf8(p)));
-                    } catch (IOException | IllegalArgumentException e) {
-                        addUnique(directFindings, "dbMigrations: malformed property file '" + hv.trim() + "' in " + disp + ":" + ir.line());
+            } else if (k.equals("include")) {
+                if (!structuredOnly) {
+                    String inc = jsonStr(bm, "file");
+                    resolveAndAnalyzeIncludedChangelog(file, disp, ln, inc.isEmpty() ? jsonStr(bm, "path") : inc,
+                            jsonBool(bm, "relativeToChangelogFile"), ctx, knownTables, globalIndexes,
+                            outFindings, outFks, directFindings, isTarget);
+                }
+            } else if (k.equals("includeall")) {
+                if (!structuredOnly) {
+                    String p = jsonStr(bm, "path");
+                    resolveAndAnalyzeIncludeAll(file, disp, ln, p.isEmpty() ? jsonStr(bm, "file") : p,
+                            jsonBool(bm, "relativeToChangelogFile"), ctx, knownTables, globalIndexes,
+                            outFindings, outFks, directFindings, isTarget);
+                }
+            } else if (k.equals("addnotnullconstraint")) {
+                List<String> tbls = expandTableIdents(jsonStr(bm, "tableName"), disp, ln, ctx, directFindings, isTarget, true);
+                List<String> cols = expandTableIdents(jsonStr(bm, "columnName"), disp, ln, ctx, directFindings, isTarget, true);
+                Object dnvObj = jsonField(bm, "defaultNullValue");
+                String dnv = dnvObj == null ? "" : String.valueOf(dnvObj).trim();
+                if (dnvObj == null || hasEmptyOrUnresolvedAttr(dnv, disp, ln, ctx, directFindings, isTarget)) {
+                    emitAddNotNullFindings("Liquibase JSON addNotNullConstraint", file, disp, ln, tbls, cols, outFindings);
+                }
+            } else if (k.equals("createtable")) {
+                List<String> tbls = expandTableIdents(jsonStr(bm, "tableName"), disp, ln, ctx, directFindings, isTarget, false);
+                for (String tbl : tbls) {
+                    tablesTouchedInFile.add(tbl);
+                    if (!structuredOnly) ctx.fixedTables().add(tbl);
+                    if (tbls.size() == 1 && !knownTables.contains(tbl)) tablesGuaranteedNewInFile.add(tbl);
+                    inspectJsonColumns(file, disp, ln, bm, tbl, false, ctx, globalIndexes, outFindings, outFks, directFindings, isTarget);
+                }
+            } else if (k.equals("addcolumn")) {
+                for (String tbl : expandTableIdents(jsonStr(bm, "tableName"), disp, ln, ctx, directFindings, isTarget, true)) {
+                    inspectJsonColumns(file, disp, ln, bm, tbl, true, ctx, globalIndexes, outFindings, outFks, directFindings, isTarget);
+                }
+            } else if (k.equals("createindex")) {
+                List<List<String>> colPositions = extractJsonColPositions(bm, disp, ln, ctx, directFindings, isTarget);
+                List<List<String>> colTuples = cartesianColumns(colPositions, disp, ln, directFindings, isTarget);
+                for (String tbl : expandTableIdents(jsonStr(bm, "tableName"), disp, ln, ctx, directFindings, isTarget, true)) {
+                    if (!tbl.contains("${")) for (List<String> tuple : colTuples) addIndexCols(globalIndexes, tbl, tuple);
+                    if (tbl.contains("${") || !tablesGuaranteedNewInFile.contains(tbl)) {
+                        outFindings.add(new StandardsDbMigrations.DbFinding("DB_LOCKING_DDL", file, disp, ln,
+                                "Liquibase JSON createIndex on existing table '" + tbl + "' runs without CONCURRENTLY"));
                     }
                 }
-            }
-            if (ir.kind() == 2 && sawNew && !anyOk && directFindings.size() == before) {
-                addUnique(directFindings, "dbMigrations: sqlFile '" + rawRef + "' in " + disp + ":" + ir.line() + " cannot be resolved inside repository");
+            } else if (k.equals("addprimarykey") || k.equals("adduniqueconstraint")) {
+                List<String> tbls = expandTableIdents(jsonStr(bm, "tableName"), disp, ln, ctx, directFindings, isTarget, false);
+                for (String cStr : expandAttrVals(jsonStr(bm, "columnNames"), disp, ln, ctx, directFindings, isTarget)) {
+                    List<String> cols = parseColList(cStr);
+                    for (String tbl : tbls) if (!cols.isEmpty()) addIndexCols(globalIndexes, tbl, cols);
+                }
+            } else if (k.equals("addforeignkeyconstraint")) {
+                List<String> tbls = expandTableIdents(jsonStr(bm, "baseTableName"), disp, ln, ctx, directFindings, isTarget, true);
+                for (String cStr : expandAttrVals(jsonStr(bm, "baseColumnNames"), disp, ln, ctx, directFindings, isTarget)) {
+                    List<String> cols = parseColList(cStr);
+                    for (String tbl : tbls) if (!cols.isEmpty()) outFks.add(new StandardsDbMigrations.FkRef(file, disp, ln, tbl, cols));
+                }
             }
         }
     }
 
-    private static Set<Path> resolveDirectRefs(Path file, String raw, StandardsDbMigrations.ScanCtx ctx, boolean includes) {
-        List<String> sink = new ArrayList<>();
-        LinkedHashSet<Path> out = new LinkedHashSet<>();
-        for (IncRef ir : extractIncludeRefs(file, raw)) {
-            if (includes && ir.kind() == 1) {
-                for (Path d : resolveRepoRefs(file, "", 1, "includeAll", ir.ref(), ir.rel(), true, false, ctx, sink, false)) {
-                    out.addAll(walkIncludeAllDir(d, "", 1, ir.ref(), ctx, sink, false));
+    private static List<List<String>> extractJsonColPositions(
+            Map<?, ?> bm, String disp, int ln, StandardsDbMigrations.ScanCtx ctx, List<String> directFindings, boolean isTarget) {
+        List<List<String>> out = new ArrayList<>();
+        for (Object cl : jsonFields(bm, "columns")) {
+            if (cl instanceof List<?> list) {
+                for (Object item : list) {
+                    Object unwrapped = item instanceof JsonVal jv ? jv.value() : item;
+                    if (unwrapped instanceof Map<?, ?> cm) {
+                        Object inner = jsonField(cm, "column");
+                        Map<?, ?> target = inner instanceof Map<?, ?> im ? im : cm;
+                        List<String> vs = expandTableIdents(jsonStr(target, "name"), disp, ln, ctx, directFindings, isTarget, false);
+                        if (!vs.isEmpty()) out.add(vs);
+                    }
                 }
-            } else if (includes && ir.kind() == 0) {
-                out.addAll(resolveRepoRefs(file, "", 1, "include", ir.ref(), ir.rel(), false, false, ctx, sink, false));
-            } else if (!includes && ir.kind() == 2) {
-                out.addAll(resolveRepoRefs(file, "", 1, "sqlFile", ir.ref(), ir.rel(), false, false, ctx, sink, false));
             }
         }
         return out;
     }
 
-    private static void loadPropsRef(
-            Path changelogFile, String disp, int ln, String fileRef, boolean rel,
-            StandardsDbMigrations.ScanCtx ctx, List<String> directFindings, boolean isTarget,
-            Path repo, Path base, String mb, Set<Path> gitChanged) {
-        if (fileRef.isEmpty()) return;
-        for (Path pf : resolveRepoRefs(changelogFile, disp, ln, "propertyFile", fileRef, rel, false, false, ctx, directFindings, isTarget)) {
-            String content = mb == null ? readUtf8(pf) : readAtBase(repo, base, mb, gitChanged, pf);
-            if (content.isEmpty()) continue;
-            Properties p = new Properties() {
-                @Override
-                public synchronized Object put(Object k, Object v) {
-                    addPropValue(ctx, String.valueOf(k).trim(), String.valueOf(v).trim());
-                    return super.put(k, v);
-                }
-            };
-            try {
-                p.load(new StringReader(content));
-            } catch (IOException | IllegalArgumentException e) {
-                if (isTarget) directFindings.add("dbMigrations: malformed property file '" + fileRef + "' in " + disp + ":" + ln);
-            }
-        }
-    }
-
-    static void collectPropsFromRaw(
-            Path file, String disp, String raw, StandardsDbMigrations.ScanCtx ctx,
+    private static void inspectJsonColumns(
+            Path file, String disp, int baseLine, Map<?, ?> bm, String tbl, boolean isAddColumn,
+            StandardsDbMigrations.ScanCtx ctx, Map<String, List<List<String>>> globalIndexes,
+            List<StandardsDbMigrations.DbFinding> outFindings, List<StandardsDbMigrations.FkRef> outFks,
             List<String> directFindings, boolean isTarget) {
-        collectPropsFromRawAt(file, disp, raw, ctx, directFindings, isTarget, null, null, null, Set.of());
-    }
-
-    private static void collectPropsFromRawAt(
-            Path file, String disp, String raw, StandardsDbMigrations.ScanCtx ctx,
-            List<String> directFindings, boolean isTarget, Path repo, Path base, String mb, Set<Path> gitChanged) {
-        String low = file.getFileName().toString().toLowerCase(Locale.ROOT);
-        if (low.endsWith(".xml")) {
-            String noCdata = blankXmlCdata(stripXmlComments(raw));
-            Matcher pm = Pattern.compile("(?i)<\\s*(?:[\\w-]+:)?property\\b((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>").matcher(noCdata);
-            while (pm.find()) {
-                String attrs = pm.group(1);
-                int ln = StandardsDbMigrations.lineAtOffset(noCdata, pm.start());
-                loadPropsRef(file, disp, ln, StandardsDbMigrations.xmlAttr(attrs, "file"),
-                        "true".equalsIgnoreCase(StandardsDbMigrations.xmlAttr(attrs, "relativeToChangelogFile")),
-                        ctx, directFindings, isTarget, repo, base, mb, gitChanged);
-                addPropValue(ctx, StandardsDbMigrations.xmlAttr(attrs, "name"), StandardsDbMigrations.xmlAttr(attrs, "value"));
-            }
-        } else if (low.endsWith(".yaml") || low.endsWith(".yml")) {
-            String stripped = stripYamlLineComments(raw);
-            for (Map.Entry<Integer, String> e : extractYamlChangeBlocks(stripped, "property")) {
-                String blk = e.getValue();
-                loadPropsRef(file, disp, e.getKey(), StandardsDbMigrations.yamlField(blk, "file"),
-                        "true".equalsIgnoreCase(StandardsDbMigrations.yamlField(blk, "relativeToChangelogFile")),
-                        ctx, directFindings, isTarget, repo, base, mb, gitChanged);
-                addPropValue(ctx, StandardsDbMigrations.yamlField(blk, "name"), StandardsDbMigrations.yamlField(blk, "value"));
-            }
-        } else if (low.endsWith(".json")) {
-            JsonVal rv = parseJson(raw);
-            if (rv != null && rv.value() instanceof Map<?, ?> rm && jsonField(rm, "databaseChangeLog") instanceof List<?> list) {
-                for (Object el : list) {
-                    if (el instanceof JsonVal jv && jv.value() instanceof Map<?, ?> em
-                            && jsonField(em, "property") instanceof Map<?, ?> pm) {
-                        loadPropsRef(file, disp, jv.line(), jsonStr(pm, "file"),
-                                jsonBool(pm, "relativeToChangelogFile"), ctx, directFindings, isTarget, repo, base, mb, gitChanged);
-                        addPropValue(ctx, jsonStr(pm, "name"), jsonStr(pm, "value"));
+        for (Object cl : jsonFields(bm, "columns")) {
+            if (!(cl instanceof List<?> list)) continue;
+            for (Object item : list) {
+                int ln = item instanceof JsonVal jv ? jv.line() : baseLine;
+                Object unwrapped = item instanceof JsonVal jv ? jv.value() : item;
+                if (!(unwrapped instanceof Map<?, ?> cm)) continue;
+                Object inner = jsonField(cm, "column");
+                Map<?, ?> colMap = inner instanceof Map<?, ?> im ? im : cm;
+                List<String> cols = expandTableIdents(jsonStr(colMap, "name"), disp, ln, ctx, directFindings, isTarget, true);
+                List<String> types = expandAttrVals(jsonStr(colMap, "type"), disp, ln, ctx, directFindings, isTarget);
+                for (String col : cols) {
+                    for (String type : types) {
+                        if (!col.isEmpty() && !type.trim().isEmpty()) checkColumnTypes(file, disp, ln, tbl, col, type, outFindings);
+                    }
+                }
+                boolean hasDef = hasNonEmptyJsonDefault(colMap, disp, ln, ctx, directFindings, isTarget);
+                for (Object consObj : jsonFields(colMap, "constraints")) {
+                    if (!(consObj instanceof Map<?, ?> cons)) continue;
+                    Object pkObj = jsonField(cons, "primaryKey"), uqObj = jsonField(cons, "unique"), nulObj = jsonField(cons, "nullable");
+                    boolean pkOrUq = (pkObj != null && anyAttrEquals(String.valueOf(pkObj), "true", disp, ln, ctx, directFindings, isTarget))
+                            | (uqObj != null && anyAttrEquals(String.valueOf(uqObj), "true", disp, ln, ctx, directFindings, isTarget));
+                    if (pkOrUq) {
+                        for (String col : cols) if (!col.isEmpty() && !col.contains("${")) addIndexCols(globalIndexes, tbl, List.of(col));
+                    }
+                    boolean hasRef = anyAttrPresent(jsonStr(cons, "references"), disp, ln, ctx, directFindings, isTarget)
+                            | anyAttrPresent(jsonStr(cons, "referencedTableName"), disp, ln, ctx, directFindings, isTarget);
+                    if (hasRef) {
+                        for (String col : cols) if (!col.isEmpty()) outFks.add(new StandardsDbMigrations.FkRef(file, disp, ln, tbl, List.of(col)));
+                    }
+                    boolean nulFalse = nulObj != null && anyAttrEquals(String.valueOf(nulObj), "false", disp, ln, ctx, directFindings, isTarget);
+                    if (isAddColumn && !hasDef && nulFalse) {
+                        List<String> labels = cols.isEmpty() ? List.of(normIdent(jsonStr(colMap, "name"))) : cols;
+                        for (String colLabel : labels) {
+                            outFindings.add(new StandardsDbMigrations.DbFinding("DB_LOCKING_DDL", file, disp, ln,
+                                    "Liquibase JSON addColumn " + tbl + "." + colLabel + " nullable=false without defaultValue*"));
+                        }
                     }
                 }
             }
         }
     }
 
-    static void analyzeNewPropSqlVariants(
-            Path file, String disp, StandardsDbMigrations.ScanCtx headCtx, StandardsDbMigrations.ScanCtx baseCtx,
-            Set<String> knownTables, Map<String, List<List<String>>> globalIndexes,
-            List<StandardsDbMigrations.DbFinding> dbFindings, List<StandardsDbMigrations.FkRef> extraFks,
-            List<String> directFindings) {
-        if (!Files.isRegularFile(file) || propsOrderEquals(headCtx.props(), baseCtx.props())) return;
-        String raw = readUtf8(file);
-        for (StandardsDbMigrations.SqlBody sb : extractInlineSqlBodies(file, raw)) {
-            analyzeNewSqlExpr(file, disp, sb.text(), sb.line(), headCtx, baseCtx, knownTables, globalIndexes, dbFindings, extraFks, directFindings);
-        }
-        List<String> sink = new ArrayList<>();
-        for (IncRef ir : extractIncludeRefs(file, raw)) {
-            if (ir.kind() != 2) continue;
-            Set<Path> baseSql = new HashSet<>(resolveRepoRefs(file, "", ir.line(), "sqlFile", ir.ref(), ir.rel(), false, false, baseCtx, sink, false));
-            for (Path sf : resolveRepoRefs(file, "", ir.line(), "sqlFile", ir.ref(), ir.rel(), false, false, headCtx, sink, false)) {
-                String sqlBody = readUtf8(sf);
-                if (!baseSql.contains(sf)) {
-                    Set<String> effKnown = minusKnown(knownTables, headCtx.sqlFileNewTables().get(sf), headCtx.fixedTables());
-                    Set<String> sfNew = new HashSet<>();
-                    StandardsDbMigrations.analyzeSqlVariants(file, disp, sqlBody, ir.line(), headCtx, effKnown,
-                            sfNew, new HashSet<>(), globalIndexes, dbFindings, extraFks, directFindings, true, true);
-                    for (String nt : sfNew) {
-                        if (!headCtx.fixedTables().contains(nt)) headCtx.sqlFileNewTables().computeIfAbsent(sf, k -> new HashSet<>()).add(nt);
-                    }
-                } else {
-                    analyzeNewSqlExpr(file, disp, sqlBody, ir.line(), headCtx, baseCtx, knownTables, globalIndexes, dbFindings, extraFks, directFindings);
-                }
-            }
-        }
-    }
 
-    private static void analyzeNewSqlExpr(
-            Path file, String disp, String sqlText, int ln,
-            StandardsDbMigrations.ScanCtx headCtx, StandardsDbMigrations.ScanCtx baseCtx,
-            Set<String> knownTables, Map<String, List<List<String>>> globalIndexes,
-            List<StandardsDbMigrations.DbFinding> dbFindings, List<StandardsDbMigrations.FkRef> extraFks,
-            List<String> directFindings) {
-        if (!sqlText.contains("${")) return;
-        boolean[] baseOv = {false}, headOv = {false};
-        List<String> baseList = expandChangelogPropsVariants(sqlText, baseCtx.props(), baseOv);
-        List<String> headList = expandChangelogPropsVariants(sqlText, headCtx.props(), headOv);
-        Set<String> baseVars = new HashSet<>(baseList);
-        for (String hv : headList) {
-            if (!baseVars.contains(hv)) {
-                String key = hv.trim();
-                Set<String> effKnown = minusKnown(knownTables, headCtx.dynPropNewTables().get(key), headCtx.fixedTables());
-                Set<String> varNew = new HashSet<>();
-                StandardsDbMigrations.analyzeSqlText(file, disp, hv, ln, false, 0,
-                        effKnown, varNew, new HashSet<>(), globalIndexes, dbFindings, extraFks);
-                for (String nt : varNew) {
-                    if (!headCtx.fixedTables().contains(nt)) headCtx.dynPropNewTables().computeIfAbsent(key, k -> new HashSet<>()).add(nt);
-                }
-            }
-        }
-        if (headOv[0] && (!baseOv[0] || !headList.equals(baseList) || exprTouchesChangedProp(sqlText, headCtx.props(), baseCtx.props()))) {
-            addUnique(directFindings, overflowMsg(disp, ln));
-        }
-    }
-
-    private static List<StandardsDbMigrations.SqlBody> extractInlineSqlBodies(Path file, String raw) {
+    static List<StandardsDbMigrations.SqlBody> extractInlineSqlBodies(Path file, String raw) {
         List<StandardsDbMigrations.SqlBody> out = new ArrayList<>();
         String low = file.getFileName().toString().toLowerCase(Locale.ROOT);
         if (low.endsWith(".xml")) {
@@ -57810,13 +57821,22 @@ final class StandardsPersistence {
             out.addAll(extractYamlSqlScalars(stripYamlLineComments(raw)));
         } else if (low.endsWith(".json")) {
             JsonVal rv = parseJson(raw);
-            if (rv != null && rv.value() instanceof Map<?, ?> rm && jsonField(rm, "databaseChangeLog") instanceof List<?> list) {
-                for (Object el : list) {
-                    if (el instanceof JsonVal jv && jv.value() instanceof Map<?, ?> em) {
-                        collectJsonSql(em, jv.line(), out);
-                        if (jsonField(em, "changeSet") instanceof Map<?, ?> cs && jsonField(cs, "changes") instanceof List<?> chgs) {
-                            for (Object chg : chgs) {
-                                if (chg instanceof JsonVal cjv && cjv.value() instanceof Map<?, ?> cm) collectJsonSql(cm, cjv.line(), out);
+            if (rv != null && rv.value() instanceof Map<?, ?> rm) {
+                for (Object dcl : jsonFields(rm, "databaseChangeLog")) {
+                    if (!(dcl instanceof List<?> list)) continue;
+                    for (Object el : list) {
+                        if (el instanceof JsonVal jv && jv.value() instanceof Map<?, ?> em) {
+                            collectJsonSql(em, jv.line(), out);
+                            for (Object cs : jsonFields(em, "changeSet")) {
+                                if (cs instanceof Map<?, ?> csMap) {
+                                    for (Object chgs : jsonFields(csMap, "changes")) {
+                                        if (chgs instanceof List<?> chgList) {
+                                            for (Object chg : chgList) {
+                                                if (chg instanceof JsonVal cjv && cjv.value() instanceof Map<?, ?> cm) collectJsonSql(cm, cjv.line(), out);
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -57828,21 +57848,27 @@ final class StandardsPersistence {
 
     private static void collectJsonSql(Map<?, ?> cm, int defaultLine, List<StandardsDbMigrations.SqlBody> out) {
         for (Map.Entry<?, ?> e : cm.entrySet()) {
-            if ("sql".equalsIgnoreCase(e.getKey().toString())) {
+            if ("sql".equalsIgnoreCase(cleanJsonKey(e.getKey()))) {
                 int ln = e.getValue() instanceof JsonVal jv ? jv.line() : defaultLine;
                 Object b = e.getValue() instanceof JsonVal jv ? jv.value() : e.getValue();
-                String s = b instanceof String str ? str : (b instanceof Map<?, ?> m ? jsonStr(m, "sql") : "");
-                if (!s.isEmpty()) out.add(new StandardsDbMigrations.SqlBody(ln, s));
+                if (b instanceof String str && !str.isEmpty()) {
+                    out.add(new StandardsDbMigrations.SqlBody(ln, str));
+                } else if (b instanceof Map<?, ?> m) {
+                    for (Object sv : jsonFields(m, "sql")) {
+                        if (sv != null && !sv.toString().trim().isEmpty()) out.add(new StandardsDbMigrations.SqlBody(ln, sv.toString().trim()));
+                    }
+                }
             }
         }
     }
 
-    private static List<IncRef> extractIncludeRefs(Path file, String raw) {
+    static List<IncRef> extractIncludeRefs(Path file, String raw) {
         List<IncRef> out = new ArrayList<>();
         String low = file.getFileName().toString().toLowerCase(Locale.ROOT);
         if (low.endsWith(".xml")) {
             String noCdata = blankXmlCdata(stripXmlComments(raw));
-            Matcher m = Pattern.compile("(?i)<\\s*(?:[\\w-]+:)?(includeAll|include|sqlFile|property)\\b((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>").matcher(noCdata);
+            Matcher m = Pattern.compile("(?i)<\\s*" + StandardsDbMigrations.XML_NS
+                    + "(includeAll|include|sqlFile|property)\\b" + StandardsDbMigrations.XML_ANY_ATTRS + ">").matcher(noCdata);
             while (m.find()) {
                 String tag = m.group(1).toLowerCase(Locale.ROOT);
                 int kind = tag.equals("includeall") ? 1 : (tag.equals("sqlfile") ? 2 : (tag.equals("property") ? 3 : 0));
@@ -57865,13 +57891,22 @@ final class StandardsPersistence {
             }
         } else if (low.endsWith(".json")) {
             JsonVal rv = parseJson(raw);
-            if (rv != null && rv.value() instanceof Map<?, ?> rm && jsonField(rm, "databaseChangeLog") instanceof List<?> list) {
-                for (Object el : list) {
-                    if (el instanceof JsonVal jv && jv.value() instanceof Map<?, ?> em) {
-                        collectJsonRefs(em, jv.line(), out);
-                        if (jsonField(em, "changeSet") instanceof Map<?, ?> cs && jsonField(cs, "changes") instanceof List<?> chgs) {
-                            for (Object chg : chgs) {
-                                if (chg instanceof JsonVal cjv && cjv.value() instanceof Map<?, ?> cm) collectJsonRefs(cm, cjv.line(), out);
+            if (rv != null && rv.value() instanceof Map<?, ?> rm) {
+                for (Object dcl : jsonFields(rm, "databaseChangeLog")) {
+                    if (!(dcl instanceof List<?> list)) continue;
+                    for (Object el : list) {
+                        if (el instanceof JsonVal jv && jv.value() instanceof Map<?, ?> em) {
+                            collectJsonRefs(em, jv.line(), out);
+                            for (Object cs : jsonFields(em, "changeSet")) {
+                                if (cs instanceof Map<?, ?> csMap) {
+                                    for (Object chgs : jsonFields(csMap, "changes")) {
+                                        if (chgs instanceof List<?> chgList) {
+                                            for (Object chg : chgList) {
+                                                if (chg instanceof JsonVal cjv && cjv.value() instanceof Map<?, ?> cm) collectJsonRefs(cm, cjv.line(), out);
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -57883,7 +57918,7 @@ final class StandardsPersistence {
 
     private static void collectJsonRefs(Map<?, ?> map, int defaultLine, List<IncRef> out) {
         for (Map.Entry<?, ?> e : map.entrySet()) {
-            String k = e.getKey().toString().toLowerCase(Locale.ROOT);
+            String k = cleanJsonKey(e.getKey()).toLowerCase(Locale.ROOT);
             int kind = k.equals("includeall") ? 1 : (k.equals("sqlfile") ? 2 : (k.equals("property") ? 3 : (k.equals("include") ? 0 : -1)));
             int ln = e.getValue() instanceof JsonVal iv ? iv.line() : defaultLine;
             if (kind >= 0 && (e.getValue() instanceof JsonVal iv ? iv.value() : e.getValue()) instanceof Map<?, ?> im) {
@@ -57894,6 +57929,117 @@ final class StandardsPersistence {
             }
         }
     }
+
+    static String readYamlMultilineVal(
+            String[] lines, int hdrIdx, int keyCol, String rawRest,
+            Pattern emptyLineStopKey, Pattern contStopKey, int[] outNextIdx, int[] outStartLn) {
+        String rest = stripYamlTagAnchor(rawRest).trim();
+        if (rest.startsWith("{") || rest.startsWith("[")) {
+            outNextIdx[0] = hdrIdx + 1;
+            return null;
+        }
+        if (rest.matches("[|>][0-9+-]*")) {
+            boolean fold = rest.charAt(0) == '>', prevMore = false;
+            int expDigit = 0;
+            for (int k = 1; k < rest.length(); k++) {
+                char ch = rest.charAt(k);
+                if (ch >= '1' && ch <= '9') { expDigit = ch - '0'; break; }
+            }
+            int baseInd = expDigit > 0 ? keyCol + expDigit : -1;
+            StringBuilder sb = new StringBuilder();
+            int j = hdrIdx + 1;
+            while (j < lines.length) {
+                String t = lines[j].trim();
+                int ind = countIndent(lines[j]);
+                if (!t.isEmpty() && ind <= keyCol) break;
+                if (!fold) sb.append(lines[j]).append('\n');
+                else if (t.isEmpty()) { sb.append('\n'); prevMore = false; }
+                else {
+                    int spc = 0;
+                    while (spc < lines[j].length() && lines[j].charAt(spc) == ' ') spc++;
+                    if (baseInd < 0) baseInd = spc;
+                    boolean more = spc > baseInd || (spc == baseInd && spc < lines[j].length() && lines[j].charAt(spc) == '\t');
+                    if (sb.length() > 0 && sb.charAt(sb.length() - 1) != '\n') sb.append((more || prevMore) ? '\n' : ' ');
+                    sb.append(t);
+                    prevMore = more;
+                }
+                j++;
+            }
+            outStartLn[0] = hdrIdx + 2;
+            outNextIdx[0] = j;
+            return sb.toString().trim();
+        }
+        String init = rest;
+        int startIdx = hdrIdx;
+        if (init.isEmpty()) {
+            int first = -1;
+            for (int k = hdrIdx + 1; k < lines.length; k++) {
+                if (lines[k].trim().isEmpty()) continue;
+                if (countIndent(lines[k]) > keyCol) first = k;
+                break;
+            }
+            if (first < 0 || lines[first].trim().startsWith("-")
+                    || (emptyLineStopKey != null && emptyLineStopKey.matcher(lines[first]).find())) {
+                outNextIdx[0] = hdrIdx + 1;
+                return "";
+            }
+            startIdx = first;
+            init = stripYamlTagAnchor(lines[first]).trim();
+            if (init.startsWith("{") || init.startsWith("[")) {
+                outNextIdx[0] = first + 1;
+                return null;
+            }
+        }
+        outStartLn[0] = startIdx + 1;
+        boolean quotedStart = !init.isEmpty() && (init.charAt(0) == '\'' || init.charAt(0) == '"');
+        StringBuilder sb = new StringBuilder(init);
+        int j = startIdx + 1;
+        while (j < lines.length) {
+            boolean openQ = hasUnclosedScalarQuote(sb.toString());
+            if (quotedStart && !openQ) break;
+            int blanks = 0;
+            while (j + blanks < lines.length && lines[j + blanks].trim().isEmpty()) blanks++;
+            if (blanks > 0) {
+                if (j + blanks >= lines.length) break;
+                String nt = lines[j + blanks].trim();
+                if (!openQ && (countIndent(lines[j + blanks]) <= keyCol || nt.startsWith("-") || contStopKey.matcher(lines[j + blanks]).find())) {
+                    break;
+                }
+                sb.append("\n".repeat(blanks));
+                j += blanks;
+                sb.append(nt);
+                j++;
+                continue;
+            }
+            String t = lines[j].trim();
+            if (!openQ && (countIndent(lines[j]) <= keyCol || t.startsWith("-") || contStopKey.matcher(lines[j]).find())) {
+                break;
+            }
+            sb.append(' ').append(t);
+            j++;
+        }
+        outNextIdx[0] = j;
+        String rawJoined = sb.toString().trim();
+        if (!quotedStart && isYamlUnquotedNull(rawJoined)) return "";
+        return unquoteScalar(rawJoined);
+    }
+
+    static String yamlBlockField(String blk, String name) {
+        String[] lines = blk.split("\r?\n", -1);
+        Pattern hdr = Pattern.compile("(?i)^\\s*(?:-\\s*)?" + StandardsDbMigrations.YAML_TAG_ANC
+                + "[\"\']?" + Pattern.quote(name) + "[\"\']?\\s*:(?:\\s*(.*))?$");
+        Pattern anyKey = Pattern.compile("^\\s*(?:-\\s+)?" + StandardsDbMigrations.YAML_TAG_ANC + "[\"\']?[A-Za-z_][\\w.-]*[\"\']?\\s*:");
+        for (int i = 0; i < lines.length; i++) {
+            Matcher m = hdr.matcher(lines[i]);
+            if (!m.matches()) continue;
+            int keyCol = yamlKeyTokenCol(lines[i], name);
+            String rawRest = m.group(1) == null ? "" : m.group(1);
+            int[] nextIdx = {i + 1}, startLn = {i + 1};
+            return readYamlMultilineVal(lines, i, keyCol, rawRest, anyKey, anyKey, nextIdx, startLn);
+        }
+        return null;
+    }
+
 }
 
 ===== END FILE gauntlet/tools/standards/StandardsPersistence.java =====
@@ -57908,7 +58054,11 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.Objects;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -57923,7 +58073,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static gauntlet.tools.standards.StandardsCli.*;
-import static gauntlet.tools.standards.StandardsDbMigrations.xmlAttr;
+import static gauntlet.tools.standards.StandardsDbMigrations.*;
 import static gauntlet.tools.standards.StandardsPersistence.*;
 
 final class StandardsRedOnBase {
@@ -58173,39 +58323,264 @@ final class StandardsRedOnBase {
         return methods;
     }
 
-    static String stripYamlLineComments(String yaml) {
-        StringBuilder sb = new StringBuilder(yaml.length());
-        for (String line : yaml.split("\r?\n", -1)) {
-            String t = line.trim();
-            sb.append(t.startsWith("#") ? "" : stripYamlInlineComment(line)).append('\n');
+    static boolean isBackslashEscaped(String s, int idx) {
+        int bs = 0;
+        for (int k = idx - 1; k >= 0 && s.charAt(k) == '\\'; k--) bs++;
+        return (bs & 1) == 1;
+    }
+
+    static String stripYamlTagAnchor(String raw) {
+        return raw == null ? "" : raw.replaceFirst("^\\s*(?:(?:![^\\s]+|&[^\\s]+)\\s+)+", "");
+    }
+
+    static String decodeYamlMatched(String dqGrp, String sqGrp, String plainGrp) {
+        if (dqGrp != null) return unescapeYamlDoubleQuoted(dqGrp).trim();
+        if (sqGrp != null) return sqGrp.replace("''", "'").trim();
+        return stripYamlTagAnchor(plainGrp).trim();
+    }
+
+    private static String unescapeYamlDoubleQuoted(String s) {
+        StringBuilder sb = new StringBuilder(s.length());
+        int i = 0, n = s.length();
+        while (i < n) {
+            char c = s.charAt(i);
+            if (c == '\\' && i + 1 < n) {
+                char nx = s.charAt(i + 1);
+                if (nx == 'n') sb.append('\n');
+                else if (nx == 'r') sb.append('\r');
+                else if (nx == 't') sb.append('\t');
+                else sb.append(nx);
+                i += 2;
+            } else {
+                sb.append(c);
+                i++;
+            }
         }
         return sb.toString();
     }
 
     static String stripYamlInlineComment(String line) {
+        return stripYamlLineComments(line).replace("\n", "");
+    }
+
+    private static final Pattern YAML_BLOCK_HDR = Pattern.compile(
+            "(?m)^(?:\\s*-\\s+|[^#\\r\\n]*:\\s*)(?:(?:![^\\s]+|&[^\\s]+)\\s+)*[|>][0-9+-]*\\s*$");
+    private static final Pattern YAML_ALIAS_OR_EXPLICIT = Pattern.compile(
+            "(?m)(?:^\\s*(?:-\\s+)?|[:\\[{,]\\s*)\\*(?!/)(?:[^\\s,\\[\\]{}:]|:(?!\\s|$))+(?=\\s*(?:[:,}\\]\\r\\n]|$))"
+                    + "|(?:^\\s*(?:-\\s+)?|[{,]\\s*)\\?(?:\\s|$)|(?i)(?:^|[\\s:\\[{,])(?:!!binary\\b|!<tag:yaml\\.org,2002:binary>)");
+
+    static boolean hasUnsupportedYamlAliasOrExplicitKey(String rawYaml) {
+        StringBuilder outsideBlocks = new StringBuilder(rawYaml.length());
+        String[] lines = rawYaml.split("\r?\n", -1);
+        int blockIndent = -1, flowDepth = 0;
         boolean sq = false, dq = false;
-        for (int i = 0; i < line.length(); i++) {
-            char c = line.charAt(i);
-            if (c == '\'' && !dq) sq = !sq;
-            else if (c == '"' && !sq && (i == 0 || line.charAt(i - 1) != '\\')) dq = !dq;
-            else if (c == '#' && !sq && !dq && i > 0 && Character.isWhitespace(line.charAt(i - 1))) {
-                return line.substring(0, i);
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (blockIndent >= 0) {
+                if (trimmed.isEmpty() || countIndent(line) > blockIndent) continue;
+                blockIndent = -1;
+            }
+            if (!sq && !dq && trimmed.startsWith("#")) continue;
+            StringBuilder cleanLine = new StringBuilder();
+            for (int i = 0; i < line.length(); i++) {
+                char c = line.charAt(i);
+                if (sq) {
+                    if (c == '\'' && i + 1 < line.length() && line.charAt(i + 1) == '\'') i++;
+                    else if (c == '\'') sq = false;
+                } else if (dq) {
+                    if (c == '\\' && i + 1 < line.length()) i++;
+                    else if (c == '"') dq = false;
+                } else {
+                    boolean tokStart = i == 0 || " \t:-,[{?&!".indexOf(line.charAt(i - 1)) >= 0;
+                    if (c == '\'' && tokStart) {
+                        sq = true;
+                        cleanLine.append(" '' ");
+                    } else if (c == '"' && tokStart) {
+                        dq = true;
+                        cleanLine.append(" \"\" ");
+                    } else if (c == '#' && (i == 0 || Character.isWhitespace(line.charAt(i - 1)))) {
+                        break;
+                    } else {
+                        if ((c == '{' || c == '[') && (flowDepth > 0 || tokStart)) flowDepth++;
+                        else if ((c == '}' || c == ']') && flowDepth > 0) flowDepth--;
+                        cleanLine.append(c);
+                    }
+                }
+            }
+            String cl = cleanLine.toString();
+            outsideBlocks.append(cl).append('\n');
+            if (!sq && !dq && flowDepth == 0 && YAML_BLOCK_HDR.matcher(cl).matches()) {
+                int colon = cl.indexOf(':');
+                blockIndent = colon > 0 ? yamlFirstKeyStart(cl) : countIndent(cl);
             }
         }
-        return line;
+        return YAML_ALIAS_OR_EXPLICIT.matcher(outsideBlocks.toString()).find();
+    }
+
+    private static int yamlFirstKeyStart(String line) {
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == ' ' || c == '\t') continue;
+            if (c == '-' && i + 1 < line.length() && Character.isWhitespace(line.charAt(i + 1))) continue;
+            return i;
+        }
+        return countIndent(line);
+    }
+
+    static String stripYamlLineComments(String yaml) {
+        StringBuilder sb = new StringBuilder(yaml.length());
+        String[] lines = yaml.split("\r?\n", -1);
+        boolean sq = false, dq = false;
+        int blockIndent = -1, flowDepth = 0;
+        for (int li = 0; li < lines.length; li++) {
+            String line = lines[li];
+            String trimmed = line.trim();
+            if (blockIndent >= 0) {
+                if (trimmed.isEmpty() || countIndent(line) > blockIndent) {
+                    sb.append(line);
+                    if (li + 1 < lines.length) sb.append('\n');
+                    continue;
+                }
+                blockIndent = -1;
+            }
+            StringBuilder lb = new StringBuilder(line.length());
+            int i = 0, n = line.length(), foldedNl = 0, escFloor = 0;
+            while (true) {
+                while (i < n) {
+                    char c = line.charAt(i);
+                    if (sq) {
+                        if (c == '\'' && i + 1 < n && line.charAt(i + 1) == '\'') {
+                            lb.append("''");
+                            i += 2;
+                        } else {
+                            if (c == '\'') sq = false;
+                            lb.append(c);
+                            i++;
+                        }
+                    } else if (dq) {
+                        if (c == '\\') {
+                            if (i + 1 == n && li + 1 < lines.length) {
+                                li++;
+                                foldedNl++;
+                                line = lines[li];
+                                n = line.length();
+                                i = 0;
+                                while (i < n && (line.charAt(i) == ' ' || line.charAt(i) == '\t')) i++;
+                                escFloor = lb.length();
+                                continue;
+                            }
+                            if (i + 1 < n) {
+                                char nx = line.charAt(i + 1);
+                                if ((nx == 'x' && i + 4 <= n) || (nx == 'u' && i + 6 <= n) || (nx == 'U' && i + 10 <= n)) {
+                                    int digits = nx == 'x' ? 2 : (nx == 'u' ? 4 : 8);
+                                    try {
+                                        int cp = Integer.parseInt(line.substring(i + 2, i + 2 + digits), 16);
+                                        if (cp == '\n') lb.append("\\n");
+                                        else if (cp == '\r') lb.append("\\r");
+                                        else if (cp == '"' || cp == '\\') lb.append('\\').append((char) cp);
+                                        else if (Character.isValidCodePoint(cp)) lb.appendCodePoint(cp);
+                                        escFloor = lb.length();
+                                        i += 2 + digits;
+                                        continue;
+                                    } catch (NumberFormatException ignored) {
+                                    }
+                                }
+                                if (nx == 'n' || nx == 'r') lb.append('\\').append(nx);
+                                else if (nx == 't') lb.append('\t');
+                                else if (nx == '"' || nx == '\\') lb.append('\\').append(nx);
+                                else lb.append(nx);
+                                escFloor = lb.length();
+                                i += 2;
+                                continue;
+                            }
+                        }
+                        if (c == '"') dq = false;
+                        lb.append(c);
+                        i++;
+                    } else {
+                        boolean tokStart = i == 0 || " \t:-,[{?&!".indexOf(line.charAt(i - 1)) >= 0;
+                        if (c == '\'' && tokStart) {
+                            sq = true;
+                            lb.append(c);
+                            escFloor = lb.length();
+                            i++;
+                        } else if (c == '"' && tokStart) {
+                            dq = true;
+                            lb.append(c);
+                            escFloor = lb.length();
+                            i++;
+                        } else if (c == '#' && (i == 0 || Character.isWhitespace(line.charAt(i - 1)))) {
+                            i = n;
+                            break;
+                        } else {
+                            if ((c == '{' || c == '[') && (flowDepth > 0 || tokStart)) flowDepth++;
+                            else if ((c == '}' || c == ']') && flowDepth > 0) flowDepth--;
+                            lb.append(c);
+                            i++;
+                        }
+                    }
+                }
+                if (dq && li + 1 < lines.length) {
+                    while (lb.length() > escFloor && (lb.charAt(lb.length() - 1) == ' ' || lb.charAt(lb.length() - 1) == '\t')) {
+                        lb.setLength(lb.length() - 1);
+                    }
+                    int blanks = 0;
+                    while (li + 1 < lines.length && lines[li + 1].trim().isEmpty()) {
+                        li++;
+                        foldedNl++;
+                        blanks++;
+                    }
+                    if (li + 1 >= lines.length) break;
+                    li++;
+                    foldedNl++;
+                    if (blanks > 0) lb.append("\\n".repeat(blanks));
+                    else lb.append(' ');
+                    escFloor = lb.length();
+                    line = lines[li];
+                    n = line.length();
+                    i = 0;
+                    while (i < n && (line.charAt(i) == ' ' || line.charAt(i) == '\t')) i++;
+                    continue;
+                }
+                break;
+            }
+            String outLine = lb.toString();
+            sb.append(outLine);
+            for (int fn = 0; fn < foldedNl; fn++) sb.append('\n');
+            if (li + 1 < lines.length) sb.append('\n');
+            if (!sq && !dq && flowDepth == 0 && YAML_BLOCK_HDR.matcher(outLine).matches()) {
+                int colon = outLine.indexOf(':');
+                blockIndent = colon > 0 ? yamlFirstKeyStart(outLine) : countIndent(outLine);
+            }
+        }
+        return sb.toString();
+    }
+
+    static int yamlKeyTokenCol(String line, String keyName) {
+        Matcher km = Pattern.compile("(?i)" + StandardsDbMigrations.YAML_TAG_ANC + "[\"\']?" + Pattern.quote(keyName) + "[\"\']?\\s*:").matcher(line);
+        return km.find() ? km.start() : Math.max(0, line.toLowerCase(Locale.ROOT).indexOf(keyName.toLowerCase(Locale.ROOT)));
     }
 
     static List<Map.Entry<Integer, String>> extractYamlChangeBlocks(String stripped, String keyName) {
         List<Map.Entry<Integer, String>> out = new ArrayList<>();
         String[] lines = stripped.split("\r?\n", -1);
-        Pattern hdr = Pattern.compile("(?i)^\\s*(?:-\\s+)?" + Pattern.quote(keyName) + "\\s*:\\s*(.*)$");
-        String lowKey = keyName.toLowerCase(Locale.ROOT);
+        Pattern hdr = Pattern.compile("(?i)^\\s*(?:-\\s+)?" + StandardsDbMigrations.YAML_TAG_ANC
+                + "[\"\']?" + Pattern.quote(keyName) + "[\"\']?\\s*:\\s*(.*)$");
         for (int i = 0; i < lines.length; i++) {
             Matcher m = hdr.matcher(lines[i]);
             if (!m.matches()) continue;
-            int keyCol = lines[i].toLowerCase(Locale.ROOT).indexOf(lowKey);
+            int keyCol = yamlKeyTokenCol(lines[i], keyName);
+            String inline = stripYamlTagAnchor(m.group(1)).trim();
+            if (inline.startsWith("{") || inline.startsWith("[")) {
+                char openCh = inline.charAt(0);
+                int openPos = lineOffset(lines, i) + lines[i].indexOf(openCh, lines[i].indexOf(':'));
+                String flow = extractBalancedGroup(stripped, openPos, openCh, openCh == '{' ? '}' : ']');
+                if (!flow.isEmpty()) {
+                    out.add(Map.entry(i + 1, flow));
+                    continue;
+                }
+            }
             StringBuilder sb = new StringBuilder();
-            String inline = m.group(1).trim();
             if (!inline.isEmpty()) sb.append(inline).append('\n');
             int j = i + 1;
             while (j < lines.length) {
@@ -58216,50 +58591,212 @@ final class StandardsRedOnBase {
             }
             out.add(Map.entry(i + 1, sb.toString()));
         }
+        Matcher fm = Pattern.compile("(?i)(?:[{,]\\s*)" + StandardsDbMigrations.YAML_TAG_ANC
+                + "[\"\']?" + Pattern.quote(keyName) + "[\"\']?\\s*:\\s*"
+                + StandardsDbMigrations.YAML_TAG_ANC + "([{\\[])").matcher(stripped);
+        while (fm.find()) {
+            char openCh = fm.group(1).charAt(0);
+            String flow = extractBalancedGroup(stripped, fm.end() - 1, openCh, openCh == '{' ? '}' : ']');
+            if (!flow.isEmpty()) out.add(Map.entry(lineAtOffset(stripped, fm.start()), flow));
+        }
         return out;
+    }
+
+    static List<Map.Entry<Integer, String>> extractYamlColumnBlocks(String blk) {
+        List<Map.Entry<Integer, String>> out = new ArrayList<>(extractYamlChangeBlocks(blk, "column"));
+        Pattern colWrap = Pattern.compile("(?i)^\\s*" + StandardsDbMigrations.YAML_TAG_ANC + "[\"\']?column[\"\']?\\s*:");
+        for (Map.Entry<Integer, String> colsEntry : extractYamlChangeBlocks(blk, "columns")) {
+            int baseLn = colsEntry.getKey();
+            String cbody = colsEntry.getValue();
+            if (cbody.trim().startsWith("[")) {
+                int idx = 0;
+                while (idx < cbody.length()) {
+                    int bStart = findUnquotedChar(cbody, '{', idx);
+                    if (bStart < 0) break;
+                    String itemObj = extractBalancedGroup(cbody, bStart, '{', '}');
+                    if (itemObj.isEmpty()) break;
+                    String inner = itemObj.substring(1, itemObj.length() - 1).trim();
+                    if (!colWrap.matcher(inner).find()) {
+                        out.add(Map.entry(baseLn + lineAtOffset(cbody, bStart) - 1, itemObj));
+                    }
+                    idx = bStart + itemObj.length();
+                }
+                continue;
+            }
+            String[] lines = cbody.split("\r?\n", -1);
+            Pattern itemHdr = Pattern.compile("^(\\s*)-\\s+(.*)$");
+            int i = 0;
+            while (i < lines.length) {
+                Matcher m = itemHdr.matcher(lines[i]);
+                if (!m.matches()) {
+                    i++;
+                    continue;
+                }
+                int dashCol = countIndent(lines[i]);
+                String rest = stripYamlTagAnchor(m.group(2)).trim();
+                if (colWrap.matcher(rest).find()) {
+                    i++;
+                    continue;
+                }
+                if (rest.startsWith("{")) {
+                    int openPos = lineOffset(lines, i) + lines[i].indexOf('{');
+                    String flow = extractBalancedGroup(cbody, openPos, '{', '}');
+                    if (!flow.isEmpty()) {
+                        out.add(Map.entry(baseLn + i, flow));
+                        i++;
+                        continue;
+                    }
+                }
+                StringBuilder sb = new StringBuilder(lines[i]).append('\n');
+                int j = i + 1;
+                while (j < lines.length) {
+                    String t = lines[j].trim();
+                    if (!t.isEmpty() && countIndent(lines[j]) <= dashCol) break;
+                    sb.append(lines[j]).append('\n');
+                    j++;
+                }
+                out.add(Map.entry(baseLn + i, sb.toString()));
+                i = j;
+            }
+        }
+        return out;
+    }
+
+    private static int findUnquotedChar(String s, char target, int from) {
+        boolean sq = false, dq = false;
+        for (int i = from; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (sq) {
+                if (c == '\'' && i + 1 < s.length() && s.charAt(i + 1) == '\'') i++;
+                else if (c == '\'') sq = false;
+            } else if (dq) {
+                if (c == '\\' && i + 1 < s.length()) i++;
+                else if (c == '"') dq = false;
+            } else {
+                boolean tokStart = i == 0 || " \t:-,[{?&!\n".indexOf(s.charAt(i - 1)) >= 0;
+                if (c == '\'' && tokStart) sq = true;
+                else if (c == '"' && tokStart) dq = true;
+                else if (c == target) return i;
+            }
+        }
+        return -1;
+    }
+
+    private static int lineOffset(String[] lines, int lineIdx) {
+        int off = 0;
+        for (int k = 0; k < lineIdx; k++) off += lines[k].length() + 1;
+        return off;
+    }
+
+    static String extractBalancedBraces(String s, int openIdx) {
+        return extractBalancedGroup(s, openIdx, '{', '}');
+    }
+
+    static String extractBalancedGroup(String s, int openIdx, char openCh, char closeCh) {
+        if (openIdx < 0 || openIdx >= s.length() || s.charAt(openIdx) != openCh) return "";
+        int depth = 0;
+        boolean sq = false, dq = false;
+        for (int i = openIdx; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (sq) {
+                if (c == '\'' && i + 1 < s.length() && s.charAt(i + 1) == '\'') i++;
+                else if (c == '\'') sq = false;
+            } else if (dq) {
+                if (c == '\\' && i + 1 < s.length()) i++;
+                else if (c == '"') dq = false;
+            } else {
+                boolean tokStart = i == openIdx || " \t:-,[{?&!\n".indexOf(s.charAt(i - 1)) >= 0;
+                if (c == '\'' && tokStart) sq = true;
+                else if (c == '"' && tokStart) dq = true;
+                else if (c == openCh) depth++;
+                else if (c == closeCh) {
+                    depth--;
+                    if (depth == 0) return s.substring(openIdx, i + 1);
+                }
+            }
+        }
+        return "";
+    }
+
+    static boolean hasUnclosedScalarQuote(String s) {
+        String t = stripYamlTagAnchor(s).trim();
+        if (t.isEmpty()) return false;
+        char q = t.charAt(0);
+        if (q != '"' && q != '\'') return false;
+        for (int i = 1; i < t.length(); i++) {
+            if (t.charAt(i) == q) {
+                if (q == '\'' && i + 1 < t.length() && t.charAt(i + 1) == '\'') {
+                    i++;
+                    continue;
+                }
+                if (q == '"' && isBackslashEscaped(t, i)) continue;
+                return false;
+            }
+        }
+        return true;
     }
 
     static List<StandardsDbMigrations.SqlBody> extractYamlSqlScalars(String stripped) {
         List<StandardsDbMigrations.SqlBody> out = new ArrayList<>();
         String[] lines = stripped.split("\r?\n", -1);
-        Pattern sqlHdr = Pattern.compile("^\\s*(?:-\\s+)?sql\\s*:\\s*(.*)$");
+        Pattern sqlHdr = Pattern.compile("(?i)^\\s*(?:-\\s+)?" + StandardsDbMigrations.YAML_TAG_ANC + "[\"\']?sql[\"\']?\\s*:\\s*(.*)$");
+        Pattern nestedKey = Pattern.compile("(?i)^\\s*" + StandardsDbMigrations.YAML_TAG_ANC
+                + "[\"\']?(?:sql|dbms|splitstatements|enddelimiter|stripcomments|comment|rerunnable|encoding)[\"\']?\\s*:");
+        Pattern anyYamlKey = Pattern.compile("^\\s*(?:-\\s+)?" + StandardsDbMigrations.YAML_TAG_ANC + "[\"\']?[A-Za-z_][\\w.-]*[\"\']?\\s*:");
         for (int i = 0; i < lines.length; i++) {
             Matcher m = sqlHdr.matcher(lines[i]);
             if (!m.matches()) continue;
-            int keyCol = lines[i].indexOf("sql");
-            String rest = m.group(1).trim();
-            if (rest.isEmpty()) continue;
-            if (rest.startsWith("|") || rest.startsWith(">")) {
-                StringBuilder blk = new StringBuilder();
-                int j = i + 1;
-                while (j < lines.length) {
-                    String t = lines[j].trim();
-                    if (!t.isEmpty() && countIndent(lines[j]) <= keyCol) break;
-                    blk.append(lines[j]).append('\n');
-                    j++;
-                }
-                out.add(new StandardsDbMigrations.SqlBody(i + 2, blk.toString()));
-                i = j - 1;
+            int keyCol = yamlKeyTokenCol(lines[i], "sql");
+            String rest = stripYamlTagAnchor(m.group(1)).trim();
+            if (rest.startsWith("{")) {
+                int openPos = lineOffset(lines, i) + lines[i].indexOf('{', lines[i].indexOf(':'));
+                String flow = extractBalancedBraces(stripped, openPos);
+                String innerSql = yamlField(flow, "sql");
+                if (!innerSql.isEmpty()) out.add(new StandardsDbMigrations.SqlBody(i + 1, innerSql));
+                continue;
+            }
+            int[] nextIdx = {i + 1};
+            int[] startLn = {i + 1};
+            String val = readYamlMultilineVal(lines, i, keyCol, rest, nestedKey, anyYamlKey, nextIdx, startLn);
+            if (val != null && !val.isEmpty()) {
+                out.add(new StandardsDbMigrations.SqlBody(startLn[0], val));
+            }
+            i = Math.max(i, nextIdx[0] - 1);
+        }
+        Matcher fm = Pattern.compile("(?i)(?:[{,]\\s*)" + StandardsDbMigrations.YAML_TAG_ANC
+                + "[\"\']?sql[\"\']?\\s*:\\s*(?:" + StandardsDbMigrations.YAML_TAG_ANC + "(\\{)|"
+                + StandardsDbMigrations.YAML_VAL_RE + ")").matcher(stripped);
+        while (fm.find()) {
+            int ln = lineAtOffset(stripped, fm.start());
+            if (fm.group(1) != null) {
+                String flow = extractBalancedBraces(stripped, fm.end(1) - 1);
+                String innerSql = yamlField(flow, "sql");
+                if (!innerSql.isEmpty()) out.add(new StandardsDbMigrations.SqlBody(ln, innerSql));
             } else {
-                out.add(new StandardsDbMigrations.SqlBody(i + 1, unquoteScalar(rest)));
+                String sv = decodeYamlMatched(fm.group(2), fm.group(3), fm.group(4));
+                if (!sv.isEmpty()) out.add(new StandardsDbMigrations.SqlBody(ln, sv));
             }
         }
         return out;
     }
 
     static String unquoteScalar(String v) {
-        if (v.length() >= 2 && ((v.startsWith("\"") && v.endsWith("\"")) || (v.startsWith("'") && v.endsWith("'")))) {
-            return v.substring(1, v.length() - 1).trim();
+        String s = stripYamlTagAnchor(v).trim();
+        if (s.length() >= 2 && s.charAt(0) == '"' && s.charAt(s.length() - 1) == '"' && !isBackslashEscaped(s, s.length() - 1)) {
+            return unescapeYamlDoubleQuoted(s.substring(1, s.length() - 1)).trim();
         }
-        return v;
+        if (s.length() >= 2 && s.startsWith("'") && s.endsWith("'")) {
+            return s.substring(1, s.length() - 1).replace("''", "'").trim();
+        }
+        return s;
     }
 
     static int countIndent(String line) {
-        int n = 0;
-        while (n < line.length() && (line.charAt(n) == ' ' || line.charAt(n) == '\t')) {
-            n += line.charAt(n) == '\t' ? 2 : 1;
+        int col = 0;
+        for (int i = 0; i < line.length() && (line.charAt(i) == ' ' || line.charAt(i) == '\t'); i++) {
+            col += line.charAt(i) == '\t' ? 2 : 1;
         }
-        return n;
+        return col;
     }
 
     static Set<Path> loadSiblingModules(Path normRoot, Path base, Path gauntletDir) {
@@ -58282,22 +58819,12 @@ final class StandardsRedOnBase {
         return out;
     }
 
-    static boolean belongsToScope(Path file, Set<Path> siblingModules) {
-        Path norm = realOrNorm(file);
-        for (Path sib : siblingModules) {
-            if (norm.startsWith(sib)) return false;
-        }
-        return true;
-    }
-
     private static final Set<String> MASTER_XML_TAGS = Set.of("databasechangelog", "include", "includeall");
     private static final Set<String> MASTER_YAML_KEYS = Set.of(
             "databasechangelog", "include", "includeall", "file", "path",
             "relativetochangelogfile", "contextfilter", "context", "labels", "errorifmissing");
     private static final Pattern CHANGESET_MARKER = Pattern.compile(
-            "(?i)<\\s*(?:[\\w-]+:)?changeSet\\b|\\bchangeSet\\s*:|--\\s*changeset\\b|\"changeSet\"\\s*:");
-    private static final Pattern YAML_INCLUDE_FILE = Pattern.compile(
-            "(?m)^\\s*(?:-\\s*)?(?:file|path)\\s*:\\s*[\"']?([^\"'#\\r\\n]+?)[\"']?\\s*$");
+            "(?i)<\\s*(?:[\\w.-]+:)?changeSet\\b|\\bchangeSet\\s*:|--\\s*changeset\\b|\"changeSet\"\\s*:");
 
     static boolean isAppendOnlyMasterIndex(Path repo, String mb, String repoRel, Path headFile) {
         String low = repoRel.toLowerCase(Locale.ROOT);
@@ -58318,51 +58845,66 @@ final class StandardsRedOnBase {
             if (hasUnclosedXmlCommentOrCdata(text)) return null;
             String stripped = stripXmlComments(text).replaceAll("(?s)<\\?.*?\\?>", " ");
             if (stripped.contains("<![CDATA[") || !stripped.replaceAll("(?s)<[^>]+>", "").trim().isEmpty()) return null;
-            Matcher tagM = Pattern.compile("<\\s*(/?)\\s*(?:[\\w-]+:)?([A-Za-z_][\\w-]*)\\b((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>").matcher(stripped);
+            Matcher tagM = Pattern.compile("<\\s*(/?)\\s*(?:[\\w.-]+:)?([A-Za-z_][\\w-]*)\\b((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>").matcher(stripped);
             while (tagM.find()) {
                 String tag = tagM.group(2).toLowerCase(Locale.ROOT);
                 if (!MASTER_XML_TAGS.contains(tag)) return null;
                 if (tagM.group(1).isEmpty() && (tag.equals("include") || tag.equals("includeall"))) {
                     String a = tagM.group(3), f = xmlAttr(a, "file"), p = xmlAttr(a, "path");
                     String ref = tag.equals("includeall") ? (p.isEmpty() ? f : p) : (f.isEmpty() ? p : f);
+                    if (ref.isEmpty()) return null;
                     out.add(tag + ":" + ref + ":" + "true".equalsIgnoreCase(xmlAttr(a, "relativeToChangelogFile")));
                 }
             }
             return out;
         }
         if (lowPath.endsWith(".yaml") || lowPath.endsWith(".yml")) {
+            if (hasUnsupportedYamlAliasOrExplicitKey(text)) return null;
             String stripped = stripYamlLineComments(text);
+            if (YAML_BLOCK_HDR.matcher(stripped).find()) return null;
             for (String line : stripped.split("\r?\n", -1)) {
                 String t = line.trim();
-                if (t.isEmpty() || t.equals("---") || t.equals("...")) continue;
+                if (t.isEmpty() || t.equals("---") || t.equals("...") || t.equals("}") || t.equals("]")) continue;
                 if (t.startsWith("-")) {
                     t = t.substring(1).trim();
                     if (t.isEmpty()) continue;
                 }
-                int colon = t.indexOf(':');
-                if (colon <= 0) return null;
-                String k = unquoteScalar(t.substring(0, colon).trim()).toLowerCase(Locale.ROOT);
-                String v = t.substring(colon + 1).trim();
-                if (!MASTER_YAML_KEYS.contains(k) || v.startsWith("|") || v.startsWith(">")) return null;
+                if (t.indexOf(':') <= 0 && !t.startsWith("{")) return null;
             }
-            Matcher m = YAML_INCLUDE_FILE.matcher(stripped);
-            while (m.find()) out.add(unquoteScalar(m.group(1).trim()));
-            return out;
+            int expectedInc = 0;
+            Matcher km = Pattern.compile("(?im)(?:^\\s*(?:-\\s*)?|[\\{,]\\s*)"
+                    + StandardsDbMigrations.YAML_TAG_ANC + "[\"\']?([A-Za-z_][\\w.-]*)[\"\']?\\s*:").matcher(stripped);
+            while (km.find()) {
+                String k = km.group(1).toLowerCase(Locale.ROOT);
+                if (!MASTER_YAML_KEYS.contains(k)) return null;
+                if (k.equals("include") || k.equals("includeall")) expectedInc++;
+            }
+            List<IncRef> refs = extractIncludeRefs(Path.of("master.yaml"), text);
+            refs.sort((a, b) -> Integer.compare(a.line(), b.line()));
+            for (IncRef ir : refs) {
+                if ((ir.kind() != 0 && ir.kind() != 1) || ir.ref().trim().isEmpty()) return null;
+                out.add((ir.kind() == 1 ? "includeall" : "include") + ":" + ir.ref().trim() + ":" + ir.rel());
+            }
+            return out.size() == expectedInc ? out : null;
         }
         if (lowPath.endsWith(".json")) {
             JsonVal rootVal = parseJson(text);
             if (rootVal == null || !(rootVal.value() instanceof Map<?, ?> rm) || rm.size() != 1) return null;
-            if (!(jsonField(rm, "databaseChangeLog") instanceof List<?> list)) return null;
+            if (!(jsonFields(rm, "databaseChangeLog").size() == 1 && jsonField(rm, "databaseChangeLog") instanceof List<?> list)) return null;
             for (Object elem : list) {
                 if (!(elem instanceof JsonVal jv) || !(jv.value() instanceof Map<?, ?> em) || em.size() != 1) return null;
                 for (Map.Entry<?, ?> e : em.entrySet()) {
-                    String k = e.getKey().toString().toLowerCase(Locale.ROOT);
+                    String k = cleanJsonKey(e.getKey()).toLowerCase(Locale.ROOT);
                     if (!k.equals("include") && !k.equals("includeall")) return null;
-                    if (e.getValue() instanceof JsonVal iv && iv.value() instanceof Map<?, ?> im) {
-                        String fp = jsonStr(im, "file");
-                        if (fp.isEmpty()) fp = jsonStr(im, "path");
-                        if (!fp.isEmpty()) out.add(fp);
+                    if (!(e.getValue() instanceof JsonVal iv) || !(iv.value() instanceof Map<?, ?> im)) return null;
+                    for (Object ik : im.keySet()) {
+                        if (!MASTER_YAML_KEYS.contains(cleanJsonKey(ik).toLowerCase(Locale.ROOT))) return null;
                     }
+                    String fp = k.equals("includeall")
+                            ? (jsonStr(im, "path").isEmpty() ? jsonStr(im, "file") : jsonStr(im, "path"))
+                            : (jsonStr(im, "file").isEmpty() ? jsonStr(im, "path") : jsonStr(im, "file"));
+                    if (fp.isEmpty()) return null;
+                    out.add(k + ":" + fp + ":" + jsonBool(im, "relativeToChangelogFile"));
                 }
             }
             return out;
@@ -58370,70 +58912,708 @@ final class StandardsRedOnBase {
         return null;
     }
 
-    static List<StandardsDbMigrations.DbAllowRule> loadDbAllowlist(
-            Path gauntletDir, String module, Set<Path> stopDirs, List<String> findings) {
-        List<StandardsDbMigrations.DbAllowRule> out = new ArrayList<>();
-        List<Path> files = new ArrayList<>();
-        files.add(gauntletDir.resolve("config/db-migrations-allowlist.txt").normalize());
-        if (!module.isEmpty()) files.add(gauntletDir.resolve("config/" + module + "/db-migrations-allowlist.txt").normalize());
-        for (Path p : files) {
-            if (hasSymlinkInside(p, stopDirs)) {
-                findings.add("dbMigrations [DB_ALLOWLIST] symbolic link not allowed: " + p);
-                return out;
-            }
-            if (!Files.isRegularFile(p)) continue;
-            try {
-                List<String> lines = Files.readAllLines(p, StandardCharsets.UTF_8);
-                for (int i = 0; i < lines.size(); i++) {
-                    String line = i == 0 && lines.get(0).startsWith("\uFEFF") ? lines.get(0).substring(1) : lines.get(i);
-                    String raw = line.trim();
-                    if (raw.isEmpty() || raw.startsWith("#")) continue;
-                    int hash = raw.indexOf('#');
-                    String reason = hash >= 0 ? raw.substring(hash + 1).trim() : "";
-                    String body = (hash >= 0 ? raw.substring(0, hash) : raw).trim();
-                    String[] parts = body.split("\\s+", 2);
-                    if (parts.length < 2 || reason.isEmpty()) {
-                        findings.add("dbMigrations [DB_ALLOWLIST] " + p.getFileName() + ":" + (i + 1)
-                                + " - expected '<RULE_ID> <path-or-glob> # <non-empty reason>'");
-                        continue;
-                    }
-                    if (!StandardsDbMigrations.KNOWN_DB_RULES.contains(parts[0])) {
-                        findings.add("dbMigrations [DB_ALLOWLIST] " + p.getFileName() + ":" + (i + 1)
-                                + " - unknown rule '" + parts[0] + "' (known: "
-                                + String.join(", ", new TreeSet<>(StandardsDbMigrations.KNOWN_DB_RULES)) + ")");
-                        continue;
-                    }
-                    String pat = parts[1].trim().replace('\\', '/');
-                    if (pat.contains("..")) {
-                        findings.add("dbMigrations [DB_ALLOWLIST] " + p.getFileName() + ":" + (i + 1) + " - glob must not contain '..'");
-                        continue;
-                    }
-                    PathMatcher full = FileSystems.getDefault().getPathMatcher("glob:" + pat);
-                    PathMatcher sub = !pat.contains("/") ? FileSystems.getDefault().getPathMatcher("glob:**/" + pat) : full;
-                    out.add(new StandardsDbMigrations.DbAllowRule(parts[0], pat, full, sub));
+    static List<String> expandAttrVals(
+            String raw, String disp, int ln, StandardsDbMigrations.ScanCtx ctx,
+            List<String> directFindings, boolean isTarget) {
+        if (raw == null || raw.isEmpty()) return List.of("");
+        if (!raw.contains("${")) return List.of(raw);
+        boolean[] ov = {false};
+        List<String> vars = expandChangelogPropsVariants(raw, ctx.props(), ov);
+        if (ov[0] && isTarget) {
+            if (ctx.basePropsOpt() == null) {
+                addUnique(directFindings, overflowMsg(disp, ln));
+            } else {
+                boolean[] bOv = {false};
+                List<String> bVars = expandChangelogPropsVariants(raw, ctx.basePropsOpt(), bOv);
+                if (!bOv[0] || !vars.equals(bVars) || exprTouchesChangedProp(raw, ctx.props(), ctx.basePropsOpt())) {
+                    addUnique(directFindings, overflowMsg(disp, ln));
                 }
-            } catch (IOException e) {
-                findings.add("dbMigrations [DB_ALLOWLIST] cannot read " + p.getFileName() + ": " + e.getMessage());
+            }
+        }
+        return new ArrayList<>(new LinkedHashSet<>(vars));
+    }
+
+    static List<String> expandTableIdents(
+            String raw, String disp, int ln, StandardsDbMigrations.ScanCtx ctx,
+            List<String> directFindings, boolean isTarget, boolean allowUnresolved) {
+        if (raw == null || raw.trim().isEmpty()) return List.of();
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        for (String v : expandAttrVals(raw, disp, ln, ctx, directFindings, isTarget)) {
+            String id = normIdent(v);
+            if (!id.isEmpty() && (allowUnresolved || !id.contains("${"))) out.add(id);
+        }
+        return new ArrayList<>(out);
+    }
+
+    static List<List<String>> cartesianColumns(
+            List<List<String>> positions, String disp, int ln, List<String> directFindings, boolean isTarget) {
+        if (positions.isEmpty()) return List.of();
+        List<List<String>> acc = new ArrayList<>();
+        acc.add(List.of());
+        boolean ov = false;
+        for (List<String> pos : positions) {
+            List<List<String>> next = new ArrayList<>();
+            for (List<String> prefix : acc) {
+                for (String col : pos) {
+                    if (next.size() >= 512) {
+                        ov = true;
+                        break;
+                    }
+                    List<String> tuple = new ArrayList<>(prefix.size() + 1);
+                    tuple.addAll(prefix);
+                    tuple.add(col);
+                    next.add(tuple);
+                }
+                if (ov) break;
+            }
+            acc = next;
+            if (ov) break;
+        }
+        if (ov && isTarget) addUnique(directFindings, overflowMsg(disp, ln));
+        return acc;
+    }
+
+    static void emitAddNotNullFindings(
+            String prefix, Path file, String disp, int ln, List<String> tbls, List<String> cols,
+            List<StandardsDbMigrations.DbFinding> outFindings) {
+        List<String> ts = tbls.isEmpty() ? List.of("?") : tbls;
+        List<String> cs = cols.isEmpty() ? List.of("?") : cols;
+        for (String t : ts) {
+            for (String c : cs) {
+                outFindings.add(new StandardsDbMigrations.DbFinding("DB_LOCKING_DDL", file, disp, ln,
+                        prefix + " on " + t + "." + c + " without defaultNullValue locks/fails on existing rows"));
+            }
+        }
+    }
+
+    static List<List<String>> extractYamlIndexColumnPositions(
+            String blk, String disp, int ln, StandardsDbMigrations.ScanCtx ctx,
+            List<String> directFindings, boolean isTarget) {
+        List<List<String>> out = new ArrayList<>();
+        List<Map.Entry<Integer, String>> colBlks = extractYamlColumnBlocks(blk);
+        if (!colBlks.isEmpty()) {
+            for (Map.Entry<Integer, String> ce : colBlks) {
+                List<String> vs = expandTableIdents(yamlField(ce.getValue(), "name"), disp, ln, ctx, directFindings, isTarget, false);
+                if (!vs.isEmpty()) out.add(vs);
+            }
+            return out;
+        }
+        Matcher cm = Pattern.compile("(?im)(?:^\\s*(?:-\\s*)?|[\\{,]\\s*)" + StandardsDbMigrations.YAML_TAG_ANC
+                + "[\"\']?name[\"\']?\\s*:\\s*" + StandardsDbMigrations.YAML_VAL_RE).matcher(blk);
+        while (cm.find()) {
+            String cv = decodeYamlMatched(cm.group(1), cm.group(2), cm.group(3));
+            List<String> vs = expandTableIdents(cv, disp, ln, ctx, directFindings, isTarget, false);
+            if (!vs.isEmpty()) out.add(vs);
+        }
+        return out;
+    }
+
+    static boolean hasEmptyOrUnresolvedAttr(
+            String raw, String disp, int ln, StandardsDbMigrations.ScanCtx ctx,
+            List<String> directFindings, boolean isTarget) {
+        if (raw == null || raw.trim().isEmpty()) return true;
+        for (String v : expandAttrVals(raw, disp, ln, ctx, directFindings, isTarget)) {
+            if (v.trim().isEmpty() || v.contains("${")) return true;
+        }
+        return false;
+    }
+
+    static boolean isYamlUnquotedNull(String unquotedOpt) {
+        if (unquotedOpt == null) return false;
+        String t = unquotedOpt.trim();
+        return t.isEmpty() || "~".equals(t) || "null".equalsIgnoreCase(t);
+    }
+
+    static boolean hasEmptyOrUnresolvedYamlDefault(
+            String blk, String fieldName, String disp, int ln, StandardsDbMigrations.ScanCtx ctx,
+            List<String> directFindings, boolean isTarget) {
+        return hasEmptyOrUnresolvedAttr(StandardsDbMigrations.yamlField(blk, fieldName), disp, ln, ctx, directFindings, isTarget);
+    }
+
+    static boolean anyAttrEquals(
+            String raw, String expected, String disp, int ln, StandardsDbMigrations.ScanCtx ctx,
+            List<String> directFindings, boolean isTarget) {
+        if (raw == null || raw.trim().isEmpty()) return false;
+        for (String v : expandAttrVals(raw, disp, ln, ctx, directFindings, isTarget)) {
+            if (expected.equalsIgnoreCase(v.trim())) return true;
+        }
+        return false;
+    }
+
+    static boolean anyAttrPresent(
+            String raw, String disp, int ln, StandardsDbMigrations.ScanCtx ctx,
+            List<String> directFindings, boolean isTarget) {
+        if (raw == null || raw.trim().isEmpty()) return false;
+        for (String v : expandAttrVals(raw, disp, ln, ctx, directFindings, isTarget)) {
+            String t = v.trim();
+            if (!t.isEmpty() && !t.contains("${")) return true;
+        }
+        return false;
+    }
+
+    static boolean hasXmlAttrName(String attrs, String name) {
+        return Pattern.compile("(?i)\\b" + Pattern.quote(name) + "\\s*=").matcher(attrs).find();
+    }
+
+    static boolean hasYamlKeyName(String blk, String name) {
+        return Pattern.compile("(?im)(?:^\\s*(?:-\\s*)?|[\\{,]\\s*)[\"\']?" + Pattern.quote(name) + "[\"\']?\\s*:").matcher(blk).find();
+    }
+
+    static boolean hasJsonKeyName(Map<?, ?> map, String name) {
+        for (Object k : map.keySet()) {
+            if (name.equalsIgnoreCase(cleanJsonKey(k))) return true;
+        }
+        return false;
+    }
+
+    static boolean hasNonEmptyXmlDefault(
+            String attrs, String disp, int ln, StandardsDbMigrations.ScanCtx ctx,
+            List<String> directFindings, boolean isTarget) {
+        Matcher m = Pattern.compile("(?i)\\b(defaultValue\\w*|valueComputed)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')").matcher(attrs);
+        boolean ok = false;
+        while (m.find()) {
+            String raw = decodeXmlText(m.group(2) != null ? m.group(2) : m.group(3)).trim();
+            if (!hasEmptyOrUnresolvedAttr(raw, disp, ln, ctx, directFindings, isTarget)) ok = true;
+        }
+        return ok;
+    }
+
+    static boolean hasNonEmptyYamlDefault(
+            String blk, String disp, int ln, StandardsDbMigrations.ScanCtx ctx,
+            List<String> directFindings, boolean isTarget) {
+        Matcher km = Pattern.compile("(?im)(?:^\\s*(?:-\\s*)?|[\\{,]\\s*)" + StandardsDbMigrations.YAML_TAG_ANC
+                + "[\"\']?(defaultValue\\w*|valueComputed)[\"\']?\\s*:").matcher(blk);
+        Set<String> keys = new LinkedHashSet<>();
+        while (km.find()) keys.add(km.group(1));
+        boolean ok = false;
+        for (String k : keys) {
+            if (!hasEmptyOrUnresolvedAttr(StandardsDbMigrations.yamlField(blk, k), disp, ln, ctx, directFindings, isTarget)) ok = true;
+        }
+        return ok;
+    }
+
+    static boolean hasNonEmptyJsonDefault(
+            Map<?, ?> colMap, String disp, int ln, StandardsDbMigrations.ScanCtx ctx,
+            List<String> directFindings, boolean isTarget) {
+        boolean ok = false;
+        for (Map.Entry<?, ?> e : colMap.entrySet()) {
+            String k = cleanJsonKey(e.getKey()).toLowerCase(Locale.ROOT);
+            if (k.startsWith("defaultvalue") || k.equals("valuecomputed")) {
+                Object rawObj = e.getValue() instanceof JsonVal jv ? jv.value() : e.getValue();
+                if (rawObj != null && !hasEmptyOrUnresolvedAttr(String.valueOf(rawObj).trim(), disp, ln, ctx, directFindings, isTarget)) {
+                    ok = true;
+                }
+            }
+        }
+        return ok;
+    }
+
+    static void analyzeUnchangedStructuredDiff(
+            Path file, String disp, String raw,
+            StandardsDbMigrations.ScanCtx headCtx, StandardsDbMigrations.ScanCtx baseCtx,
+            Set<String> knownTables, Map<String, List<List<String>>> globalIndexes,
+            List<StandardsDbMigrations.DbFinding> dbFindings, List<StandardsDbMigrations.FkRef> extraFks,
+            List<String> directFindings) {
+        Map<String, List<List<String>>> baseIdx = new HashMap<>();
+        for (Map.Entry<String, List<List<String>>> e : globalIndexes.entrySet()) {
+            baseIdx.put(e.getKey(), new ArrayList<>(e.getValue()));
+        }
+        List<StandardsDbMigrations.DbFinding> baseF = new ArrayList<>(), headF = new ArrayList<>();
+        List<StandardsDbMigrations.FkRef> baseFks = new ArrayList<>(), headFks = new ArrayList<>();
+        List<String> baseDir = new ArrayList<>(), headDir = new ArrayList<>();
+        StandardsDbMigrations.analyzeMigrationRaw(file, disp, raw, copyScanCtxWithBaseProps(baseCtx, null),
+                new HashSet<>(knownTables), baseIdx, baseF, baseFks, baseDir, false, true);
+        StandardsDbMigrations.analyzeMigrationRaw(file, disp, raw, copyScanCtxWithBaseProps(headCtx, baseCtx.props()),
+                new HashSet<>(knownTables), globalIndexes, headF, headFks, headDir, true, true);
+        Set<StandardsDbMigrations.DbFinding> baseFSet = new HashSet<>(baseF);
+        for (StandardsDbMigrations.DbFinding f : headF) if (!baseFSet.contains(f)) dbFindings.add(f);
+        Set<StandardsDbMigrations.FkRef> baseFkSet = new HashSet<>(baseFks);
+        for (StandardsDbMigrations.FkRef fk : headFks) if (!baseFkSet.contains(fk)) extraFks.add(fk);
+        for (String d : headDir) addUnique(directFindings, d);
+    }
+
+    record IncRef(int kind, int line, String ref, boolean rel) {}
+
+    static Set<Path> populateReachablePropsAndFiles(
+            List<Path> allMigrations, StandardsDbMigrations.ScanCtx ctx,
+            Map<Path, Set<Path>> sqlFileOwners, Map<Path, Set<Path>> propFileOwners, Set<Path> includeAllDirs) {
+        List<String> sink = new ArrayList<>();
+        Set<Path> baseMigs = new HashSet<>(allMigrations);
+        ctx.graphFiles().addAll(allMigrations);
+        LinkedHashSet<Path> reachableIncludes = new LinkedHashSet<>();
+        for (int pass = 0; pass <= 64; pass++) {
+            int beforeProps = ctx.props().values().stream().mapToInt(Set::size).sum();
+            int beforeFiles = reachableIncludes.size();
+            Set<String> pre64 = pass == 64 ? snapFixpoint(ctx.base(), ctx.props(), reachableIncludes) : Set.of();
+            List<Path> seeds = new ArrayList<>(allMigrations);
+            seeds.addAll(reachableIncludes);
+            Deque<Path> q = new ArrayDeque<>(seeds);
+            Set<Path> seen = new HashSet<>(seeds);
+            while (!q.isEmpty()) {
+                Path f = q.poll();
+                if (!Files.isRegularFile(f)) continue;
+                ctx.graphFiles().add(f);
+                String raw = readUtf8(f);
+                collectPropsFromRawAt(f, "", raw, ctx, sink, false, propFileOwners);
+                for (IncRef ir : extractIncludeRefs(f, raw)) {
+                    if (ir.kind() == 2) {
+                        for (Path sf : resolveRepoRefs(f, "", 1, "sqlFile", ir.ref(), ir.rel(), false, false, ctx, sink, false)) {
+                            ctx.graphFiles().add(sf);
+                            if (!baseMigs.contains(sf)) {
+                                sqlFileOwners.computeIfAbsent(sf, k -> new LinkedHashSet<>()).add(f);
+                            }
+                        }
+                    } else if (ir.kind() == 1) {
+                        for (Path d : resolveRepoRefs(f, "", 1, "includeAll", ir.ref(), ir.rel(), true, false, ctx, sink, false)) {
+                            includeAllDirs.add(d);
+                            for (Path cf : walkIncludeAllDir(d, "", 1, ir.ref(), ctx, sink, false)) {
+                                ctx.graphFiles().add(cf);
+                                if (!baseMigs.contains(cf)) reachableIncludes.add(cf);
+                                if (seen.add(cf)) q.add(cf);
+                            }
+                        }
+                    } else if (ir.kind() == 0) {
+                        for (Path p : resolveRepoRefs(f, "", 1, "include", ir.ref(), ir.rel(), false, false, ctx, sink, false)) {
+                            ctx.graphFiles().add(p);
+                            if (!baseMigs.contains(p)) reachableIncludes.add(p);
+                            if (seen.add(p)) q.add(p);
+                        }
+                    }
+                }
+            }
+            if (ctx.props().values().stream().mapToInt(Set::size).sum() == beforeProps
+                    && reachableIncludes.size() == beforeFiles) break;
+            if (pass == 64) {
+                ctx.fixpointOv()[0] = true;
+                Set<String> post64 = snapFixpoint(ctx.base(), ctx.props(), reachableIncludes);
+                post64.removeAll(pre64);
+                ctx.ovDelta().addAll(post64);
+            }
+        }
+        for (Path inc : reachableIncludes) {
+            if (ctx.migrationSet().add(inc)) allMigrations.add(inc);
+        }
+        return reachableIncludes;
+    }
+
+    static StandardsDbMigrations.ScanCtx buildBaseCtx(
+            Path repo, Path base, Set<Path> siblingModules, String mb, List<Path> allMigrations,
+            Set<Path> reachableIncludes, Set<Path> gitChanged, StandardsDbMigrations.ScanCtx headCtx,
+            Set<Path> baseExtDeps) {
+        List<String> sink = new ArrayList<>();
+        Set<Path> baseTreePaths = new LinkedHashSet<>();
+        for (String rel : gitZ(base, sink, "ls-tree", "-r", "-z", "--name-only", mb)) {
+            String norm = rel.replace('\\', '/');
+            baseTreePaths.add(base.resolve(norm).normalize());
+        }
+        Set<Path> existingOnBase = new LinkedHashSet<>();
+        StandardsDbMigrations.ScanCtx baseCtx = new StandardsDbMigrations.ScanCtx(
+                headCtx.normRoot(), base, headCtx.resRoots(), headCtx.stopDirs(),
+                existingOnBase, new HashMap<>(), new HashSet<>(),
+                new HashMap<>(), new HashMap<>(), new HashSet<>(), new HashSet<>(), baseTreePaths,
+                new LinkedHashSet<>(), new boolean[]{false}, p -> readAtBase(repo, base, mb, gitChanged, p), null);
+        List<Path> baseMigs = new ArrayList<>();
+        Set<Path> baseMigSet = new LinkedHashSet<>();
+        for (Path f : allMigrations) {
+            if (!reachableIncludes.contains(f) && baseTreePaths.contains(f)) baseMigSet.add(f);
+        }
+        for (Path tf : baseTreePaths) {
+            String rel = relPath(base, tf);
+            if (belongsToScopeLexical(tf, siblingModules) && StandardsDbMigrations.isMigrationRelPath(rel)) {
+                baseMigSet.add(tf);
+            }
+        }
+        baseMigs.addAll(baseMigSet);
+        LinkedHashSet<Path> baseReachable = new LinkedHashSet<>();
+        Map<Path, Set<Path>> basePropOwners = new HashMap<>();
+        for (int pass = 0; pass <= 64; pass++) {
+            int beforeProps = baseCtx.props().values().stream().mapToInt(Set::size).sum();
+            int beforeFiles = baseReachable.size();
+            Set<String> pre64 = pass == 64 ? snapFixpoint(base, baseCtx.props(), baseReachable) : Set.of();
+            List<Path> seeds = new ArrayList<>(baseMigs);
+            seeds.addAll(baseReachable);
+            Deque<Path> q = new ArrayDeque<>(seeds);
+            Set<Path> seen = new HashSet<>(seeds);
+            while (!q.isEmpty()) {
+                Path f = q.poll();
+                String raw = baseCtx.reader().apply(f);
+                if (raw.isEmpty()) continue;
+                existingOnBase.add(f);
+                baseCtx.graphFiles().add(f);
+                collectPropsFromRawAt(f, "", raw, baseCtx, sink, false, basePropOwners);
+                for (Path inc : resolveDirectRefs(f, raw, baseCtx, true)) {
+                    baseCtx.graphFiles().add(inc);
+                    if (!baseMigSet.contains(inc)) {
+                        baseReachable.add(inc);
+                        baseExtDeps.add(inc);
+                    }
+                    if (seen.add(inc)) q.add(inc);
+                }
+                for (Path sf : resolveDirectRefs(f, raw, baseCtx, false)) {
+                    baseCtx.graphFiles().add(sf);
+                    if (!baseMigSet.contains(sf)) baseExtDeps.add(sf);
+                }
+            }
+            if (baseCtx.props().values().stream().mapToInt(Set::size).sum() == beforeProps
+                    && baseReachable.size() == beforeFiles) break;
+            if (pass == 64) {
+                baseCtx.fixpointOv()[0] = true;
+                Set<String> post64 = snapFixpoint(base, baseCtx.props(), baseReachable);
+                post64.removeAll(pre64);
+                baseCtx.ovDelta().addAll(post64);
+            }
+        }
+        for (Path pf : basePropOwners.keySet()) {
+            if (!baseMigSet.contains(pf)) baseExtDeps.add(pf);
+        }
+        Set<String> baseTables = new HashSet<>();
+        for (Path bf : new ArrayList<>(existingOnBase)) {
+            String raw = baseCtx.reader().apply(bf);
+            if (!raw.isEmpty()) {
+                StandardsDbMigrations.analyzeMigrationRaw(bf, relPath(base, bf), raw, copyScanCtx(baseCtx),
+                        baseTables, new HashMap<>(), new ArrayList<>(), new ArrayList<>(), sink, false);
+            }
+        }
+        baseCtx.fixedTables().addAll(baseTables);
+        headCtx.fixedTables().addAll(baseTables);
+        return baseCtx;
+    }
+
+    static void appendOverflowTailDelta(
+            List<Path> allMigrations, Set<Path> reachableIncludes,
+            StandardsDbMigrations.ScanCtx ctx, Set<Path> gitChanged) {
+        List<Path> seeds = new ArrayList<>();
+        for (Path f : allMigrations) if (!reachableIncludes.contains(f)) seeds.add(f);
+        extendTailSignature(seeds, reachableIncludes, ctx, gitChanged);
+    }
+
+    static void appendBaseOverflowTailDelta(
+            Path repo, Path base, Set<Path> siblingModules, String mb, StandardsDbMigrations.ScanCtx baseCtx) {
+        List<Path> baseSeeds = new ArrayList<>();
+        for (Path tf : baseCtx.virtualFiles()) {
+            String rel = relPath(base, tf);
+            if (belongsToScopeLexical(tf, siblingModules) && StandardsDbMigrations.isMigrationRelPath(rel)) baseSeeds.add(tf);
+        }
+        Set<Path> baseReach = new LinkedHashSet<>(baseCtx.migrationSet());
+        baseReach.removeAll(baseSeeds);
+        extendTailSignature(baseSeeds, baseReach, baseCtx, Set.of());
+    }
+
+    private static void extendTailSignature(
+            List<Path> baseSeeds, Set<Path> initialReach,
+            StandardsDbMigrations.ScanCtx srcCtx, Set<Path> gitChanged) {
+        StandardsDbMigrations.ScanCtx tailCtx = copyScanCtx(srcCtx);
+        LinkedHashSet<Path> reach = new LinkedHashSet<>(initialReach);
+        Set<Path> seedSet = new HashSet<>(baseSeeds);
+        List<String> sink = new ArrayList<>();
+        Map<Path, Set<Path>> propOwners = new HashMap<>();
+        Set<Path> tailFiles = new LinkedHashSet<>();
+        boolean converged = false;
+        for (int pass = 65; pass <= 256; pass++) {
+            int beforeProps = tailCtx.props().values().stream().mapToInt(Set::size).sum();
+            int beforeFiles = reach.size();
+            List<Path> curSeeds = new ArrayList<>(baseSeeds);
+            curSeeds.addAll(reach);
+            Deque<Path> q = new ArrayDeque<>(curSeeds);
+            Set<Path> seen = new HashSet<>(curSeeds);
+            while (!q.isEmpty()) {
+                Path f = q.poll();
+                if (tailCtx.virtualFiles() == null && !Files.isRegularFile(f)) continue;
+                if (tailCtx.virtualFiles() != null && !tailCtx.virtualFiles().contains(f)) continue;
+                String raw = tailCtx.reader().apply(f);
+                if (raw.isEmpty()) continue;
+                if (!srcCtx.graphFiles().contains(f)) tailFiles.add(f);
+                tailCtx.graphFiles().add(f);
+                collectPropsFromRawAt(f, "", raw, tailCtx, sink, false, propOwners);
+                for (IncRef ir : extractIncludeRefs(f, raw)) {
+                    if (ir.kind() == 2) {
+                        for (Path sf : resolveRepoRefs(f, "", 1, "sqlFile", ir.ref(), ir.rel(), false, false, tailCtx, sink, false)) {
+                            if (!srcCtx.graphFiles().contains(sf)) tailFiles.add(sf);
+                            tailCtx.graphFiles().add(sf);
+                        }
+                    } else if (ir.kind() == 1) {
+                        for (Path d : resolveRepoRefs(f, "", 1, "includeAll", ir.ref(), ir.rel(), true, false, tailCtx, sink, false)) {
+                            for (Path cf : walkIncludeAllDir(d, "", 1, ir.ref(), tailCtx, sink, false)) {
+                                if (!srcCtx.graphFiles().contains(cf)) tailFiles.add(cf);
+                                tailCtx.graphFiles().add(cf);
+                                if (!seedSet.contains(cf)) reach.add(cf);
+                                if (seen.add(cf)) q.add(cf);
+                            }
+                        }
+                    } else if (ir.kind() == 0) {
+                        for (Path p : resolveRepoRefs(f, "", 1, "include", ir.ref(), ir.rel(), false, false, tailCtx, sink, false)) {
+                            if (!srcCtx.graphFiles().contains(p)) tailFiles.add(p);
+                            tailCtx.graphFiles().add(p);
+                            if (!seedSet.contains(p)) reach.add(p);
+                            if (seen.add(p)) q.add(p);
+                        }
+                    }
+                }
+            }
+            for (Path pf : propOwners.keySet()) {
+                if (!srcCtx.graphFiles().contains(pf)) tailFiles.add(pf);
+            }
+            if (tailCtx.props().values().stream().mapToInt(Set::size).sum() == beforeProps && reach.size() == beforeFiles) {
+                converged = true;
+                break;
+            }
+        }
+        for (Path tf : tailFiles) {
+            String body = tailCtx.reader().apply(tf);
+            srcCtx.ovDelta().add("TF:" + relPath(srcCtx.base(), tf) + ":" + body.length() + ":" + body.hashCode());
+        }
+        if (!converged && tailCtx.virtualFiles() == null && !gitChanged.isEmpty()) {
+            srcCtx.ovDelta().add("UNBOUNDED_TAIL");
+        }
+    }
+
+    static String readAtBase(Path repo, Path base, String mb, Set<Path> gitChanged, Path f) {
+        if (mb == null || (!gitChanged.contains(f) && !Files.isSymbolicLink(f) && !hasSymlinkInside(f, Set.of(base)))) {
+            return Files.isRegularFile(f) ? readUtf8(f) : "";
+        }
+        CmdResult show = runGit(repo, "show", mb + ":" + relPath(base, f));
+        return show.code() == 0 ? show.out() : "";
+    }
+
+    static Set<Path> collectNewlyWiredTargets(
+            Path repo, Path base, String mb, List<Path> allMigrations, Set<Path> gitChanged,
+            Set<Path> changedMigrations, Set<Path> newlyWiredSqlFiles,
+            StandardsDbMigrations.ScanCtx headCtx, StandardsDbMigrations.ScanCtx baseCtx,
+            List<String> directFindings) {
+        LinkedHashSet<Path> newlyWired = new LinkedHashSet<>();
+        Deque<Path> q = new ArrayDeque<>();
+        boolean propsChanged = !propsOrderEquals(headCtx.props(), baseCtx.props());
+        for (Path mig : allMigrations) {
+            if (!Files.isRegularFile(mig)) continue;
+            String headRaw = readUtf8(mig);
+            boolean isChanged = changedMigrations.contains(mig);
+            if (!isChanged && (!propsChanged || !headRaw.contains("${"))) continue;
+            String baseRaw = readAtBase(repo, base, mb, gitChanged, mig);
+            Set<Path> baseInc = !baseRaw.isEmpty() ? resolveDirectRefs(mig, baseRaw, baseCtx, true) : Set.of();
+            Set<Path> baseSql = !baseRaw.isEmpty() ? resolveDirectRefs(mig, baseRaw, baseCtx, false) : Set.of();
+            if (isChanged) {
+                for (Path p : resolveDirectRefs(mig, headRaw, headCtx, true)) if (!baseInc.contains(p) && newlyWired.add(p)) q.add(p);
+                for (Path sf : resolveDirectRefs(mig, headRaw, headCtx, false)) if (!baseSql.contains(sf)) newlyWiredSqlFiles.add(sf);
+            } else {
+                inspectUnchangedMigrationRefs(mig, relPath(base, mig), headRaw, headCtx, baseCtx,
+                        baseInc, baseSql, newlyWired, newlyWiredSqlFiles, q, directFindings);
+            }
+        }
+        while (!q.isEmpty()) {
+            Path cur = q.poll();
+            if (!Files.isRegularFile(cur)) continue;
+            String curRaw = readUtf8(cur);
+            for (Path p : resolveDirectRefs(cur, curRaw, headCtx, true)) if (newlyWired.add(p)) q.add(p);
+            newlyWiredSqlFiles.addAll(resolveDirectRefs(cur, curRaw, headCtx, false));
+        }
+        for (Path nw : newlyWired) if (headCtx.migrationSet().add(nw)) allMigrations.add(nw);
+        return newlyWired;
+    }
+
+    private static void inspectUnchangedMigrationRefs(
+            Path mig, String disp, String headRaw,
+            StandardsDbMigrations.ScanCtx headCtx, StandardsDbMigrations.ScanCtx baseCtx,
+            Set<Path> baseInc, Set<Path> baseSql, Set<Path> newlyWired, Set<Path> newlyWiredSqlFiles,
+            Deque<Path> q, List<String> directFindings) {
+        for (IncRef ir : extractIncludeRefs(mig, headRaw)) {
+            String rawRef = ir.ref() == null ? "" : ir.ref().trim();
+            if (!rawRef.contains("${")) continue;
+            boolean[] baseOv = {false}, headOv = {false};
+            List<String> baseVars = expandChangelogPropsVariants(rawRef, baseCtx.props(), baseOv);
+            List<String> headVars = expandChangelogPropsVariants(rawRef, headCtx.props(), headOv);
+            int before = directFindings.size();
+            if (headOv[0] && (!baseOv[0] || !headVars.equals(baseVars) || exprTouchesChangedProp(rawRef, headCtx.props(), baseCtx.props()))) {
+                addUnique(directFindings, overflowMsg(disp, ir.line()));
+            }
+            Set<String> baseVarSet = new HashSet<>(baseVars);
+            String kindName = ir.kind() == 1 ? "includeAll" : (ir.kind() == 2 ? "sqlFile" : (ir.kind() == 3 ? "propertyFile" : "include"));
+            boolean sawNew = false, anyOk = false;
+            for (String hv : headVars) {
+                boolean isNew = !baseVarSet.contains(hv);
+                if (isNew) sawNew = true;
+                Path p = resolveRepoRefLiteral(mig, disp, ir.line(), kindName, hv.trim(), ir.rel(),
+                        ir.kind() == 1, false, headCtx, directFindings, isNew);
+                if (p == null) continue;
+                anyOk = true;
+                if (!isNew) continue;
+                if (ir.kind() == 0 && !baseInc.contains(p) && newlyWired.add(p)) q.add(p);
+                else if (ir.kind() == 1) {
+                    for (Path cf : walkIncludeAllDir(p, disp, ir.line(), hv.trim(), headCtx, directFindings, true)) {
+                        if (!baseInc.contains(cf) && newlyWired.add(cf)) q.add(cf);
+                    }
+                } else if (ir.kind() == 2 && !baseSql.contains(p)) newlyWiredSqlFiles.add(p);
+                else if (ir.kind() == 3) {
+                    try {
+                        new Properties().load(new StringReader(readUtf8(p)));
+                    } catch (IOException | IllegalArgumentException e) {
+                        addUnique(directFindings, "dbMigrations: malformed property file '" + hv.trim() + "' in " + disp + ":" + ir.line());
+                    }
+                }
+            }
+            if (ir.kind() == 2 && sawNew && !anyOk && directFindings.size() == before) {
+                addUnique(directFindings, "dbMigrations: sqlFile '" + rawRef + "' in " + disp + ":" + ir.line() + " cannot be resolved inside repository");
+            }
+        }
+    }
+
+    private static Set<Path> resolveDirectRefs(Path file, String raw, StandardsDbMigrations.ScanCtx ctx, boolean includes) {
+        List<String> sink = new ArrayList<>();
+        LinkedHashSet<Path> out = new LinkedHashSet<>();
+        for (IncRef ir : extractIncludeRefs(file, raw)) {
+            if (includes && ir.kind() == 1) {
+                for (Path d : resolveRepoRefs(file, "", 1, "includeAll", ir.ref(), ir.rel(), true, false, ctx, sink, false)) {
+                    out.addAll(walkIncludeAllDir(d, "", 1, ir.ref(), ctx, sink, false));
+                }
+            } else if (includes && ir.kind() == 0) {
+                out.addAll(resolveRepoRefs(file, "", 1, "include", ir.ref(), ir.rel(), false, false, ctx, sink, false));
+            } else if (!includes && ir.kind() == 2) {
+                out.addAll(resolveRepoRefs(file, "", 1, "sqlFile", ir.ref(), ir.rel(), false, false, ctx, sink, false));
             }
         }
         return out;
     }
 
-    static boolean isDbAllowed(
-            StandardsDbMigrations.DbFinding f, Path root, Path base, List<StandardsDbMigrations.DbAllowRule> allowlist) {
-        List<Path> relCandidates = new ArrayList<>();
-        relCandidates.add(Path.of(f.relDisplay().replace('/', java.io.File.separatorChar)));
-        if (f.file().startsWith(root)) relCandidates.add(Path.of(relPath(root, f.file()).replace('/', java.io.File.separatorChar)));
-        if (f.file().startsWith(base)) relCandidates.add(Path.of(relPath(base, f.file()).replace('/', java.io.File.separatorChar)));
-        for (StandardsDbMigrations.DbAllowRule r : allowlist) {
-            if (!r.ruleId().equals(f.ruleId())) continue;
-            for (Path cand : relCandidates) {
-                String norm = cand.toString().replace('\\', '/');
-                if (norm.equals(r.glob()) || r.fullMatcher().matches(cand) || r.subMatcher().matches(cand)) return true;
+    private static void loadPropsRef(
+            Path changelogFile, String disp, int ln, String fileRef, boolean rel,
+            StandardsDbMigrations.ScanCtx ctx, List<String> directFindings, boolean isTarget,
+            Map<Path, Set<Path>> propFileOwners) {
+        if (fileRef.isEmpty()) return;
+        for (Path pf : resolveRepoRefs(changelogFile, disp, ln, "propertyFile", fileRef, rel, false, false, ctx, directFindings, isTarget)) {
+            ctx.graphFiles().add(pf);
+            if (propFileOwners != null) {
+                propFileOwners.computeIfAbsent(pf, k -> new LinkedHashSet<>()).add(changelogFile);
+            }
+            String content = ctx.reader().apply(pf);
+            if (content.isEmpty()) continue;
+            Properties p = new Properties() {
+                @Override
+                public synchronized Object put(Object k, Object v) {
+                    addPropValue(ctx, String.valueOf(k).trim(), String.valueOf(v).trim(), true);
+                    return super.put(k, v);
+                }
+            };
+            try {
+                p.load(new StringReader(content));
+            } catch (IOException | IllegalArgumentException e) {
+                if (isTarget) directFindings.add("dbMigrations: malformed property file '" + fileRef + "' in " + disp + ":" + ln);
             }
         }
-        return false;
     }
+
+    static void collectPropsFromRaw(
+            Path file, String disp, String raw, StandardsDbMigrations.ScanCtx ctx,
+            List<String> directFindings, boolean isTarget) {
+        collectPropsFromRawAt(file, disp, raw, ctx, directFindings, isTarget, null);
+    }
+
+    static void collectPropsFromRawAt(
+            Path file, String disp, String raw, StandardsDbMigrations.ScanCtx ctx,
+            List<String> directFindings, boolean isTarget, Map<Path, Set<Path>> propFileOwners) {
+        String low = file.getFileName().toString().toLowerCase(Locale.ROOT);
+        if (low.endsWith(".xml")) {
+            String noCdata = blankXmlCdata(stripXmlComments(raw));
+            Matcher pm = Pattern.compile("(?i)<\\s*" + StandardsDbMigrations.XML_NS + "property\\b" + StandardsDbMigrations.XML_ANY_ATTRS + ">").matcher(noCdata);
+            while (pm.find()) {
+                String attrs = pm.group(1);
+                int ln = StandardsDbMigrations.lineAtOffset(noCdata, pm.start());
+                loadPropsRef(file, disp, ln, StandardsDbMigrations.xmlAttr(attrs, "file"),
+                        "true".equalsIgnoreCase(StandardsDbMigrations.xmlAttr(attrs, "relativeToChangelogFile")),
+                        ctx, directFindings, isTarget, propFileOwners);
+                addPropValue(ctx, StandardsDbMigrations.xmlAttr(attrs, "name"), StandardsDbMigrations.xmlAttr(attrs, "value"), hasXmlAttrName(attrs, "value"));
+            }
+        } else if (low.endsWith(".yaml") || low.endsWith(".yml")) {
+            String stripped = stripYamlLineComments(raw);
+            for (Map.Entry<Integer, String> e : extractYamlChangeBlocks(stripped, "property")) {
+                String blk = e.getValue();
+                loadPropsRef(file, disp, e.getKey(), StandardsDbMigrations.yamlField(blk, "file"),
+                        "true".equalsIgnoreCase(StandardsDbMigrations.yamlField(blk, "relativeToChangelogFile")),
+                        ctx, directFindings, isTarget, propFileOwners);
+                addPropValue(ctx, StandardsDbMigrations.yamlField(blk, "name"), StandardsDbMigrations.yamlField(blk, "value"), hasYamlKeyName(blk, "value"));
+            }
+        } else if (low.endsWith(".json")) {
+            JsonVal rv = parseJson(raw);
+            if (rv != null && rv.value() instanceof Map<?, ?> rm) {
+                for (Object dcl : jsonFields(rm, "databaseChangeLog")) {
+                    if (!(dcl instanceof List<?> list)) continue;
+                    for (Object el : list) {
+                        if (el instanceof JsonVal jv && jv.value() instanceof Map<?, ?> em) {
+                            for (Object po : jsonFields(em, "property")) {
+                                if (po instanceof Map<?, ?> pm) {
+                                    loadPropsRef(file, disp, jv.line(), jsonStr(pm, "file"),
+                                            jsonBool(pm, "relativeToChangelogFile"), ctx, directFindings, isTarget, propFileOwners);
+                                    addPropValue(ctx, jsonStr(pm, "name"), jsonStr(pm, "value"), hasJsonKeyName(pm, "value"));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    static void analyzeNewPropSqlVariants(
+            Path file, String disp, StandardsDbMigrations.ScanCtx headCtx, StandardsDbMigrations.ScanCtx baseCtx,
+            Set<String> knownTables, Map<String, List<List<String>>> globalIndexes,
+            List<StandardsDbMigrations.DbFinding> dbFindings, List<StandardsDbMigrations.FkRef> extraFks,
+            List<String> directFindings) {
+        if (!Files.isRegularFile(file) || propsOrderEquals(headCtx.props(), baseCtx.props())) return;
+        String raw = readUtf8(file);
+        for (StandardsDbMigrations.SqlBody sb : extractInlineSqlBodies(file, raw)) {
+            analyzeNewSqlExpr(file, disp, sb.text(), sb.line(), headCtx, baseCtx, knownTables, globalIndexes, dbFindings, extraFks, directFindings);
+        }
+        List<String> sink = new ArrayList<>();
+        for (IncRef ir : extractIncludeRefs(file, raw)) {
+            if (ir.kind() != 2) continue;
+            Set<Path> baseSql = new HashSet<>(resolveRepoRefs(file, "", ir.line(), "sqlFile", ir.ref(), ir.rel(), false, false, baseCtx, sink, false));
+            for (Path sf : resolveRepoRefs(file, "", ir.line(), "sqlFile", ir.ref(), ir.rel(), false, false, headCtx, sink, false)) {
+                String sqlBody = readUtf8(sf);
+                if (!baseSql.contains(sf)) {
+                    Set<String> effKnown = minusKnown(knownTables, headCtx.sqlFileNewTables().get(sf), headCtx.fixedTables());
+                    Set<String> sfNew = new HashSet<>();
+                    StandardsDbMigrations.analyzeSqlVariants(file, disp, sqlBody, ir.line(), headCtx, effKnown,
+                            sfNew, new HashSet<>(), globalIndexes, dbFindings, extraFks, directFindings, true, true);
+                    for (String nt : sfNew) {
+                        if (!headCtx.fixedTables().contains(nt)) headCtx.sqlFileNewTables().computeIfAbsent(sf, k -> new HashSet<>()).add(nt);
+                    }
+                } else {
+                    analyzeNewSqlExpr(file, disp, sqlBody, ir.line(), headCtx, baseCtx, knownTables, globalIndexes, dbFindings, extraFks, directFindings);
+                }
+            }
+        }
+        if (raw.contains("${")) {
+            analyzeUnchangedStructuredDiff(
+                    file, disp, raw, headCtx, baseCtx, knownTables, globalIndexes, dbFindings, extraFks, directFindings);
+        }
+    }
+
+    private static void analyzeNewSqlExpr(
+            Path file, String disp, String sqlText, int ln,
+            StandardsDbMigrations.ScanCtx headCtx, StandardsDbMigrations.ScanCtx baseCtx,
+            Set<String> knownTables, Map<String, List<List<String>>> globalIndexes,
+            List<StandardsDbMigrations.DbFinding> dbFindings, List<StandardsDbMigrations.FkRef> extraFks,
+            List<String> directFindings) {
+        if (!sqlText.contains("${")) return;
+        boolean[] baseOv = {false}, headOv = {false};
+        List<String> baseList = expandChangelogPropsVariants(sqlText, baseCtx.props(), baseOv);
+        List<String> headList = expandChangelogPropsVariants(sqlText, headCtx.props(), headOv);
+        Set<String> baseVars = new HashSet<>(baseList);
+        for (String hv : headList) {
+            if (!baseVars.contains(hv)) {
+                String key = hv.trim();
+                Set<String> effKnown = minusKnown(knownTables, headCtx.dynPropNewTables().get(key), headCtx.fixedTables());
+                Set<String> varNew = new HashSet<>();
+                StandardsDbMigrations.analyzeSqlText(file, disp, hv, ln, false, 0,
+                        effKnown, varNew, new HashSet<>(), globalIndexes, dbFindings, extraFks);
+                for (String nt : varNew) {
+                    if (!headCtx.fixedTables().contains(nt)) headCtx.dynPropNewTables().computeIfAbsent(key, k -> new HashSet<>()).add(nt);
+                }
+            }
+        }
+        if (headOv[0] && (!baseOv[0] || !headList.equals(baseList) || exprTouchesChangedProp(sqlText, headCtx.props(), baseCtx.props()))) {
+            addUnique(directFindings, overflowMsg(disp, ln));
+        }
+    }
+
 }
 
 ===== END FILE gauntlet/tools/standards/StandardsRedOnBase.java =====

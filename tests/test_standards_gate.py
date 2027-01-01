@@ -1364,6 +1364,310 @@ class StandardsGateTest(unittest.TestCase):
             os.remove(p_early)
             os.remove(p_late)
 
+    def test_5_7_0_r11_prop_tablename_xml_yaml_json_unrelated_files_hist66_and_propertyfile_64_65(self):
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        db_dir = os.path.join(self.repo, "src", "main", "resources", "db")
+        app_yml = os.path.join(self.repo, "src", "main", "resources", "application.yml")
+        readme_md = os.path.join(self.repo, "README.md")
+        kit.write(readme_md, "# Demo\n")
+        kit.write(app_yml, "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(os.path.join(chg_dir, "005-unch.xml"),
+                  "<databaseChangeLog><property name=\"idx_t\" value=\"unch_own\" context=\"dev\"/>"
+                  "<property name=\"p_t\" value=\"NUMERIC(19,4)\" context=\"dev\"/>"
+                  "<changeSet id=\"1\" author=\"a\"><createTable tableName=\"unch_own\"><column name=\"id\" type=\"BIGINT\"/>"
+                  "<column name=\"price\" type=\"${p_t}\"/></createTable><createIndex tableName=\"${idx_t}\" indexName=\"i_u\">"
+                  "<column name=\"id\"/></createIndex></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "050-base.xml"),
+                  "<databaseChangeLog><property name=\"tn_x\" value=\"prior_xml\"/><changeSet id=\"1\" author=\"a\">"
+                  "<createTable tableName=\"${tn_x}\"><column name=\"id\" type=\"BIGINT\"/></createTable></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "051-base.yaml"),
+                  "databaseChangeLog:\n  - property:\n      name: tn_y\n      value: prior_yaml\n"
+                  "  - changeSet:\n      id: 1\n      author: a\n      changes:\n        - createTable:\n            tableName: \"${tn_y}\"\n"
+                  "            columns:\n              - column:\n                  name: id\n                  type: BIGINT\n")
+        kit.write(os.path.join(chg_dir, "052-base.json"),
+                  "{\"databaseChangeLog\": [{\"property\": {\"name\": \"tn_j\", \"value\": \"prior_json\"}},"
+                  "{\"changeSet\": {\"id\": \"1\", \"author\": \"a\", \"changes\": ["
+                  "{\"createTable\": {\"tableName\": \"${tn_j}\", \"columns\": [{\"column\": {\"name\": \"id\", \"type\": \"BIGINT\"}}]}}]}}]}\n")
+        for idx in range(1, 66):
+            kit.write(os.path.join(db_dir, "hist66", f"h{idx}.xml"),
+                      f"<databaseChangeLog><property name=\"hi{idx + 1}\" value=\"../hist66/h{idx + 1}.xml\"/></databaseChangeLog>\n")
+        h66_path = os.path.join(db_dir, "hist66", "h66.xml")
+        kit.write(h66_path, "<databaseChangeLog><property name=\"hddl\" value=\"SELECT 1;\"/></databaseChangeLog>\n")
+        rev_hist66 = "".join(f"<include file=\"${{hi{k}}}\" relativeToChangelogFile=\"true\"/>" for k in range(66, 0, -1))
+        kit.write(os.path.join(chg_dir, "060-hist.xml"),
+                  f"<databaseChangeLog><property name=\"hi1\" value=\"../hist66/h1.xml\"/>{rev_hist66}</databaseChangeLog>\n")
+        self.init_git()
+
+        kit.write(readme_md, "# Demo\nUpdated docs.\n")
+        kit.write(app_yml, kit.read(app_yml) + "\n")
+        self.assertEqual(self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").code, 0)
+        kit.write(h66_path, "<databaseChangeLog><changeSet id=\"9\" author=\"a\"><dropTable tableName=\"prior_xml\"/></changeSet></databaseChangeLog>\n")
+        r_tail = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_tail.code, 1, r_tail)
+        self.assertIn("exceeds 512 variants or 64 hops", r_tail.out)
+        kit.write(h66_path, "<databaseChangeLog><property name=\"hddl\" value=\"SELECT 1;\"/></databaseChangeLog>\n")
+
+        p_tmp = os.path.join(chg_dir, "010-test.xml")
+        for tbl in ("prior_xml", "prior_yaml", "prior_json"):
+            kit.write(p_tmp, f"<databaseChangeLog><property name=\"both\" value=\"CREATE TABLE {tbl} (id BIGINT PRIMARY KEY); CREATE INDEX idx_{tbl} ON {tbl} (id);\"/>"
+                             "<changeSet id=\"1\" author=\"a\"><sql>${both}</sql></changeSet></databaseChangeLog>\n")
+            r_b = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+            self.assertEqual(r_b.code, 1, f"{tbl}: {r_b}")
+            self.assertIn("DB_LOCKING_DDL", r_b.out)
+
+        kit.write(p_tmp, "<databaseChangeLog><property name=\"new_tn\" value=\"brand_new_tbl\"/><changeSet id=\"1\" author=\"a\">"
+                         "<createTable tableName=\"${new_tn}\"><column name=\"id\" type=\"BIGINT\"/></createTable>"
+                         "<createIndex tableName=\"${new_tn}\" indexName=\"i_n\"><column name=\"id\"/></createIndex></changeSet></databaseChangeLog>\n")
+        self.assertEqual(self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").code, 0)
+        for bad_prop, expected_rule in (
+            ("<property name=\"idx_t\" value=\"prior_xml\" context=\"prod\"/>", "DB_LOCKING_DDL"),
+            ("<property name=\"p_t\" value=\"DOUBLE\" context=\"prod\"/>", "DB_UNSAFE_COLUMN_TYPE"),
+            ("<property name=\"dnv\" value=\"0\" context=\"dev\"/><property name=\"dnv\" value=\"\" context=\"prod\"/>"
+             "<changeSet id=\"1\" author=\"a\"><addNotNullConstraint tableName=\"prior_xml\" columnName=\"id\" defaultNullValue=\"${dnv}\"/></changeSet>", "DB_LOCKING_DDL"),
+        ):
+            kit.write(p_tmp, f"<databaseChangeLog>{bad_prop}</databaseChangeLog>\n")
+            r_bad = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+            self.assertEqual(r_bad.code, 1, r_bad)
+            self.assertIn(expected_rule, r_bad.out)
+
+        for n_pf, want_ov in ((64, False), (66, True)):
+            for idx in range(1, n_pf):
+                kit.write(os.path.join(db_dir, f"pf{n_pf}", f"p{idx}.properties"), f"pf{idx + 1}=../pf{n_pf}/p{idx + 1}.properties\n")
+            kit.write(os.path.join(db_dir, f"pf{n_pf}", f"p{n_pf}.properties"), "pf_ddl=DROP TABLE prior_xml;\n")
+            pfs = "".join(f"<property file=\"${{pf{k}}}\" relativeToChangelogFile=\"true\"/>" for k in range(n_pf, 0, -1))
+            kit.write(p_tmp, f"<databaseChangeLog><property name=\"pf1\" value=\"../pf{n_pf}/p1.properties\"/>{pfs}"
+                             "<changeSet id=\"1\" author=\"a\"><sql>${pf_ddl}</sql></changeSet></databaseChangeLog>\n")
+            r_pf = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+            self.assertEqual(r_pf.code, 1, r_pf)
+            self.assertIn("exceeds 512 variants or 64 hops" if want_ov else "DB_DESTRUCTIVE_DDL", r_pf.out)
+            if not want_ov:
+                self.assertNotIn("exceeds 512", r_pf.out)
+
+    def test_5_7_0_r11_prereview_vectors_xml_yaml_json_flyway_r_propfile_and_tail_66(self):
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        mig_dir = os.path.join(self.repo, "src", "main", "resources", "db", "migration")
+        db_dir = os.path.join(self.repo, "src", "main", "resources", "db")
+        logback = os.path.join(self.repo, "src", "main", "resources", "logback-spring.xml")
+        kit.write(os.path.join(self.repo, "src", "main", "resources", "application.yml"),
+                  "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(logback, "<configuration><logger name=\"liquibase.changelog.DatabaseChangeLog\" level=\"INFO\"/></configuration>\n")
+        kit.write(os.path.join(mig_dir, "V1__init.sql"), "CREATE TABLE fly_orders (id BIGINT PRIMARY KEY);\n")
+        kit.write(os.path.join(mig_dir, "R__01_views.sql"), "SELECT 1;\n")
+        pf_base = os.path.join(db_dir, "props", "vars.properties")
+        kit.write(pf_base, "pf_col=uid1\n")
+        inc_base = os.path.join(db_dir, "inc", "01-base.xml")
+        kit.write(inc_base, "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><createTable tableName=\"ext_base_tbl\">"
+                            "<column name=\"id\" type=\"BIGINT\"/></createTable></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "001-base.xml"),
+                  "<databaseChangeLog><property file=\"../props/vars.properties\" relativeToChangelogFile=\"true\"/>"
+                  "<include file=\"../inc/01-base.xml\" relativeToChangelogFile=\"true\"/>"
+                  "<changeSet id=\"1\" author=\"a\"><createTable tableName=\"fk_tbl\"><column name=\"uid1\" type=\"BIGINT\"/>"
+                  "<column name=\"uid2\" type=\"BIGINT\"/></createTable><createIndex tableName=\"fk_tbl\" indexName=\"i1\">"
+                  "<column name=\"${pf_col}\"/></createIndex><addForeignKeyConstraint baseTableName=\"fk_tbl\" baseColumnNames=\"uid1\" "
+                  "constraintName=\"fk1\" referencedTableName=\"fly_orders\" referencedColumnNames=\"id\"/></changeSet></databaseChangeLog>\n")
+        for idx in range(1, 65):
+            kit.write(os.path.join(db_dir, "hist66", f"h{idx}.xml"),
+                      f"<databaseChangeLog><property name=\"hi{idx + 1}\" value=\"../hist66/h{idx + 1}.xml\"/></databaseChangeLog>\n")
+        kit.write(os.path.join(db_dir, "hist66", "h65.xml"),
+                  "<databaseChangeLog><property name=\"hi66\" value=\"../hist66_tail/h66.json\"/></databaseChangeLog>\n")
+        h66_json = os.path.join(db_dir, "hist66_tail", "h66.json")
+        kit.write(h66_json, "{\"\\u0064atabaseChangeLog\": []}\n")
+        rev66 = "".join(f"<include file=\"${{hi{k}}}\" relativeToChangelogFile=\"true\"/>" for k in range(66, 0, -1))
+        kit.write(os.path.join(chg_dir, "060-hist.xml"),
+                  f"<databaseChangeLog><property name=\"hi1\" value=\"../hist66/h1.xml\"/>{rev66}</databaseChangeLog>\n")
+        self.init_git()
+
+        kit.write(logback, "<configuration><logger name=\"liquibase.changelog.DatabaseChangeLog\" level=\"WARN\"/></configuration>\n")
+        self.assertEqual(self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").code, 0)
+        kit.write(h66_json, "{\"\\u0064atabaseChangeLog\": [{\"changeSet\": {\"id\": \"1\", \"author\": \"a\", \"changes\": [{\"dropTable\": {\"tableName\": \"fly_orders\"}}]}}]}\n")
+        self.assertIn("exceeds 512 variants or 64 hops", self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").out)
+        kit.write(h66_json, "{\"\\u0064atabaseChangeLog\": []}\n")
+
+        kit.write(pf_base, "pf_col=uid2\n")
+        r_pfm = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertIn("DB_IMMUTABLE_MIGRATION", r_pfm.out)
+        self.assertIn("DB_FK_WITHOUT_INDEX", r_pfm.out)
+        kit.write(pf_base, "pf_col=uid1\n")
+
+        kit.write(os.path.join(mig_dir, "R__01_views.sql"), "CREATE TABLE fly_orders (id BIGINT); CREATE INDEX idx_fo ON fly_orders (id);\n")
+        self.assertIn("DB_LOCKING_DDL", self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").out)
+        kit.write(os.path.join(mig_dir, "R__01_views.sql"), "SELECT 1;\n")
+
+        for fname, body, want in (
+            ("070-xml.xml", "<db.lb:databaseChangeLog xmlns:db.lb=\"urn:x\"><db.lb:property name=\"ns:d\" value=\"DROP TABLE fly_orders;\"/>"
+                            "<db.lb:changeSet id=\"1\" author=\"a\"><db.lb:sql/><db.lb:sql>${ns:d}</db.lb:sql>"
+                            "<db.lb:addColumn tableName=\"fly_orders\"><db.lb:column name=\"price\" remarks=\"/>\" type=\"FLOAT\">"
+                            "<db.lb:constraints nullable=\"false\"/></db.lb:column></db.lb:addColumn></db.lb:changeSet></db.lb:databaseChangeLog>\n", "DB_DESTRUCTIVE_DDL"),
+            ("071-yml.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 1\n      author: a\n      changes:\n"
+                             "        - { dropTable: { tableName: fly_orders } }\n        - addColumn:\n            tableName: fly_orders\n"
+                             "            columns:\n              - column:\n                  name: c1\n                  type: BIGINT\n"
+                             "                  defaultValue: null\n                  constraints: { nullable: false }\n", "DB_LOCKING_DDL"),
+            ("074-yml2.yaml", "databaseChangeLog:\n  - changeSet: { id: 1, author: \"\\\\\", comment: \" #\", changes: [ { sql: DROP TABLE fly_orders } ] }\n", "DB_DESTRUCTIVE_DDL"),
+            ("075-yml3.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 1\n      author: a\n      changes:\n"
+                              "        - sql: SELECT 1;\n            DROP TABLE fly_orders;\n", "DB_DESTRUCTIVE_DDL"),
+            ("076-yml4.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 1\n      author: a\n      changes:\n"
+                              "        - \"sql\": |\n           \"\\x44ROP TABLE fly_orders;\"\n"
+                              "        - \"addColumn\":\n           tableName: fly_orders\n           columns:\n"
+                              "             - name: price\n               type: FLOAT\n               constraints:\n                 nullable: false\n", "DB_UNSAFE_COLUMN_TYPE"),
+            ("077-yml5.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 1\n      author: a\n      changes:\n"
+                              "        - \"\\u0064ropTable\": { tableName: fly_orders }\n", "DB_DESTRUCTIVE_DDL"),
+            ("072-js.json", "{\"databaseChangeLog\": [{\"CHANGEset\": {\"changes\": []}, \"changeSet\": {\"id\": \"1\", \"author\": \"a\", "
+                            "\"changes\": [{\"dropTable\": {\"tableName\": \"fly_orders\"}}]}}]}\n", "DB_DESTRUCTIVE_DDL"),
+            ("073-oom.xml", "<databaseChangeLog><property name=\"p0\" value=\"SELECT 1; \"/>"
+                            + "".join(f"<property name=\"p{k}\" value=\"${{p{k - 1}}}${{p{k - 1}}}\"/>" for k in range(1, 20))
+                            + "<changeSet id=\"1\" author=\"a\"><sql>${p19}</sql></changeSet></databaseChangeLog>\n", "exceeds 512 variants or 64 hops"),
+        ):
+            p = os.path.join(chg_dir, fname)
+            kit.write(p, body)
+            r = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+            self.assertEqual(r.code, 1, f"{fname}: {r}")
+            self.assertIn(want, r.out)
+            os.remove(p)
+
+        orig_inc = kit.read(inc_base)
+        p_new_ref = os.path.join(chg_dir, "080-rewire.xml")
+        kit.write(inc_base, orig_inc.replace("ext_base_tbl", "ext_base_mut"))
+        kit.write(p_new_ref, "<databaseChangeLog><include file=\"../inc/01-base.xml\" relativeToChangelogFile=\"true\"/></databaseChangeLog>\n")
+        self.assertIn("DB_IMMUTABLE_MIGRATION", self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").out)
+        os.remove(p_new_ref)
+        kit.write(inc_base, orig_inc)
+
+        sym_mig = os.path.join(mig_dir, "V2__sym_drop.sql")
+        os.symlink("V1__init.sql", sym_mig)
+        self.assertIn("symbolic link not allowed", self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").out)
+        os.unlink(sym_mig)
+
+    def test_5_7_0_r11_r3_sqlfile_hist66_ext_symlinks_yaml_escapes_block_hash_and_master_flow(self):
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        db_dir = os.path.join(self.repo, "src", "main", "resources", "db")
+        readme_md = os.path.join(self.repo, "README.md")
+        kit.write(readme_md, "# v1\n")
+        kit.write(os.path.join(self.repo, "src", "main", "resources", "application.yml"),
+                  "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        ext_inc = os.path.join(db_dir, "inc", "01.yaml")
+        ext_sql = os.path.join(db_dir, "sql", "01.sql")
+        kit.write(ext_inc, "databaseChangeLog:\n  - changeSet:\n      id: 1\n      author: O'Connor\n      changes:\n"
+                           "        - createTable:\n            tableName: ext_t\n            columns:\n"
+                           "              - name: uid1\n                type: BIGINT\n                constraints: { primaryKey: true }\n")
+        kit.write(ext_sql, "SELECT 1;\n")
+        master_yml = os.path.join(chg_dir, "001-master.yaml")
+        kit.write(master_yml, "databaseChangeLog:\n  - include:\n      file: ../inc/01.yaml\n      relativeToChangelogFile: true\n"
+                              "  - include: { file: ../inc/02.yaml, relativeToChangelogFile: true }\n")
+        kit.write(os.path.join(db_dir, "inc", "02.yaml"),
+                  "databaseChangeLog:\n  - changeSet:\n      id: 2\n      author: a\n      changes:\n"
+                  "        - sqlFile: { path: ../sql/01.sql, relativeToChangelogFile: true }\n")
+        for idx in range(1, 66):
+            kit.write(os.path.join(db_dir, "h66", f"h{idx}.xml"),
+                      f"<databaseChangeLog><property name=\"hi{idx + 1}\" value=\"../h66/h{idx + 1}.xml\"/></databaseChangeLog>\n")
+        kit.write(os.path.join(db_dir, "h66", "h66.xml"), "<databaseChangeLog><property name=\"z\" value=\"SELECT 1;\"/></databaseChangeLog>\n")
+        rev66 = "".join(f"<include file=\"${{hi{k}}}\" relativeToChangelogFile=\"true\"/>" for k in range(66, 0, -1))
+        kit.write(os.path.join(chg_dir, "060-hist.xml"), f"<databaseChangeLog><property name=\"hi1\" value=\"../h66/h1.xml\"/>{rev66}</databaseChangeLog>\n")
+        self.init_git()
+
+        kit.write(readme_md, "# v2\n")
+        self.assertEqual(self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").code, 0)
+
+        orig_master = kit.read(master_yml)
+        kit.write(master_yml, "databaseChangeLog:\n  - include:\n      file: ../inc/01.yaml\n      relativeToChangelogFile: true\n")
+        self.assertIn("DB_IMMUTABLE_MIGRATION", self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").out)
+        kit.write(master_yml, orig_master)
+
+        orig_inc = kit.read(ext_inc)
+        os.remove(ext_inc)
+        os.symlink(readme_md, ext_inc)
+        p_lock = os.path.join(chg_dir, "010-lock.sql")
+        kit.write(p_lock, "CREATE INDEX idx_ext ON ext_t (uid1);\n")
+        r_sym = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertIn("symbolic link not allowed", r_sym.out)
+        self.assertIn("DB_LOCKING_DDL", r_sym.out)
+        os.remove(p_lock)
+        os.unlink(ext_inc)
+        kit.write(ext_inc, orig_inc)
+
+        p_ok = os.path.join(chg_dir, "020-ok.yaml")
+        kit.write(p_ok, "databaseChangeLog:\n  - changeSet:\n      id: 1\n      author: O'Connor\n      # { dropTable: { tableName: ext_t } }\n"
+                        "      changes:\n        - createTable: {\n            tableName: fk_c,\n            columns: [ { name: uid1, type: BIGINT, constraints: { primaryKey: true } } ]\n          }\n"
+                        "        - addForeignKeyConstraint: {\n            baseTableName: fk_c,\n            baseColumnNames: uid1,\n"
+                        "            constraintName: fk_c1,\n            referencedTableName: ext_t,\n            referencedColumnNames: uid1\n          }\n")
+        self.assertEqual(self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").code, 0)
+        os.remove(p_ok)
+
+        for fname, body, want in (
+            ("030-q.yaml", "databaseChangeLog:\n  - changeSet: { id: 1, author: a, changes: [ { sql: \"SELECT \\\"a\\\"; DROP TABLE ext_t;\" } ] }\n", "DB_DESTRUCTIVE_DDL"),
+            ("031-sq.yaml", "databaseChangeLog:\n  - changeSet: { id: 1, author: a, changes: [ { sql: 'SELECT ''a''; DROP TABLE ext_t;' } ] }\n", "DB_DESTRUCTIVE_DDL"),
+            ("032-id.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 1\n      author: a\n      changes:\n        - sql: \"ALTER TABLE \\\"ext_t\\\" DROP COLUMN uid1;\"\n", "DB_DESTRUCTIVE_DDL"),
+            ("033-jb.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 1\n      author: O'Connor\n      changes:\n        - sql: |\n            SELECT payload #>> '{a}' FROM ext_t; DROP TABLE ext_t;\n", "DB_DESTRUCTIVE_DDL"),
+            ("034-rr.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 1\n      author: a\n      changes:\n        - sql:\n            rerunnable: true\n            sql: !!str &a1 DROP TABLE ext_t;\n", "DB_DESTRUCTIVE_DDL"),
+            ("035-al.yaml", "databaseChangeLog:\n  - property: { name: p, value: &ev \"DROP TABLE ext_t;\" }\n  - changeSet: { id: 1, author: a, changes: [ { sql: *ev } ] }\n", "unsupported YAML alias"),
+        ):
+            p = os.path.join(chg_dir, fname)
+            kit.write(p, body)
+            r = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+            self.assertEqual(r.code, 1, f"{fname}: {r}")
+            self.assertIn(want, r.out)
+            os.remove(p)
+
+    def test_5_7_0_r11_r4_yaml_flow_arrow_aliases_backslash_fold_block_commas_and_res_symlink(self):
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        res_dir = os.path.join(self.repo, "src", "main", "resources")
+        kit.write(os.path.join(res_dir, "application.yml"), "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(os.path.join(chg_dir, "001-init.yaml"),
+                  "databaseChangeLog:\n  - changeSet:\n      id: 1\n      author: a\n      changes:\n"
+                  "        - createTable:\n            tableName: p_tbl\n            columns:\n"
+                  "              - name: uid1\n                type: BIGINT\n              - name: uid2\n                type: NUMERIC(10, 2)\n"
+                  "        - addPrimaryKey:\n            tableName: p_tbl\n            columnNames: uid1, uid2\n")
+        self.init_git()
+
+        p_fp = os.path.join(chg_dir, "010-arrow-ok.yaml")
+        kit.write(p_fp, "databaseChangeLog:\n  - changeSet: {\n      id: 2,\n      author: a->\n        ,\n"
+                        "        # { dropTable: { tableName: p_tbl } }\n        changes: [\n"
+                        "          { createTable: { tableName: c_tbl, columns: [ { name: uid1, type: BIGINT }, { name: uid2, type: \"NUMERIC(10, 2)\" } ] } },\n"
+                        "          { addPrimaryKey: { tableName: c_tbl, columnNames: \"uid1, uid2\" } }\n        ]\n    }\n"
+                        "  - changeSet:\n      id: 3\n      author: |2\n        *not_an_alias\n      changes:\n"
+                        "        - createTable:\n            tableName: idx_t\n            columns:\n              - name: fk_id\n                type: BIGINT\n"
+                        "        - createIndex:\n            indexName: idx_fk\n            tableName: idx_t\n            columns:\n              - name: >-\n                  fk_id\n"
+                        "        - addForeignKeyConstraint:\n            baseTableName: idx_t\n            baseColumnNames: fk_id\n"
+                        "            constraintName: fk_idx_p\n            referencedTableName: p_tbl\n            referencedColumnNames: uid1\n"
+                        "        - addColumn:\n            tableName: c_tbl\n            columns:\n              - name: created_at\n                type: TIMESTAMP\n                  WITH TIME ZONE\n"
+                        "              - name: updated_at\n                type: >\n                  TIMESTAMP\n                  WITH TIME ZONE\n"
+                        "        - addForeignKeyConstraint:\n            baseTableName: c_tbl\n            baseColumnNames: uid1, uid2\n"
+                        "            constraintName: fk_c_p\n            referencedTableName: p_tbl\n            referencedColumnNames: uid1, uid2\n")
+        self.assertEqual(self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").code, 0)
+        os.remove(p_fp)
+
+        for fname, body, want in (
+            ("020-ar.yaml", "databaseChangeLog:\n  - changeSet: {\n      id: 2,\n      author: a->\n        ,\n        changes: [ { \"\\u0064ropTable\": { tableName: p_tbl } } ]\n    }\n", "DB_DESTRUCTIVE_DDL"),
+            ("021-a1.yaml", "databaseChangeLog:\n  - property: { name: p, value: &1 \"DROP TABLE p_tbl;\" }\n  - changeSet: { id: 2, author: a, changes: [ { sql: *1 } ] }\n", "unsupported YAML alias"),
+            ("022-ad.yaml", "databaseChangeLog:\n  - property: { name: p, value: &-ev \"DROP TABLE p_tbl;\" }\n  - changeSet: { id: 2, author: a, changes: [ { sql: *-ev } ] }\n", "unsupported YAML alias"),
+            ("023-ak.yaml", "databaseChangeLog:\n  - property: { name: &k dropTable, value: x }\n  - changeSet:\n      id: 2\n      author: a\n      changes:\n        - *k :\n            tableName: p_tbl\n", "unsupported YAML alias"),
+            ("024-fq.yaml", "databaseChangeLog:\n  - changeSet: { id: 2, author: a, changes: [ { ? dropTable : { tableName: p_tbl } } ] }\n", "unsupported YAML alias"),
+            ("025-bs.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 2\n      author: a\n      changes:\n        - sql: \"DR\\\n            OP TABLE p_tbl;\"\n", "DB_DESTRUCTIVE_DDL"),
+            ("026-nl.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 2\n      author: a\n      changes:\n        - sql: \"SELECT 1; -- safe\\nDROP TABLE p_tbl;\"\n", "DB_DESTRUCTIVE_DDL"),
+            ("027-br.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 2\n      author: a[0\n      changes:\n        - sql: |\n            SELECT payload #>> '{a}' FROM p_tbl; DROP TABLE p_tbl;\n", "DB_DESTRUCTIVE_DDL"),
+            ("028-bl.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 2\n      author: a\n      changes:\n        - sql:\n            SELECT 1; -- safe\n\n            DROP TABLE p_tbl;\n", "DB_DESTRUCTIVE_DDL"),
+            ("029-qf.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 2\n      author: a\n      changes:\n        - addColumn:\n            tableName: p_tbl\n            columns:\n              - name: price_amount\n                type: '\n                  FLOAT'\n", "DB_UNSAFE_COLUMN_TYPE"),
+            ("030-bn.yaml", "databaseChangeLog:\n  - changeSet: { id: 2, author: a, changes: [ { sql: !<tag:yaml.org,2002:binary> RFJPUA== } ] }\n", "unsupported YAML alias"),
+            ("031-fg.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 2\n      author: a\n      changes:\n        - sql: >\n            SELECT 1; -- safe\n              DROP TABLE p_tbl;\n", "DB_DESTRUCTIVE_DDL"),
+            ("032-f2.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 2\n      author: a\n      changes:\n        - sql: >2\n              SELECT 1; -- safe\n            DROP TABLE p_tbl;\n", "DB_DESTRUCTIVE_DDL"),
+            ("033-p2.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 2\n      author: a\n      changes:\n        - sql: |2\n            SELECT payload #>> '{a}' FROM p_tbl; DROP TABLE p_tbl;\n", "DB_DESTRUCTIVE_DDL"),
+            ("034-tb.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 2\n      author: a\n      changes:\n        - sql: >\n            \tSELECT 1; -- safe\n            DROP TABLE p_tbl;\n", "DB_DESTRUCTIVE_DDL"),
+            ("035-uc.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 2\n      author: a\n      changes:\n        - addColumn:\n            tableName: p_tbl\n            columns:\n              - name: >-\n                  order_price\n                type: FLOAT\n", "DB_UNSAFE_COLUMN_TYPE"),
+        ):
+            p = os.path.join(chg_dir, fname)
+            kit.write(p, body)
+            r = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+            self.assertEqual(r.code, 1, f"{fname}: {r}")
+            self.assertIn(want, r.out)
+            os.remove(p)
+
+        out_res = tempfile.mkdtemp(prefix="gauntlet-r11-outres-")
+        self.addCleanup(shutil.rmtree, out_res, True)
+        kit.write(os.path.join(out_res, "db", "migration", "V1__drop.sql"), "DROP TABLE p_tbl;\n")
+        shutil.rmtree(res_dir)
+        os.symlink(out_res, res_dir)
+        self.assertIn("symbolic link not allowed", self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").out)
+        self.assertIn("symbolic link not allowed", self.run_gate("--override", "standards.dbMigrations=on", "--scope", "all").out)
+
 
 if __name__ == "__main__":
     unittest.main()

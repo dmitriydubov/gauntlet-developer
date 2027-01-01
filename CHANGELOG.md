@@ -49,10 +49,10 @@
 | `gauntlet/roles/executor.md` | 8551 | 9157 |
 | `gauntlet/sql/GauntletSqlInspector.java` | — | 10297 |
 | `gauntlet/tools/StandardsGate.java` | 84749 | 10590 |
-| `gauntlet/tools/standards/StandardsCli.java` | — | 74970 |
-| `gauntlet/tools/standards/StandardsDbMigrations.java` | — | 80994 |
-| `gauntlet/tools/standards/StandardsPersistence.java` | — | 81274 |
-| `gauntlet/tools/standards/StandardsRedOnBase.java` | — | 25710 |
+| `gauntlet/tools/standards/StandardsCli.java` | — | 81198 |
+| `gauntlet/tools/standards/StandardsDbMigrations.java` | — | 82993 |
+| `gauntlet/tools/standards/StandardsPersistence.java` | — | 84496 |
+| `gauntlet/tools/standards/StandardsRedOnBase.java` | — | 79942 |
 
 ## Ревизия 5.6.0 — 2026-12-31
 

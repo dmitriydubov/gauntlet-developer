@@ -31,6 +31,12 @@
 - **Документационные серии** (деление и переписывание документов модулей без правки продуктового кода): кандидат на
   исполнение `Helium XHigh`.
 
+### Обязательное внутреннее состязательное пре-ревью доработок самого дистрибутива (`gauntlet-developer`)
+
+При любой доработке кода, гейтов, хуков или бандла в самом репозитории `gauntlet-developer` (как при открытии PR, так и в каждом раунде исправлений) **строго до `git push` и выдачи промпта на внешнее ревью `Grok Build 4.7 xhigh`** координатор обязан выполнить два барьера:
+1. **Явная матрица границ статического анализа:** перед кодированием зафиксировать матрицу `формат × конструкция × режим` и точные границы статического анализатора в `docs/decisions.md` (без завышенных абсолютных формулировок, не подкреплённых кодом).
+2. **Независимое внутреннее read-only пре-ревью сабагентом (`invoke_subagent` `TypeName: "self"` в роли `reviewer`):** сабагент получает только дифф ветки, `docs/decisions.md`, `gauntlet/roles/reviewer.md` и `reviewer-checklist.md` (без авторских оправданий), обязан прогнать собственные атакующие живые пробы в `/tmp` на обход каждого изменённого правила и проверить чистоту дерева. Выдача промпта человеку на внешнее ревью `Grok` разрешена **только после того, как внутреннее состязательное пре-ревью вернуло `0` открытых дефектов**.
+
 ## 3. План живых проверок и экспериментов
 
 ### 3.1. Живая проверка 5.4.0 в облаке Antigravity
@@ -243,3 +249,38 @@
 1. **Модульное разбиение файлов у потолка размера (`131` файл в бандле, `3770` проверок `selftest.py`):** `SecurityGate.java` (`84 614 → 10 678` Б) вынесен в `gauntlet/tools/security/{SecurityCli,SecurityArtifacts,SecurityJavaSast}.java`, `IntegrityCheck.java` (`84 613 → 10 830` Б) — в `gauntlet/tools/integrity/{IntegrityCli,IntegritySource,IntegrityLexer}.java` с JEP-330 in-memory компиляцией без `-cp` и без записи `.class`, а `stop_gate.py` (`124 324 → 82 962` Б) разделён со `stop_journal.py` (`43 937` Б) через `HookModule` без `__pycache__`.
 2. **Бесконфликтная раскатка по итогам раскатки `5.5.0`:** сквозной ключ `human.owned=` в `gauntlet.properties` с единой нормализацией `//` и ведущего `./` во всех 4 читателях (`guard.py`, `gauntlet-kit.yml`, `CODEOWNERS` в `install.sh`, `agy_hooks.py settings`), авто-очистка выбывших `Bash(...)`-допусков `5.4.x` из `.claude/settings.json`, авто-проброс `remote.publicRepositories=true` и отката `REPO_ROOT` в `agy_hooks.py`/`grok_hooks.py` плюс монорепо-`pfx` в `agy_hooks.py selftest`, регистронезависимая (`re.I`) `role_policy_notes` в `kit_update.py --stage`.
 3. **Закрытие технических хвостов Issue `#37` и приёмы форензики `Opus 5.5` в `reviewer.md`:** финализируемый `guardedProjects` в `journal.gradle` (охрана `B4` для `guardedProjects` и `getGuardedProjects`) + проверка в `stop_journal.py:not_run` против `-x :sub:gauntlet*`, отслеживание локальных алиасов XXE-фабрик в `SecurityJavaSast.java`, унаследованные `@Nested` и погашение дочерней `T7` под `T8` в `TestCensus.java`, проверка монтирований `docker compose cp` (`--index N`) в `guard.py`, сброс `last-green-*`/`*.last-stop` при красном `--run-logged` и `stamp.get("journal")` в `stop_gate.py`, `notCompatibleWithConfigurationCache` в `security.gradle`, `@unittest.skipUnless(linux)` на `DockerPauseShim` и правила `wc -l *.diff | sort -n` + A/B-проба + сохранение `rc=0` + префикс `Осмотрено:` в `gauntlet/roles/reviewer.md`.
+
+### 4.6. Ревизия `5.6.0` — архитектурные пресеты пакетов (`modular-ddd` по умолчанию), инкапсуляция срезов и строгий нейминг (PR #58)
+
+1. **Обязательный выбор пресета архитектуры `architecture.preset` (`modular-ddd` — стандарт по умолчанию, `hexagonal-ddd`, `layered-transitional`):** явная рекомендация координатора на старте нового проекта (`coordinator.md`, `install.sh`, `architecture.properties`); fail-closed проверка пресета и параметров в `StandardsGate.java` и `ArchitectureTest.java`.
+2. **Механическая инкапсуляция срезов `modular-ddd` и `hexagonal-ddd` в `ArchitectureTest.java` и `StandardsGate.java`:** запрет прямых межсрезовых зависимостей мимо корневого публичного API среза (`package-private` детали реализации внутри среза при `package.strictVisibility=true`, запрет утечки внутренних типов в сигнатурах публичного API среза, запрет циклов между срезами и обращения `shared` к бизнес-срезам, изоляция `domain` в `hexagonal-ddd`).
+3. **Строгий стандарт именования пакетов и типов:** `package.naming` (единственное число, `lower_snake`/слитные сегменты без множественного числа `controllers`/`services`/`utils`, точечный `package.naming.allow`), запрет мусорных суффиксов `*Util`/`*Utils`/`*Helper`/`*Manager`/`*Impl` (включая вложенные типы, с исключением сгенерированных реализаций MapStruct без рукописного `.java`), обязательные стереотипные суффиксы в технических подпакетах (`package.stereotypes=true`) и настраиваемые лимиты `package.maxDepth` / `package.maxClasses` (`package.maxClasses.allow=<pkg>:<N>`).
+
+### 4.7. Ревизия `5.7.0` (Пакет стандартизации 1) — zero-downtime миграции БД, гигиена JPA/транзакций, динамический детектор SQL `N+1` и строгие идиомы Java 21–25 (PR #59)
+
+1. **Модульное разбиение `StandardsGate.java` (`10 590` Б, JEP-330 `activeStandards`)** на `gauntlet/tools/standards/{StandardsCli,StandardsDbMigrations,StandardsPersistence,StandardsRedOnBase}.java`.
+2. **`standards.dbMigrations` (`default on` + `gauntlet/config/db-migrations-allowlist.txt` + надзор `stop_gate.py` за `**/db/{changelog,migration}/**`):** `DB_IMMUTABLE_MIGRATION`, `DB_DDL_AUTO`, `DB_DESTRUCTIVE_DDL`, `DB_LOCKING_DDL`, `DB_FK_WITHOUT_INDEX`, `DB_UNSAFE_COLUMN_TYPE` по SQL Flyway и XML/YAML/JSON Liquibase (`sqlFile`, `include`, `includeAll`, `propertyFile`, многозначные `${prop}` в SQL и структурных атрибутах DDL с fail-closed потолком `512` комбинаций / `64` шага).
+3. **`standards.persistence` (`default on`), детектор `N+1` и идиомы Java 21–25:** `JPA_OPEN_IN_VIEW`, `JPA_CROSS_SLICE_TABLE`, `VT_PINNED_IO`, границы `@Transactional` и коллекций JPA в `ArchitectureTest.java`, динамический `gauntlet/sql/GauntletSqlInspector.java` (`persistence.maxSameSelect=10`), обязательный `Clock` для `java.time.*.now(...)`, точность `BigDecimal`/денежных типов, гигиена `Optional` и запрет `Executors.newCachedThreadPool`.
+
+### 4.8. Ревизия `5.8.0` (Пакет стандартизации 2) — AppSec 2026, эксплуатационная готовность (`observability`, `resilience`), HTTP-контракты RFC 9457, совместимость схем и эргономика `nullSafety`
+
+1. **Актуализация AppSec 2026 в `SecurityGate` (`tools/security/*`):**
+   - обязательные connect/read таймауты для современных HTTP-клиентов Spring/JDK (`RestClient`, `WebClient`, `java.net.http.HttpClient`), а не только `RestTemplate`;
+   - deny-by-default авторизация HTTP-ручек `@RestController` (требование явной защиты `@PreAuthorize` / `@RolesAllowed` / `SecurityFilterChain` или осознанного маркера публичной ручки в allowlist);
+   - защита от Mass Assignment через сырые `@RequestBody Map<...>` / `JsonNode` / `ObjectNode` на мутирующих ручках и защита от CRLF Log Injection при логировании несанитизированных пользовательских строк.
+2. **Наблюдаемость и эксплуатационная готовность (`standards.observability`, `default on`):**
+   - обязательный graceful shutdown (`server.shutdown=graceful` + `spring.lifecycle.timeout-per-shutdown-phase`) и K8s liveness/readiness пробы (`management.endpoint.health.probes.enabled=true`);
+   - сквозная корреляция OpenTelemetry / W3C Trace Context (`traceId`/`spanId` в паттерне/JSON логов);
+   - гигиена структурного логирования SLF4J (запрет строковой конкатенации `+` в `log.*(...)` вместо плейсхолдеров `{}`/`KeyValue`, запрет потери стектрейса `log.error(e.getMessage())` без передачи `Throwable`);
+   - маскирование секретов и ПДн (`password`, `token`, `secret`, `pan`, `inn`, `snils`, `phone`, `email`) в `record` / DTO `toString()`.
+3. **Отказоустойчивость интеграций и фоновых задач (`standards.resilience`, `default on`):**
+   - требование конечной политики ретраев и явного DLQ/DTL для брокеров (`@RabbitListener`, `@KafkaListener`, запрет бесконечного requeue при отравленном сообщении);
+   - требование распределённой блокировки для `@Scheduled` (`@SchedulerLock` ShedLock / Quartz clustered / `FOR UPDATE SKIP LOCKED`), исключающей дублирующий запуск на `2+` репликах в K8s.
+4. **Единый стандарт HTTP API контрактов (`standards.httpContract`, `default on`):**
+   - единый формат ошибок **RFC 9457 `ProblemDetail`** (`application/problem+json`) в `@RestControllerAdvice` вместо разнородных самописных Map/DTO ошибок;
+   - обязательная входная валидация `@Valid` / `@Validated` на всех `@RequestBody` и параметрах контроллеров;
+   - ограниченная пагинация (`max-page-size`, запрет безлимитных списковых `GET`-ручек, возвращающих неограниченные коллекции из БД).
+5. **Обратная совместимость контрактов (`standards.compatibility`, `default on` при наличии контрактов):**
+   - автоматический diff OpenAPI-спецификаций и DTO/JSON-схем событий относительно `baseRef` (`origin/main`) на предмет breaking changes (удаление/переименование полей и ручек, сужение типов, ужесточение `required` — механизация строки 19 чек-листа ревьюера).
+6. **Эргономика и сквозная проверка `standards.nullSafety` (`JSpecify 1.0.0` `@NullMarked` + `NullAway`):**
+   - бесшовная стыковка стартового шаблона `@NullMarked` (`package-info.java`) и `NullAway` с новыми пакетами `5.6.0–5.8.0` в `install.sh` и e2e-сценариях сборки.

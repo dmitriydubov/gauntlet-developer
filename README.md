@@ -192,15 +192,16 @@
 
 - **5.7.0 (2026-12-31)** — стандарты данных, zero-downtime миграций БД, гигиены JPA/транзакций, детекции SQL `N+1` и строгих
   идиом Java 21–25 (`docs/drafts/kit-5.4.0/contract.md`, редакция 12; модульное разбиение `StandardsGate.java` →
-  `tools/standards/*`, в манифесте `137` файлов): стартовые ключи `standards.dbMigrations` и `standards.persistence`
+  `tools/standards/*`, в манифесте `138` файлов): стартовые ключи `standards.dbMigrations` и `standards.persistence`
   (`default on`), неизменяемость смерженных миграций против `baseRef` (`DB_IMMUTABLE_MIGRATION`), zero-downtime линт
   Liquibase/Flyway SQL (`DB_DESTRUCTIVE_DDL`, `DB_LOCKING_DDL`, `DB_FK_WITHOUT_INDEX`, `DB_UNSAFE_COLUMN_TYPE`, `DB_DDL_AUTO` +
   `config/db-migrations-allowlist.txt`), обязательный `spring.jpa.open-in-view=false`, межсрезовая изоляция SQL/JPQL-таблиц в
   `modular-ddd` (`JPA_CROSS_SLICE_TABLE`), запрет `@Transactional` на контроллерах и внешнего HTTP/брокер I/O внутри
   `@Transactional`, запрет `FetchType.EAGER`, `CascadeType.ALL|REMOVE` и безлимитного `findAll()`, потокобезопасный детектор
-  SQL `N+1` в тестах `sql/GauntletSqlInspector.java` (`gauntletSqlInspector`), а также запрет `*.now()` без `Clock`,
+  SQL `N+1` в тестах `sql/GauntletSqlInspector.java` (`gauntletSqlInspector`), запрет `*.now()` без `Clock`,
   `double`/`float`/`new BigDecimal(double)` для денег, `Optional.get()`/`Optional` в полях и параметрах,
-  `Executors.newCachedThreadPool` и блокирующего I/O внутри `synchronized` (`VT_PINNED_IO`).
+  `Executors.newCachedThreadPool` и блокирующего I/O внутри `synchronized` (`VT_PINNED_IO`), а также обязательная
+  самодиагностика до правки находок `blocker`/`major` на всех этапах ревью (`coordinator.md`, `executor.md`, `pr-body.md`).
 
 - **5.6.0 (2026-12-31)** — стандарт организации пакетов `modular-ddd` (`docs/drafts/kit-5.4.0/contract.md`, редакция 12;
   вертикальные предметные срезы + ролевые интерфейсы + `package-private` реализации, стиль Spring Modulith), обязательный

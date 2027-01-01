@@ -31,11 +31,12 @@
 - **Документационные серии** (деление и переписывание документов модулей без правки продуктового кода): кандидат на
   исполнение `Helium XHigh`.
 
-### Обязательное внутреннее состязательное пре-ревью доработок самого дистрибутива (`gauntlet-developer`)
+### Обязательное внутреннее состязательное пре-ревью и самодиагностика доработок дистрибутива (`gauntlet-developer`)
 
-При любой доработке кода, гейтов, хуков или бандла в самом репозитории `gauntlet-developer` (как при открытии PR, так и в каждом раунде исправлений) **строго до `git push` и выдачи промпта на внешнее ревью `Grok Build 4.7 xhigh`** координатор обязан выполнить два барьера:
+При любой доработке кода, гейтов, хуков или бандла в самом репозитории `gauntlet-developer` (как при открытии PR, так и в каждом раунде исправлений) **строго до `git push` и выдачи промпта на внешнее ревью `Grok Build 4.7 xhigh`** координатор обязан выполнить три барьера:
 1. **Явная матрица границ статического анализа:** перед кодированием зафиксировать матрицу `формат × конструкция × режим` и точные границы статического анализатора в `docs/decisions.md` (без завышенных абсолютных формулировок, не подкреплённых кодом).
 2. **Независимое внутреннее read-only пре-ревью сабагентом (`invoke_subagent` `TypeName: "self"` в роли `reviewer`):** сабагент получает только дифф ветки, `docs/decisions.md`, `gauntlet/roles/reviewer.md` и `reviewer-checklist.md` (без авторских оправданий), обязан прогнать собственные атакующие живые пробы в `/tmp` на обход каждого изменённого правила и проверить чистоту дерева. Выдача промпта человеку на внешнее ревью `Grok` разрешена **только после того, как внутреннее состязательное пре-ревью вернуло `0` открытых дефектов**.
+3. **Обязательная самодиагностика на каждый `blocker`/`major` любого этапа ревью (пре-ревью и внешнее ревью):** строго до написания кода правки зафиксировать три пункта — (а) первопричину появления дефекта и почему его пропустили тесты до ревью; (б) оценку подхода (`локальная правка` vs `пересмотр решения`: если дефект вскрывает дыру механизма на классе входов или в тот же узел приходит повторный `blocker`/`major`, локальная заплатка под один пример ревьюера запрещена — узел перепроектируется по источнику истины, байткоду/парсеру зависимости или единому контуру состояния); (в) весь соседний класс входов и тесты против повтора (с отражением в `docs/decisions.md` и ответе ревьюеру).
 
 ## 3. План живых проверок и экспериментов
 
@@ -258,7 +259,7 @@
 
 ### 4.7. Ревизия `5.7.0` (Пакет стандартизации 1) — zero-downtime миграции БД, гигиена JPA/транзакций, динамический детектор SQL `N+1` и строгие идиомы Java 21–25 (PR #59)
 
-1. **Модульное разбиение `StandardsGate.java` (`10 590` Б, JEP-330 `activeStandards`)** на `gauntlet/tools/standards/{StandardsCli,StandardsDbMigrations,StandardsPersistence,StandardsRedOnBase}.java`.
+1. **Модульное разбиение `StandardsGate.java` (`10 657` Б, JEP-330 `activeStandards`)** на `gauntlet/tools/standards/{StandardsCli,StandardsDbMigrations,StandardsPersistence,StandardsRedOnBase,StandardsSqlGraph}.java`.
 2. **`standards.dbMigrations` (`default on` + `gauntlet/config/db-migrations-allowlist.txt` + надзор `stop_gate.py` за `**/db/{changelog,migration}/**`):** `DB_IMMUTABLE_MIGRATION`, `DB_DDL_AUTO`, `DB_DESTRUCTIVE_DDL`, `DB_LOCKING_DDL`, `DB_FK_WITHOUT_INDEX`, `DB_UNSAFE_COLUMN_TYPE` по SQL Flyway и XML/YAML/JSON Liquibase (`sqlFile`, `include`, `includeAll`, `propertyFile`, многозначные `${prop}` в SQL и структурных атрибутах DDL с fail-closed потолком `512` комбинаций / `64` шага).
 3. **`standards.persistence` (`default on`), детектор `N+1` и идиомы Java 21–25:** `JPA_OPEN_IN_VIEW`, `JPA_CROSS_SLICE_TABLE`, `VT_PINNED_IO`, границы `@Transactional` и коллекций JPA в `ArchitectureTest.java`, динамический `gauntlet/sql/GauntletSqlInspector.java` (`persistence.maxSameSelect=10`), обязательный `Clock` для `java.time.*.now(...)`, точность `BigDecimal`/денежных типов, гигиена `Optional` и запрет `Executors.newCachedThreadPool`.
 

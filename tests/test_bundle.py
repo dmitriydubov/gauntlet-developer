@@ -131,12 +131,13 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        # 5.7.0: 131 + 6 (4 tools/standards/*.java, sql/GauntletSqlInspector.java, config/db-migrations-allowlist.txt) = 137
-        self.assertEqual(len(self.manifest), 137)
+        # 5.7.0: 131 + 7 (5 tools/standards/*.java, sql/GauntletSqlInspector.java, config/db-migrations-allowlist.txt) = 138
+        self.assertEqual(len(self.manifest), 138)
         for path in ("gauntlet/templates/test-report.md", "gauntlet/gradle/standards.gradle",
                      "gauntlet/tools/StandardsGate.java", "gauntlet/tools/standards/StandardsCli.java",
                      "gauntlet/tools/standards/StandardsDbMigrations.java", "gauntlet/tools/standards/StandardsPersistence.java",
-                     "gauntlet/tools/standards/StandardsRedOnBase.java", "gauntlet/sql/GauntletSqlInspector.java",
+                     "gauntlet/tools/standards/StandardsRedOnBase.java", "gauntlet/tools/standards/StandardsSqlGraph.java",
+                     "gauntlet/sql/GauntletSqlInspector.java",
                      "gauntlet/config/db-migrations-allowlist.txt", "gauntlet/config/prose.properties",
                      "gauntlet/gradle/security.gradle", "gauntlet/tools/SecurityGate.java",
                      "gauntlet/tools/security/SecurityCli.java", "gauntlet/tools/security/SecurityArtifacts.java",
@@ -392,7 +393,7 @@ class BundleContainer(unittest.TestCase):
             "Найдено вне задачи", "Перенос в контур", "Не проверено", "Остаточные риски"])
         for needle in ("`gauntletQuick`", "`securityGate`", "`recordMutationProbe`", "`riskProbes`", "<время>",
                        "CI `gauntlet`", "| Файл | Что изменено | Причина |", "Зависимости", "Переменные окружения",
-                       "Умолчания", "`build/gauntlet/risk/probe/report/probes.md`"):
+                       "Умолчания", "`build/gauntlet/risk/probe/report/probes.md`", "самодиагностика"):
             self.assertIn(needle, body)
         self.assertLessEqual(len(body), 3000)
         self.assertNotIn("pr-body", kit.read(self.files["gauntlet/tools/report_check.py"]))
@@ -1351,6 +1352,7 @@ class RolesOfTheKit(unittest.TestCase):
             "/tmp/gauntlet-step-state.md", "# Resuming from a compaction",
             "checkstyleGate", "pmdGate", "standardsGate", "dryGate", "integrityCheck",
             "--card-repo", "вручную править `/tmp`-отчёт сабагента запрещено",
+            "самодиагностику", "пересмотри решение по источнику истины", "соседний класс входов",
             "вдвое больше времени или расхода", "«найдено вне задачи»"), work)
         self.assert_all_in(("Мержить", "Править файлы набора", "`gauntlet/config/security-allowlist.txt`",
                             "Ослаблять проверки", "Менять общие настройки без требования карточки"),
@@ -1380,6 +1382,7 @@ class RolesOfTheKit(unittest.TestCase):
             "именно на финальном SHA головы PR", "-Ppit.changedMainOnly=true",
             "~1 500–2 000 новых строк", "больше трёх разнородных подсистем", "дели на серию карточек",
             "detached `worktree`", "--card-repo", "-Ppitest.targetClasses=",
+            "самодиагностику", "пересмотр решения при дыре механизма", "соседний класс входов",
             "Строго после слияния PR задачи, PR документации координатора и PR `blackbox`-тестов"), work)
         self.assertEqual(len(re.findall(r"(?m)^(\d+)\. ", self.text("gauntlet/roles/coordinator.md")
                                         .split("### Цикл задачи\n", 1)[1].split("\n### ", 1)[0])), 12)

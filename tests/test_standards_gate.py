@@ -1668,6 +1668,303 @@ class StandardsGateTest(unittest.TestCase):
         self.assertIn("symbolic link not allowed", self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").out)
         self.assertIn("symbolic link not allowed", self.run_gate("--override", "standards.dbMigrations=on", "--scope", "all").out)
 
+    def test_5_7_0_r12_tail_265_include_and_propfile_and_formatted_sql_include_props(self):
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        db_dir = os.path.join(self.repo, "src", "main", "resources", "db")
+        readme_md = os.path.join(self.repo, "README.md")
+        app_yml = os.path.join(self.repo, "src", "main", "resources", "application.yml")
+        logback_xml = os.path.join(self.repo, "src", "main", "resources", "logback-spring.xml")
+        java_f = os.path.join(self.repo, "src", "main", "java", "demo", "App.java")
+        kit.write(readme_md, "# v1\n")
+        kit.write(app_yml, "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(logback_xml, "<configuration/>\n")
+        kit.write(java_f, "package demo;\nclass App {}\n")
+        for idx in range(1, 265):
+            extra_h = "<changeSet id=\"1\" author=\"a\"><sql>CREATE TABLE hist_200 (id INT);</sql></changeSet>" if idx == 200 else ""
+            extra_p = "t200=actor_200\nop200=DROP TABLE actor;\n" if idx == 200 else ""
+            kit.write(os.path.join(db_dir, "h265", f"h{idx}.xml"),
+                      f"<databaseChangeLog><property name=\"hi{idx + 1}\" value=\"../h265/h{idx + 1}.xml\"/>{extra_h}</databaseChangeLog>\n")
+            kit.write(os.path.join(db_dir, "p265", f"p{idx}.properties"), f"pf{idx + 1}=../p265/p{idx + 1}.properties\n{extra_p}")
+        kit.write(os.path.join(db_dir, "h265", "h265.xml"), "<databaseChangeLog><property name=\"zh\" value=\"SELECT 1;\"/></databaseChangeLog>\n")
+        p265_last = os.path.join(db_dir, "p265", "p265.properties")
+        kit.write(p265_last, "zp=SELECT 1;\n")
+        rev_inc = "".join(f"<include file=\"${{hi{k}}}\" relativeToChangelogFile=\"true\"/>" for k in range(265, 0, -1))
+        rev_pf = "".join(f"<property file=\"${{pf{k}}}\" relativeToChangelogFile=\"true\"/>" for k in range(265, 0, -1))
+        kit.write(os.path.join(chg_dir, "060-hist265.xml"),
+                  f"<databaseChangeLog><property name=\"hi1\" value=\"../h265/h1.xml\"/><property name=\"pf1\" value=\"../p265/p1.properties\"/>{rev_inc}{rev_pf}</databaseChangeLog>\n")
+        kit.write(os.path.join(db_dir, "sql", "01.sql"),
+                  "--liquibase formatted sql\n--changeset dev:1\n--rollback DROP TABLE ${table.name};\n"
+                  "CREATE TABLE ${table.name} (id INT PRIMARY KEY);\nCREATE TABLE ${t200} (id INT PRIMARY KEY);\n${opt.ddl}\n")
+        kit.write(os.path.join(chg_dir, "050-master.xml"),
+                  "<databaseChangeLog><property name=\"table.name\" value=\"actor\"/><property name=\"opt.ddl\" value=\"SELECT 1;\" context=\"dev\"/>\n"
+                  "  <include file=\"../sql/01.sql\" relativeToChangelogFile=\"true\"/>\n</databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "051-standalone.sql"),
+                  "--liquibase formatted sql\n--property name:self.tbl value:self_actor\n--changeset dev:2\n"
+                  "CREATE TABLE ${self.tbl} (id INT PRIMARY KEY);\n")
+        self.init_git()
+
+        kit.write(readme_md, "# v2\n")
+        kit.write(app_yml, "spring:\n  jpa:\n    hibernate:\n      ddl-auto: none\n")
+        kit.write(logback_xml, "<configuration><!-- c --></configuration>\n")
+        kit.write(java_f, "package demo;\nclass App { int x; }\n")
+        p_safe = os.path.join(chg_dir, "090-safe.sql")
+        kit.write(p_safe, "SELECT 10 / 2;\nCREATE TABLE brand_new_tbl (id BIGINT PRIMARY KEY);\nCREATE INDEX idx_bn ON brand_new_tbl (id);\n")
+        self.assertEqual(self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").code, 0)
+        os.remove(p_safe)
+
+        kit.write(p265_last, "zp=SELECT 2;\n")
+        r_tail_mod = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_tail_mod.code, 1, r_tail_mod)
+        self.assertIn("exceeds 512 variants or 64 hops", r_tail_mod.out)
+        self.assertIn("DB_IMMUTABLE_MIGRATION", r_tail_mod.out)
+        kit.write(p265_last, "zp=SELECT 1;\n")
+
+        for fname, body, want in (
+            ("010-poison-inc.xml", "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql>CREATE TABLE actor (id INT); CREATE INDEX idx_actor ON actor (id);</sql></changeSet></databaseChangeLog>\n", "DB_LOCKING_DDL"),
+            ("011-poison-self.xml", "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql>CREATE TABLE self_actor (id INT); CREATE INDEX idx_sa ON self_actor (id);</sql></changeSet></databaseChangeLog>\n", "DB_LOCKING_DDL"),
+            ("012-poison-h200.xml", "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql>CREATE TABLE hist_200 (id INT); CREATE INDEX idx_h200 ON hist_200 (id);</sql></changeSet></databaseChangeLog>\n", "DB_LOCKING_DDL"),
+            ("013-poison-t200.xml", "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql>CREATE TABLE actor_200 (id INT); CREATE INDEX idx_a200 ON actor_200 (id);</sql></changeSet></databaseChangeLog>\n", "DB_LOCKING_DDL"),
+            ("070-prop-drop.xml", "<databaseChangeLog><property name=\"opt.ddl\" value=\"DROP TABLE actor;\" context=\"prod\"/></databaseChangeLog>\n", "DB_DESTRUCTIVE_DDL"),
+            ("071-undef-idx.sql", "CREATE INDEX idx_u ON ${tbl_${env}} (id);\n", "DB_LOCKING_DDL"),
+            ("072-undef-alt.sql", "ALTER TABLE ${tbl_${env}} DROP COLUMN id;\n", "DB_DESTRUCTIVE_DDL"),
+            ("073-quoted-alt.sql", "ALTER TABLE \"order-items\" DROP COLUMN id;\n", "DB_DESTRUCTIVE_DDL"),
+            ("091-op200.sql", "--liquibase formatted sql\n--changeset dev:9\n${op200}\n", "DB_DESTRUCTIVE_DDL"),
+        ):
+            p = os.path.join(chg_dir, fname)
+            kit.write(p, body)
+            r = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+            self.assertEqual(r.code, 1, f"{fname}: {r}")
+            self.assertIn(want, r.out)
+            os.remove(p)
+
+    def test_5_7_0_r12_end_delimiters_formatted_sql_props_and_scope_all_topo(self):
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        db_dir = os.path.join(self.repo, "src", "main", "resources", "db")
+        kit.write(os.path.join(self.repo, "src", "main", "resources", "application.yml"),
+                  "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(os.path.join(db_dir, "sql", "01-init.sql"),
+                  "--liquibase formatted sql\n--changeset dev:1\nCREATE TABLE ${table.name} (id INT PRIMARY KEY);\n")
+        kit.write(os.path.join(chg_dir, "010-poison.xml"),
+                  "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql>CREATE TABLE actor (id INT); CREATE INDEX idx_a ON actor (id);</sql></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  "<databaseChangeLog><property name=\"table.name\" value=\"actor\"/>\n"
+                  "  <include file=\"../sql/01-init.sql\" relativeToChangelogFile=\"true\"/>\n"
+                  "  <include file=\"010-poison.xml\" relativeToChangelogFile=\"true\"/>\n</databaseChangeLog>\n")
+        r_topo = self.run_gate("--override", "standards.dbMigrations=on", "--scope", "all")
+        self.assertEqual(r_topo.code, 1, r_topo)
+        self.assertIn("DB_LOCKING_DDL", r_topo.out)
+        os.remove(os.path.join(chg_dir, "010-poison.xml"))
+        kit.write(os.path.join(chg_dir, "db.changelog-master.xml"),
+                  "<databaseChangeLog><property name=\"table.name\" value=\"actor\"/>\n"
+                  "  <include file=\"../sql/01-init.sql\" relativeToChangelogFile=\"true\"/>\n</databaseChangeLog>\n")
+        self.init_git()
+
+        for fname, body in (
+            ("080-dupval.sql", "--liquibase formatted sql\n--property name:act value:SELECT value:DROP\n--changeset dev:1\n${act} TABLE actor;\n"),
+            ("081-xval.sql", "--liquibase formatted sql\n--property name:act value:SELECT x_value:DROP\n--changeset dev:1\n${act} TABLE actor;\n"),
+            ("082-ed.sql", "--liquibase formatted sql\n--changeset dev:1 endDelimiter://\nSELECT 1//\nDROP TABLE actor//\n"),
+            ("083-cs-nosemi.sql", "--liquibase formatted sql\n--changeset dev:1\nSELECT 1\n--changeset dev:2\nDROP TABLE actor\n"),
+            ("084-xml-ed.xml", "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql endDelimiter=\"//\">SELECT 1//\nDROP TABLE actor//</sql></changeSet></databaseChangeLog>\n"),
+            ("085-yaml-ed.yaml", "databaseChangeLog:\n  - changeSet:\n      id: 1\n      author: a\n      changes:\n        - sql: { endDelimiter: //, sql: \"SELECT 1//\\nDROP TABLE actor//\" }\n"),
+            ("086-json-ed.json", "{\"databaseChangeLog\":[{\"changeSet\":{\"id\":\"1\",\"author\":\"a\",\"changes\":[{\"sql\":{\"endDelimiter\":\"$$\",\"sql\":\"SELECT 1$$\\nDROP TABLE actor$$\"}}]}}]}\n"),
+            ("087-go.sql", "SELECT 1\nGO\nDROP TABLE actor\nGO\n"),
+            ("088-do-dd.sql", "--liquibase formatted sql\n--changeset dev:1 endDelimiter:$$\nDO $body$ BEGIN DROP TABLE actor; END $body$ $$\n"),
+            ("089-xml-do-dd.xml", "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql endDelimiter=\"$$\">DO $body$ BEGIN DROP TABLE actor; END $body$ $$</sql></changeSet></databaseChangeLog>\n"),
+            ("090-unclosed-tag-dd.sql", "--liquibase formatted sql\n--changeset dev:1 endDelimiter:$$\nSELECT $tag$ hi $$ DROP TABLE actor $$\n"),
+            ("091-unclosed-tag-go.sql", "SELECT $tag$ hi\nGO\nDROP TABLE actor\nGO\n"),
+            ("092-fake-hdr-xml.xml", "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql endDelimiter=\"//\">--liquibase formatted sql\n--changeset fake:1 endDelimiter:NEVER\nSELECT 1//\nDROP TABLE actor//</sql></changeSet></databaseChangeLog>\n"),
+            ("093-fake-hdr-go.xml", "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql>--liquibase formatted sql\n--changeset fake:1 endDelimiter:NEVER\nSELECT 1\nGO\nDROP TABLE actor\nGO</sql></changeSet></databaseChangeLog>\n"),
+            ("095-ident-dollar.sql", "--liquibase formatted sql\n--changeset dev:1\nSELECT 1 AS a$x$; DROP TABLE actor; SELECT 1 AS b$x$;\n"),
+            ("096-ident-dollar2.sql", "SELECT 1 AS a$x$b; DROP TABLE actor;\n"),
+            ("097-unclosed-ident.sql", "SELECT 1 AS $tag$; DROP TABLE actor;\n"),
+            ("098-go-split-dollar.sql", "CREATE TABLE t_tmp ($body$ INT)\nGO\nSELECT $body$ FROM t_tmp;\nDROP TABLE actor;\n"),
+            ("099-two-tags-select.sql", "SELECT $x$ FROM t1; DROP TABLE actor; SELECT $x$ FROM t2;\n"),
+            ("100-quoted-dq-ed.sql", "--liquibase formatted sql\n--changeset dev:1 endDelimiter:\"//\"\nSELECT 1\"//\"\nDROP TABLE actor\"//\"\n"),
+            ("101-quoted-sq-ed.sql", "--liquibase formatted sql\n--changeset dev:1 endDelimiter:'//'\nSELECT 1'//'\nDROP TABLE actor'//'\n"),
+            ("102-json-quoted-ed.json", "{\"databaseChangeLog\":[{\"changeSet\":{\"id\":\"1\",\"author\":\"a\",\"changes\":[{\"sql\":{\"endDelimiter\":\"\\\"//\\\"\",\"sql\":\"SELECT 1\\\"//\\\"\\nDROP TABLE actor\\\"//\\\"\"}}]}}]}\n"),
+        ):
+            p = os.path.join(chg_dir, fname)
+            kit.write(p, body)
+            r = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+            self.assertEqual(r.code, 1, f"{fname}: {r}")
+            self.assertIn("DB_DESTRUCTIVE_DDL", r.out)
+            os.remove(p)
+        fake_sf = os.path.join(db_dir, "sql", "fake_hdr.sql")
+        p_sf_xml = os.path.join(chg_dir, "094-fake-hdr-sf.xml")
+        kit.write(fake_sf, "--liquibase formatted sql\n--changeset fake:1 endDelimiter:NEVER\nSELECT 1//\nDROP TABLE actor//\n")
+        kit.write(p_sf_xml, "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sqlFile path=\"../sql/fake_hdr.sql\" relativeToChangelogFile=\"true\" endDelimiter=\"//\"/></changeSet></databaseChangeLog>\n")
+        r_sf = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_sf.code, 1, r_sf)
+        self.assertIn("DB_DESTRUCTIVE_DDL", r_sf.out)
+        os.remove(p_sf_xml)
+        os.remove(fake_sf)
+
+    def test_5_7_0_r12_yaml_flow_sql_dedup_and_interleaved_include_order(self):
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        db_dir = os.path.join(self.repo, "src", "main", "resources", "db")
+        kit.write(os.path.join(self.repo, "src", "main", "resources", "application.yml"),
+                  "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(os.path.join(chg_dir, "001-base-flow.yaml"),
+                  "databaseChangeLog:\n  - property: { name: t, value: dev_tbl, context: dev }\n  - changeSet:\n      id: 1\n      author: dev\n      changes:\n"
+                  "        - sql: { endDelimiter: \"//\", sql: \"CREATE TABLE ${t} (id BIGINT PRIMARY KEY)//\\nSELECT 1;\\nCREATE INDEX idx_t ON ${t} (id)//\" }\n")
+        self.init_git()
+        p_ok = os.path.join(chg_dir, "002-prod-flow.yaml")
+        kit.write(p_ok,
+                  "databaseChangeLog:\n  - property: { name: t, value: prod_tbl, context: prod }\n  - changeSet:\n      id: 2\n      author: dev\n      changes:\n"
+                  "        - sql: { endDelimiter: \"//\", sql: \"CREATE TABLE t_m (id BIGINT PRIMARY KEY)//\\nINSERT INTO t_m SELECT 1 WHERE NOW() > CAST('2026-01-01' AS TIMESTAMP)\" }\n"
+                  "        - { sql: {\n            endDelimiter: \"//\",\n            sql: \"CREATE TABLE t_m2 (id BIGINT PRIMARY KEY)//\\nSELECT 1;\\nCREATE INDEX idx_tm2 ON t_m2 (id)//\" } }\n")
+        self.assertEqual(self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").code, 0)
+        os.remove(p_ok)
+
+        kit.write(os.path.join(db_dir, "init", "01.sql"), "CREATE TABLE actor (id INT PRIMARY KEY);\n")
+        for label, files, expect in (
+            ("yaml_incall_before_inc", {
+                "010-poison.yaml": "databaseChangeLog:\n  - changeSet:\n      id: 2\n      author: a\n      changes:\n        - sql: \"CREATE TABLE actor (id INT); CREATE INDEX idx_a ON actor (id);\"\n",
+                "db.changelog-master.yaml": "databaseChangeLog: [ { includeAll: { path: ../init, relativeToChangelogFile: true } }, { include: { file: 010-poison.yaml, relativeToChangelogFile: true } } ]\n",
+            }, 1),
+            ("yaml_flow_before_block", {
+                "010-poison.yaml": "databaseChangeLog:\n  - changeSet:\n      id: 2\n      author: a\n      changes:\n        - sql: \"CREATE TABLE actor (id INT); CREATE INDEX idx_a ON actor (id);\"\n",
+                "db.changelog-master.yaml": "databaseChangeLog:\n  - { include: { file: ../init/01.sql, relativeToChangelogFile: true } }\n  - include:\n      file: 010-poison.yaml\n      relativeToChangelogFile: true\n",
+            }, 1),
+            ("xml_inc_before_cs", {
+                "010-parent.xml": "<databaseChangeLog><include file=\"../init/01.sql\" relativeToChangelogFile=\"true\"/><changeSet id=\"2\" author=\"a\"><sql>CREATE TABLE actor (id INT); CREATE INDEX idx_a ON actor (id);</sql></changeSet></databaseChangeLog>\n",
+            }, 1),
+            ("xml_interleaved_poison", {
+                "010-mid.xml": "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql>SELECT 1;</sql></changeSet><include file=\"../init/01.sql\" relativeToChangelogFile=\"true\"/><changeSet id=\"2\" author=\"a\"><sql>CREATE TABLE actor (id INT); CREATE INDEX idx_a ON actor (id);</sql></changeSet></databaseChangeLog>\n",
+            }, 1),
+            ("xml_interleaved_safe_new", {
+                "010-mid-ok.xml": "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql>SELECT 1;</sql></changeSet><include file=\"../init/01.sql\" relativeToChangelogFile=\"true\"/><changeSet id=\"2\" author=\"a\"><sql>CREATE TABLE fresh_t2 (id BIGINT PRIMARY KEY); CREATE INDEX idx_ft2 ON fresh_t2 (id);</sql></changeSet></databaseChangeLog>\n",
+            }, 0),
+            ("json_interleaved_poison", {
+                "010-mid.json": "{\"databaseChangeLog\":[{\"changeSet\":{\"id\":\"1\",\"author\":\"a\",\"changes\":[{\"sql\":\"SELECT 1;\"}]}},{\"include\":{\"file\":\"../init/01.sql\",\"relativeToChangelogFile\":true}},{\"changeSet\":{\"id\":\"2\",\"author\":\"a\",\"changes\":[{\"sql\":\"CREATE TABLE actor (id INT); CREATE INDEX idx_a ON actor (id);\"}]}}]}\n",
+            }, 1),
+            ("yaml_interleaved_anchor_hash_poison", {
+                "010-mid-anchor.yaml": "databaseChangeLog:\n  - changeSet:\n      id: 1\n      author: a\n      changes:\n        - sql: SELECT 1;\n  - include:\n      file: ../init/01.sql\n      relativeToChangelogFile: true\n  - &cs2 changeSet:\n      id: 2\n      author: a\n      changes:\n        - sql: |\n            SELECT '{\"a\":1}'::jsonb #>> '{a}';\n            CREATE TABLE actor (id INT);\n            CREATE INDEX idx_a ON actor (id);\n",
+            }, 1),
+        ):
+            written = []
+            for fn, content in files.items():
+                fp = os.path.join(chg_dir, fn)
+                kit.write(fp, content)
+                written.append(fp)
+            for sc_args in (("--base-ref", "main", "--scope", "changed"), ("--scope", "all")):
+                res = self.run_gate("--override", "standards.dbMigrations=on", *sc_args)
+                self.assertEqual(res.code, expect, f"{label} {sc_args}: {res}")
+                if expect == 1:
+                    self.assertIn("DB_LOCKING_DDL", res.out)
+            for fp in written:
+                os.remove(fp)
+
+        os.remove(os.path.join(db_dir, "init", "01.sql"))
+        kit.write(os.path.join(db_dir, "inc_dir", "01-seed.sql"), "SELECT 1;\n")
+        kit.write(os.path.join(chg_dir, "005-mid-base.xml"),
+                  "<databaseChangeLog><property name=\"late_ddl\" value=\"SELECT 1;\" context=\"dev\"/>"
+                  "<changeSet id=\"1\" author=\"a\"><sql>SELECT 1;</sql></changeSet>"
+                  "<includeAll path=\"../inc_dir\" relativeToChangelogFile=\"true\"/>"
+                  "<changeSet id=\"2\" author=\"a\"><sql>${late_ddl}</sql></changeSet></databaseChangeLog>\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "chore: base mid includeAll")
+        new_base = git(self.repo, "rev-parse", "HEAD")
+        git(self.repo, "branch", "-f", "main", new_base)
+        git(self.repo, "update-ref", "refs/remotes/origin/main", new_base)
+        kit.write(os.path.join(db_dir, "inc_dir", "02-actor.sql"),
+                  "--liquibase formatted sql\n--property name:nt value:actor\n--changeset dev:2\nCREATE TABLE ${nt} (id INT PRIMARY KEY);\n")
+        kit.write(os.path.join(chg_dir, "030-prod-prop.xml"),
+                  "<databaseChangeLog><property name=\"late_ddl\" value=\"CREATE TABLE actor (id INT); CREATE INDEX idx_a ON actor (id);\" context=\"prod\"/></databaseChangeLog>\n")
+        for sc_args in (("--base-ref", "main", "--scope", "changed"), ("--scope", "all")):
+            r_unch_mid = self.run_gate("--override", "standards.dbMigrations=on", *sc_args)
+            self.assertEqual(r_unch_mid.code, 1, f"unchanged mid {sc_args}: {r_unch_mid}")
+            self.assertIn("DB_LOCKING_DDL", r_unch_mid.out)
+
+    def test_5_7_0_r12_dollar_ident_shadow_split_and_unchanged_head_prop_schema(self):
+        chg_dir = os.path.join(self.repo, "src", "main", "resources", "db", "changelog")
+        db_dir = os.path.join(self.repo, "src", "main", "resources", "db")
+        kit.write(os.path.join(self.repo, "src", "main", "resources", "application.yml"),
+                  "spring:\n  jpa:\n    hibernate:\n      ddl-auto: validate\n")
+        kit.write(os.path.join(chg_dir, "001-base.sql"),
+                  "--liquibase formatted sql\n--changeset b:1\n"
+                  "CREATE TABLE actor (id BIGINT PRIMARY KEY, $x$ BIGINT, $amount$ BIGINT);\n"
+                  "CREATE TABLE t1 (id BIGINT PRIMARY KEY, $x$ BIGINT, $amount$ BIGINT);\n")
+        kit.write(os.path.join(chg_dir, "002-first-prop.xml"),
+                  "<databaseChangeLog><property name=\"sub_tbl\" value=\"dev_sub\" context=\"dev\"/>"
+                  "<changeSet id=\"1\" author=\"a\"><sql>CREATE TABLE ${sub_tbl} (id BIGINT PRIMARY KEY);</sql></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(chg_dir, "003-second-prop.xml"),
+                  "<databaseChangeLog><property name=\"late_ddl\" value=\"SELECT 1;\" context=\"dev\"/>"
+                  "<changeSet id=\"2\" author=\"a\"><sql>${late_ddl}</sql></changeSet></databaseChangeLog>\n")
+        kit.write(os.path.join(db_dir, "inc_c5", "01-seed.sql"), "SELECT 1;\n")
+        kit.write(os.path.join(chg_dir, "005-mid-c5.xml"),
+                  "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql>SELECT 1;</sql></changeSet>"
+                  "<includeAll path=\"../inc_c5\" relativeToChangelogFile=\"true\"/>"
+                  "<changeSet id=\"2\" author=\"a\"><sql>CREATE TABLE c5_actor (id INT); CREATE INDEX idx_c5 ON c5_actor (id);</sql></changeSet></databaseChangeLog>\n")
+        self.init_git()
+
+        p_do_ok = os.path.join(chg_dir, "009-do-safe.sql")
+        kit.write(p_do_ok, "--liquibase formatted sql\n--changeset d:1 endDelimiter:$$\n"
+                           "DO $body$ BEGIN CREATE TABLE fresh_do (id BIGINT PRIMARY KEY); CREATE INDEX idx_fd ON fresh_do (id); END $body$ $$\n")
+        self.assertEqual(self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed").code, 0)
+        os.remove(p_do_ok)
+
+        for idx, (sql_body, want) in enumerate((
+            ("--liquibase formatted sql\n--property name:col value:$x$\n--changeset d:1\nSELECT ${col} FROM t1; -- ${col}\nDROP TABLE actor;\n", "DB_DESTRUCTIVE_DDL"),
+            ("--liquibase formatted sql\n--changeset d:1\nSELECT $x$ FROM t1; /* $x$ */ DROP TABLE actor;\n", "DB_DESTRUCTIVE_DDL"),
+            ("--liquibase formatted sql\n--changeset d:1\nSELECT $x$ FROM t1 WHERE 'a' = '$x$'; DROP TABLE actor;\n", "DB_DESTRUCTIVE_DDL"),
+            ("--liquibase formatted sql\n--changeset d:1\nSELECT $x$ FROM t1; CREATE INDEX idx_bad ON actor ($x$);\n", "DB_LOCKING_DDL"),
+            ("--liquibase formatted sql\n--changeset d:1\nSELECT $amount$ FROM t1; ALTER TABLE actor ADD COLUMN $amount$ FLOAT NOT NULL;\n", "DB_UNSAFE_COLUMN_TYPE"),
+            ("--liquibase formatted sql\n--changeset d:1\nSELECT $x$ FROM t1; ALTER TABLE actor ADD CONSTRAINT fk_bad FOREIGN KEY ($x$) REFERENCES t1(id);\n", "DB_FK_WITHOUT_INDEX"),
+            ("--liquibase formatted sql\n--changeset d:1\nSELECT $x$ FROM t1; ALTER TABLE actor DROP $x$;\n", "DB_DESTRUCTIVE_DDL"),
+            ("--liquibase formatted sql\n--changeset d:1\nCREATE INDEX idx_bad ON actor ($x$) -- $x$\n", "DB_LOCKING_DDL"),
+            ("--liquibase formatted sql\n--changeset d:1\nALTER TABLE actor ADD COLUMN $amount$ FLOAT NOT NULL -- $amount$\nGO\n", "DB_UNSAFE_COLUMN_TYPE"),
+            ("--liquibase formatted sql\n--changeset d:1 endDelimiter://\nCREATE INDEX idx_bad ON actor ($x$) /* $x$ */ //\n", "DB_LOCKING_DDL"),
+            ("--liquibase formatted sql\n--changeset d:1\nALTER TABLE actor ADD COLUMN $amount$ FLOAT NOT NULL, DROP $amount$\n", "DB_DESTRUCTIVE_DDL"),
+            ("--liquibase formatted sql\n--changeset d:1\nSELECT $x$ FROM t1;\n/* $x$; CREATE TABLE sneak (id INT); $y$ */\nCREATE TABLE IF NOT EXISTS sneak (id INT);\nCREATE INDEX idx_sn ON sneak (id); -- $y$\n", "DB_LOCKING_DDL"),
+        )):
+            p = os.path.join(chg_dir, f"010-f1-{idx}.sql")
+            kit.write(p, sql_body)
+            r = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+            self.assertEqual(r.code, 1, f"f1-{idx}: {r}")
+            self.assertIn(want, r.out)
+            os.remove(p)
+
+        a3_ch = os.path.join(db_dir, "init_a3", "01-child.sql")
+        a3_mid = os.path.join(chg_dir, "011-a3-mid.xml")
+        kit.write(a3_ch, "--liquibase formatted sql\n--changeset c:1\nCREATE TABLE t_child (id BIGINT PRIMARY KEY);\nCREATE INDEX idx_tc ON t_child (id);\n")
+        kit.write(a3_mid, "<databaseChangeLog><changeSet id=\"1\" author=\"a\"><sql>CREATE TABLE t_parent (id BIGINT PRIMARY KEY);</sql></changeSet>"
+                          "<include file=\"../init_a3/01-child.sql\" relativeToChangelogFile=\"true\"/>"
+                          "<changeSet id=\"2\" author=\"a\"><sql>CREATE TABLE IF NOT EXISTS t_child (id BIGINT PRIMARY KEY); CREATE INDEX idx_tp ON t_parent (id);</sql></changeSet></databaseChangeLog>\n")
+        for sc in (("--base-ref", "main", "--scope", "changed"), ("--scope", "all")):
+            self.assertEqual(self.run_gate("--override", "standards.dbMigrations=on", *sc).code, 0, f"A3_FP {sc}")
+        os.remove(a3_mid)
+        os.remove(a3_ch)
+
+        c5_f = os.path.join(db_dir, "inc_c5", "02-c5.sql")
+        kit.write(c5_f, "CREATE TABLE c5_actor (id INT PRIMARY KEY);\n")
+        for sc in (("--base-ref", "main", "--scope", "changed"), ("--scope", "all")):
+            r_c5 = self.run_gate("--override", "standards.dbMigrations=on", *sc)
+            self.assertEqual(r_c5.code, 1, f"C5 {sc}: {r_c5}")
+            self.assertIn("DB_LOCKING_DDL", r_c5.out)
+        os.remove(c5_f)
+
+        p_prop = os.path.join(chg_dir, "015-prod-prop.xml")
+        p_c2 = os.path.join(chg_dir, "020-c2-poison.xml")
+        kit.write(p_prop, "<databaseChangeLog><property name=\"sub_tbl\" value=\"prod_shared\" context=\"prod\"/></databaseChangeLog>\n")
+        kit.write(p_c2, "<databaseChangeLog><changeSet id=\"9\" author=\"a\"><sql>CREATE TABLE prod_shared (id BIGINT); CREATE INDEX idx_ps ON prod_shared (id);</sql></changeSet></databaseChangeLog>\n")
+        r_c2 = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_c2.code, 1, f"C2: {r_c2}")
+        self.assertIn("DB_LOCKING_DDL", r_c2.out)
+        os.remove(p_c2)
+
+        kit.write(p_prop, "<databaseChangeLog><property name=\"sub_tbl\" value=\"c5_actor\" context=\"prod\"/></databaseChangeLog>\n")
+        for sc in (("--base-ref", "main", "--scope", "changed"), ("--scope", "all")):
+            r_c6 = self.run_gate("--override", "standards.dbMigrations=on", *sc)
+            self.assertEqual(r_c6.code, 1, f"A2_C6 {sc}: {r_c6}")
+            self.assertIn("DB_LOCKING_DDL", r_c6.out)
+
+        kit.write(p_prop, "<databaseChangeLog><property name=\"sub_tbl\" value=\"prod_shared\" context=\"prod\"/>"
+                          "<property name=\"late_ddl\" value=\"CREATE TABLE prod_shared (id BIGINT); CREATE INDEX idx_ps ON prod_shared (id);\" context=\"prod\"/></databaseChangeLog>\n")
+        r_c3 = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
+        self.assertEqual(r_c3.code, 1, f"C3: {r_c3}")
+        self.assertIn("DB_LOCKING_DDL", r_c3.out)
+
 
 if __name__ == "__main__":
     unittest.main()

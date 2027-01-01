@@ -3,6 +3,61 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.7.0 — 2026-12-31
+
+Пакет стандартов данных, zero-downtime миграций БД, гигиены JPA/транзакций, динамического детектора SQL `N+1` и строгих
+идиом Java 21–25 (`docs/drafts/kit-5.4.0/contract.md`, редакция 12; модульное разбиение `StandardsGate.java` →
+`tools/standards/*`; в манифесте `138` файлов: `+7` новых файлов):
+
+- **Модульное разбиение `StandardsGate.java` и стандарт миграций БД (`standards.dbMigrations`, `default on`)**:
+  `StandardsGate.java` переведён на JEP-330 загрузчик в памяти (`10 657` Б) с пакетом `gauntlet/tools/standards/*`
+  (`StandardsCli`, `StandardsDbMigrations`, `StandardsPersistence`, `StandardsRedOnBase`, `StandardsSqlGraph`); `StandardsDbMigrations` проверяет
+  неизменяемость уже смерженных миграций относительно `baseRef` (`DB_IMMUTABLE_MIGRATION`, кроме `R__*.sql` Flyway и
+  append-only мастер-индексов Liquibase без `changeSet`), запрет `ddl-auto` кроме `validate`/`none` (`DB_DDL_AUTO`), запрет
+  одношаговых разрушающих DDL `DROP/RENAME/ALTER TYPE/TRUNCATE` (`DB_DESTRUCTIVE_DDL`), блокирующих `ADD COLUMN ... NOT NULL`
+  без `DEFAULT` и `CREATE INDEX` без `CONCURRENTLY` на существующих таблицах (`DB_LOCKING_DDL`), внешних ключей без ведущего
+  покрывающего индекса/PK/UNIQUE (`DB_FK_WITHOUT_INDEX`) и типов `TIMESTAMP` без часового пояса или `FLOAT`/`DOUBLE` на
+  денежных колонках (`DB_UNSAFE_COLUMN_TYPE`, исключения человека — `config/db-migrations-allowlist.txt`); `stop_gate.py`
+  надзирает за корневыми и вложенными `db/changelog/**` и `db/migration/**`.
+- **Стандарт JPA/транзакций, межсрезовых таблиц и динамический детектор SQL `N+1` (`standards.persistence`, `default on`)**:
+  `StandardsPersistence` требует явный `spring.jpa.open-in-view=false` при использовании JPA (`JPA_OPEN_IN_VIEW`), запрещает
+  SQL/JPQL-запросы к таблицам и сущностям чужих срезов `modular-ddd` (`JPA_CROSS_SLICE_TABLE`) и блокирующий I/O или
+  `Thread.sleep` внутри `synchronized` (`VT_PINNED_IO`); `ArchitectureTest.java` блокирует `@Transactional` на контроллерах,
+  вызовы внешних HTTP/брокер-клиентов внутри `@Transactional` (с обходом внутриклассовых хелперов), межсрезовые/внешние вызовы
+  из обычного `@EventListener` без `@TransactionalEventListener`, `FetchType.EAGER` на коллекциях, `CascadeType.ALL|REMOVE` на
+  `@ManyToOne`/`@ManyToMany` и безлимитный `findAll()`; при наличии Hibernate в `test` задача `gauntletSqlInspector` включает
+  потокобезопасный детектор `N+1` `sql/GauntletSqlInspector.java` (`persistence.maxSameSelect=10`).
+- **Строгие идиомы Java 21–25 и обязательная самодиагностика находок ревью**: `ArchitectureTest.java` и `pmd-ruleset.xml`
+  (`AvoidDecimalLiteralsInBigDecimalConstructor`) запрещают `java.time.*.now()` без `Clock`, легаси `Date`/`Calendar`/
+  `SimpleDateFormat`, `new BigDecimal(double)` и `double`/`float` для денежных полей и геттеров, `Optional.get()`, `Optional`
+  в полях и параметрах и `Executors.newCachedThreadPool`; в `coordinator.md`, `executor.md` и `pr-body.md` закреплена
+  обязательная самодиагностика до правки любого `blocker` или `major` на ревью карточки, ревью в сессии и ревью после PR.
+
+| Файл | Было, Б | Стало, Б |
+|---|---:|---:|
+| `gauntlet/README.md` | 24973 | 25655 |
+| `gauntlet/REFERENCE.md` | 85369 | 88144 |
+| `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` | 49644 | 72106 |
+| `gauntlet/config/architecture.properties` | 2799 | 3337 |
+| `gauntlet/config/db-migrations-allowlist.txt` | — | 886 |
+| `gauntlet/config/gauntlet.properties` | 14696 | 15041 |
+| `gauntlet/config/pmd-ruleset.xml` | 11443 | 11534 |
+| `gauntlet/gauntlet.gradle` | 28282 | 28534 |
+| `gauntlet/gradle/standards.gradle` | 21301 | 28128 |
+| `gauntlet/hooks/stop_gate.py` | 82962 | 83754 |
+| `gauntlet/hooks/stop_journal.py` | 43937 | 43961 |
+| `gauntlet/install.sh` | 45992 | 46136 |
+| `gauntlet/roles/coordinator.md` | 16201 | 16108 |
+| `gauntlet/roles/executor.md` | 8551 | 9927 |
+| `gauntlet/sql/GauntletSqlInspector.java` | — | 10297 |
+| `gauntlet/templates/pr-body.md` | 3152 | 3434 |
+| `gauntlet/tools/StandardsGate.java` | 84749 | 10657 |
+| `gauntlet/tools/standards/StandardsCli.java` | — | 84003 |
+| `gauntlet/tools/standards/StandardsDbMigrations.java` | — | 84146 |
+| `gauntlet/tools/standards/StandardsPersistence.java` | — | 81071 |
+| `gauntlet/tools/standards/StandardsRedOnBase.java` | — | 53907 |
+| `gauntlet/tools/standards/StandardsSqlGraph.java` | — | 65056 |
+
 ## Ревизия 5.6.0 — 2026-12-31
 
 Стандарт структуры пакетов, интерфейсов, `package-private` видимости и именования Java-приложений

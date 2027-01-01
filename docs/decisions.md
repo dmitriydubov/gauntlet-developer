@@ -1,4 +1,4 @@
-# Решения по правкам ревизий 4.2–5.6.0
+# Решения по правкам ревизий 4.2–5.7.0
 
 Почему каждая правка сделана именно так. Сами файлы набора и инструкции намеренно кратки и нейтральны к
 проекту (это дистрибутив эталона); мотивация и разбор альтернатив живут здесь, чтобы будущий сопровождающий
@@ -7044,3 +7044,97 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   относительные точечные пути и `..`-префиксы в `package.naming.allow`; `noForbiddenTypeSuffixes` и `stereotypesFollowNaming`
   проверяют как верхнеуровневые, так и вложенные рукописные типы (`handwrittenNamedClasses`), а `checkstyle.xml` допускает
   цифры после первой буквы в первом сегменте `PackageName` и Unicode-буквы в `ConstantName`.
+
+## Ревизия 5.7.0: zero-downtime миграции БД, гигиена JPA/транзакций, детектор SQL `N+1` и идиомы Java 21–25
+
+- **5.7.0.1. Модульное разбиение `StandardsGate.java` и стандарт миграций БД (`standards.dbMigrations`, `default on`).**
+  `StandardsGate.java` (стоявший на `84 749` Б у лимита `85 000` Б) переведён на JEP-330 загрузчик в памяти (`10 657` Б) по
+  образцу `SecurityGate.java`/`IntegrityCheck.java` с выделением пакета `gauntlet/tools/standards/*` (`StandardsCli`,
+  `StandardsDbMigrations`, `StandardsPersistence`, `StandardsRedOnBase`, `StandardsSqlGraph`). Новый стартовый ключ `standards.dbMigrations`
+  (`default on`; обновлён список `STANDARDS` в `LimitsOfTheHuman` и счётчики файлов/таблицы размеров в `tests/test_bundle.py`
+  плюс `NEW_KEYS` в `UpdateFrom5_3_1` `tests/test_install.py`) проверяет шесть инвариантов Liquibase и Flyway без поднятия БД:
+  `DB_IMMUTABLE_MIGRATION` (неизменяемость смерженных миграций относительно `merge-base` с допуском `R__*.sql` Flyway и
+  append-only мастер-индексов Liquibase без `changeSet`), `DB_DDL_AUTO` (только `validate`/`none`, с раскрытием `${VAR:default}`),
+  `DB_DESTRUCTIVE_DDL` (`DROP/RENAME/ALTER TYPE/TRUNCATE`), `DB_LOCKING_DDL` (`ADD COLUMN ... NOT NULL` без `DEFAULT` с учётом
+  скобок `NUMERIC(p, s)` и `CREATE INDEX` без `CONCURRENTLY` на уже существующих таблицах), `DB_FK_WITHOUT_INDEX` (покрытие
+  колонок внешнего ключа ведущим префиксом B-tree/PK/UNIQUE индекса по всем миграциям модуля) и `DB_UNSAFE_COLUMN_TYPE`
+  (`TIMESTAMP` без часового пояса и `FLOAT`/`DOUBLE` на денежных колонках). Исключения человека хранятся в охраняемом
+  `gauntlet/config/db-migrations-allowlist.txt`; `stop_gate.py` дополнен надзором за `db/changelog/**` и `db/migration/**`.
+- **5.7.0.2. Гигиена JPA/транзакций и межсрезовая изоляция SQL-таблиц (`standards.persistence`, `default on`).**
+  `StandardsPersistence` требует явный `spring.jpa.open-in-view=false` в базовом конфиге при наличии JPA (`JPA_OPEN_IN_VIEW`) и
+  запрещает межсрезовые SQL/JPQL-запросы к таблицам и `@Entity` чужих срезов `modular-ddd` (`JPA_CROSS_SLICE_TABLE`, с автосбором
+  `@Table(name = ...)` / snake_case `@Entity` и поддержкой `slice.tables.<slice>`). В `ArchitectureTest.java` метод
+  `persistenceAndTransactionBoundariesHold` блокирует `@Transactional` на контроллерах, вызовы HTTP/брокер-клиентов внутри
+  `@Transactional` (включая транзитивные вызовы внутриклассовых хелперов), внешние и межсрезовые вызовы из `@EventListener` без
+  `@TransactionalEventListener`, `FetchType.EAGER` на коллекциях, `CascadeType.ALL|REMOVE` на `@ManyToOne`/`@ManyToMany` и
+  безлимитный `findAll()` без `Pageable`. Счётчик методов `archTest` в `tests/test_gradle_e2e.py` обновлён с `20/20` на `22/22`.
+- **5.7.0.3. Потокобезопасный динамический детектор SQL `N+1` (`GauntletSqlInspector.java` и `gauntletSqlInspector`).**
+  При `standards.persistence=on` задача `gauntletSqlInspector` (зарегистрированная в `stop_journal.KIT_TASKS`, защищённая префиксом
+  `gauntlet\w*` в правиле `B4` и маркером `.ready` против `-x`) при наличии Hibernate на classpath тестов компилирует на уровне
+  `compileTestJava` слушатель `gauntlet/sql/GauntletSqlInspector.java` (`StatementInspector` + `TestExecutionListener`, исходный
+  код совместим с Java 8+, без включения `junit.jupiter.extensions.autodetection.enabled`). Инспектор изолирует параллельные тесты
+  JUnit (`InheritableThreadLocal`-корзины под единым монитором `LOCK`, с откатом на единственную активную корзину только при
+  `tid == null` для пулов `RANDOM_PORT`/MockMvc, чтобы дочерний поток уже завершённого теста не списывал `SELECT` в чужую корзину),
+  считает нормализованные формы `SELECT` (включая `SELECT 1 FROM ...` и CTE `WITH ... SELECT ...`, кроме голого `SELECT 1` /
+  `SELECT 1 FROM dual`), игнорирует `@BeforeAll`/схему и валит `test` при превышении `persistence.maxSameSelect` (по умолчанию `10`).
+- **5.7.0.4. Детерминированное время (`Clock`), точность денег, `Optional` и готовность к Virtual Threads.**
+  Метод `modernJavaTimeMoneyOptionalAndConcurrencyHold` в `ArchitectureTest.java`, правило
+  `AvoidDecimalLiteralsInBigDecimalConstructor` в `pmd-ruleset.xml` и детектор `VT_PINNED_IO` в `StandardsPersistence`
+  механически закрывают классы риска `risk-time` и `risk-money`: запрещены все перегрузки `java.time.*.now(...)` без
+  `java.time.Clock` (включая `now()` и `now(ZoneId)`), легаси `Date`/`Calendar`/`SimpleDateFormat`, `new BigDecimal(double)` и
+  `double`/`float` на денежных полях и геттерах, `Optional.get()` и `Optional` в полях/параметрах, `Executors.newCachedThreadPool`
+  и блокирующий I/O или `Thread.sleep` внутри `synchronized` (включая транзитивные вызовы внутриклассовых хелперов).
+- **5.7.0.5. Закрытие состязательного ревью 5.7.0 (R2–R12).**
+  В `StandardsDbMigrations` и `StandardsSqlGraph` пути `--root`, `repo` и ресурсов канонизируются через `toRealPath` (`realOrNorm`,
+  исключая повторный обход файлов на корнях со симлинками вроде macOS `/tmp` → `/private/tmp`), а ссылки `sqlFile`, `include`,
+  `includeAll` и `propertyFile` разрешаются посегментно без предварительного лексического `normalize()` (`stepWalkInRepo` в
+  `resolveRepoRefs`, блокируя промежуточные симлинки вида `link/../hidden/drop.xml`; `walkIncludeAllDir` продолжает обход регулярных
+  файлов при наличии симлинков, а добавленные/неотслеживаемые симлинки внутри `includeAllDirs` отклоняются fail-closed даже при
+  неизменном мастере); добавлен разбор JSON-changelog Liquibase (`*.json`), блочных скаляров YAML `sql: |` / `sql: >`,
+  CDATA-устойчивое удаление XML-комментариев и извлечение `<sql>` (`stripXmlComments` + `blankXmlCdata` + `extractXmlSqlBlocks`),
+  декодирование символьных сущностей (`&#...;`, `&#x...;`), единый многозначный транзитивный цикл неподвижной точки
+  `runGraphFixpoint` (`0..16 384` проходов с кэшем разрешённых ссылок `litCache`, без расщепления контекста `ctx`/`baseCtx`, так что
+  таблицы и свойства всех шагов `> 64` входят в `baseTables`, `fixedTables`, `ctx.props()`, `reachableIncludes` и `baseExtDeps`) +
+  `addPropValue` (`LinkedHashSet` всех определений ключа включая имена с `:`, все вхождения `name:`/`value:` на строках `--property`
+  в `--liquibase formatted sql` в соответствии с жадными регулярками `AbstractFormattedChangeLogParser` Liquibase 5.0.3, явные
+  пустые `value=""` и дубли ключей внутри `<property file="..."/>`, без потолка на число значений одного свойства `context`/`dbms`,
+  с единым fail-closed отказом `exceeds 512 variants or 64 hops` без дублирующего `cannot be resolved` при декартовом взрыве
+  нескольких многозначных переменных `> 512` комбинаций, длине раскрытой строки `> 65 536` символов, любом цикле длины `>= 1`
+  включая `a=${a}`, цепочке `> 64` шагов подстановки `${...}` или несходимости неподвижной точки `include`/`propertyFile` за `64`
+  прохода по дельте `ovDelta` + сигнатуре хвостовых файлов `TF:` шагов `64..16 384`, не будя историческую цепочку при правках любых
+  несвязанных с графом Liquibase файлов вроде `README.md`, `application.yml`, `logback-spring.xml` или `.java`), единообразное
+  раскрытие `${...}` и разбиение по секциям `--changeset` (строго для `.sql`-чейнджлогов по контракту `FormattedSqlChangeLogParser`
+  Liquibase 5.0.3, без интерпретации фальшивых `--liquibase formatted sql` внутри `<sql>` или `<sqlFile>`) и пользовательским
+  `endDelimiter` (по буквальному `endDelimiter:(\S*)` без срезания кавычек, включая `endDelimiter` у `sql`/`sqlFile` в XML/YAML/JSON
+  без дублирования YAML flow-объектов `sql: { ... }` и дефолтные строковые разделители Liquibase `GO` и `/` на отдельной строке) в
+  `.sql`-миграциях и inline SQL (включая formatted/plain SQL через `include`, `includeAll`, `sqlFile` и `db/changelog/*.sql`,
+  переоценку неизменённых `.sql` в `analyzeNewPropSqlVariants` и fail-closed проверку вложенных нераскрытых `${tbl_${env}}` и
+  закавыченных идентификаторов `"order-items"` без разрезания точки внутри `${table.name}` или `"my.table"`), раскрытие `${...}` во
+  всех структурных атрибутах DDL Liquibase (`tableName`, `columnName`, `baseTableName`, `columnNames`, `baseColumnNames`, `name`,
+  `type`, `nullable`, `defaultValue*`/`valueComputed`, `defaultNullValue`) в XML/YAML/JSON (с пересечением многоконтекстных `createTable`,
+  попозиционным декартовым произведением колонок `createIndex` и переоценкой неизменённых changelog через
+  `analyzeUnchangedStructuredDiff`) и полный документально-упорядоченный хронологический обход `orderMigrationsTopologically` +
+  `buildMigrationSegments` (`MigSeg`) + `evaluateUnchangedSegments` от корневых не-`R__*` миграций по всем `include`/`includeAll`
+  (с сортировкой YAML block/flow по символьному смещению, посегментным накоплением схемы `baseKnownBeforeSeg`/`headKnownBeforeSeg`/
+  `headGuarBeforeSeg`/`headFixedBeforeSeg` на базовом и `HEAD`-графах для согласованности `--scope changed` и `--scope all`,
+  разбиением родителей с промежуточными `include`/`includeAll` на непересекающиеся интервалы `[minPos, maxPos]` строго вокруг дочерних
+  сегментов как для целевых, так и для неизменённых родителей в `scope=changed`, сохраняя `R__*.sql` в конце;
+  `baseTables` с учётом `${...}` и таблицы статических DDL фиксируются в `fixedTables` и никогда не вычитаются
+  через `minusKnown`, тогда как `--scope all` без `baseRef` проверяет полный набор миграций от пустой схемы в хронологическом порядке сегментов;
+  `sqlFileNewTables` по `Path` и `dynPropNewTables` по ключу `sqlVariantKey` снимают ложный `DB_LOCKING_DDL` для нового совмещённого
+  `CREATE TABLE` + `CREATE INDEX`, включая повторную ссылку нескольких многоконтекстных changelog на один и тот же `sqlFile` или
+  идентичный раскрытый вариант `${...}` вне `fixedTables`); белый список append-only мастер-индексов сужен до `databaseChangeLog` +
+  `include`/`includeAll` с единой сигнатурой `tag:ref:rel` в XML/YAML/JSON и обязательным линтингом всех `M`-миграций; `scanSqlStatements`
+  совмещает разбор парных PostgreSQL dollar-quoted блоков `$tag$ ... $tag$` вне SQL-идентификаторов (`a$x$`) до активного
+  `endDelimiter`/`GO`/`/` с безусловным теневым проходом `Liquibase 5.0.3` (`allowDollarQuotes=false` с пересечением `shadowNew` и `shadowIdx`) на любом SQL верхнего уровня с `$` и разбирает вложенные
+  `/*...*/` и склейку литералов `EXECUTE 'a' || 'b'`; `CREATE TABLE IF NOT EXISTS` не
+  снимает `CONCURRENTLY` с `CREATE INDEX`; голые `${VAR}` в `DB_DDL_AUTO` и синонимы `on`/`yes`/`1` в `JPA_OPEN_IN_VIEW` блокируются
+  fail-closed, а ошибки чтения `.properties` и JAR не глушатся.
+- **5.7.0.6. Обязательная самодиагностика находок `blocker` и `major` на всех этапах ревью.**
+  В `gauntlet/roles/coordinator.md` (шаги 5 и 10), `gauntlet/roles/executor.md` (шаг 5) и `gauntlet/templates/pr-body.md`
+  (`## Ревью в сессии`), а также в `docs/drafts/antigravity/plan.md` для самого `gauntlet-developer` закреплено обязательное правило:
+  при обнаружении любого дефекта уровня `blocker` или `major` на ревью карточки, внутреннем ревью в сессии или внешнем ревью PR
+  модель строго до написания кода правки обязана зафиксировать три пункта — причину появления дефекта и почему его пропустили тесты,
+  оценку подхода (`локальная правка` против `пересмотр решения`: при дыре механизма на классе входов или повторном дефекте того же
+  узла локальная заплатка под один контрпример запрещена, узел перепроектируется по источнику истины) и закрытие тестами всего
+  соседнего класса входов.

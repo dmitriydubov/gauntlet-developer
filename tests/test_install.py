@@ -978,7 +978,8 @@ class KitUpdateFrom531(InstallCase):
     NEW_KEYS = ("contour", "contour.transfer", "jira.tasks", "registry.dir", "standards.format",
                 "standards.nullSafety", "standards.compilerChecks", "standards.releaseTags", "standards.gitConventions",
                 "standards.dependencyLocking", "standards.secretScan", "standards.docStructure",
-                "standards.architecture", "standards.packageStructure", "standards.supplyChain",
+                "standards.architecture", "standards.packageStructure", "standards.dbMigrations",
+                "standards.persistence", "standards.supplyChain",
                 "standards.sast", "standards.apiLint")
     PROJECT_LINE = "Сервис заказов: приём, оплата и выдача заказов магазина."
     PLACEHOLDER = "<2–4 строки: что делает сервис, для кого, главные интеграции.>"

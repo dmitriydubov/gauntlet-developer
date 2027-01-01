@@ -4860,6 +4860,20 @@ class NestedDeliveryWatchedPaths(HookCase):
         self.assertFalse(os.path.exists(os.path.join(state, "s-main.last-stop")))
         self.assertEqual(p.stop(first=True).returncode, 2)
 
+    def test_5_7_0_stop_gate_supervises_root_and_nested_db_migrations(self):
+        sg = kit.stop_gate()
+        before = list(sg.MODULES)
+        try:
+            sg.MODULES = ["payments", "billing"]
+            self.assertEqual(sg.affected_modules({"payments/db/migration/V1__init.sql"}), ["payments"])
+            self.assertEqual(sg.affected_modules({"db/changelog/001.sql"}), ["payments", "billing"])
+            self.assertEqual(sg.affected_modules({"shared/db/changelog/001.json"}), ["payments", "billing"])
+            self.assertEqual(sg.affected_modules({"payments/src/test/resources/db/migration/V9__test.sql"}), ["payments"])
+            self.assertFalse(sg.is_nested_delivery_path("payments/src/test/resources/db/migration/V9__test.sql"))
+            self.assertTrue(sg.is_nested_delivery_path("shared/db/changelog/001.json"))
+        finally:
+            sg.MODULES = before
+
 
 if __name__ == "__main__":
     unittest.main()

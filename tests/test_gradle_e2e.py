@@ -497,7 +497,7 @@ class WholeGauntlet(GradleCase):
         self.assert_build(r, True)
         for line in ("Integrity check: OK", "Security gate: OK (containers, K8s/Helm, runtime ASM, Java SAST)",
                      "Checkstyle: OK", "PMD: OK", "Acceptance: 3 scenario(s), none skipped - OK",
-                     "Test census: OK - test methods run (ran/compiled): test 1/1 in 1 class, archTest 22/22 in 1 class",
+                     "Test census: OK - test methods run (ran/compiled): test 1/1 in 1 class, archTest 23/23 in 1 class",
                      "CRAP gate: OK", "DRY gate: OK", "PIT summary: 2 mutant(s) {KILLED=2}"):
             self.assertIn(line, r.out)
         self.assertEqual(kit.stop_gate().not_run("gauntlet", self.journal()), [])
@@ -1527,7 +1527,7 @@ class Census(GradleCase):
     def assert_census_ok(self, result, ran=CENSUS_COUNTED, classes=CENSUS_CLASSES):
         self.assert_build(result, True)
         self.assertIn(f"Test census: OK - test methods run (ran/compiled): test {ran}/{ran} in {classes} classes, archTest "
-                      "22/22 in 1 class", result.out)
+                      "23/23 in 1 class", result.out)
 
     def test_every_test_method_ran_and_each_filter_names_the_method_it_kept_out(self):
         self.census_project()
@@ -1550,7 +1550,7 @@ class Census(GradleCase):
                 self.assert_build(r, False)
                 self.assertEqual(self.not_run(r), slow)
                 self.assertIn(f"Test census: FAILED - 1 T6; test methods run (ran/compiled): test {CENSUS_COUNTED - 1}/"
-                              f"{CENSUS_COUNTED} in {CENSUS_CLASSES} classes, archTest 22/22 in 1 class.", r.out)
+                              f"{CENSUS_COUNTED} in {CENSUS_CLASSES} classes, archTest 23/23 in 1 class.", r.out)
         with self.subTest("a PostDiscoveryFilter of the test platform, outside the build script"):
             self.build("dependencies { testImplementation 'org.junit.platform:junit-platform-launcher' }")
             self.file(DOMAIN_TEST + "NoSlowTests.java", NO_SLOW_TESTS)
@@ -1575,7 +1575,7 @@ class Census(GradleCase):
                                            ("HollowOrdersTest.java", "zero"): zero,
                                            ("HollowOrdersTest.java", "empty"): zero})
         self.assertIn(f"Test census: FAILED - 5 T6; test methods run (ran/compiled): test {CENSUS_COUNTED - 1}/"
-                      f"{CENSUS_COUNTED + 4} in {CENSUS_CLASSES + 1} classes, archTest 22/22 in 1 class.", r.out)
+                      f"{CENSUS_COUNTED + 4} in {CENSUS_CLASSES + 1} classes, archTest 23/23 in 1 class.", r.out)
 
     def test_5_3_0_the_six_backlog_forms_with_a_filter_by_method_are_t6(self):
         # contract 5.3.0, section 1, item 3 and section 14, item 4: the census red on each, B2 as in 5.2.2
@@ -1918,7 +1918,7 @@ class OrdersKtTest {
                   "src/test/kotlin/**/OrdersKtTest.kt:subtracts the discount T6   # a name with spaces\n")
         r = self.gradle("testCensus")
         self.assert_build(r, True)
-        self.assertIn("Test census: OK - test methods run (ran/compiled): test 3/5 in 4 classes, archTest 22/22 in 1 class "
+        self.assertIn("Test census: OK - test methods run (ran/compiled): test 3/5 in 4 classes, archTest 23/23 in 1 class "
                       "(2 allowlisted)", r.out)
 
 
@@ -2050,7 +2050,7 @@ class Outcomes(GradleCase):
         self.assertEqual(set(Census.not_run(r, rule="T8")), {("FailingOrdersTest.java", "fails"),
                                                              ("AfterAllOrdersTest.java", None)})
         self.assertIn("Test census: FAILED - 6 T7, 2 T8; test methods run (ran/compiled): test 4/11 in 9 classes, "
-                      "archTest 22/22 in 1 class.", r.out)
+                      "archTest 23/23 in 1 class.", r.out)
         with self.subTest("junit.jupiter.conditions.deactivate runs the disabled and the conditional class"):
             for name in ("FailingOrdersTest", "AfterAllOrdersTest", "AssumingOrdersTest", "AssumeInTestOrdersTest",
                          "ConditionOrdersTest", "NeverOnCi", "DisabledMethodOrdersTest"):
@@ -4565,5 +4565,199 @@ class DataMigrationsPersistenceNPlusOneAndIdiomsOnGradle(GradleCase):
             self.assertIn(expected_msg, r_bad.out)
 
 
+class ObservabilityResilienceContractsAndNullSafety580(GradleCase):
+    """5.8.0: standards.observability, standards.resilience, standards.httpContract, standards.compatibility,
+    ArchitectureTest#observabilityResilienceAndHttpContractsHold and standards.nullSafety NullAway hardening."""
+
+    def test_5_8_0_null_safety_hardening_and_observability_resilience_http_contracts_bytecode(self):
+        self.project(example=False)
+        os.remove(os.path.join(self.lab, DOMAIN + "Orders.java"))
+        os.remove(os.path.join(self.lab, DOMAIN_TEST + "OrdersTest.java"))
+        for key in ("architecture", "observability", "resilience", "httpContract", "nullSafety"):
+            kit.set_property(self.lab, f"standards.{key}", "on")
+        kit.write(os.path.join(self.lab, "gauntlet/config/architecture.properties"),
+                  "base.package=com.example.service\narchitecture.preset=modular-ddd\n"
+                  "slices=order\nshared=domain\ntechnical=config\n"
+                  "allowed.domain=\nallowed.order=domain\nallowed.config=order\nfail.on.cycles=true\n")
+        self.file("src/main/resources/application.yml",
+                  "server:\n  shutdown: graceful\n"
+                  "spring:\n  lifecycle:\n    timeout-per-shutdown-phase: 20s\n"
+                  "  data:\n    web:\n      pageable:\n        max-page-size: 100\n"
+                  "  rabbitmq:\n    listener:\n      simple:\n        default-requeue-rejected: false\n"
+                  "management:\n  endpoint:\n    health:\n      probes:\n        enabled: true\n"
+                  "logging:\n  structured:\n    format:\n      console: ecs\n")
+        import zipfile
+        jar_path = os.path.join(self.lab, "libs", "nullaway-0.12.0.jar")
+        os.makedirs(os.path.dirname(jar_path), exist_ok=True)
+        with zipfile.ZipFile(jar_path, "w") as zf:
+            zf.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n")
+        self.file("src/main/java/org/jspecify/annotations/NullMarked.java",
+                  "package org.jspecify.annotations;\nimport java.lang.annotation.*;\n"
+                  "@Retention(RetentionPolicy.CLASS)\npublic @interface NullMarked {}\n")
+        self.file("src/main/java/com/fake/NullMarked.java",
+                  "package com.fake;\nimport java.lang.annotation.*;\n"
+                  "@Retention(RetentionPolicy.CLASS)\npublic @interface NullMarked {}\n")
+        self.file(DOMAIN + "package-info.java", "@org.jspecify.annotations.NullMarked\npackage com.example.service.domain;\n")
+        self.file(DOMAIN + "OrderId.java", "package com.example.service.domain;\npublic record OrderId(String value) {}\n")
+        self.file("src/main/java/com/example/service/order/package-info.java", "@org.jspecify.annotations.NullMarked\npackage com.example.service.order;\n")
+        self.file("src/main/java/com/example/service/order/OrderQuery.java", "package com.example.service.order;\npublic interface OrderQuery { String status(); }\n")
+        self.file("build/generated/sources/annotationProcessor/java/main/com/example/service/gen/GenStub.java",
+                  "package com.example.service.gen;\npublic class GenStub {}\n")
+        for bad_arg, expected in (
+            ("-Xep:NullAway:OFF", "NullAway must not be disabled, downgraded or excluded"),
+            ("-Xep:NullAway:SUGGESTION", "NullAway must not be disabled, downgraded or excluded"),
+            ("-Xep:NullAway:DEFAULT", "NullAway must not be disabled, downgraded or excluded"),
+            ("-Xep:NullAway", "NullAway must not be disabled, downgraded or excluded"),
+            ("-proc:none", "NullAway must not be disabled, downgraded or excluded"),
+            ("-XepDisableAllWarnings", "NullAway must not be disabled, downgraded or excluded"),
+            ("-XepExcludedPaths:.*/order/.*", "NullAway must not be disabled, downgraded or excluded"),
+            ("-XepOpt:NullAway:UnannotatedSubPackages=com.example.service.order", "NullAway must not be disabled, downgraded or excluded"),
+            ("-XepOpt:NullAway:AnnotatedPackages=com.other.pkg", "does not cover basePackage 'com.example.service'"),
+            ("-Xplugin:ErrorProne -Xep:NullAway:OFF", "NullAway must not be disabled, downgraded or excluded"),
+            ("-Xplugin:ErrorProne -Xep:NullAway:SUGGESTION -XepExcludedPaths:.*/order/.*", "NullAway must not be disabled, downgraded or excluded"),
+            ("-Xplugin:ErrorProne -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=com.other.pkg", "does not cover basePackage 'com.example.service'"),
+        ):
+            self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
+                f"sourceSets.main.java.srcDir layout.buildDirectory.dir('generated/sources/annotationProcessor/java/main')\n"
+                f"compileJava {{ options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar'); options.compilerArgs += ['{bad_arg}'] }}"
+            )))
+            r_ns = self.gradle("standardsGate")
+            self.assert_build(r_ns, False)
+            self.assertIn(expected, r_ns.out)
+
+        for ep_dsl in (
+            "interface EpJ { org.gradle.api.provider.Property<Boolean> getEnabled() }\n"
+            "def ep = compileJava.options.extensions.create('errorprone', EpJ); ep.enabled.set(false)",
+            "class EpK { final org.gradle.api.provider.Property<Boolean> p; EpK(org.gradle.api.model.ObjectFactory f) { p = f.property(Boolean) }; org.gradle.api.provider.Property<Boolean> isEnabled() { p } }\n"
+            "def ep = compileJava.options.extensions.create('errorprone', EpK, objects); ep.isEnabled().set(false)",
+        ):
+            self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
+                f"compileJava {{ options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar') }}\n{ep_dsl}"
+            )))
+            r_ep = self.gradle("standardsGate")
+            self.assert_build(r_ep, False)
+            self.assertIn("NullAway must not be disabled, downgraded or excluded", r_ep.out)
+
+        # Empty basePackage= in gauntlet.properties still enforces AnnotatedPackages via architecture.properties base.package
+        kit.set_property(self.lab, "basePackage", "")
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
+            "sourceSets.main.java.srcDir layout.buildDirectory.dir('generated/sources/annotationProcessor/java/main')\n"
+            "compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar'); options.compilerArgs += ['-XepOpt:NullAway:AnnotatedPackages=com.other.pkg'] }"
+        )))
+        r_eff = self.gradle("standardsGate")
+        self.assert_build(r_eff, False)
+        self.assertIn("does not cover basePackage 'com.example.service'", r_eff.out)
+        kit.set_property(self.lab, "basePackage", "com.example.service")
+
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
+            "sourceSets.main.java.srcDir layout.buildDirectory.dir('generated/sources/annotationProcessor/java/main')\n"
+            "compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar') }"
+        )))
+        for decoy_src in (
+            "@NullMarked\npackage com.example.service.domain;\nimport com.fake.NullMarked;\n",
+            "@NullMarked\npackage com.example.service.domain;\nimport com.fake.*;\n",
+            "@SuppressWarnings(\"@NullMarked\")\npackage com.example.service.domain;\n",
+        ):
+            self.file(DOMAIN + "package-info.java", decoy_src)
+            r_decoy = self.gradle("standardsGate")
+            self.assert_build(r_decoy, False)
+            self.assertIn("missing @NullMarked package-info.java", r_decoy.out)
+
+        os.remove(os.path.join(self.lab, DOMAIN + "package-info.java"))
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/order/package-info.java"))
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
+            "sourceSets.main.java.srcDir layout.buildDirectory.dir('generated/sources/annotationProcessor/java/main')\n"
+            "compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar'); "
+            "options.compilerArgs += ['-Xplugin:ErrorProne -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=com.example.service'] }"
+        )))
+        self.assert_build(self.gradle("standardsGate"), True)
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
+            "sourceSets.main.java.srcDir layout.buildDirectory.dir('generated/sources/annotationProcessor/java/main')\n"
+            "compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar'); "
+            "options.compilerArgs += ['-XepOpt:NullAway:OnlyNullMarked=true', '-XepOpt:NullAway:AnnotatedPackages=com.example.service'] }"
+        )))
+        r_only_nm = self.gradle("standardsGate")
+        self.assert_build(r_only_nm, False)
+        self.assertIn("missing @NullMarked package-info.java", r_only_nm.out)
+
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
+            "sourceSets.main.java.srcDir layout.buildDirectory.dir('generated/sources/annotationProcessor/java/main')\n"
+            "compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar') }"
+        )))
+        self.file("src/main/java/com/example/service/order/package-info.java", "@org.jspecify.annotations.NullMarked\npackage com.example.service.order;\n")
+        self.file(DOMAIN + "package-info.java", "@NullMarked\npackage com.example.service.domain;\nimport org.jspecify.annotations.*;\n")
+        self.assert_build(self.gradle("standardsGate", "archTest"), True)
+
+        for rel, body in (
+            ("org/springframework/web/bind/annotation/RestController.java", "package org.springframework.web.bind.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME) public @interface RestController {}\n"),
+            ("org/springframework/web/bind/annotation/RestControllerAdvice.java", "package org.springframework.web.bind.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME) public @interface RestControllerAdvice {}\n"),
+            ("org/springframework/web/bind/annotation/ExceptionHandler.java", "package org.springframework.web.bind.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME) public @interface ExceptionHandler { Class<? extends Throwable>[] value() default {}; }\n"),
+            ("org/springframework/web/bind/annotation/GetMapping.java", "package org.springframework.web.bind.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME) public @interface GetMapping { String[] value() default {}; }\n"),
+            ("org/springframework/web/bind/annotation/PostMapping.java", "package org.springframework.web.bind.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME) public @interface PostMapping { String[] value() default {}; }\n"),
+            ("org/springframework/web/bind/annotation/RequestBody.java", "package org.springframework.web.bind.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME) public @interface RequestBody {}\n"),
+            ("org/springframework/web/bind/annotation/RequestParam.java", "package org.springframework.web.bind.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME) public @interface RequestParam { String value() default \"\"; }\n"),
+            ("org/springframework/scheduling/annotation/Scheduled.java", "package org.springframework.scheduling.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME) public @interface Scheduled { long fixedDelay() default 0; }\n"),
+            ("net/javacrumbs/shedlock/spring/annotation/SchedulerLock.java", "package net.javacrumbs.shedlock.spring.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME) public @interface SchedulerLock { String name() default \"\"; String value() default \"\"; }\n"),
+            ("jakarta/validation/Valid.java", "package jakarta.validation;\nimport java.lang.annotation.*;\n@Target({ElementType.PARAMETER, ElementType.TYPE_USE}) @Retention(RetentionPolicy.RUNTIME) public @interface Valid {}\n"),
+            ("jakarta/validation/constraints/Size.java", "package jakarta.validation.constraints;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME) public @interface Size { int max() default 100; }\n"),
+            ("jakarta/validation/constraints/Max.java", "package jakarta.validation.constraints;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME) public @interface Max { long value(); }\n"),
+        ):
+            self.file("src/main/java/" + rel, body)
+
+        # Parity check: @Scheduled with constant @SchedulerLock + JDBC FOR UPDATE SKIP LOCKED + List<@Valid T> + integer @Max pass BOTH gates
+        self.file("src/main/java/com/example/service/order/GoodParityController.java",
+                  "package com.example.service.order;\nimport java.util.*;\n"
+                  "import jakarta.validation.Valid;\nimport jakarta.validation.constraints.Max;\n"
+                  "import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;\n"
+                  "import org.springframework.scheduling.annotation.Scheduled;\nimport org.springframework.web.bind.annotation.*;\n"
+                  "@RestController class GoodParityController {\n"
+                  "    static final String LOCK = \"orders-sweep\";\n"
+                  "    record ItemReq(String sku) {}\n"
+                  "    @Scheduled(fixedDelay = 1000) @SchedulerLock(name = LOCK) void locked() {}\n"
+                  "    @Scheduled(fixedDelay = 1000) String outbox() { return \"SELECT id FROM outbox FOR UPDATE SKIP LOCKED\"; }\n"
+                  "    @PostMapping(\"/batch\") void batch(@RequestBody List<@Valid ItemReq> items) {}\n"
+                  "    @GetMapping(\"/items\") List<String> items(@Max(50) @RequestParam(\"limit\") int limit) { return List.of(); }\n}\n"
+                  "interface GoodOrderApi {\n"
+                  "    record ApiReq(String sku) {}\n"
+                  "    @GetMapping(\"/api-items\") List<String> apiItems(@Max(50) @RequestParam(\"limit\") int limit);\n"
+                  "    @PostMapping(\"/api-orders\") void apiCreate(@Valid @RequestBody ApiReq req);\n}\n"
+                  "@RestController class GoodOrderApiController implements GoodOrderApi {\n"
+                  "    public List<String> apiItems(int limit) { return List.of(); }\n"
+                  "    public void apiCreate(@RequestBody ApiReq req) {}\n}\n")
+        self.assert_build(self.gradle("standardsGate", "archTest"), True)
+
+        self.file("src/main/java/com/example/service/order/BadIfaceController.java",
+                  "package com.example.service.order;\nimport jakarta.validation.Valid;\nimport org.springframework.web.bind.annotation.*;\n"
+                  "record BadReq(String sku) {}\nrecord BadEnv<T>(String hdr, T body) {}\n"
+                  "interface BadOrderApi<REQ> { @PostMapping(\"/bad-if\") void create(@RequestBody REQ r); }\n"
+                  "@RestController class BadIfaceController implements BadOrderApi<BadReq> {\n"
+                  "    public void create(BadReq r) {}\n"
+                  "    @PostMapping(\"/bad-env\") void env(@RequestBody BadEnv<@Valid BadReq> e) {}\n}\n")
+        r_if_bad = self.gradle("standardsGate", "archTest", "--continue")
+        self.assert_build(r_if_bad, False)
+        self.assertIn("BadIfaceController.create", r_if_bad.out)
+        self.assertIn("BadIfaceController.env", r_if_bad.out)
+        self.assertIn("BadIfaceController#create parameter #0 (BadReq) lacks @Valid / @Validated", r_if_bad.out)
+        self.assertIn("BadIfaceController#env parameter #0 (BadEnv) lacks @Valid / @Validated", r_if_bad.out)
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/order/BadIfaceController.java"))
+
+        self.file("src/main/java/com/example/service/order/BadRuntimeCtrl.java",
+                  "package com.example.service.order;\nimport java.util.*;\nimport jakarta.validation.constraints.Size;\n"
+                  "import org.springframework.scheduling.annotation.Scheduled;\nimport org.springframework.web.bind.annotation.*;\n"
+                  "@RestController @RestControllerAdvice class BadRuntimeCtrl {\n"
+                  "    record OrderReq(String sku) {}\n"
+                  "    @Scheduled(fixedDelay = 1000) void unlockedJob() { try { hashCode(); } catch (Exception e) { e.printStackTrace(); } }\n"
+                  "    @ExceptionHandler(RuntimeException.class) Map<String, String> err(RuntimeException e) { return Map.of(); }\n"
+                  "    @PostMapping(\"/orders\") void create(@RequestBody OrderReq req) {}\n"
+                  "    @GetMapping(\"/orders\") List<String> all(@Size(max = 50) @RequestParam(\"f\") String filter) { return List.of(); }\n}\n")
+        r_bad = self.gradle("standardsGate", "archTest", "--continue")
+        self.assert_build(r_bad, False)
+        for msg in ("OBS_LOST_STACKTRACE", "RES_SCHEDULED_NO_LOCK", "HTTP_PROBLEM_DETAIL", "HTTP_MISSING_VALID",
+                    "HTTP_UNBOUNDED_LIST", "Throwable#printStackTrace", "@Scheduled method",
+                    "RFC 9457 ProblemDetail", "lacks @Valid / @Validated", "returns unbounded collection"):
+            self.assertIn(msg, r_bad.out)
+
+
 if __name__ == "__main__":
     unittest.main()
+

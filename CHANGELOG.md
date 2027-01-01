@@ -3,6 +3,68 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.8.0 — 2027-01-01
+
+Пакет стандартизации 2: AppSec 2026 в `SecurityGate`, эксплуатационная готовность и наблюдаемость (`standards.observability`),
+отказоустойчивость интеграций и фоновых задач (`standards.resilience`), единый стандарт HTTP API контрактов RFC 9457
+(`standards.httpContract`), контроль обратной совместимости контрактов (`standards.compatibility`) и ужесточение
+`standards.nullSafety` (`docs/drafts/kit-5.4.0/contract.md`, редакция 12; в манифесте `142` файла: `+4` новых файла):
+
+- **Актуализация AppSec 2026 в `SecurityGate` (`tools/security/SecurityHttpAuth.java`, `29` правил `KNOWN_RULES`)**: обязательные
+  положительные connect+read таймауты для `RestClient`, `WebClient`, `java.net.http.HttpClient`/`HttpRequest` и `RestTemplate` по
+  инлайн-цепочкам, локальным билдерам, параметрам `*.Builder` и межфайловым фабрикам (`SEC_JAVA_HTTP_NO_TIMEOUT`);
+  deny-by-default авторизация ручек `@RestController`/`@Controller` через методные/классовые/интерфейсные
+  `@PreAuthorize`/`@PostAuthorize`/`@RolesAllowed`/`@Secured`/`@DenyAll` или глобальный `SecurityFilterChain` с
+  `.anyRequest().authenticated()` без открытых Ant-паттернов (`SEC_JAVA_ENDPOINT_UNAUTHENTICATED`); запрет привязки мутирующих тел
+  к нетипизированным `Map`/`JsonNode`/`Object` и прямого слияния в сущности (`SEC_JAVA_MASS_ASSIGNMENT`); защита от CRLF Log
+  Injection при логировании внешних строк без очистки `\r`/`\n` или однострочного `@Pattern` (`SEC_JAVA_LOG_INJECTION`).
+- **Наблюдаемость, отказоустойчивость и HTTP-контракты RFC 9457 (`standards.observability`, `standards.resilience`,
+  `standards.httpContract`, `default on`)**: новый модуль `tools/standards/StandardsRuntime.java` и байткодовые проверки в
+  `ArchitectureTest.java` (`23` теста) проверяют `server.shutdown=graceful` + `timeout-per-shutdown-phase`
+  (`OBS_GRACEFUL_SHUTDOWN`), K8s liveness/readiness пробы (`OBS_K8S_PROBES`), корреляцию W3C/OTel `traceId`/`spanId` или
+  `logging.structured.format.*` (`OBS_TRACE_CORRELATION`), отсутствие неконстантной склейки `+`/`String.format` в SLF4J
+  (`OBS_SLF4J_CONCAT`), сохранение `Throwable` стектрейса и запрет `printStackTrace()` (`OBS_LOST_STACKTRACE`), маскирование
+  секретов и ПДн в `record`/Lombok/рукописных `toString()` (`OBS_PII_TOSTRING`), конечные ретраи и DLQ/отказ от бесконечного
+  requeue на `@RabbitListener`/`@KafkaListener` (`RES_BROKER_INFINITE_RETRY`), распределённые блокировки `@Scheduled` через
+  `@SchedulerLock`/`LockProvider`/`SKIP LOCKED` (`RES_SCHEDULED_NO_LOCK`), возврат RFC 9457 `ProblemDetail`/`ErrorResponse` в
+  `@ExceptionHandler` (`HTTP_PROBLEM_DETAIL`), обязательный `@Valid`/`@Validated` на структурированных `@RequestBody`/`@RequestPart`/
+  `@ModelAttribute` (`HTTP_MISSING_VALID`), ограничение списковых `GET`-ручек (`Pageable`/`@Max`) и `max-page-size` ≤ `1000`
+  (`HTTP_UNBOUNDED_LIST`).
+- **Обратная совместимость контрактов (`standards.compatibility`, `default on`) и `standards.nullSafety`**: модуль
+  `tools/standards/StandardsCompatibility.java` (с файлом исключений человека `config/compatibility-allowlist.txt` и надзором
+  `stop_gate.py` за OpenAPI, AsyncAPI и JSON/YAML-схемами) выполняет структурный diff OpenAPI (`COMPAT_OPENAPI_BREAKING`),
+  AsyncAPI / JSON/YAML-схем (`COMPAT_SCHEMA_BREAKING`) и верхнеуровневых/вложенных публичных контрактных Java DTO/`record`/`enum`
+  (`COMPAT_DTO_BREAKING`) относительно `merge-base(baseRef, HEAD)` с коиндуктивным раскрытием `$ref`/`allOf`/`anyOf`/`oneOf` без циклов, позиционным
+  сопоставлением шаблонных параметров пути `path#<idx>` и изоляцией соседних модулей монорепозитория; в `gradle/standards.gradle`
+  `scanNullMarkedPackages` исключает сгенерированные корни под `build/`, а `checkNullSafety` разбирает как отдельные флаги, так и единый аргумент
+  `javac` `"-Xplugin:ErrorProne ..."` и расширение `errorprone` (`enabled`/`isEnabled()`), блокируя отключение/понижение/исключение
+  `NullAway` (`-proc:none`, `-proc:only`, `-Xep:NullAway` без `:ERROR`, `-Xep:NullAway:OFF|WARN|SUGGESTION|DEFAULT`,
+  `-XepCompilingTestOnlyCode`, `-XepDisableAllChecks`, `-XepDisableAllWarnings`, `-XepAllErrorsAsWarnings`, `-XepAllSuggestionsAsWarnings`,
+  `-XepExcludedPaths`, `UnannotatedSubPackages`/`UnannotatedClasses`, `compileJava.enabled=false`, `errorprone.enabled=false`), поддельные точечные и wildcard-импорты `@NullMarked` вне
+  `org.jspecify.annotations`, строковые литералы `"@NullMarked"`, пару `OnlyNullMarked=true` + `AnnotatedPackages` без `@NullMarked` и `AnnotatedPackages` мимо эффективного `basePackage` / `base.package`.
+
+| Файл | Было (байт) | Стало (байт) |
+|---|---|---|
+| `gauntlet/README.md` | 25655 | 26024 |
+| `gauntlet/REFERENCE.md` | 88144 | 90777 |
+| `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` | 72106 | 96311 |
+| `gauntlet/config/architecture.properties` | 3337 | 4070 |
+| `gauntlet/config/compatibility-allowlist.txt` | — | 484 |
+| `gauntlet/config/gauntlet.properties` | 15041 | 15820 |
+| `gauntlet/gauntlet.gradle` | 28534 | 28690 |
+| `gauntlet/gradle/standards.gradle` | 28128 | 29581 |
+| `gauntlet/hooks/stop_gate.py` | 83754 | 84837 |
+| `gauntlet/install.sh` | 46136 | 46362 |
+| `gauntlet/tools/SecurityGate.java` | 10678 | 10953 |
+| `gauntlet/tools/StandardsGate.java` | 10657 | 10948 |
+| `gauntlet/tools/security/SecurityCli.java` | 14712 | 37004 |
+| `gauntlet/tools/security/SecurityHttpAuth.java` | — | 83062 |
+| `gauntlet/tools/security/SecurityJavaSast.java` | 37474 | 35985 |
+| `gauntlet/tools/standards/StandardsCli.java` | 84003 | 76929 |
+| `gauntlet/tools/standards/StandardsCompatibility.java` | — | 82406 |
+| `gauntlet/tools/standards/StandardsRedOnBase.java` | 53907 | 80799 |
+| `gauntlet/tools/standards/StandardsRuntime.java` | — | 82520 |
+
 ## Ревизия 5.7.0 — 2026-12-31
 
 Пакет стандартов данных, zero-downtime миграций БД, гигиены JPA/транзакций, динамического детектора SQL `N+1` и строгих

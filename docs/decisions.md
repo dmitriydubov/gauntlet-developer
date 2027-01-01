@@ -1,4 +1,4 @@
-# Решения по правкам ревизий 4.2–5.7.0
+# Решения по правкам ревизий 4.2–5.8.0
 
 Почему каждая правка сделана именно так. Сами файлы набора и инструкции намеренно кратки и нейтральны к
 проекту (это дистрибутив эталона); мотивация и разбор альтернатив живут здесь, чтобы будущий сопровождающий
@@ -7138,3 +7138,93 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   оценку подхода (`локальная правка` против `пересмотр решения`: при дыре механизма на классе входов или повторном дефекте того же
   узла локальная заплатка под один контрпример запрещена, узел перепроектируется по источнику истины) и закрытие тестами всего
   соседнего класса входов.
+## Ревизия 5.8.0: AppSec 2026, эксплуатационная готовность (`observability`, `resilience`), HTTP-контракты RFC 9457, обратная совместимость контрактов и `nullSafety`
+
+- **5.8.0.1. Актуализация AppSec 2026 в `SecurityGate` (`tools/security/SecurityHttpAuth.java`, `29` правил `KNOWN_RULES`).**
+  В пакет `gauntlet.tools.security` добавлен модуль `SecurityHttpAuth.java` с предварительным индексом репозитория `RepoSecIndex`
+  (пользовательские мета-аннотации `@RestController`, иерархия `extends`/`implements` и унаследованные от интерфейсов HTTP-маппинги,
+  глобальные и scoped `SecurityFilterChain`/`SecurityWebFilterChain`, компоненты всех `record`/DTO и `enum`, межфайловые фабрики
+  `ClientHttpRequestFactory`/`ClientHttpConnector` и санитайзеры CRLF):
+  - `SEC_JAVA_HTTP_NO_TIMEOUT`: требует положительные connect и read/response таймауты на `RestClient.builder()`, `WebClient.builder()`,
+    впрыснутых параметрах `RestClient.Builder`/`WebClient.Builder`, `HttpClient.newBuilder()` (`.connectTimeout`) +
+    `HttpRequest.newBuilder()` (`.timeout`), а также блокирует `RestClient.create(...)`, `WebClient.create(...)`,
+    `HttpClient.newHttpClient()`, `new RestTemplate()` без фабрики с таймаутом и нулевые/отрицательные значения (`Duration.ZERO`,
+    `Duration.ofSeconds(0)`, `-1`, `null`).
+  - `SEC_JAVA_ENDPOINT_UNAUTHENTICATED`: реализует deny-by-default для HTTP-ручек `@RestController`/`@Controller` (прямых и
+    унаследованных от контрактных интерфейсов): ручка защищена только при наличии неоткрытой аннотации
+    `@PreAuthorize`/`@PostAuthorize`/`@Secured`/`@RolesAllowed`/`@DenyAll` (отвергая `permitAll`, `true`, `isAnonymous()`, в том числе
+    через `or`/`||`, и `@PermitAll` без сужающей аннотации на методе) либо глобального unscoped `SecurityFilterChain` с
+    `.anyRequest().authenticated()`, если путь ручки не попадает под открытый Ant-шаблон `requestMatchers(...).permitAll()` /
+    `ignoring()` (секционные `requestMatchers("/api/**").authenticated()` без глобального unscoped `.anyRequest().authenticated()`
+    осознанно не засчитываются как deny-by-default защита из-за расхождения префиксов/servlet-path; публичные ручки оформляются в
+    `gauntlet/config/[<module>/]security-allowlist.txt` с `# <причина>`).
+  - `SEC_JAVA_MASS_ASSIGNMENT`: запрещает на мутирующих ручках (`POST`/`PUT`/`PATCH`/`DELETE` и неограниченном `@RequestMapping`)
+    привязку `@RequestBody`/`@RequestPart`/`@ModelAttribute`/`HttpEntity`/`RequestEntity` к нетипизированным `Map`, `JsonNode`,
+    `ObjectNode`, `Object` (включая обёртки `Optional`/`List`/`Mono`/`Flux`/массивы) и вызовы `readerForUpdating`, `updateValue` или
+    `BeanUtils.copyProperties` при наличии JPA `@Entity` в контроллере (неаннотированный `Map` модели представления Spring MVC не
+    помечается).
+  - `SEC_JAVA_LOG_INJECTION`: отслеживает внешние строковые параметры (включая параметры с JSpecify `@Target(TYPE_USE)` `@Nullable`/`@NonNull`,
+    generic-обёртки `Optional`/`List`, `@RequestParam`, `@PathVariable`, `@RequestHeader`, `@CookieValue`, `@RequestBody String`,
+    `HttpServletRequest.get*`, нескалярные строковые поля входных DTO по FQCN и параметры брокерных слушателей
+    `@RabbitListener`/`@KafkaListener`/`@JmsListener`/`@SqsListener`) через локальные присваивания, тернарные ветки `? :` и ветки
+    `switch`-выражений Java 21 (`->` и блочные `yield` с изолированным лексическим скоупом каждой ветки, в том числе внутри `(...)` и аргументов
+    `log.*(...)`) в вызовы `log.*`/`logger.*`/`addKeyValue`/`System.out|err.print*`, снимая taint только на безусловном переприсваивании или
+    чистом `null`/empty-гарде той же переменной и требуя очистки `\r` и `\n` (`replaceAll("[\\r\\n]", ...)` без `\r`/`\n`, парный `replace`,
+    экранирование, разрешённый по FQCN и арности хелпер с отсевом небезопасных перегрузок `crlfSanitizerBad` или однострочный `@Pattern` без `(?s)`/`.*`).
+- **5.8.0.2. Наблюдаемость, отказоустойчивость и HTTP-контракты RFC 9457 (`standards.observability`, `standards.resilience`, `standards.httpContract`, `default on`).**
+  Проверки `checkApiLint`/`checkSast`/`checkSupplyChain` и три новых стандарта вынесены в `tools/standards/StandardsRuntime.java`
+  (`StandardsCli.java` уменьшен с `84 003` до `76 929` Б) и продублированы на уровне байткода в `ArchitectureTest.java` (`23` теста):
+  - `standards.observability`: для Spring Boot сервисов проверяет в нетестовых `application*.{yml,yaml,properties}` (отвергая обход
+    через отрицание профиля `!test`/`!local` и голые `${VAR}` без дефолта) `server.shutdown=graceful` и положительный
+    `spring.lifecycle.timeout-per-shutdown-phase` (`OBS_GRACEFUL_SHUTDOWN`), `management.endpoint.health.probes.enabled=true` или пару
+    `livenessState`+`readinessState` без скрытия `health` в `exposure` (`OBS_K8S_PROBES`), корреляцию `traceId`+`spanId` в
+    `logging.pattern.*`/`logback*.xml`/`log4j2*.xml` или `logging.structured.format.{console,file}` (`OBS_TRACE_CORRELATION`); в Java-коде
+    блокирует неконстантную конкатенацию `+` и `String.format`/`.formatted` в SLF4J с допуском константной склейки строковых литералов
+    (`OBS_SLF4J_CONCAT`), потерю `Throwable` при логировании `e.getMessage()`/`e.toString()` и `printStackTrace()`
+    (`OBS_LOST_STACKTRACE`, разрешая `log.warn` без стектрейса только при явном пробросе `throw` с тем же исключением), а также
+    немаскированные составные поля секретов/ПДн (`*Password*`, `*Secret*`, `*Token*`, `apiKey`, `pan`, `cvv`, `inn`, `snils`, `phone`,
+    `email`) в синтезированном `record.toString()`, Lombok `@ToString`/`@Data`/`@Value` без `@ToString.Exclude` и рукописных `toString()`
+    (`OBS_PII_TOSTRING`, исключая `boolean`, временные типы, `enum` и суффиксы метаданных `*Count`/`*Flag`/`*Status`/`*At`).
+  - `standards.resilience`: требует защиту от бесконечного requeue отравленных сообщений на `@RabbitListener`
+    (`default-requeue-rejected=false` с конечным `retry.max-attempts <= 50`, `ackMode="MANUAL"` или бин recoverer/errorHandler) и
+    `@KafkaListener` (`@RetryableTopic`, `errorHandler` или бин `DefaultErrorHandler`/`DeadLetterPublishingRecoverer` без
+    `UNLIMITED_ATTEMPTS`) (`RES_BROKER_INFINITE_RETRY`), а также координацию каждого `@Scheduled`/`@Schedules` через `@SchedulerLock` с
+    непустым именем, `LockProvider`/`LockRegistry`/`RedissonClient`, clustered Quartz или SQL `FOR UPDATE SKIP LOCKED` /
+    `pg_try_advisory*_lock` (`RES_SCHEDULED_NO_LOCK`).
+  - `standards.httpContract`: запрещает отключение `problemdetails.enabled` и требует возврат RFC 9457 `ProblemDetail`/`ErrorResponse`
+    (с полной поддержкой JSpecify `@Target(TYPE_USE)` аннотаций внутри `<...>`, после пакетного префикса и на размерностях массивов,
+    либо делегированием в `ResponseEntityExceptionHandler#handleExceptionInternal`) во всех `@ExceptionHandler` (`HTTP_PROBLEM_DETAIL`),
+    обязательный `@Valid`/`@Validated` на структурированных параметрах `@RequestBody`/`@RequestPart`/`@ModelAttribute` и элементах
+    стандартных контейнеров Jakarta Bean Validation `ValueExtractor` / HTTP-обёрток (`List<@Valid T>`, `Set<@Valid T>`, `Optional<@Valid T>`,
+    `Map<K, @Valid V>`, `HttpEntity<@Valid T>`, отвергая пользовательские generic-конверты `Envelope<@Valid T>` без `@Valid` на самом параметре)
+    с сигнатурным и generic-совместимым (`<REQ>`, `<ID>`) сопоставлением не-`private`/не-`static` методов контроллера и контрактного интерфейса в
+    `StandardsRuntime` и `ArchitectureTest` (через пошаговый обход ASM `TypePath` и `visitLdcInsn` для `SKIP LOCKED`) (`HTTP_MISSING_VALID`)
+    и ограничение списковых `GET`-ручек (`Pageable`/`Limit`/`ScrollPosition` или целочисленный параметр с `@Max`/`@Range` на контроллере
+    или контрактном интерфейсе, отвергая `@Size` на строковых фильтрах) вместе с явным `spring.data.web.pageable.max-page-size` в
+    диапазоне `1..1000` или `setMaxPageSize(1..1000)` при использовании `Pageable`/`Page` (`HTTP_UNBOUNDED_LIST`).
+- **5.8.0.3. Обратная совместимость контрактов (`standards.compatibility`, `default on`) и матрица границ статического анализа 5.8.0.**
+  Модуль `tools/standards/StandardsCompatibility.java` строит структурное дерево JSON и одно-/многострочного блочного и flow YAML,
+  разрешает внутренние JSON Pointer `$ref: '#/...'`, композиции `allOf` и полиморфные/nullable-конструкции `anyOf`/`oneOf`/неограниченные
+  схемы `{}`/`enum`/`const` с коиндуктивной защитой от рекурсивных циклов по идентичности узлов, позиционно сопоставляет шаблонные параметры
+  путей `/tenants/{tenantId}/orders/{orderId}` → `path#0`, `path#1`, отслеживает удаление параметров и `requestBody` операций OpenAPI,
+  проверяет вариантность типов, `nullable` и `enum`/`const` для `INPUT` (запрет сужения `{}` → тип и свободного поля → `enum`/`const`),
+  `OUTPUT` (запрет снятия `type:`/`enum` и появления `nullable`) и симметричный producer+consumer diff каналов/операций/сообщений
+  (`payload`/`headers`/`oneOf`, `SchemaRole.EVENT`: запрет как сужения, так и union/number/empty-schema расширения типов, смены `nullable` и
+  добавления/снятия `required` на любой глубине) AsyncAPI 2.x/3.x и JSON/YAML-схем, изолирует соседние модули монорепозитория (`module=`) и сверяет контракты рабочей копии (OpenAPI, AsyncAPI, JSON/YAML-схемы и публичные контрактные DTO по FQCN, включая типы из сигнатур контрактных интерфейсов и их транзитивные DTO-поля) с `merge-base(baseRef, HEAD)` (`COMPAT_OPENAPI_BREAKING`, `COMPAT_SCHEMA_BREAKING`, `COMPAT_DTO_BREAKING`; исключения человека с обязательным `# <reason>` — `gauntlet/config/[<module>/]compatibility-allowlist.txt`; `stop_gate.py` отслеживает OpenAPI, AsyncAPI и схемы при `standards.compatibility=on`). В `gradle/standards.gradle` `scanNullMarkedPackages` исключает сгенерированные каталоги под `build/`, а `checkNullSafety` токенизирует аргументы `javac` `"-Xplugin:ErrorProne ..."` и инспектирует свойства расширения `errorprone` (`enabled`/`isEnabled()`, `checks`, `checkOptions`, `excludedPaths`, `errorproneArgs`, `nullaway`), отвергая `-proc:none`, `-proc:only`, `-Xep:NullAway` без `:ERROR`, `-Xep:NullAway:OFF|WARN|SUGGESTION|DEFAULT`, `-XepCompilingTestOnlyCode`, `-XepDisableAllChecks`, `-XepDisableAllWarnings`, `-XepAllErrorsAsWarnings`, `-XepAllSuggestionsAsWarnings`, `-XepExcludedPaths`, `UnannotatedSubPackages`/`UnannotatedClasses`, `compileJava.enabled=false`, `errorprone.enabled=false`, строковые литералы `"@NullMarked"`, точечные и wildcard-импорты `@NullMarked` вне `org.jspecify.annotations`, комбинацию `OnlyNullMarked=true` + `AnnotatedPackages` без `@NullMarked` и `AnnotatedPackages`, не покрывающие эффективный `basePackage` (`gauntlet.properties` или `base.package` из `architecture.properties`) и непустые пакеты исходников.
+  Точные границы статических анализаторов `5.8.0` (`формат × конструкция × режим`):
+  - сбалансированный лексер скобок и тел типов (`SecurityHttpAuth`, `StandardsRuntime`, `StandardsCompatibility`, `StandardsRedOnBase`,
+    `SecurityCli`) разбирает каждый объявленный верхнеуровневый и вложенный тип по его FQCN (`package` + `import` / `import static`) и
+    заголовку (без склейки нескольких типов одного `.java`-файла, без привязки к имени файла и без коллизий одноимённых типов/методов
+    разных пакетов), методы, `record`-компоненты и поля с пропуском параметрных и `TYPE_USE` аннотаций; межфайловое разрешение
+    HTTP-фабрик, санитайзеров CRLF и иерархий контроллеров работает по исходникам `src/main/java` текущего модуля (в
+    `ArchitectureTest.java` — также по байткоду `CLASSES` и ASM), но не декомпилирует закрытые тела сторонних фабрик внутри внешних
+    `.jar` без исходников;
+  - позиционный двухпроходный taint-анализ `SEC_JAVA_LOG_INJECTION` (с разбором веток `? :` и `switch`-выражений `->`/`yield`, проверкой
+    каждого слагаемого `+` и приёмников SLF4J 1.x/2.0, `System.out|err.print*/printf/format`) и отслеживание таймаутов локальных
+    переменных ведутся внутри тела метода и прямых одношаговых хелперов репозитория без межпроцедурного символьного исполнения
+    произвольной глубины и рефлексии;
+  - `StandardsCompatibility` разрешает внутренние ссылки `$ref: '#/...'` и `allOf` внутри одного файла OpenAPI / AsyncAPI / JSON Schema,
+    но не скачивает внешние сетевые `$ref: 'https://...'` и кросс-файловые `$ref`; в `COMPAT_DTO_BREAKING` рекурсивно проверяются
+    верхнеуровневые и вложенные `public` типы (`record`, `enum`, `class`) контрактных пакетов и сигнатур HTTP/брокерных обработчиков (с
+    учётом `@JsonProperty` и `@JsonIgnore`), без исполнения кастомных императивных `JsonSerializer`/`JsonDeserializer` и `ObjectMapper`
+    mix-in модулей.

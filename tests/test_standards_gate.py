@@ -56,7 +56,9 @@ class StandardsGateTest(unittest.TestCase):
         keys = (
             "format", "style", "staticAnalysis", "nullSafety", "compilerChecks",
             "architecture", "dependencyLocking", "secretScan", "gitConventions",
-            "docStructure", "packageStructure", "releaseTags", "supplyChain", "sast", "apiLint",
+            "docStructure", "packageStructure", "dbMigrations", "persistence",
+            "observability", "resilience", "httpContract", "compatibility",
+            "releaseTags", "supplyChain", "sast", "apiLint",
         )
         for val in ("", "off", "later"):
             args = [x for k in keys for x in ("--override", f"standards.{k}={val}")]
@@ -1964,6 +1966,461 @@ class StandardsGateTest(unittest.TestCase):
         r_c3 = self.run_gate("--override", "standards.dbMigrations=on", "--base-ref", "main", "--scope", "changed")
         self.assertEqual(r_c3.code, 1, f"C3: {r_c3}")
         self.assertIn("DB_LOCKING_DDL", r_c3.out)
+
+    def test_5_8_0_observability_shutdown_probes_trace_slf4j_stacktrace_and_pii_tostring(self):
+        app_java = os.path.join(self.repo, "src/main/java/com/example/App.java")
+        app_yml = os.path.join(self.repo, "src/main/resources/application.yml")
+        kit.write(app_java, "package com.example;\n@SpringBootApplication public class App {}\n")
+        kit.write(app_yml, "spring:\n  application:\n    name: demo\n")
+        r_miss = self.run_gate("--override", "standards.observability=on")
+        self.assertEqual(r_miss.code, 1, r_miss)
+        for code in ("OBS_GRACEFUL_SHUTDOWN", "OBS_K8S_PROBES", "OBS_TRACE_CORRELATION"):
+            self.assertIn(code, r_miss.out)
+
+        kit.write(app_yml,
+                  "spring:\n  config:\n    activate:\n      on-profile: '!test'\n"
+                  "server:\n  shutdown: ${SHUTDOWN_MODE}\n"
+                  "management:\n  endpoint:\n    health:\n      probes:\n        enabled: true\n"
+                  "  endpoints:\n    web:\n      exposure:\n        include: info\n")
+        r_evade = self.run_gate("--override", "standards.observability=on")
+        self.assertEqual(r_evade.code, 1, r_evade)
+        self.assertIn("OBS_GRACEFUL_SHUTDOWN", r_evade.out)
+        self.assertIn("OBS_K8S_PROBES", r_evade.out)
+
+        kit.write(app_yml,
+                  "server:\n  shutdown: graceful\n"
+                  "spring:\n  lifecycle:\n    timeout-per-shutdown-phase: 20s\n"
+                  "management:\n  endpoint:\n    health:\n      probes:\n        enabled: true\n"
+                  "logging:\n  structured:\n    format:\n      console: ecs\n")
+        self.assertEqual(self.run_gate("--override", "standards.observability=on").code, 0)
+
+        bad_java = os.path.join(self.repo, "src/main/java/com/example/BadObs.java")
+        for name, body, expected in (
+            ("slf4j_plus", "package com.example;\nclass BadObs { void f(String id) { log.info(\"id=\" + id); } }\n", "OBS_SLF4J_CONCAT"),
+            ("slf4j_marker_plus", "package com.example;\nclass BadObs { void f(Marker m, String id) { log.warn(m, \"id=\" + id); } }\n", "OBS_SLF4J_CONCAT"),
+            ("slf4j_formatted", "package com.example;\nclass BadObs { void f(String id) { logger.error(\"id=%s\".formatted(id)); } }\n", "OBS_SLF4J_CONCAT"),
+            ("lost_print", "package com.example;\nclass BadObs { void f() { try { g(); } catch (Exception e) { e.printStackTrace(); } } void g() {} }\n", "OBS_LOST_STACKTRACE"),
+            ("lost_msg", "package com.example;\nclass BadObs { void f() { try { g(); } catch (Exception e) { log.error(\"err: {}\", e.getMessage()); } } void g() {} }\n", "OBS_LOST_STACKTRACE"),
+            ("pii_record", "package com.example;\npublic record BadObs(String user, String password) {}\n", "OBS_PII_TOSTRING"),
+            ("pii_lombok", "package com.example;\n@lombok.Data class BadObs { String email; }\n", "OBS_PII_TOSTRING"),
+            ("pii_handwritten", "package com.example;\nclass BadObs { String snils; @Override public String toString() { return \"s=\" + snils; } }\n", "OBS_PII_TOSTRING"),
+        ):
+            with self.subTest(case=name):
+                kit.write(bad_java, body)
+                r = self.run_gate("--override", "standards.observability=on")
+                self.assertEqual(r.code, 1, (name, r))
+                self.assertIn(expected, r.out)
+
+        kit.write(bad_java,
+                  "package com.example;\npublic record BadObs(String user, String password, boolean emailVerified, java.time.Instant tokenExpiresAt) {\n"
+                  "    enum TokenStatus { ACTIVE }\n"
+                  "    @Override public String toString() { return \"BadObs[user=\" + user + \", password=***]\"; }\n"
+                  "    void ok(String id) throws Exception {\n"
+                  "        log.info(\"const \" + \"fold {}\", id);\n"
+                  "        try { if (id.isEmpty()) throw new RuntimeException(\"x\"); }\n"
+                  "        catch (Exception e) { log.warn(\"retrying: {}\", e.getMessage()); throw e; }\n"
+                  "    }\n}\n")
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/SafeLombok.java"),
+                  "package com.example;\n@lombok.Data class SafeLombok { @lombok.ToString.Exclude String secretToken; String displayName; }\n")
+        r_clean = self.run_gate("--override", "standards.observability=on")
+        self.assertEqual(r_clean.code, 0, r_clean)
+
+    def test_5_8_0_resilience_broker_infinite_retry_and_scheduled_lock(self):
+        app_yml = os.path.join(self.repo, "src/main/resources/application.yml")
+        job_java = os.path.join(self.repo, "src/main/java/com/example/Jobs.java")
+        for name, yml, java_body, expected in (
+            ("rabbit_default_requeue", "spring:\n  application:\n    name: x\n",
+             "package com.example;\nclass Jobs { @RabbitListener(queues = \"q\") void onMsg(String m) {} }\n", "RES_BROKER_INFINITE_RETRY"),
+            ("rabbit_excess_retry", "spring:\n  rabbitmq:\n    listener:\n      simple:\n        default-requeue-rejected: false\n        retry:\n          enabled: true\n          max-attempts: 100\n",
+             "package com.example;\nclass Jobs { @RabbitListener(queues = \"q\") void onMsg(String m) {} }\n", "RES_BROKER_INFINITE_RETRY"),
+            ("kafka_no_dlq", "spring:\n  application:\n    name: x\n",
+             "package com.example;\nclass Jobs { @KafkaListener(topics = \"t\") void onMsg(String m) {} }\n", "RES_BROKER_INFINITE_RETRY"),
+            ("kafka_unlimited", "spring:\n  application:\n    name: x\n",
+             "package com.example;\nclass Jobs { @Bean DefaultErrorHandler eh() { return new DefaultErrorHandler(new FixedBackOff(1000L, FixedBackOff.UNLIMITED_ATTEMPTS)); } @KafkaListener(topics = \"t\") void onMsg(String m) {} }\n", "RES_BROKER_INFINITE_RETRY"),
+            ("sched_no_lock", "spring:\n  application:\n    name: x\n",
+             "package com.example;\nclass Jobs { @Scheduled(fixedDelay = 5000) void sweep() {} }\n", "RES_SCHEDULED_NO_LOCK"),
+            ("sched_empty_lock", "spring:\n  application:\n    name: x\n",
+             "package com.example;\nclass Jobs { @Scheduled(fixedDelay = 5000) @SchedulerLock(name = \"\") void sweep() {} }\n", "RES_SCHEDULED_NO_LOCK"),
+        ):
+            with self.subTest(case=name):
+                kit.write(app_yml, yml)
+                kit.write(job_java, java_body)
+                r = self.run_gate("--override", "standards.resilience=on")
+                self.assertEqual(r.code, 1, (name, r))
+                self.assertIn(expected, r.out)
+
+        kit.write(app_yml,
+                  "spring:\n  rabbitmq:\n    listener:\n      simple:\n        default-requeue-rejected: false\n        retry:\n          enabled: true\n          max-attempts: 3\n")
+        kit.write(job_java,
+                  "package com.example;\nclass Jobs {\n"
+                  "    @RabbitListener(queues = \"q\") void onRabbit(String m) {}\n"
+                  "    @RetryableTopic(attempts = \"3\") @KafkaListener(topics = \"t\") void onKafka(String m) {}\n"
+                  "    @Scheduled(fixedDelay = 5000) @SchedulerLock(name = \"sweepOrders\") void sweep() {}\n}\n")
+        r_ok = self.run_gate("--override", "standards.resilience=on")
+        self.assertEqual(r_ok.code, 0, r_ok)
+
+    def test_5_8_0_http_contract_problem_detail_missing_valid_and_unbounded_list(self):
+        app_yml = os.path.join(self.repo, "src/main/resources/application.yml")
+        api_java = os.path.join(self.repo, "src/main/java/com/example/ApiCtrl.java")
+        for name, yml, java_body, expected in (
+            ("pd_disabled", "spring:\n  mvc:\n    problemdetails:\n      enabled: false\n",
+             "package com.example;\nclass ApiCtrl {}\n", "HTTP_PROBLEM_DETAIL"),
+            ("pd_map_handler", "spring:\n  application:\n    name: x\n",
+             "package com.example;\n@RestControllerAdvice class ApiCtrl { @ExceptionHandler(RuntimeException.class) java.util.Map<String, String> h(RuntimeException e) { return java.util.Map.of(); } }\n", "HTTP_PROBLEM_DETAIL"),
+            ("missing_valid", "spring:\n  application:\n    name: x\n",
+             "package com.example;\n@RestController class ApiCtrl { record In(String name) {} @PostMapping(\"/orders\") void c(@RequestBody In in) {} }\n", "HTTP_MISSING_VALID"),
+            ("unbounded_get", "spring:\n  application:\n    name: x\n",
+             "package com.example;\n@RestController class ApiCtrl { @GetMapping(\"/orders\") java.util.List<String> list() { return java.util.List.of(); } }\n", "HTTP_UNBOUNDED_LIST"),
+            ("page_no_cap", "spring:\n  application:\n    name: x\n",
+             "package com.example;\n@RestController class ApiCtrl { @GetMapping(\"/orders\") Page<String> list(Pageable p) { return null; } }\n", "HTTP_UNBOUNDED_LIST"),
+            ("page_huge_cap", "spring:\n  data:\n    web:\n      pageable:\n        max-page-size: 5000\n",
+             "package com.example;\n@RestController class ApiCtrl { @GetMapping(\"/orders\") Page<String> list(Pageable p) { return null; } }\n", "HTTP_UNBOUNDED_LIST"),
+        ):
+            with self.subTest(case=name):
+                kit.write(app_yml, yml)
+                kit.write(api_java, java_body)
+                r = self.run_gate("--override", "standards.httpContract=on")
+                self.assertEqual(r.code, 1, (name, r))
+                self.assertIn(expected, r.out)
+
+        kit.write(app_yml, "spring:\n  data:\n    web:\n      pageable:\n        max-page-size: 100\n")
+        kit.write(api_java,
+                  "package com.example;\n@RestController @RestControllerAdvice class ApiCtrl {\n"
+                  "    record In(String name) {}\n"
+                  "    @ExceptionHandler(IllegalArgumentException.class) ProblemDetail h(IllegalArgumentException e) { return null; }\n"
+                  "    @PostMapping(\"/orders\") void c(@Valid @RequestBody In in) {}\n"
+                  "    @GetMapping(\"/orders\") Page<String> list(Pageable p) { return null; }\n}\n")
+        r_ok = self.run_gate("--override", "standards.httpContract=on")
+        self.assertEqual(r_ok.code, 0, r_ok)
+
+    def test_5_8_0_contract_compatibility_openapi_schema_dto_and_allowlist(self):
+        oa = os.path.join(self.repo, "docs/openapi.yaml")
+        sch = os.path.join(self.repo, "schemas/order-created.schema.json")
+        dto = os.path.join(self.repo, "src/main/java/com/example/api/OrderDto.java")
+        base_oa = (
+            "openapi: 3.0.3\npaths:\n  /orders/{id}:\n    post:\n      requestBody:\n        required: true\n"
+            "        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/CreateOrder'\n"
+            "      responses:\n        '200':\n          content:\n            application/json:\n              schema:\n"
+            "                $ref: '#/components/schemas/OrderResp'\ncomponents:\n  schemas:\n    BaseMeta:\n      type: object\n"
+            "      required: [id]\n      properties:\n        id: {type: string}\n    CreateOrder:\n      type: object\n"
+            "      required: [sku]\n      properties:\n        sku: {type: string}\n    OrderResp:\n      allOf:\n"
+            "        - $ref: '#/components/schemas/BaseMeta'\n        - type: object\n          properties:\n"
+            "            status: {type: string, enum: [NEW, PAID]}\n")
+        base_sch = '{"type":"object","required":["orderId","amount"],"properties":{"orderId":{"type":"string"},"amount":{"type":"integer"}}}\n'
+        base_dto = (
+            "package com.example.api;\n"
+            "public record OrderDto(String id, @JsonProperty(\"total_cents\") long totalCents, OrderStatus status) {\n"
+            "    public enum OrderStatus { NEW, PAID }\n}\n")
+        kit.write(oa, base_oa)
+        kit.write(sch, base_sch)
+        kit.write(dto, base_dto)
+        self.init_git()
+
+        # Evolutionary non-breaking changes: path param rename {id}->{orderId}, optional fields, @JsonProperty field rename, new enum constant
+        kit.write(oa, base_oa.replace("/orders/{id}:", "/orders/{orderId}:")
+                  .replace("sku: {type: string}", "sku: {type: string}\n        note: {type: string}")
+                  .replace("enum: [NEW, PAID]", "enum: [NEW, PAID, SHIPPED]"))
+        kit.write(sch, '{"type":"object","required":["orderId","amount"],"properties":{"orderId":{"type":"string"},"amount":{"type":"integer"},"note":{"type":"string"}}}\n')
+        kit.write(dto,
+                  "package com.example.api;\n"
+                  "public record OrderDto(String id, @JsonProperty(\"total_cents\") long amountCents, OrderStatus status, @JsonIgnore String secret) {\n"
+                  "    public enum OrderStatus { NEW, PAID, SHIPPED }\n}\n")
+        r_evo = self.run_gate("--override", "standards.compatibility=on", "--base-ref", "origin/main")
+        self.assertEqual(r_evo.code, 0, r_evo)
+
+        # Breaking OpenAPI change (new required request field + removed allOf response field)
+        kit.write(oa, base_oa.replace("required: [sku]", "required: [sku, tenantId]").replace("id: {type: string}", "legacy: {type: string}"))
+        r_oa = self.run_gate("--override", "standards.compatibility=on", "--base-ref", "origin/main")
+        self.assertEqual(r_oa.code, 1, r_oa)
+        self.assertIn("COMPAT_OPENAPI_BREAKING", r_oa.out)
+        kit.write(oa, base_oa)
+
+        # Breaking JSON Schema change (type narrowing integer -> string)
+        kit.write(sch, base_sch.replace('"integer"', '"boolean"'))
+        r_sch = self.run_gate("--override", "standards.compatibility=on", "--base-ref", "origin/main")
+        self.assertEqual(r_sch.code, 1, r_sch)
+        self.assertIn("COMPAT_SCHEMA_BREAKING", r_sch.out)
+        kit.write(sch, base_sch)
+
+        # Breaking DTO change 1: removed nested public enum constant PAID alone
+        kit.write(dto, "package com.example.api;\npublic record OrderDto(String id, @JsonProperty(\"total_cents\") long totalCents, OrderStatus status) { public enum OrderStatus { NEW } }\n")
+        r_enum = self.run_gate("--override", "standards.compatibility=on", "--base-ref", "origin/main")
+        self.assertEqual(r_enum.code, 1, r_enum)
+        self.assertIn("OrderDto.OrderStatus", r_enum.out)
+        self.assertIn("'PAID'", r_enum.out)
+
+        # Breaking DTO change 2: changed field type long -> String alone
+        kit.write(dto, "package com.example.api;\npublic record OrderDto(String id, @JsonProperty(\"total_cents\") String totalCents, OrderStatus status) { public enum OrderStatus { NEW, PAID } }\n")
+        r_dto = self.run_gate("--override", "standards.compatibility=on", "--base-ref", "origin/main")
+        self.assertEqual(r_dto.code, 1, r_dto)
+        self.assertIn("OrderDto.total_cents", r_dto.out)
+
+        allow = os.path.join(self.repo, "gauntlet/config/compatibility-allowlist.txt")
+        kit.write(allow, "COMPAT_DTO_BREAKING src/main/java/com/example/api/OrderDto.java\n")
+        r_bad_al = self.run_gate("--override", "standards.compatibility=on", "--base-ref", "origin/main")
+        self.assertEqual(r_bad_al.code, 1, r_bad_al)
+        self.assertIn("COMPAT_ALLOWLIST", r_bad_al.out)
+
+        kit.write(allow, "COMPAT_DTO_BREAKING src/main/java/com/example/api/OrderDto.java # v2 DTO contract approved by human\n")
+        r_al_ok = self.run_gate("--override", "standards.compatibility=on", "--base-ref", "origin/main")
+        self.assertEqual(r_al_ok.code, 0, r_al_ok)
+
+    def test_5_8_0_r1_runtime_xml_comments_markers_annotations_and_jspecify(self):
+        kit.write(os.path.join(self.repo, "src/main/resources/application.yml"),
+                  "server:\n  shutdown: graceful\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: 20s\n"
+                  "  data:\n    web:\n      pageable:\n        max-page-size: 200\n"
+                  "management:\n  endpoint:\n    health:\n      probes:\n        enabled: true\n")
+        kit.write(os.path.join(self.repo, "src/main/resources/logback-spring.xml"),
+                  "<configuration><!-- TODO add traceId and spanId --></configuration>\n")
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/CleanR1.java"),
+                  "package com.example;\n"
+                  "@lombok.Data class CleanView {\n"
+                  "    static final String LOG_FMT = \"key={}\";\n"
+                  "    String passthrough(String token) { log.info(LOG_FMT, \"k-\" + token); return token; }\n}\n"
+                  "class SchedOk {\n"
+                  "    static final String LOCK = \"orders-clean\";\n"
+                  "    @Scheduled(fixedDelay = 1000) @SchedulerLock(name = LOCK) void a() {}\n"
+                  "    @Scheduled(fixedDelay = 1000) @SchedulerLock(\"orders-clean-2\") void b() {}\n}\n"
+                  "@RestControllerAdvice class AdvOk {\n"
+                  "    @ExceptionHandler(RuntimeException.class) public @Nullable ProblemDetail h(RuntimeException e) { return null; }\n}\n")
+        r_xml = self.run_gate("--override", "standards.observability=on",
+                              "--override", "standards.resilience=on",
+                              "--override", "standards.httpContract=on")
+        self.assertEqual(r_xml.code, 1, r_xml)
+        self.assertIn("OBS_TRACE_CORRELATION", r_xml.out)
+        for clean_rule in ("OBS_PII_TOSTRING", "OBS_SLF4J_CONCAT", "RES_SCHEDULED_NO_LOCK", "HTTP_PROBLEM_DETAIL"):
+            self.assertNotIn(clean_rule, r_xml.out)
+
+        kit.write(os.path.join(self.repo, "src/main/resources/logback-spring.xml"),
+                  "<configuration><pattern>%X{traceId} %X{spanId} %msg%n</pattern></configuration>\n")
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/BadR1.java"),
+                  "package com.example;\nimport java.util.*;\n"
+                  "record LoginReq(@Size(min = 8) String password) {}\n"
+                  "record OrderReq(String sku) {}\n"
+                  "@RestController class BadR1 {\n"
+                  "    @KafkaListener(topics = \"t\") void onK(@Header(\"X-Id\") String id, String msg) {\n"
+                  "        log.info(MarkerFactory.getMarker(\"AUDIT\"), \"user=\" + id);\n    }\n"
+                  "    @PostMapping(\"/o/{id}\") void upd(@PathVariable(\"id\") String id, @RequestBody OrderReq body) {}\n"
+                  "    @GetMapping(\"/o\") public @NonNull List<String> all(@Size(max = 50) @RequestParam(\"f\") String filter) { return List.of(); }\n}\n")
+        r_bad = self.run_gate("--override", "standards.observability=on",
+                              "--override", "standards.resilience=on",
+                              "--override", "standards.httpContract=on")
+        self.assertEqual(r_bad.code, 1, r_bad)
+        for code in ("OBS_PII_TOSTRING", "OBS_SLF4J_CONCAT", "RES_BROKER_INFINITE_RETRY", "HTTP_MISSING_VALID", "HTTP_UNBOUNDED_LIST"):
+            self.assertIn(code, r_bad.out)
+
+    def test_5_8_0_r1_compatibility_ref_cycles_multi_path_params_flow_yaml_pojo_and_monorepo(self):
+        oa = os.path.join(self.repo, "docs/openapi.yaml")
+        aa = os.path.join(self.repo, "asyncapi.yaml")
+        pojo = os.path.join(self.repo, "src/main/java/com/example/api/OrderPojo.java")
+        h_dto = os.path.join(self.repo, "src/main/java/com/example/web/OrderSummary.java")
+        ctrl = os.path.join(self.repo, "src/main/java/com/example/web/OrderCtrl.java")
+        kit.write(oa,
+                  "openapi: 3.0.3\npaths:\n  /tenants/{tenantId}/orders/{orderId}:\n    parameters:\n"
+                  "      - name: tenantId\n        in: path\n        required: true\n        schema: {type: string}\n"
+                  "      - name: orderId\n        in: path\n        required: true\n        schema: {type: integer}\n"
+                  "    post:\n      requestBody:\n        content:\n          application/json:\n            schema: {$ref: '#/components/schemas/Node'}\n"
+                  "      responses:\n        '200': {description: ok}\ncomponents:\n  schemas:\n    Node:\n      type: object\n"
+                  "      required: [id]\n      properties:\n        id: {description: Node identifier, type: string}\n"
+                  "        parent: {$ref: '#/components/schemas/Node'}\n")
+        kit.write(aa, "asyncapi: 2.6.0\nchannels:\n  orders:\n    publish:\n      message:\n        payload:\n          type: object\n")
+        kit.write(pojo, "package com.example.api;\npublic class OrderPojo {\n"
+                        "    @JsonProperty(\"total_cents\") private final long totalCents;\n"
+                        "    public OrderPojo(long totalCents) { this.totalCents = totalCents; }\n"
+                        "    public long getTotalCents() { return totalCents; }\n}\n")
+        kit.write(h_dto, "package com.example.web;\npublic record OrderSummary(String id, int count) {}\n")
+        kit.write(ctrl, "package com.example.web;\n@RestController public class OrderCtrl {\n"
+                        "    @GetMapping(\"/s/{id}\") public OrderSummary get(@PathVariable(\"id\") String id) { return null; }\n}\n")
+        self.init_git()
+
+        # Non-breaking: swap path param order + rename {tenantId}->{orgId} + rename private @JsonProperty backing field
+        kit.write(oa,
+                  "openapi: 3.0.3\npaths:\n  /tenants/{orgId}/orders/{orderId}:\n    parameters:\n"
+                  "      - name: orderId\n        in: path\n        required: true\n        schema: {type: integer}\n"
+                  "      - name: orgId\n        in: path\n        required: true\n        schema: {type: string}\n"
+                  "    post:\n      requestBody:\n        content:\n          application/json:\n            schema: {$ref: '#/components/schemas/Node'}\n"
+                  "      responses:\n        '200': {description: ok}\ncomponents:\n  schemas:\n    Node:\n      type: object\n"
+                  "      required: [id]\n      properties:\n        id: {description: Node identifier, type: string}\n"
+                  "        parent: {$ref: '#/components/schemas/Node'}\n")
+        kit.write(pojo, "package com.example.api;\npublic class OrderPojo {\n"
+                        "    @JsonProperty(\"total_cents\") private final long amountCents;\n"
+                        "    public OrderPojo(long amountCents) { this.amountCents = amountCents; }\n"
+                        "    public long getAmountCents() { return amountCents; }\n}\n")
+        self.assertEqual(self.run_gate("--override", "standards.compatibility=on", "--base-ref", "origin/main").code, 0)
+
+        # Breaking: path#0 string->boolean, multiline required: [id, extra], multi-word flow scalar, deleted asyncapi.yaml, POJO long->String, handler DTO field removed
+        os.remove(aa)
+        kit.write(oa,
+                  "openapi: 3.0.3\npaths:\n  /tenants/{orgId}/orders/{orderId}:\n    parameters:\n"
+                  "      - name: orgId\n        in: path\n        required: true\n        schema: {type: boolean}\n"
+                  "      - name: orderId\n        in: path\n        required: true\n        schema: {type: integer}\n"
+                  "    post:\n      requestBody:\n        content:\n          application/json:\n            schema: {$ref: '#/components/schemas/Node'}\n"
+                  "      responses:\n        '200': {description: ok}\ncomponents:\n  schemas:\n    Node:\n      type: object\n"
+                  "      required: [\n        id,\n        extra\n      ]\n      properties:\n"
+                  "        id: {description: Node identifier, type: boolean}\n        parent: {$ref: '#/components/schemas/Node'}\n")
+        kit.write(pojo, "package com.example.api;\npublic class OrderPojo {\n"
+                        "    @JsonProperty(\"total_cents\") private final String amountCents;\n"
+                        "    public OrderPojo(String amountCents) { this.amountCents = amountCents; }\n"
+                        "    public String getAmountCents() { return amountCents; }\n}\n")
+        kit.write(h_dto, "package com.example.web;\npublic record OrderSummary(String id) {}\n")
+        r_brk = self.run_gate("--override", "standards.compatibility=on", "--base-ref", "origin/main")
+        self.assertEqual(r_brk.code, 1, r_brk)
+        for frag in ("param path#0", "added required property 'extra'", "id: incompatible type change",
+                     "asyncapi.yaml", "OrderPojo.total_cents", "OrderSummary"):
+            self.assertIn(frag, r_brk.out)
+
+    def test_5_8_0_r1_monorepo_sibling_module_compatibility_isolation(self):
+        mono = tempfile.mkdtemp(prefix="std-mono-580-")
+        self.addCleanup(shutil.rmtree, mono, ignore_errors=True)
+        kit.write(os.path.join(mono, "gauntlet/config/gauntlet.properties"), "module=api,worker\nstandards.compatibility=on\n")
+        kit.write(os.path.join(mono, "api/build.gradle"), "")
+        kit.write(os.path.join(mono, "worker/build.gradle"), "")
+        kit.write(os.path.join(mono, "api/docs/openapi.yaml"),
+                  "openapi: 3.0.3\npaths:\n  /orders:\n    get:\n      responses:\n        '200': {description: ok}\n")
+        kit.write(os.path.join(mono, "gauntlet/config/api/compatibility-allowlist.txt"),
+                  "COMPAT_OPENAPI_BREAKING docs/openapi.yaml # approved v2 cutover\n")
+        for cmd in (["git", "init", "-q", "-b", "main"], ["git", "config", "user.email", "t@e.com"],
+                    ["git", "config", "user.name", "T"], ["git", "add", "-A"], ["git", "commit", "-q", "-m", "base"],
+                    ["git", "checkout", "-q", "-b", "feat/m"]):
+            subprocess.run(cmd, cwd=mono, check=True)
+        kit.write(os.path.join(mono, "api/docs/openapi.yaml"), "openapi: 3.0.3\npaths: {}\n")
+        for mod in ("api", "worker"):
+            r = kit.tool("StandardsGate", "--root", os.path.join(mono, mod), "--repo", mono,
+                         "--gauntlet-dir", os.path.join(mono, "gauntlet"),
+                         "--properties", os.path.join(mono, "gauntlet/config/gauntlet.properties"),
+                         "--module", mod, "--base-ref", "main", "--scope", "all")
+            self.assertEqual(r.code, 0, (mod, r))
+
+    def test_5_8_0_r2_jspecify_type_use_compound_pii_asyncapi_payload_deleted_params_and_iface_dto(self):
+        kit.write(os.path.join(self.repo, "src/main/resources/application.yml"),
+                  "server:\n  shutdown: graceful\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: 20s\n"
+                  "management:\n  endpoint:\n    health:\n      probes:\n        enabled: true\n"
+                  "logging:\n  structured:\n    format:\n      console: ecs\n")
+        kit.write(os.path.join(self.repo, "asyncapi.yaml"),
+                  "asyncapi: 2.6.0\nchannels:\n  orders.created:\n    publish:\n      message:\n"
+                  "        payload:\n          type: object\n          required: [orderId]\n"
+                  "          properties:\n            orderId: {type: string}\n            amount: {type: integer}\n")
+        kit.write(os.path.join(self.repo, "docs/openapi.yaml"),
+                  "openapi: 3.0.3\npaths:\n  /orders:\n    get:\n      parameters:\n"
+                  "        - name: status\n          in: query\n          schema: {type: string}\n"
+                  "      responses:\n        '200': {description: ok}\n")
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/web/OrderApi.java"),
+                  "package com.example.web;\nimport java.util.*;\npublic interface OrderApi {\n"
+                  "    @GetMapping(\"/o/{id}\") OrderView get(@PathVariable String id);\n"
+                  "    @PostMapping(\"/tags\") void tags(@RequestBody List<@NotBlank String> tags);\n}\n")
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/web/Endpoints.java"),
+                  "package com.example.web;\nimport java.util.*;\n@RestControllerAdvice class Adv {\n"
+                  "    @ExceptionHandler(RuntimeException.class) public ResponseEntity<@Nullable ProblemDetail> eh1(RuntimeException e) { log.error(\"e\", e); return null; }\n"
+                  "    @ExceptionHandler(IllegalStateException.class) public org.springframework.http.@Nullable ProblemDetail eh2(IllegalStateException e) { log.error(\"e\", e); return null; }\n}\n"
+                  "@RestController class ImplCtrl implements OrderApi {\n"
+                  "    public OrderView get(String id) { return null; }\n"
+                  "    public void tags(List<@NotBlank String> tags) {}\n}\n"
+                  "public record SafeTrace(String spanId, String companyName, String opinionText, int tokenCount) {}\n")
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/web/OrderView.java"),
+                  "package com.example.web;\npublic record OrderView(String id, long totalCents) {}\n")
+        self.init_git()
+        r_clean = self.run_gate("--override", "standards.observability=on", "--override", "standards.httpContract=on",
+                                "--override", "standards.compatibility=on", "--base-ref", "origin/main")
+        self.assertEqual(r_clean.code, 0, r_clean)
+
+        kit.write(os.path.join(self.repo, "asyncapi.yaml"),
+                  "asyncapi: 2.6.0\nchannels:\n  orders.created:\n    publish:\n      message:\n"
+                  "        payload:\n          type: object\n          properties:\n"
+                  "            renamedId: {type: string}\n            amount: {type: boolean}\n")
+        kit.write(os.path.join(self.repo, "docs/openapi.yaml"),
+                  "openapi: 3.0.3\npaths:\n  /orders:\n    get:\n      parameters: []\n      responses:\n        '200': {description: ok}\n")
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/web/OrderView.java"),
+                  "package com.example.web;\npublic record OrderView(String id) {}\n")
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/web/BadR2.java"),
+                  "package com.example.web;\nimport java.util.*;\n@RestController public class BadR2 {\n"
+                  "    @GetMapping(\"/a\") public ResponseEntity<@Nullable List<String>> a() { return null; }\n"
+                  "    @GetMapping(\"/b\") public java.util.@NonNull List<String> b() { return List.of(); }\n}\n"
+                  "@lombok.Data class BadLombok { String secretToken; }\n"
+                  "public record LeakTokens(String secretToken, String apiToken, String secretKey, String passwordHash) {}\n")
+        r_bad = self.run_gate("--override", "standards.observability=on", "--override", "standards.httpContract=on",
+                              "--override", "standards.compatibility=on", "--base-ref", "origin/main")
+        self.assertEqual(r_bad.code, 1, r_bad)
+        for exp in ("COMPAT_SCHEMA_BREAKING", "removed property 'orderId'", "COMPAT_OPENAPI_BREAKING",
+                    "removed parameter 'query:status'", "COMPAT_DTO_BREAKING", "OrderView",
+                    "HTTP_UNBOUNDED_LIST", "BadLombok", "secretToken", "apiToken", "secretKey", "passwordHash"):
+            self.assertIn(exp, r_bad.out)
+
+    def test_5_8_0_r3_contract_iface_params_fqcn_ifaces_and_asyncapi_event_schema_role(self):
+        base_async = (
+            "asyncapi: 3.0.0\nchannels:\n  orders:\n    messages:\n      orderCreated:\n        payload:\n"
+            "          type: object\n          required: [orderId, totalCents]\n          properties:\n"
+            "            orderId:\n              type: string\n            totalCents:\n              type: integer\n"
+        )
+        kit.write(os.path.join(self.repo, "asyncapi.yaml"), base_async)
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/a/Api.java"),
+                  "package com.example.a;\nimport java.util.*;\npublic interface Api { @GetMapping(\"/a\") List<String> list(); }\n")
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/b/Api.java"),
+                  "package com.example.b;\nimport java.util.*;\npublic interface Api { List<String> list(); }\n")
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/b/HelperController.java"),
+                  "package com.example.b;\nimport java.util.*;\n@RestController public class HelperController implements Api { public List<String> list() { return List.of(); } }\n")
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/c/OrderApi.java"),
+                  "package com.example.c;\nimport java.util.*;\npublic record OrderReq(String id) {}\n"
+                  "interface OrderApi {\n  @GetMapping(\"/items\") List<String> items(@Max(50) @RequestParam(\"limit\") int limit);\n"
+                  "  @PostMapping(\"/o\") void create(@Valid @RequestBody OrderReq req);\n}\n"
+                  "@RestController class OrderController implements OrderApi {\n"
+                  "  public List<String> items(int limit) { return List.of(); }\n  public void create(@RequestBody OrderReq req) {}\n}\n")
+        self.init_git()
+        r_ok = self.run_gate("--override", "standards.httpContract=on", "--override", "standards.compatibility=on", "--base-ref", "origin/main")
+        self.assertEqual(r_ok.code, 0, r_ok)
+
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/c/OrderApi.java"),
+                  "package com.example.c;\npublic record OrderReq(String id) {}\n"
+                  "interface OrderApi { @PostMapping(\"/o\") void create(@RequestBody OrderReq req); }\n"
+                  "@RestController class OrderController implements OrderApi { public void create(OrderReq req) {} }\n")
+        r_g3 = self.run_gate("--override", "standards.httpContract=on")
+        self.assertEqual(r_g3.code, 1, r_g3)
+        self.assertIn("HTTP_MISSING_VALID", r_g3.out)
+
+        for mutated_async, exp in (
+            (base_async.replace("type: string", "type: [string, 'null']"), "event field changed from non-nullable to nullable"),
+            (base_async.replace("required: [orderId, totalCents]", "required: [orderId]"), "dropped from required"),
+            (base_async.replace("type: integer", "type: [integer, string]"), "incompatible type change"),
+        ):
+            kit.write(os.path.join(self.repo, "asyncapi.yaml"), mutated_async)
+            r_c2 = self.run_gate("--override", "standards.compatibility=on", "--base-ref", "origin/main")
+            self.assertEqual(r_c2.code, 1, r_c2)
+            self.assertIn("COMPAT_SCHEMA_BREAKING", r_c2.out)
+            self.assertIn(exp, r_c2.out)
+
+    def test_5_8_0_r4_custom_generic_envelope_crud_api_req_and_anyof_oneof_empty_schema_variance(self):
+        base_async = "asyncapi: 3.0.0\nchannels:\n  orders:\n    messages:\n      ev:\n        payload:\n          type: object\n          required: [orderId, id]\n          properties:\n            orderId:\n              type: string\n            id:\n              type: string\n"
+        base_sch = '{"type":"object","properties":{"amt":{"type":"integer"}}}\n'
+        base_oa = ("openapi: 3.1.0\npaths:\n  /orders:\n    post:\n      requestBody:\n        content:\n          application/json:\n"
+                   "            schema:\n              type: object\n              properties:\n                meta: {}\n                kind:\n                  type: string\n"
+                   "      responses:\n        '200':\n          content:\n            application/json:\n              schema:\n"
+                   "                type: object\n                properties:\n                  total:\n                    type: integer\n")
+        kit.write(os.path.join(self.repo, "asyncapi.yaml"), base_async)
+        kit.write(os.path.join(self.repo, "schemas/order.schema.json"), base_sch)
+        kit.write(os.path.join(self.repo, "docs/openapi.yaml"), base_oa)
+        self.init_git()
+        for src in (
+            "package p;\npublic record ItemReq(String a) {}\nrecord Envelope<T>(String h, T b) {}\n@RestController class C { @PostMapping(\"/e\") void c(@RequestBody Envelope<@Valid ItemReq> e) {} }\n",
+            "package p;\nimport java.util.*;\npublic record ItemReq(String a) {}\nrecord Envelope<T>(String h, T b) {}\n@RestController class C { @PostMapping(\"/e\") void c(@RequestBody List<Envelope<@Valid ItemReq>> e) {} }\n",
+            "package p;\npublic record OrderReq(String a) {}\ninterface CrudApi<REQ> { @PostMapping(\"/c\") void create(@RequestBody REQ r); }\n@RestController class C implements CrudApi<OrderReq> { public void create(OrderReq r) {} }\n",
+        ):
+            kit.write(os.path.join(self.repo, "src/main/java/p/C.java"), src)
+            r_v = self.run_gate("--override", "standards.httpContract=on")
+            self.assertEqual(r_v.code, 1, r_v)
+            self.assertIn("HTTP_MISSING_VALID", r_v.out)
+        os.remove(os.path.join(self.repo, "src/main/java/p/C.java"))
+        for rel, orig, mut, exp in (
+            ("asyncapi.yaml", base_async, base_async.replace("orderId:\n              type: string", "orderId:\n              description: any"), "COMPAT_SCHEMA_BREAKING"),
+            ("docs/openapi.yaml", base_oa, base_oa.replace("total:\n                    type: integer", "total:\n                    description: any"), "COMPAT_OPENAPI_BREAKING"),
+            ("asyncapi.yaml", base_async, base_async.replace("id:\n              type: string", "id:\n              anyOf:\n                - type: string\n                - type: 'null'"), "changed from non-nullable to nullable"),
+            ("schemas/order.schema.json", base_sch, '{"type":"object","properties":{"amt":{"oneOf":[{"type":"integer"},{"type":"string"}]}}}\n', "COMPAT_SCHEMA_BREAKING"),
+            ("docs/openapi.yaml", base_oa, base_oa.replace("meta: {}", "meta:\n                  type: integer"), "COMPAT_OPENAPI_BREAKING"),
+            ("docs/openapi.yaml", base_oa, base_oa.replace("kind:\n                  type: string", "kind:\n                  type: string\n                  enum: [A, B]"), "narrowed unconstrained field to closed enum/const"),
+        ):
+            kit.write(os.path.join(self.repo, rel), mut)
+            r_c = self.run_gate("--override", "standards.compatibility=on", "--base-ref", "origin/main")
+            kit.write(os.path.join(self.repo, rel), orig)
+            self.assertEqual(r_c.code, 1, (rel, r_c))
+            self.assertIn(exp, r_c.out)
 
 
 if __name__ == "__main__":

@@ -513,6 +513,287 @@ class SecurityGateTests(unittest.TestCase):
                   '    return dbf;\n} }\n')
         self.assertEqual(self.run_gate().code, 0)
 
+    def test_5_8_0_modern_http_client_timeouts_and_evasions(self):
+        for name, files, expected in (
+            ("rc_create", {"src/main/java/app/H.java": "package app;\nclass H { Object f() { return RestClient.create(); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("rc_builder_bare", {"src/main/java/app/H.java": "package app;\nclass H { Object f() { return RestClient.builder().build(); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("rc_param_builder", {"src/main/java/app/H.java": "package app;\nclass H { @Bean Object f(RestClient.Builder b) { return b.baseUrl(\"https://a\").build(); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("rc_zero_read", {"src/main/java/app/H.java": "package app;\nclass H { Object f() { var rf = new SimpleClientHttpRequestFactory(); rf.setConnectTimeout(java.time.Duration.ofSeconds(2)); rf.setReadTimeout(java.time.Duration.ZERO); return RestClient.builder().requestFactory(rf).build(); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("rc_neg_connect", {"src/main/java/app/H.java": "package app;\nclass H { Object f() { var rf = new SimpleClientHttpRequestFactory(); rf.setConnectTimeout(java.time.Duration.ofSeconds(-5)); rf.setReadTimeout(java.time.Duration.ofSeconds(3)); return RestClient.builder().requestFactory(rf).build(); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("wc_create", {"src/main/java/app/H.java": "package app;\nclass H { Object f() { return WebClient.create(\"https://a\"); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("wc_builder_no_resp", {"src/main/java/app/H.java": "package app;\nclass H { Object f() { var hc = HttpClient.create().option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 2000); return WebClient.builder().clientConnector(new ReactorClientHttpConnector(hc)).build(); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("jdk_hc_default", {"src/main/java/app/H.java": "package app;\nclass H { Object f() { return java.net.http.HttpClient.newHttpClient(); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("jdk_hc_no_connect", {"src/main/java/app/H.java": "package app;\nclass H { Object f() { return java.net.http.HttpClient.newBuilder().build(); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("jdk_req_no_timeout", {"src/main/java/app/H.java": "package app;\nclass H { Object f(java.net.URI u) { return java.net.http.HttpRequest.newBuilder(u).GET().build(); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("rt_builder_only_connect", {"src/main/java/app/H.java": "package app;\nclass H { Object f(RestTemplateBuilder b) { return b.connectTimeout(java.time.Duration.ofSeconds(2)).build(); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+        ):
+            with self.subTest(case=name):
+                for rel, body in files.items():
+                    kit.write(os.path.join(self.tmp, rel), body)
+                r = self.run_gate()
+                self.assertEqual(r.code, 1, (name, r))
+                self.assertIn(expected, r.out)
+                for rel in files:
+                    os.remove(os.path.join(self.tmp, rel))
+
+        kit.write(os.path.join(self.tmp, "src/main/java/app/HttpFactories.java"),
+                  "package app;\nimport java.time.Duration;\nclass HttpFactories {\n"
+                  "    static SimpleClientHttpRequestFactory timed() {\n"
+                  "        var rf = new SimpleClientHttpRequestFactory();\n"
+                  "        rf.setConnectTimeout(Duration.ofSeconds(2));\n"
+                  "        rf.setReadTimeout(Duration.ofSeconds(5));\n"
+                  "        return rf;\n    }\n}\n")
+        kit.write(os.path.join(self.tmp, "src/main/java/app/GoodClients.java"),
+                  "package app;\nimport java.time.Duration;\nclass GoodClients {\n"
+                  "    Object rc(RestClient.Builder b) { return b.requestFactory(HttpFactories.timed()).build(); }\n"
+                  "    Object wc() {\n"
+                  "        var hc = HttpClient.create().option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 2000).responseTimeout(Duration.ofSeconds(5));\n"
+                  "        return WebClient.builder().clientConnector(new ReactorClientHttpConnector(hc)).build();\n    }\n"
+                  "    Object jdk(java.net.URI u) {\n"
+                  "        var c = java.net.http.HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();\n"
+                  "        return java.net.http.HttpRequest.newBuilder(u).timeout(Duration.ofSeconds(5)).GET().build();\n    }\n}\n")
+        self.assertEqual(self.run_gate().code, 0)
+
+    def test_5_8_0_endpoint_auth_mass_assignment_and_crlf_log_injection(self):
+        for name, files, expected in (
+            ("unauth_direct", {"src/main/java/app/C.java": "package app;\n@RestController class C { @GetMapping(\"/orders\") String g() { return \"ok\"; } }\n"}, "SEC_JAVA_ENDPOINT_UNAUTHENTICATED"),
+            ("unauth_permit_or", {"src/main/java/app/C.java": "package app;\n@RestController class C { @PreAuthorize(\"permitAll() || hasRole('USER')\") @GetMapping(\"/orders\") String g() { return \"ok\"; } }\n"}, "SEC_JAVA_ENDPOINT_UNAUTHENTICATED"),
+            ("unauth_permit_all_ann", {"src/main/java/app/C.java": "package app;\n@RestController @PermitAll class C { @GetMapping(\"/orders\") String g() { return \"ok\"; } }\n"}, "SEC_JAVA_ENDPOINT_UNAUTHENTICATED"),
+            ("unauth_iface", {"src/main/java/app/Api.java": "package app;\npublic interface Api { @PostMapping(\"/orders\") String create(OrderIn in); }\n", "src/main/java/app/C.java": "package app;\n@RestController class C implements Api { public String create(OrderIn in) { return \"ok\"; } }\n"}, "SEC_JAVA_ENDPOINT_UNAUTHENTICATED"),
+            ("unauth_chain_open_ant", {"src/main/java/app/Sec.java": "package app;\n@Configuration class Sec { @Bean SecurityFilterChain sfc(HttpSecurity http) throws Exception { return http.authorizeHttpRequests(a -> a.requestMatchers(\"/public/**\").permitAll().anyRequest().authenticated()).build(); } }\n", "src/main/java/app/C.java": "package app;\n@RestController class C { @GetMapping(\"/public/ping\") String p() { return \"ok\"; } }\n"}, "SEC_JAVA_ENDPOINT_UNAUTHENTICATED"),
+            ("mass_map", {"src/main/java/app/C.java": "package app;\n@RestController @RolesAllowed(\"USER\") class C { @PostMapping(\"/orders\") void c(@RequestBody java.util.Map<String, Object> body) {} }\n"}, "SEC_JAVA_MASS_ASSIGNMENT"),
+            ("mass_jsonnode", {"src/main/java/app/C.java": "package app;\n@RestController @RolesAllowed(\"USER\") class C { @PatchMapping(\"/orders\") void p(@RequestBody JsonNode body) {} }\n"}, "SEC_JAVA_MASS_ASSIGNMENT"),
+            ("mass_list_map", {"src/main/java/app/C.java": "package app;\n@RestController @RolesAllowed(\"USER\") class C { @PutMapping(\"/orders\") void p(@RequestBody java.util.List<java.util.Map<String, Object>> body) {} }\n"}, "SEC_JAVA_MASS_ASSIGNMENT"),
+            ("mass_beanutils_entity", {"src/main/java/app/E.java": "package app;\n@Entity class OrderEntity {}\n", "src/main/java/app/C.java": "package app;\n@RestController @RolesAllowed(\"USER\") class C { @PostMapping(\"/orders\") void p(@RequestBody OrderDto dto, OrderEntity e) { BeanUtils.copyProperties(dto, e); } }\n"}, "SEC_JAVA_MASS_ASSIGNMENT"),
+            ("log_inj_param", {"src/main/java/app/C.java": "package app;\n@RestController @RolesAllowed(\"USER\") class C { @GetMapping(\"/q\") void q(@RequestParam String q) { log.info(\"q={}\", q); } }\n"}, "SEC_JAVA_LOG_INJECTION"),
+            ("log_inj_decoy_newline", {"src/main/java/app/C.java": "package app;\n@RestController @RolesAllowed(\"USER\") class C { @GetMapping(\"/q\") void q(@RequestParam String q) { String s = q.replace(\"\\r\", \"\\n\"); log.warn(\"q={}\", s); } }\n"}, "SEC_JAVA_LOG_INJECTION"),
+            ("log_inj_only_lf", {"src/main/java/app/C.java": "package app;\n@RestController @RolesAllowed(\"USER\") class C { @GetMapping(\"/q\") void q(HttpServletRequest req) { String h = req.getHeader(\"X-Id\").replace(\"\\n\", \"_\"); logger.info(\"id={}\", h); } }\n"}, "SEC_JAVA_LOG_INJECTION"),
+        ):
+            with self.subTest(case=name):
+                for rel, body in files.items():
+                    kit.write(os.path.join(self.tmp, rel), body)
+                r = self.run_gate()
+                self.assertEqual(r.code, 1, (name, r))
+                self.assertIn(expected, r.out)
+                for rel in files:
+                    os.remove(os.path.join(self.tmp, rel))
+
+        kit.write(os.path.join(self.tmp, "src/main/java/app/SecCfg.java"),
+                  "package app;\n@Configuration class SecCfg {\n"
+                  "    @Bean SecurityFilterChain sfc(HttpSecurity http) throws Exception {\n"
+                  "        return http.authorizeHttpRequests(a -> a.requestMatchers(\"/public/**\").permitAll().anyRequest().authenticated()).build();\n    }\n}\n")
+        kit.write(os.path.join(self.tmp, "src/main/java/app/PubCtrl.java"),
+                  "package app;\n@RestController class PubCtrl { @GetMapping(\"/public/status\") String s() { return \"UP\"; } }\n")
+        kit.write(os.path.join(self.tmp, "src/main/java/app/SafeCtrl.java"),
+                  "package app;\n@Controller class SafeCtrl {\n"
+                  "    record OrderIn(String title) {}\n"
+                  "    @GetMapping(\"/view\") String view(java.util.Map<String, Object> model) { return \"index\"; }\n"
+                  "    @PostMapping(\"/orders\") @ResponseBody String create(@RequestBody OrderIn in, @Pattern(regexp = \"^[a-z0-9-]+$\") @RequestParam String code) {\n"
+                  "        String clean = in.title().replaceAll(\"[\\\\r\\\\n]\", \"_\");\n"
+                  "        log.info(\"code={} title={}\", code, clean);\n"
+                  "        return \"ok\";\n    }\n}\n")
+        allow = os.path.join(self.tmp, "gauntlet/config/security-allowlist.txt")
+        kit.write(allow, "SEC_JAVA_ENDPOINT_UNAUTHENTICATED src/main/java/app/PubCtrl.java # public status probe\n")
+        r_ok = self.run_gate("--allowlist", allow)
+        self.assertEqual(r_ok.code, 0, r_ok)
+
+    def test_5_8_0_r1_hardening_annotated_params_local_builder_crlf_fixpoint_and_wildcards(self):
+        # Clean cases: @Qualifier Builder with local factory + conditional null-safe CRLF self-sanitization (must not hang)
+        kit.write(os.path.join(self.tmp, "src/main/java/app/CleanR1.java"),
+                  "package app;\nimport java.time.Duration;\n"
+                  "class CleanR1 {\n"
+                  "    @Bean RestClient ok(@Qualifier(\"internal\") RestClient.Builder builder) {\n"
+                  "        SimpleClientHttpRequestFactory rf = new SimpleClientHttpRequestFactory();\n"
+                  "        rf.setConnectTimeout(Duration.ofSeconds(2));\n"
+                  "        rf.setReadTimeout(Duration.ofSeconds(5));\n"
+                  "        return builder.requestFactory(rf).build();\n    }\n}\n"
+                  "@RestController class CleanLogCtrl {\n"
+                  "    @RolesAllowed(\"USER\") @GetMapping(\"/ok\") String ok(@RequestParam(\"q\") String q) {\n"
+                  "        String val = q;\n"
+                  "        if (val != null) { val = val.replaceAll(\"[\\\\r\\\\n]\", \"_\"); }\n"
+                  "        log.info(\"q={}\", val);\n"
+                  "        return \"ok\";\n    }\n}\n")
+        self.assertEqual(self.run_gate().code, 0)
+        os.remove(os.path.join(self.tmp, "src/main/java/app/CleanR1.java"))
+
+        for name, files, expected in (
+            ("null_connect_timeout", {"src/main/java/app/H.java": "package app;\nclass H { Object f() { return java.net.http.HttpClient.newBuilder().connectTimeout(null).build(); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("qual_builder_bare", {"src/main/java/app/H.java": "package app;\nclass H { @Bean RestClient f(@Qualifier(\"internal\") RestClient.Builder b) { return b.build(); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+            ("pathvar_paren_leading_record", {"src/main/java/app/C.java": "package app;\nrecord Dummy() {}\n@RestController class C { @GetMapping(\"/orders/{id}\") String g(@PathVariable(\"id\") String id) { return \"x\"; } }\n"}, "SEC_JAVA_ENDPOINT_UNAUTHENTICATED"),
+            ("inherited_iface_reqmap", {
+                "src/main/java/app/Sec.java": "package app;\nclass Sec { SecurityFilterChain f(HttpSecurity h) { return h.authorizeHttpRequests(a -> a.requestMatchers(\"/public/**\").permitAll().anyRequest().authenticated()).build(); } }\n",
+                "src/main/java/app/PublicApi.java": "package app;\n@RequestMapping(\"/public\") interface PublicApi {}\n",
+                "src/main/java/app/ImplCtrl.java": "package app;\n@RestController class ImplCtrl implements PublicApi { @GetMapping(\"/orders\") String g() { return \"x\"; } }\n",
+            }, "SEC_JAVA_ENDPOINT_UNAUTHENTICATED"),
+            ("array_path_with_brace", {
+                "src/main/java/app/Sec.java": "package app;\nclass Sec { SecurityFilterChain f(HttpSecurity h) { return h.authorizeHttpRequests(a -> a.requestMatchers(\"/public/**\").permitAll().anyRequest().authenticated()).build(); } }\n",
+                "src/main/java/app/C.java": "package app;\n@RestController class C { @GetMapping(path = {\"/public/{id}\"}) String g(@PathVariable(\"id\") String id) { return \"x\"; } }\n",
+            }, "SEC_JAVA_ENDPOINT_UNAUTHENTICATED"),
+            ("antmatcher_nested_parens", {
+                "src/main/java/app/Sec.java": "package app;\nclass Sec { SecurityFilterChain f(HttpSecurity h) { return h.authorizeHttpRequests(a -> a.requestMatchers(AntPathRequestMatcher.antMatcher(\"/public/**\")).permitAll().anyRequest().authenticated()).build(); } }\n",
+                "src/main/java/app/C.java": "package app;\n@RestController class C { @GetMapping(\"/public/ping\") String g() { return \"x\"; } }\n",
+            }, "SEC_JAVA_ENDPOINT_UNAUTHENTICATED"),
+            ("empty_roles_allowed", {"src/main/java/app/C.java": "package app;\n@RestController class C { @RolesAllowed({}) @GetMapping(\"/admin\") String g() { return \"x\"; } }\n"}, "SEC_JAVA_ENDPOINT_UNAUTHENTICATED"),
+            ("wildcard_mass_assign", {"src/main/java/app/C.java": "package app;\n@RolesAllowed(\"USER\") @RestController class C { @PostMapping(\"/a\") void w(@RequestBody java.util.List<? extends java.util.Map<String, Object>> xs) {} }\n"}, "SEC_JAVA_MASS_ASSIGNMENT"),
+            ("iface_inherited_mass_assign", {
+                "src/main/java/app/Api.java": "package app;\ninterface Api { @PostMapping(\"/b\") void save(@RequestBody java.util.Map<String, Object> body); }\n",
+                "src/main/java/app/C.java": "package app;\n@RolesAllowed(\"USER\") @RestController class C implements Api { public void save(java.util.Map<String, Object> body) {} }\n",
+            }, "SEC_JAVA_MASS_ASSIGNMENT"),
+            ("log_partial_concat", {"src/main/java/app/C.java": "package app;\n@RolesAllowed(\"USER\") @RestController class C { @GetMapping(\"/x\") void x(@RequestParam(\"q\") String q) { String s = q.replaceAll(\"[\\\\r\\\\n]\", \"_\"); log.info(\"q={}\", q + s); } }\n"}, "SEC_JAVA_LOG_INJECTION"),
+            ("log_stdout_printf", {"src/main/java/app/C.java": "package app;\n@RolesAllowed(\"USER\") @RestController class C { @GetMapping(\"/x\") void x(@RequestParam(\"q\") String q) { System.out.printf(\"q=%s%n\", q); } }\n"}, "SEC_JAVA_LOG_INJECTION"),
+            ("log_slf4j2_setmessage", {"src/main/java/app/C.java": "package app;\n@RolesAllowed(\"USER\") @RestController class C { @GetMapping(\"/x\") void x(@RequestParam(\"q\") String q) { log.atInfo().setMessage(\"q=\" + q).log(); } }\n"}, "SEC_JAVA_LOG_INJECTION"),
+        ):
+            with self.subTest(case=name):
+                for rel, body in files.items():
+                    kit.write(os.path.join(self.tmp, rel), body)
+                r = self.run_gate()
+                self.assertEqual(r.code, 1, (name, r))
+                self.assertIn(expected, r.out)
+                for rel in files:
+                    os.remove(os.path.join(self.tmp, rel))
+
+    def test_5_8_0_r2_multi_type_mismatched_file_braceless_ternary_and_broker_log_injection(self):
+        kit.write(os.path.join(self.tmp, "src/main/java/app/SafeTernaryCtrl.java"),
+                  "package app;\n@RolesAllowed(\"USER\") @RestController class SafeTernaryCtrl {\n"
+                  "    @GetMapping(\"/ok\") String ok(@RequestParam String q) {\n"
+                  "        String v = q != null ? q.replaceAll(\"[\\\\r\\\\n]\", \"_\") : \"none\";\n"
+                  "        log.info(\"v={}\", v); return \"ok\";\n    }\n}\n")
+        self.assertEqual(self.run_gate().code, 0)
+        os.remove(os.path.join(self.tmp, "src/main/java/app/SafeTernaryCtrl.java"))
+
+        for name, files, expected in (
+            ("second_top_level_ctrl", {"src/main/java/app/OrderController.java":
+                "package app;\n@RolesAllowed(\"ADMIN\") @RestController public class OrderController { @GetMapping(\"/a\") String a() { return \"ok\"; } }\n"
+                "@RestController class BackdoorController { @GetMapping(\"/backdoor\") String b() { return \"leak\"; } }\n"}, ("SEC_JAVA_ENDPOINT_UNAUTHENTICATED",)),
+            ("mismatched_file_iface_ctrl", {
+                "src/main/java/app/PublicApi.java": "package app;\npublic interface PublicApi { @PostMapping(\"/orders\") String c(@RequestBody java.util.Map<String, Object> b); }\n",
+                "src/main/java/app/Endpoints.java": "package app;\n@RestController class ImplCtrl implements PublicApi { public String c(java.util.Map<String, Object> b) { return \"ok\"; } }\n",
+            }, ("SEC_JAVA_ENDPOINT_UNAUTHENTICATED", "SEC_JAVA_MASS_ASSIGNMENT")),
+            ("braceless_if_taint", {"src/main/java/app/C.java":
+                "package app;\n@RolesAllowed(\"U\") @RestController class C { @GetMapping(\"/q\") void q(@RequestParam String q, boolean f) { String v = q; if (f) v = \"ok\"; log.info(\"v={}\", v); } }\n"}, ("SEC_JAVA_LOG_INJECTION",)),
+            ("cond_sanitize_no_else", {"src/main/java/app/C.java":
+                "package app;\n@RolesAllowed(\"U\") @RestController class C { @GetMapping(\"/q\") void q(@RequestParam String q, boolean s) { String v = q; if (s) { v = v.replaceAll(\"[\\\\r\\\\n]\", \"_\"); } log.info(\"v={}\", v); } }\n"}, ("SEC_JAVA_LOG_INJECTION",)),
+            ("ternary_half_tainted", {"src/main/java/app/C.java":
+                "package app;\n@RolesAllowed(\"U\") @RestController class C { @GetMapping(\"/q\") void q(@RequestParam String q, boolean f) { String v = f ? q : q.replaceAll(\"[\\\\r\\\\n]\", \"_\"); log.info(\"v={}\", v); } }\n"}, ("SEC_JAVA_LOG_INJECTION",)),
+            ("imported_kafka_listener", {"src/main/java/app/L.java":
+                "package app;\nimport org.springframework.kafka.annotation.KafkaListener;\nclass L { @KafkaListener(topics = \"orders\") void onMsg(String p) { log.info(\"got={}\", p); } }\n"}, ("SEC_JAVA_LOG_INJECTION",)),
+        ):
+            with self.subTest(case=name):
+                for rel, body in files.items():
+                    kit.write(os.path.join(self.tmp, rel), body)
+                r = self.run_gate()
+                self.assertEqual(r.code, 1, (name, r))
+                for exp in expected:
+                    self.assertIn(exp, r.out)
+                for rel in files:
+                    os.remove(os.path.join(self.tmp, rel))
+
+    def test_5_8_0_r3_fqcn_collisions_jspecify_type_use_and_switch_expr_taint(self):
+        clean_files = {
+            "src/main/java/app/cfg/SecCfg.java": (
+                "package app.cfg;\npublic class SecCfg { SecurityFilterChain fc(HttpSecurity h) throws Exception {\n"
+                "  return h.authorizeHttpRequests(a -> a.requestMatchers(\"/public/**\").permitAll().anyRequest().authenticated()).build(); } }\n"),
+            "src/main/java/app/a/OrderController.java":
+                "package app.a;\n@RestController @RolesAllowed(\"ADMIN\") @RequestMapping(\"/public\") public class OrderController { @GetMapping(\"/x\") public String x() { return \"x\"; } }\n",
+            "src/main/java/app/z/OrderController.java":
+                "package app.z;\n@RestController @RequestMapping(\"/api\") public class OrderController { @GetMapping(\"/y\") public String y() { return \"y\"; } }\n",
+            "src/main/java/app/good/HttpConfig.java":
+                "package app.good;\npublic class HttpConfig { public static SimpleClientHttpRequestFactory rf() { var f = new SimpleClientHttpRequestFactory(); f.setConnectTimeout(1000); f.setReadTimeout(2000); return f; } }\n",
+            "src/main/java/app/bad/HttpConfig.java":
+                "package app.bad;\npublic class HttpConfig { public static SimpleClientHttpRequestFactory rf() { return new SimpleClientHttpRequestFactory(); } }\n",
+            "src/main/java/app/caller/GoodCaller.java":
+                "package app.caller;\nimport app.good.HttpConfig;\npublic class GoodCaller { RestClient c() { return RestClient.builder().requestFactory(HttpConfig.rf()).build(); } }\n",
+            "src/main/java/app/a/Req.java": "package app.a;\npublic record Req(int value) {}\n",
+            "src/main/java/app/z/Req.java": "package app.z;\npublic record Req(String value) {}\n",
+            "src/main/java/app/util/Sanitizer.java":
+                "package app.util;\npublic class Sanitizer { public static String format(String s) { return s.replaceAll(\"[\\\\r\\\\n]\", \"_\"); } }\n",
+            "src/main/java/app/a/CtrlA.java": (
+                "package app.a;\nimport app.util.Sanitizer;\n@RestController @RolesAllowed(\"USER\") public class CtrlA {\n"
+                "  @PostMapping(\"/a\") public String a(@RequestBody Req r, @Nullable String q, int m) {\n"
+                "    String v = switch (m) { case 1 -> Sanitizer.format(q); case 2 -> { String t = q.replace(\"\\r\", \"\").replace(\"\\n\", \"\"); yield t; } default -> \"ok\"; };\n"
+                "    log.info(\"i={} v={}\", r.value(), v); return \"ok\";\n  }\n}\n"),
+        }
+        for rel, body in clean_files.items():
+            kit.write(os.path.join(self.tmp, rel), body)
+        self.assertEqual(self.run_gate().code, 0)
+        for rel in clean_files:
+            os.remove(os.path.join(self.tmp, rel))
+
+        for name, files, expected in (
+            ("same_name_unauth_diff_pkg", {
+                "src/main/java/app/admin/OrderController.java": "package app.admin;\n@RolesAllowed(\"ADMIN\") @RestController public class OrderController { @GetMapping(\"/a\") String a() { return \"ok\"; } }\n",
+                "src/main/java/app/pub/OrderController.java": "package app.pub;\n@RestController public class OrderController { @GetMapping(\"/p\") String p() { return \"ok\"; } }\n",
+            }, "SEC_JAVA_ENDPOINT_UNAUTHENTICATED"),
+            ("bare_format_collision", {
+                "src/main/java/app/util/Sanitizer.java": "package app.util;\npublic class Sanitizer { public static String format(String s) { return s.replaceAll(\"[\\\\r\\\\n]\", \"_\"); } }\n",
+                "src/main/java/app/C.java": "package app;\n@RolesAllowed(\"U\") @RestController class C { @GetMapping(\"/q\") void q(@RequestParam String q) { log.info(\"q={}\", String.format(\"%s\", q)); } }\n",
+            }, "SEC_JAVA_LOG_INJECTION"),
+            ("switch_tainted_yield", {"src/main/java/app/C.java":
+                "package app;\n@RolesAllowed(\"U\") @RestController class C { @GetMapping(\"/q\") void q(@RequestParam String q, int m) { String v = switch (m) { case 1 -> \"ok\"; default -> { String t = q; yield t; } }; log.info(\"v={}\", v); } }\n"}, "SEC_JAVA_LOG_INJECTION"),
+            ("jspecify_nullable_default_param", {"src/main/java/app/C.java":
+                "package app;\n@RolesAllowed(\"U\") @RestController class C { @GetMapping(\"/q\") void q(@Nullable String q) { log.info(\"q={}\", q); } }\n"}, "SEC_JAVA_LOG_INJECTION"),
+            ("jspecify_iface_override_param", {
+                "src/main/java/app/SearchApi.java": "package app;\npublic interface SearchApi { @GetMapping(\"/s\") String s(@RequestParam String q); }\n",
+                "src/main/java/app/SearchCtrl.java": "package app;\n@RolesAllowed(\"U\") @RestController class SearchCtrl implements SearchApi { public String s(@Nullable String q) { log.info(\"q={}\", q); return \"ok\"; } }\n",
+            }, "SEC_JAVA_LOG_INJECTION"),
+            ("jspecify_wrapper_list_nullable", {"src/main/java/app/C.java":
+                "package app;\nimport java.util.*;\n@RolesAllowed(\"U\") @RestController class C { @PostMapping(\"/q\") void q(@RequestBody List<@Nullable String> q) { log.info(\"q={}\", q); } }\n"}, "SEC_JAVA_LOG_INJECTION"),
+            ("jspecify_injected_builder_nonnull", {"src/main/java/app/Cfg.java":
+                "package app;\nclass Cfg { RestClient rc(RestClient.@NonNull Builder b) { return b.baseUrl(\"https://a\").build(); } }\n"}, "SEC_JAVA_HTTP_NO_TIMEOUT"),
+        ):
+            with self.subTest(case=name):
+                for rel, body in files.items():
+                    kit.write(os.path.join(self.tmp, rel), body)
+                r = self.run_gate()
+                self.assertEqual(r.code, 1, (name, r))
+                self.assertIn(expected, r.out)
+                for rel in files:
+                    os.remove(os.path.join(self.tmp, rel))
+
+    def test_5_8_0_r4_overloaded_ifaces_crlf_sanitizers_and_inline_paren_switch_blocks(self):
+        clean = {
+            "src/main/java/app/Sanitizer.java": "package app;\npublic final class Sanitizer {\n  public static String clean(String s) { if (s == null) return \"\"; return s.replace(\"\\r\", \"\").replace(\"\\n\", \"\"); }\n  public static String clean(String s, boolean raw) { return raw ? s : clean(s); }\n}\n",
+            "src/main/java/app/OrderApi.java": "package app;\npublic interface OrderApi { @GetMapping(\"/orders\") String find(String id); }\n",
+            "src/main/java/app/OrderCtrl.java": (
+                "package app;\n@RestController public class OrderCtrl implements OrderApi {\n"
+                "  @RolesAllowed(\"USER\") public String find(String id) {\n"
+                "    log.info(\"s={} w={}\", Sanitizer.clean(id), switch (id.length()) { case 1 -> { String t = id; t = Sanitizer.clean(t); yield t; } default -> \"ok\"; });\n"
+                "    return find(id, true);\n  }\n  private String find(String id, boolean trim) { return trim ? id.trim() : id; }\n}\n"),
+        }
+        for rel, body in clean.items():
+            kit.write(os.path.join(self.tmp, rel), body)
+        self.assertEqual(self.run_gate().code, 0)
+        for rel in clean:
+            os.remove(os.path.join(self.tmp, rel))
+
+        for name, files, expected in (
+            ("if1_overload_auth_bleed", {
+                "src/main/java/app/Api.java": "package app;\npublic interface Api { @RolesAllowed(\"ADMIN\") @GetMapping(\"/a\") String find(String id); @GetMapping(\"/b\") String find(String id, int p); }\n",
+                "src/main/java/app/Ctrl.java": "package app;\n@RestController public class Ctrl implements Api { public String find(String id) { return \"a\"; } public String find(String id, int p) { return \"b\"; } }\n",
+            }, "SEC_JAVA_ENDPOINT_UNAUTHENTICATED"),
+            ("if2_overload_path_bleed", {
+                "src/main/java/app/Sec.java": "package app;\nclass Sec { SecurityFilterChain c(Http h) { return h.authorizeHttpRequests(a -> a.requestMatchers(\"/public/**\").permitAll().anyRequest().authenticated()).build(); } }\n",
+                "src/main/java/app/Api.java": "package app;\npublic interface Api { @GetMapping(\"/public/open\") String get(String a); @GetMapping(\"/api/p\") String get(String a, String b); }\n",
+                "src/main/java/app/Ctrl.java": "package app;\n@RestController public class Ctrl implements Api { public String get(String a) { return \"a\"; } public String get(String a, String b) { return \"b\"; } }\n",
+            }, "SEC_JAVA_ENDPOINT_UNAUTHENTICATED"),
+            ("crlf1_unsafe_overload", {
+                "src/main/java/app/Sanitizer.java": "package app;\npublic final class Sanitizer { public static String clean(String s) { return s.replace(\"\\r\", \"\").replace(\"\\n\", \"\"); } public static String clean(String s, boolean raw) { return raw ? s : clean(s); } }\n",
+                "src/main/java/app/Ctrl.java": "package app;\n@RolesAllowed(\"U\") @RestController class Ctrl { @GetMapping(\"/x\") void x(@RequestParam String q) { log.info(\"v={}\", Sanitizer.clean(q, true)); } }\n",
+            }, "SEC_JAVA_LOG_INJECTION"),
+            ("sw1_inline_switch_block_local", {"src/main/java/app/Ctrl.java":
+                "package app;\n@RolesAllowed(\"U\") @RestController class Ctrl { @GetMapping(\"/x\") void x(@RequestParam int m, @RequestParam String q) { log.info(\"v={}\", switch (m) { case 1 -> { String t = q; yield t; } default -> { String t = \"ok\"; yield t; } }); } }\n"}, "SEC_JAVA_LOG_INJECTION"),
+            ("sw2_paren_switch_block_local", {"src/main/java/app/Ctrl.java":
+                "package app;\n@RolesAllowed(\"U\") @RestController class Ctrl { @GetMapping(\"/x\") void x(@RequestParam int m, @RequestParam String q) { String v = (switch (m) { case 1 -> { String t = q; yield t; } default -> \"ok\"; }); log.info(\"v={}\", v); } }\n"}, "SEC_JAVA_LOG_INJECTION"),
+        ):
+            with self.subTest(case=name):
+                for rel, body in files.items():
+                    kit.write(os.path.join(self.tmp, rel), body)
+                r = self.run_gate()
+                self.assertEqual(r.code, 1, (name, r))
+                self.assertIn(expected, r.out)
+                for rel in files:
+                    os.remove(os.path.join(self.tmp, rel))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -131,17 +131,20 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        # 5.7.0: 131 + 7 (5 tools/standards/*.java, sql/GauntletSqlInspector.java, config/db-migrations-allowlist.txt) = 138
-        self.assertEqual(len(self.manifest), 138)
+        # 5.8.0: 138 + 4 (tools/security/SecurityHttpAuth.java, tools/standards/Standards{Runtime,Compatibility}.java,
+        # config/compatibility-allowlist.txt) = 142
+        self.assertEqual(len(self.manifest), 142)
         for path in ("gauntlet/templates/test-report.md", "gauntlet/gradle/standards.gradle",
                      "gauntlet/tools/StandardsGate.java", "gauntlet/tools/standards/StandardsCli.java",
                      "gauntlet/tools/standards/StandardsDbMigrations.java", "gauntlet/tools/standards/StandardsPersistence.java",
+                     "gauntlet/tools/standards/StandardsRuntime.java", "gauntlet/tools/standards/StandardsCompatibility.java",
                      "gauntlet/tools/standards/StandardsRedOnBase.java", "gauntlet/tools/standards/StandardsSqlGraph.java",
-                     "gauntlet/sql/GauntletSqlInspector.java",
+                     "gauntlet/sql/GauntletSqlInspector.java", "gauntlet/config/compatibility-allowlist.txt",
                      "gauntlet/config/db-migrations-allowlist.txt", "gauntlet/config/prose.properties",
                      "gauntlet/gradle/security.gradle", "gauntlet/tools/SecurityGate.java",
                      "gauntlet/tools/security/SecurityCli.java", "gauntlet/tools/security/SecurityArtifacts.java",
-                     "gauntlet/tools/security/SecurityJavaSast.java", "gauntlet/tools/integrity/IntegrityCli.java",
+                     "gauntlet/tools/security/SecurityJavaSast.java", "gauntlet/tools/security/SecurityHttpAuth.java",
+                     "gauntlet/tools/integrity/IntegrityCli.java",
                      "gauntlet/tools/integrity/IntegritySource.java", "gauntlet/tools/integrity/IntegrityLexer.java",
                      "gauntlet/hooks/stop_journal.py",
                      "gauntlet/config/security-allowlist.txt", "gauntlet/tools/probe_scope.py",
@@ -813,7 +816,27 @@ class RevisionMarks(unittest.TestCase):
 
     def test_changelog_5_7_0_size_table_covers_every_changed_and_added_file_since_5_6_0(self):
         released_5_6_0 = "c940d224593c46da342b161369160e69ad1dd381"
+        released_5_7_0 = "d552fad46e509e6df2cb68aecea083b19f735050"
         r_old = subprocess.run(["git", "-C", kit.REPO, "show", f"{released_5_6_0}:gauntlet-kit-bundle.md"],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        r_570 = subprocess.run(["git", "-C", kit.REPO, "show", f"{released_5_7_0}:gauntlet-kit-bundle.md"],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(0, r_old.returncode, r_old.stderr.decode("utf-8", "replace"))
+        self.assertEqual(0, r_570.returncode, r_570.stderr.decode("utf-8", "replace"))
+        old_bundle, b_570 = r_old.stdout.decode("utf-8"), r_570.stdout.decode("utf-8")
+        old_sizes, new_sizes = manifest(old_bundle), manifest(b_570)
+        body_re = re.compile(r"^===== BEGIN FILE (.+?) =====\n(.*?)\n===== END FILE \1 =====$", re.S | re.M)
+        old_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(old_bundle)}
+        new_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(b_570)}
+        expected = {path: (str(old_sizes[path]) if path in old_sizes else "—", str(new_sizes[path]))
+                    for path in sorted(set(old_sizes) | set(new_sizes)) if old_hashes.get(path) != new_hashes.get(path)}
+        section = self.changelog.split("## Ревизия 5.7.0 ", 1)[1].split("\n## Ревизия ", 1)[0]
+        rows = re.findall(r"^\| `(.+?)` \| (\d+|—) \| (\d+) \|$", section, re.M)
+        self.assertEqual({p: (old, new) for p, old, new in rows}, expected)
+
+    def test_changelog_5_8_0_size_table_covers_every_changed_and_added_file_since_5_7_0(self):
+        released_5_7_0 = "d552fad46e509e6df2cb68aecea083b19f735050"
+        r_old = subprocess.run(["git", "-C", kit.REPO, "show", f"{released_5_7_0}:gauntlet-kit-bundle.md"],
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.assertEqual(0, r_old.returncode, r_old.stderr.decode("utf-8", "replace"))
         old_bundle = r_old.stdout.decode("utf-8")
@@ -823,11 +846,12 @@ class RevisionMarks(unittest.TestCase):
         new_hashes = {m.group(1): hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() for m in body_re.finditer(self.bundle)}
         expected = {path: (str(old_sizes[path]) if path in old_sizes else "—", str(new_sizes[path]))
                     for path in sorted(set(old_sizes) | set(new_sizes)) if old_hashes.get(path) != new_hashes.get(path)}
-        section = self.changelog.split("## Ревизия 5.7.0 ", 1)[1].split("\n## Ревизия ", 1)[0]
+        section = self.changelog.split("## Ревизия 5.8.0 ", 1)[1].split("\n## Ревизия ", 1)[0]
         rows = re.findall(r"^\| `(.+?)` \| (\d+|—) \| (\d+) \|$", section, re.M)
         self.assertEqual({p: (old, new) for p, old, new in rows}, expected)
         props = kit.read(os.path.join(kit.kit(), "gauntlet", "config", "gauntlet.properties"))
-        for key in ("architecture", "packageStructure", "dbMigrations", "persistence"):
+        for key in ("architecture", "packageStructure", "dbMigrations", "persistence",
+                    "observability", "resilience", "httpContract", "compatibility"):
             self.assertRegex(props, rf"(?m)^standards\.{key}=$")
         arch = kit.read(os.path.join(kit.kit(), "gauntlet", "config", "architecture.properties"))
         self.assertRegex(arch, r"(?m)^architecture\.preset=$")
@@ -1107,6 +1131,7 @@ class LimitsOfTheHuman(unittest.TestCase):
 
     STANDARDS = ("format", "nullSafety", "compilerChecks", "releaseTags", "gitConventions", "dependencyLocking",
                  "secretScan", "docStructure", "architecture", "packageStructure", "dbMigrations", "persistence",
+                 "observability", "resilience", "httpContract", "compatibility",
                  "supplyChain", "sast", "apiLint")
 
     @classmethod

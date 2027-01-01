@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.7.0 от 2026-12-31)
+# Бандл эталонного набора gauntlet (ревизия 5.8.0 от 2027-01-01)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли `gauntlet/roles/*.md`, настройки, `CLAUDE.md`, `RULES.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая проверку стандартов `tools/StandardsGate.java`, контур безопасности кода и артефактов `tools/SecurityGate.java` и SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, выбор проб `tools/probe_scope.py` и статус CI `tools/ci_status.py` — Python 3), каталог 15 классов риска `risks.md` с движком проб `risk/probe/`, адаптеры Google Antigravity (`gauntlet/adapters/antigravity/`) и Grok Build (`gauntlet/adapters/grok/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.7.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.8.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -64,8 +64,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet.yml` (30796 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (16758 байт)
-- `gauntlet/README.md` (25655 байт)
-- `gauntlet/REFERENCE.md` (88144 байт)
+- `gauntlet/README.md` (26024 байт)
+- `gauntlet/REFERENCE.md` (90777 байт)
 - `gauntlet/RULES.md` (9212 байт)
 - `gauntlet/SOURCES.md` (16917 байт)
 - `gauntlet/adapters/antigravity/README.md` (10743 байт)
@@ -95,20 +95,21 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/grok/project/.grok/config.toml` (712 байт)
 - `gauntlet/adapters/grok/project/.grok/hooks/gauntlet.json` (2265 байт)
 - `gauntlet/adapters/grok/project/AGENTS.md` (7339 байт)
-- `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (72106 байт)
+- `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (96311 байт)
 - `gauntlet/census/GauntletCensusListener.java` (6431 байт)
-- `gauntlet/config/architecture.properties` (3337 байт)
+- `gauntlet/config/architecture.properties` (4070 байт)
 - `gauntlet/config/checkstyle.xml` (6506 байт)
+- `gauntlet/config/compatibility-allowlist.txt` (484 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
 - `gauntlet/config/db-migrations-allowlist.txt` (886 байт)
-- `gauntlet/config/gauntlet.properties` (15041 байт)
+- `gauntlet/config/gauntlet.properties` (15820 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1182 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11534 байт)
 - `gauntlet/config/prose.properties` (1643 байт)
 - `gauntlet/config/risks.properties` (1215 байт)
 - `gauntlet/config/security-allowlist.txt` (528 байт)
-- `gauntlet/gauntlet.gradle` (28534 байт)
+- `gauntlet/gauntlet.gradle` (28690 байт)
 - `gauntlet/gradle/checks.gradle` (19012 байт)
 - `gauntlet/gradle/journal.gradle` (14577 байт)
 - `gauntlet/gradle/jvm.gradle` (12960 байт)
@@ -119,7 +120,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/risks.gradle` (17419 байт)
 - `gauntlet/gradle/scope.gradle` (23900 байт)
 - `gauntlet/gradle/security.gradle` (9318 байт)
-- `gauntlet/gradle/standards.gradle` (28128 байт)
+- `gauntlet/gradle/standards.gradle` (29581 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/diff_digest.py` (9285 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -127,9 +128,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (296665 байт)
 - `gauntlet/hooks/session_start.sh` (7957 байт)
-- `gauntlet/hooks/stop_gate.py` (83754 байт)
+- `gauntlet/hooks/stop_gate.py` (84837 байт)
 - `gauntlet/hooks/stop_journal.py` (43961 байт)
-- `gauntlet/install.sh` (46136 байт)
+- `gauntlet/install.sh` (46362 байт)
 - `gauntlet/prose-documents.md` (13503 байт)
 - `gauntlet/prose-rules.md` (29835 байт)
 - `gauntlet/risk/probe/Endpoints.java` (13618 байт)
@@ -165,8 +166,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (17436 байт)
 - `gauntlet/tools/IntegrityCheck.java` (10830 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/SecurityGate.java` (10678 байт)
-- `gauntlet/tools/StandardsGate.java` (10657 байт)
+- `gauntlet/tools/SecurityGate.java` (10953 байт)
+- `gauntlet/tools/StandardsGate.java` (10948 байт)
 - `gauntlet/tools/TestCensus.java` (78873 байт)
 - `gauntlet/tools/ci_status.py` (54445 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
@@ -188,12 +189,15 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/prose_check.py` (83296 байт)
 - `gauntlet/tools/report_check.py` (174301 байт)
 - `gauntlet/tools/security/SecurityArtifacts.java` (34470 байт)
-- `gauntlet/tools/security/SecurityCli.java` (14712 байт)
-- `gauntlet/tools/security/SecurityJavaSast.java` (37474 байт)
-- `gauntlet/tools/standards/StandardsCli.java` (84003 байт)
+- `gauntlet/tools/security/SecurityCli.java` (37004 байт)
+- `gauntlet/tools/security/SecurityHttpAuth.java` (83062 байт)
+- `gauntlet/tools/security/SecurityJavaSast.java` (35985 байт)
+- `gauntlet/tools/standards/StandardsCli.java` (76929 байт)
+- `gauntlet/tools/standards/StandardsCompatibility.java` (82406 байт)
 - `gauntlet/tools/standards/StandardsDbMigrations.java` (84146 байт)
 - `gauntlet/tools/standards/StandardsPersistence.java` (81071 байт)
-- `gauntlet/tools/standards/StandardsRedOnBase.java` (53907 байт)
+- `gauntlet/tools/standards/StandardsRedOnBase.java` (80799 байт)
+- `gauntlet/tools/standards/StandardsRuntime.java` (82520 байт)
 - `gauntlet/tools/standards/StandardsSqlGraph.java` (65056 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 
@@ -1439,7 +1443,7 @@ Window` / `Cloud Agents` / `grok` CLI). Вы отвечаете за требо�
    `python3 -B gauntlet/tools/report_check.py --reviewer --checklist <отчёт>`.
 5. Зелёный CI и `VERDICT: APPROVED` — нажимаете merge. Агент никогда не мержит сам (`gh pr merge` запрещён).
 
-## 2. Состав (`138` файлов в манифесте бандла)
+## 2. Состав (`142` файла в манифесте бандла)
 
 ```
 gauntlet/
@@ -1456,7 +1460,8 @@ gauntlet/
   gauntlet.gradle         точка входа гейтов (модули — в gradle/: scope, jvm, checks, standards, security, tests,
                           metrics, pit-impact, pit, lock, risks, journal)
   config/                 gauntlet.properties, architecture.properties, checkstyle.xml, pmd-ruleset.xml,
-                          integrity-allowlist.txt, security-allowlist.txt, db-migrations-allowlist.txt, crap-allowlist.txt,
+                          integrity-allowlist.txt, security-allowlist.txt, db-migrations-allowlist.txt,
+                          compatibility-allowlist.txt, crap-allowlist.txt,
                           pit-runerror-allowlist.txt, risks.properties, prose.properties (и config/<module>/)
   tools/                  IntegrityCheck, StandardsGate, SecurityGate, TestCensus, CrapGate, DryGate, PitSummary,
                           GherkinMutator (no-skipped) + tools/gherkin/*, tools/pit/*, tools/security/*, tools/integrity/* и tools/standards/* (Java);
@@ -1487,11 +1492,11 @@ gauntlet/
 | Gradle-задача | Инструмент | Порог по умолчанию | Где менять |
 |---|---|---|---|
 | `integrityCheck` | `IntegrityCheck.java` | 0 находок ослабления тестов/гейтов (`T1`–`T5`, `M1`–`M3`, `F1`, `B1`–`B5`, `P1`) | `config/integrity-allowlist.txt` |
-| `standardsGate` | `StandardsGate.java`, `gradle/standards.gradle` | 0 находок: fail-closed проверка ключей `standards.*` и `architecture.preset`, `format`, `nullSafety` (`NullAway`/`CheckerFramework` + `@NullMarked`), `compilerChecks`, `dependencyLocking`, `secretScan`, `gitConventions`, `docStructure`, `packageStructure` (глубина, размер, сингулярный нейминг пакетов, `navigation.md`), `dbMigrations` (неизменяемость миграций, zero-downtime SQL/Liquibase/Flyway, индексы FK, `ddl-auto`), `persistence` (`open-in-view=false`, межсрезовая изоляция SQL-таблиц, блокирующий I/O в `synchronized`), `apiLint`, `sast`, `supplyChain`, `releaseTags`, `tests.redOnBase`, `prose_check.py` | `config/gauntlet.properties`, `config/architecture.properties`, `config/db-migrations-allowlist.txt`, `config/prose.properties` |
-| `securityGate` | `SecurityGate.java`, `gradle/security.gradle` | 0 находок (безусловно, без `later`/`off`): полный скан `Dockerfile`/`.dockerignore` (`SEC_DOCKER_*`), K8s/Helm (`SEC_K8S_*`), конфигов `src/main/resources` и OpenAPI `maxItems`/`maxLength` (`SEC_ASM_*`), а также SAST по `src/main/java` в `scope=changed\|all` (`SEC_JAVA_*`) | `config/security-allowlist.txt` (`<RULE_ID> <путь-или-glob> # <причина>`) |
+| `standardsGate` | `StandardsGate.java`, `gradle/standards.gradle` | 0 находок: fail-closed проверка ключей `standards.*` и `architecture.preset`, `format`, `nullSafety` (`NullAway`/`CheckerFramework` + `@NullMarked`), `compilerChecks`, `dependencyLocking`, `secretScan`, `gitConventions`, `docStructure`, `packageStructure`, `dbMigrations`, `persistence`, `observability` (graceful shutdown, K8s-пробы, `traceId`/`spanId`, SLF4J, маскирование ПДн в `toString()`), `resilience` (DLQ/ретраи `@RabbitListener`/`@KafkaListener`, блокировки `@Scheduled`), `httpContract` (RFC 9457 `ProblemDetail`, `@Valid`, пагинация), `compatibility` (обратная совместимость OpenAPI, JSON/YAML-схем и DTO), `apiLint`, `sast`, `supplyChain`, `releaseTags`, `tests.redOnBase`, `prose_check.py` | `config/gauntlet.properties`, `config/architecture.properties`, `config/db-migrations-allowlist.txt`, `config/compatibility-allowlist.txt`, `config/prose.properties` |
+| `securityGate` | `SecurityGate.java`, `gradle/security.gradle` | 0 находок (безусловно, без `later`/`off`): полный скан `Dockerfile`/`.dockerignore` (`SEC_DOCKER_*`), K8s/Helm (`SEC_K8S_*`), конфигов `src/main/resources` и OpenAPI `maxItems`/`maxLength` (`SEC_ASM_*`), а также SAST по `src/main/java` в `scope=changed\|all` (`SEC_JAVA_*`: инъекции, XXE, криптография/TLS, таймауты HTTP-клиентов, deny-by-default авторизация ручек, Mass Assignment, CRLF Log Injection) | `config/security-allowlist.txt` (`<RULE_ID> <путь-или-glob> # <причина>`) |
 | `checkstyleGate` + `checkstyleBlackbox` | Checkstyle 12.3.1 | метод ≤ 25 строк, ≤ 4 параметров, CC ≤ 3, NPath ≤ 20, файл ≤ 300 строк, fan-out ≤ 20, вложенность `if` ≤ 2, JLS-имена пакетов, типов, методов, полей и констант | `config/checkstyle.xml` |
 | `pmdGate` + `pmdBlackbox` | PMD 7.27 | 0 антипаттернов (включая `src/test/**/blackbox/**/*.java` в `blackboxStyleGate` и `gauntletQuick`) | `config/pmd-ruleset.xml` |
-| `test` + `archTest` | JUnit + ArchUnit 1.5.1 | все тесты зелёные, пресет `architecture.preset` (`modular-ddd`), инкапсуляция срезов, `only.in.*`, отсутствие циклов компонентов и подпакетов, запрет `*Util`/`*Helper`/`*Manager`/`*ServiceImpl`, стереотипы, `package-private` видимость, границы `@Transactional`/JPA, идиомы Java 21–25 (`Clock`, деньги, `Optional`, Virtual Threads) и детектор SQL `N+1` `GauntletSqlInspector` | `config/architecture.properties` |
+| `test` + `archTest` | JUnit + ArchUnit 1.5.1 | все тесты зелёные, пресет `architecture.preset` (`modular-ddd`), инкапсуляция срезов, `only.in.*`, отсутствие циклов компонентов и подпакетов, запрет `*Util`/`*Helper`/`*Manager`/`*ServiceImpl`, стереотипы, `package-private` видимость, границы `@Transactional`/JPA, идиомы Java 21–25, блокировки `@Scheduled`, RFC 9457 `ProblemDetail`, `@Valid`, пагинация и детектор SQL `N+1` `GauntletSqlInspector` | `config/architecture.properties` |
 | `testCensus` | `TestCensus.java`, `GauntletCensusListener.java` | выполнен каждый скомпилированный тестовый метод `test` и `archTest`, ни один не пропущен и не прерван (`T6`–`T9`) | `config/integrity-allowlist.txt` |
 | `crapGate` | `CrapGate.java` (JaCoCo XML) | CRAP ≤ **8** | `crap.threshold`, `config/crap-allowlist.txt` |
 | `dryGate` | PMD CPD 7.27 | 0 дублей ≥ 60 токенов | `dry.*` |
@@ -1584,7 +1589,7 @@ judge …`.
 
 - Поддерживаемые значения `subagents.route` в `config/gauntlet.properties` — `ask`, `own`, `agy`, `grok`; маршруты
   `codex`, `kimi` и `qwen` заморожены (явное значение даёт отказ по п. 5.4 `gauntlet/subagents.md`).
-- Ревизия `5.7.0` проверена полным набором модульных и интеграционных тестов дистрибутива (`tests/run.py` и Gradle E2E
+- Ревизия `5.8.0` проверена полным набором модульных и интеграционных тестов дистрибутива (`tests/run.py` и Gradle E2E
   `tests/test_gradle_e2e.py`), самопроверками `hooks/selftest.py`, 3770 проверок, `agy_hooks.py selftest` и
   `grok_hooks.py selftest`, а также парными прогонами связок Antigravity (Gemini 4 Neon/Helium/Carbon) и Grok Build (`Grok 4.7`).
 
@@ -1978,6 +1983,12 @@ judge …`.
     `java.util.Date`/`Calendar`/`SimpleDateFormat`, `double`/`float`/`new BigDecimal(double)` для денег, `Optional.get()` и `Optional`
     в полях/параметрах, `Executors.newCachedThreadPool`, а в задачах `test` при наличии Hibernate автоматически включает
     потокобезопасный детектор SQL `N+1` (`GauntletSqlInspector`, порог `persistence.maxSameSelect=10`, допуски `persistence.nPlusOne.allow`).
+- **Эксплуатационная готовность, отказоустойчивость, HTTP-контракты RFC 9457, обратная совместимость и AppSec 2026 (`5.8.0`)**:
+  - `SecurityGate` (`tools/security/SecurityHttpAuth.java`, `29` правил): connect+read таймауты для `RestClient`, `WebClient`, `HttpClient`/`HttpRequest` и `RestTemplate` (`SEC_JAVA_HTTP_NO_TIMEOUT`), deny-by-default авторизация ручек `@RestController` (`SEC_JAVA_ENDPOINT_UNAUTHENTICATED`), запрет привязки мутирующих тел к нетипизированным `Map`/`JsonNode`/`Object` и прямого слияния в сущности (`SEC_JAVA_MASS_ASSIGNMENT`), защита от CRLF Log Injection (`SEC_JAVA_LOG_INJECTION`);
+  - `standards.observability=on` (`StandardsRuntime.java`, `ArchitectureTest.java`): `server.shutdown=graceful` и `timeout-per-shutdown-phase` (`OBS_GRACEFUL_SHUTDOWN`), K8s-пробы `health.probes.enabled=true` (`OBS_K8S_PROBES`), корреляция `traceId`/`spanId` или `logging.structured.format.*` (`OBS_TRACE_CORRELATION`), запрет неконстантного `+`/`String.format` в SLF4J (`OBS_SLF4J_CONCAT`), запрет потери стектрейса и `printStackTrace()` (`OBS_LOST_STACKTRACE`), маскирование секретов и ПДн в `record`/Lombok/рукописных `toString()` (`OBS_PII_TOSTRING`);
+  - `standards.resilience=on`: запрет бесконечного requeue без DLQ/конечных ретраев на `@RabbitListener`/`@KafkaListener` (`RES_BROKER_INFINITE_RETRY`) и распределённая координация `@Scheduled` через `@SchedulerLock` / `LockProvider` / `SKIP LOCKED` (`RES_SCHEDULED_NO_LOCK`);
+  - `standards.httpContract=on`: единый RFC 9457 `ProblemDetail` / `ErrorResponse` в `@ExceptionHandler` (`HTTP_PROBLEM_DETAIL`), обязательный `@Valid`/`@Validated` на DTO `@RequestBody`/`@RequestPart`/`@ModelAttribute` (`HTTP_MISSING_VALID`), ограничение списковых `GET`-ручек (`Pageable` или `@Max`) и `spring.data.web.pageable.max-page-size` ≤ `1000` (`HTTP_UNBOUNDED_LIST`);
+  - `standards.compatibility=on` (`StandardsCompatibility.java`, исключения человека — `config/compatibility-allowlist.txt`): структурный diff OpenAPI (`COMPAT_OPENAPI_BREAKING`), JSON/YAML-схем (`COMPAT_SCHEMA_BREAKING`) и публичных контрактных Java DTO/`record`/`enum` (`COMPAT_DTO_BREAKING`) относительно `merge-base(baseRef, HEAD)`.
 - **Бюджет действующего модуля**: прежние 24 000 байт держатся, пока не закрыта серия задач деления его документов.
   Серия закрыта, когда инструкция модуля укладывается в 10 000 байт.
 - **Деление проектной документации (`docs/design.md`)**: когда файл дизайна модуля превышает 40 КБ, он делится по темам
@@ -5669,6 +5680,10 @@ import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.domain.JavaPackage;
 import com.tngtech.archunit.core.domain.JavaParameter;
+import com.tngtech.archunit.core.domain.JavaParameterizedType;
+import com.tngtech.archunit.core.domain.JavaType;
+import com.tngtech.archunit.core.domain.JavaWildcardType;
+import com.tngtech.archunit.core.domain.Source;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchCondition;
@@ -5678,6 +5693,14 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.metrics.ArchitectureMetrics;
 import com.tngtech.archunit.library.metrics.ComponentDependencyMetrics;
 import com.tngtech.archunit.library.metrics.MetricsComponents;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.AnnotationVisitor;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.ClassReader;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.ClassVisitor;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.MethodVisitor;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.Opcodes;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.Type;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.TypePath;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.TypeReference;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -6481,6 +6504,414 @@ class ArchitectureTest {
             }
         }
         failIfAny(violations);
+    }
+
+    @Test
+    void observabilityResilienceAndHttpContractsHold() {
+        List<String> violations = new ArrayList<>();
+        for (String tk : Arrays.asList("observability.checks", "observability.logging", "resilience.checks",
+                "resilience.scheduled", "httpContract.checks", "httpContract.problemDetail",
+                "httpContract.validation", "httpContract.pagination")) {
+            String tv = prop(tk);
+            if (!tv.isEmpty() && !"on".equals(tv) && !"off".equals(tv)) {
+                violations.add("Invalid " + tk + "='" + tv + "' (allowed: empty, on, off)");
+            }
+        }
+        boolean obsBase = toggleActive("observability.checks", "on".equals(System.getProperty("gauntlet.standards.observability", "").trim()));
+        boolean logOn = toggleActive("observability.logging", obsBase);
+        boolean resBase = toggleActive("resilience.checks", "on".equals(System.getProperty("gauntlet.standards.resilience", "").trim()));
+        boolean schedOn = toggleActive("resilience.scheduled", resBase);
+        boolean httpBase = toggleActive("httpContract.checks", "on".equals(System.getProperty("gauntlet.standards.httpContract", "").trim()));
+        boolean pdOn = toggleActive("httpContract.problemDetail", httpBase);
+        boolean valOn = toggleActive("httpContract.validation", httpBase);
+        boolean pageOn = toggleActive("httpContract.pagination", httpBase);
+        if (!logOn && !schedOn && !pdOn && !valOn && !pageOn) {
+            failIfAny(violations);
+            return;
+        }
+        Set<String> logAllow = csv(prop("observability.logging.allow"));
+        Set<String> schedAllow = csv(prop("resilience.scheduled.allow"));
+        Set<String> pdAllow = csv(prop("httpContract.problemDetail.allow"));
+        Set<String> valAllow = csv(prop("httpContract.validation.allow"));
+        Set<String> pageAllow = csv(prop("httpContract.unboundedList.allow"));
+        for (JavaClass c : handwrittenNamedClasses()) {
+            checkRuntimeClassBytecode(c, logOn, schedOn, pdOn, valOn, pageOn,
+                    logAllow, schedAllow, pdAllow, valAllow, pageAllow, violations);
+        }
+        failIfAny(violations);
+    }
+
+    private static void checkRuntimeClassBytecode(
+            JavaClass c, boolean logOn, boolean schedOn, boolean pdOn, boolean valOn, boolean pageOn,
+            Set<String> logAllow, Set<String> schedAllow, Set<String> pdAllow, Set<String> valAllow,
+            Set<String> pageAllow, List<String> violations) {
+        if (logOn && !isTypeAllowed(c, logAllow)) {
+            for (JavaCodeUnit u : c.getCodeUnits()) {
+                if (isMemberAllowed(c, u.getName(), logAllow)) continue;
+                for (JavaMethodCall call : u.getMethodCallsFromSelf()) {
+                    if ("printStackTrace".equals(call.getName()) && call.getTargetOwner().isAssignableTo(Throwable.class)) {
+                        violations.add(c.getName() + "#" + u.getName() + " calls Throwable#printStackTrace (pass Throwable to SLF4J logger)");
+                    }
+                }
+            }
+        }
+        ClassAsmFacts asm = inspectClassAsm(c, violations);
+        boolean clsHasLockDep = c.getDirectDependenciesFromSelf().stream().anyMatch(d -> {
+            String s = d.getTargetClass().getSimpleName();
+            return "LockProvider".equals(s) || "LockingTaskExecutor".equals(s) || s.endsWith("LockRegistry") || "RedissonClient".equals(s);
+        }) || c.isAssignableTo("org.springframework.scheduling.quartz.QuartzJobBean");
+        boolean isRestAdvice = hasAnnOrMeta(c, "org.springframework.web.bind.annotation.RestControllerAdvice")
+                || (hasAnnOrMeta(c, "org.springframework.web.bind.annotation.ControllerAdvice")
+                        && hasAnnOrMeta(c, "org.springframework.web.bind.annotation.ResponseBody"));
+        boolean isAdvice = isRestAdvice || hasAnnOrMeta(c, "org.springframework.web.bind.annotation.ControllerAdvice");
+        boolean isCtrl = hasAnnOrMeta(c, "org.springframework.web.bind.annotation.RestController")
+                || hasAnnOrMeta(c, "org.springframework.stereotype.Controller");
+        boolean extendsReeh = c.isAssignableTo("org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler")
+                || c.isAssignableTo("org.springframework.web.reactive.result.method.annotation.ResponseEntityExceptionHandler");
+        for (JavaMethod m : c.getMethods()) {
+            if (m.getModifiers().contains(JavaModifier.SYNTHETIC)) continue;
+            if (schedOn && !isMemberAllowed(c, m.getName(), schedAllow) && hasScheduledAnn(m) && !clsHasLockDep && !hasValidSchedulerLock(c, m, asm, violations)) {
+                violations.add("@Scheduled method " + c.getName() + "#" + m.getName() + " lacks @SchedulerLock / LockProvider / SKIP LOCKED");
+            }
+            if (pdOn && (isAdvice || isCtrl) && !isMemberAllowed(c, m.getName(), pdAllow)
+                    && m.isAnnotatedWith("org.springframework.web.bind.annotation.ExceptionHandler")) {
+                boolean delegates = extendsReeh && m.getMethodCallsFromSelf().stream().anyMatch(mc -> "handleExceptionInternal".equals(mc.getName()));
+                if (!delegates && !isProblemDetailJavaType(m.getReturnType())) {
+                    violations.add("@ExceptionHandler " + c.getName() + "#" + m.getName() + " must return RFC 9457 ProblemDetail / ErrorResponse");
+                }
+            }
+            if (isCtrl && isHttpEndpointMethod(c, m)) {
+                if (valOn && !isMemberAllowed(c, m.getName(), valAllow)) checkMethodParamValidBytecode(c, m, asm, violations);
+                if (pageOn && !isMemberAllowed(c, m.getName(), pageAllow) && isGetEndpointMethod(c, m)
+                        && isUnboundedReturnJavaType(m.getReturnType()) && !hasBoundedPageParamBytecode(c, m, asm, violations)) {
+                    violations.add("GET endpoint " + c.getName() + "#" + m.getName() + " returns unbounded collection without Pageable or @Max-bounded limit");
+                }
+            }
+        }
+    }
+
+    private static boolean hasScheduledAnn(JavaMethod m) {
+        return m.isAnnotatedWith("org.springframework.scheduling.annotation.Scheduled")
+                || m.isAnnotatedWith("org.springframework.scheduling.annotation.Schedules");
+    }
+
+    private static final Pattern SKIP_LOCKED_SQL = Pattern.compile("(?i)\\bFOR\\s+UPDATE\\s+SKIP\\s+LOCKED\\b|\\bpg_try_advisory(?:_xact)?_lock\\b");
+
+    private static boolean hasValidSchedulerLock(JavaClass owner, JavaMethod m, ClassAsmFacts asm, List<String> violations) {
+        for (JavaAnnotation<?> a : m.getAnnotations()) {
+            if ("SchedulerLock".equals(a.getRawType().getSimpleName())) {
+                Object nm = a.tryGetExplicitlyDeclaredProperty("name").orElse(
+                        a.tryGetExplicitlyDeclaredProperty("value").orElse(null));
+                if (nm != null && !nm.toString().trim().isEmpty()) return true;
+            }
+        }
+        if (asm.skipLockedMethods.contains(archMethodSigKey(m))) return true;
+        Set<JavaMethodCall> calls = new HashSet<>(collectIntraClassCalls(owner, m));
+        calls.addAll(m.getMethodCallsFromSelf());
+        for (JavaMethodCall mc : calls) {
+            JavaMethod tm = mc.getTarget().resolveMember().orElse(null);
+            if (tm == null) continue;
+            if (tm.getOwner().equals(owner) && asm.skipLockedMethods.contains(archMethodSigKey(tm))) return true;
+            if (!tm.getOwner().equals(owner) && inspectClassAsm(tm.getOwner(), violations).skipLockedMethods.contains(archMethodSigKey(tm))) {
+                return true;
+            }
+            for (JavaAnnotation<?> ta : tm.getAnnotations()) {
+                if ("Query".equals(ta.getRawType().getSimpleName())) {
+                    Object q = ta.tryGetExplicitlyDeclaredProperty("value").orElse(null);
+                    if (q != null && SKIP_LOCKED_SQL.matcher(q.toString()).find()) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isProblemDetailJavaType(JavaType retType) {
+        JavaType t = unwrapHttpWrapperType(retType);
+        JavaClass er = t.toErasure();
+        return er.isAssignableTo("org.springframework.http.ProblemDetail")
+                || er.isAssignableTo("org.springframework.web.ErrorResponse")
+                || "ProblemDetail".equals(er.getSimpleName())
+                || "ErrorResponse".equals(er.getSimpleName());
+    }
+
+    private static List<JavaMethod> overriddenInterfaceMethods(JavaClass c, JavaMethod m) {
+        if (m.getModifiers().contains(JavaModifier.PRIVATE) || m.getModifiers().contains(JavaModifier.STATIC)) {
+            return Collections.emptyList();
+        }
+        List<JavaMethod> out = new ArrayList<>();
+        List<JavaClass> params = m.getRawParameterTypes();
+        for (JavaClass iface : c.getAllRawInterfaces()) {
+            for (JavaMethod im : iface.getMethods()) {
+                List<JavaClass> ip = im.getRawParameterTypes();
+                if (!im.getName().equals(m.getName()) || ip.size() != params.size()) continue;
+                boolean ok = true;
+                for (int k = 0; k < params.size(); k++) {
+                    if (!ip.get(k).equals(params.get(k)) && !ip.get(k).isAssignableFrom(params.get(k).getName())) { ok = false; break; }
+                }
+                if (ok) out.add(im);
+            }
+        }
+        return out;
+    }
+
+    private static boolean isHttpEndpointMethod(JavaClass c, JavaMethod m) {
+        return hasSpringMappingAnn(m.getAnnotations())
+                || overriddenInterfaceMethods(c, m).stream().anyMatch(im -> hasSpringMappingAnn(im.getAnnotations()));
+    }
+
+    private static boolean isGetEndpointMethod(JavaClass c, JavaMethod m) {
+        if (hasGetMappingAnn(m.getAnnotations())) return true;
+        if (hasSpringMappingAnn(m.getAnnotations())) return false;
+        return overriddenInterfaceMethods(c, m).stream().anyMatch(im -> hasGetMappingAnn(im.getAnnotations()));
+    }
+
+    private static boolean hasSpringMappingAnn(Set<? extends JavaAnnotation<?>> anns) {
+        for (JavaAnnotation<?> a : anns) {
+            String s = a.getRawType().getSimpleName();
+            if ("GetMapping".equals(s) || "PostMapping".equals(s) || "PutMapping".equals(s)
+                    || "PatchMapping".equals(s) || "DeleteMapping".equals(s) || "RequestMapping".equals(s)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasGetMappingAnn(Set<? extends JavaAnnotation<?>> anns) {
+        for (JavaAnnotation<?> a : anns) {
+            String s = a.getRawType().getSimpleName();
+            if ("GetMapping".equals(s)) return true;
+            if ("RequestMapping".equals(s)) {
+                Set<String> methods = enumNamesOf(a.tryGetExplicitlyDeclaredProperty("method").orElse(null));
+                if (methods.isEmpty() || methods.contains("GET")) return true;
+            }
+        }
+        return false;
+    }
+
+    private static void checkMethodParamValidBytecode(JavaClass c, JavaMethod m, ClassAsmFacts asm, List<String> violations) {
+        Map<Integer, List<TypePath>> mPaths = asm.typeValidPaths.getOrDefault(archMethodSigKey(m), Collections.emptyMap());
+        List<JavaMethod> ifMethods = overriddenInterfaceMethods(c, m);
+        Map<String, ClassAsmFacts> ifAsm = new HashMap<>();
+        for (JavaParameter p : m.getParameters()) {
+            int idx = p.getIndex();
+            boolean bound = hasPayloadBindAnn(p.getAnnotations());
+            boolean valid = hasValidAnn(p.getAnnotations()) || hasValidTypePath(p.getType(), mPaths.get(idx));
+            for (JavaMethod im : ifMethods) {
+                JavaParameter ip = im.getParameters().get(idx);
+                Set<? extends JavaAnnotation<?>> ia = ip.getAnnotations();
+                bound |= hasPayloadBindAnn(ia);
+                Map<Integer, List<TypePath>> imPaths = ifAsm
+                        .computeIfAbsent(im.getOwner().getName(), k -> inspectClassAsm(im.getOwner(), violations))
+                        .typeValidPaths.getOrDefault(archMethodSigKey(im), Collections.emptyMap());
+                valid |= hasValidAnn(ia) || hasValidTypePath(ip.getType(), imPaths.get(idx));
+            }
+            if (!bound || valid) continue;
+            JavaClass elem = unwrapPayloadClass(p.getType());
+            if (!isScalarOrBinaryPayload(elem)) {
+                violations.add("Endpoint " + c.getName() + "#" + m.getName() + " parameter #" + idx
+                        + " (" + elem.getSimpleName() + ") lacks @Valid / @Validated");
+            }
+        }
+    }
+
+    private static boolean hasPayloadBindAnn(Set<? extends JavaAnnotation<?>> anns) {
+        return anns.stream().anyMatch(a -> { String s = a.getRawType().getSimpleName();
+            return "RequestBody".equals(s) || "RequestPart".equals(s) || "ModelAttribute".equals(s); });
+    }
+
+    private static boolean hasValidAnn(Set<? extends JavaAnnotation<?>> anns) {
+        return anns.stream().anyMatch(a -> { String s = a.getRawType().getSimpleName();
+            return "Valid".equals(s) || "Validated".equals(s); });
+    }
+
+    private static final Set<String> SINGLE_ARG_VALID_CONTAINERS = new HashSet<>(Arrays.asList(
+            "List", "ArrayList", "LinkedList", "Set", "HashSet", "LinkedHashSet", "TreeSet",
+            "SortedSet", "NavigableSet", "SequencedSet", "Collection", "SequencedCollection",
+            "Iterable", "Optional", "HttpEntity", "RequestEntity", "Mono", "Flux"));
+    private static final Set<String> MAP_VALID_CONTAINERS = new HashSet<>(Arrays.asList(
+            "Map", "HashMap", "LinkedHashMap", "TreeMap", "SortedMap", "NavigableMap",
+            "SequencedMap", "ConcurrentMap", "ConcurrentHashMap"));
+
+    private static boolean hasValidTypePath(JavaType paramType, List<TypePath> paths) {
+        if (paths == null) return false;
+        for (TypePath tp : paths) if (isValidTypePathOnParam(paramType, tp)) return true;
+        return false;
+    }
+
+    private static boolean isValidTypePathOnParam(JavaType paramType, TypePath tp) {
+        if (tp == null) return true;
+        JavaType cur = paramType;
+        for (int s = 0, len = tp.getLength(); s < len; s++) {
+            int step = tp.getStep(s);
+            if (step == TypePath.INNER_TYPE) continue;
+            if (step == TypePath.WILDCARD_BOUND) {
+                if (cur instanceof JavaWildcardType) {
+                    List<JavaType> ub = ((JavaWildcardType) cur).getUpperBounds();
+                    if (!ub.isEmpty()) cur = ub.get(0);
+                }
+                continue;
+            }
+            if (step != TypePath.TYPE_ARGUMENT) return false;
+            int argIdx = tp.getStepArgument(s);
+            String sn = cur.toErasure().getSimpleName();
+            boolean ok = (SINGLE_ARG_VALID_CONTAINERS.contains(sn) && argIdx == 0)
+                    || (MAP_VALID_CONTAINERS.contains(sn) && argIdx == 1);
+            if (!ok || !(cur instanceof JavaParameterizedType)) return false;
+            List<JavaType> args = ((JavaParameterizedType) cur).getActualTypeArguments();
+            if (argIdx < 0 || argIdx >= args.size()) return false;
+            cur = args.get(argIdx);
+        }
+        return true;
+    }
+
+    private static final class ClassAsmFacts {
+        final Set<String> skipLockedMethods = new HashSet<>();
+        final Map<String, Map<Integer, List<TypePath>>> typeValidPaths = new HashMap<>();
+        final Map<String, Set<Integer>> typeMaxParams = new HashMap<>();
+    }
+
+    private static ClassAsmFacts inspectClassAsm(JavaClass c, List<String> violations) {
+        ClassAsmFacts facts = new ClassAsmFacts();
+        Source src = c.getSource().orElse(null);
+        if (src == null) return facts;
+        try (InputStream in = src.getUri().toURL().openStream()) {
+            new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
+                @Override
+                public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] ex) {
+                    String key = asmMethodSigKey(name, desc);
+                    return new MethodVisitor(Opcodes.ASM9) {
+                        @Override
+                        public void visitLdcInsn(Object value) {
+                            if (value instanceof String && SKIP_LOCKED_SQL.matcher((String) value).find()) {
+                                facts.skipLockedMethods.add(key);
+                            }
+                        }
+
+                        @Override
+                        public AnnotationVisitor visitTypeAnnotation(int typeRef, TypePath typePath, String aDesc, boolean vis) {
+                            TypeReference tr = new TypeReference(typeRef);
+                            if (tr.getSort() == TypeReference.METHOD_FORMAL_PARAMETER) {
+                                if (aDesc.endsWith("/Valid;") || aDesc.endsWith("/Validated;")) {
+                                    facts.typeValidPaths.computeIfAbsent(key, k -> new HashMap<>())
+                                            .computeIfAbsent(tr.getFormalParameterIndex(), k -> new ArrayList<>()).add(typePath);
+                                }
+                                if (typePath == null && (aDesc.endsWith("/Max;") || aDesc.endsWith("/Range;"))) {
+                                    facts.typeMaxParams.computeIfAbsent(key, k -> new HashSet<>()).add(tr.getFormalParameterIndex());
+                                }
+                            }
+                            return null;
+                        }
+                    };
+                }
+            }, 0);
+        } catch (IOException e) {
+            violations.add("Cannot read bytecode of " + c.getName() + ": " + e.getMessage());
+        }
+        return facts;
+    }
+
+    private static String archMethodSigKey(JavaMethod m) {
+        StringBuilder sb = new StringBuilder(m.getName()).append('(');
+        for (JavaClass p : m.getRawParameterTypes()) sb.append(p.getName()).append(',');
+        return sb.append(')').toString();
+    }
+
+    private static String asmMethodSigKey(String name, String desc) {
+        StringBuilder sb = new StringBuilder(name).append('(');
+        for (Type t : Type.getArgumentTypes(desc)) {
+            sb.append(t.getSort() == Type.ARRAY ? t.getDescriptor().replace('/', '.') : t.getClassName()).append(',');
+        }
+        return sb.append(')').toString();
+    }
+
+    private static JavaClass unwrapPayloadClass(JavaType type) {
+        JavaType cur = type;
+        for (int d = 0; d < 4; d++) {
+            if (cur instanceof JavaWildcardType) {
+                List<JavaType> ub = ((JavaWildcardType) cur).getUpperBounds();
+                if (!ub.isEmpty()) { cur = ub.get(0); continue; }
+            }
+            JavaClass er = cur.toErasure();
+            if (er.isArray() && !"byte[]".equals(er.getSimpleName()) && !"char[]".equals(er.getSimpleName())) {
+                cur = er.tryGetComponentType().orElse(er);
+                continue;
+            }
+            String s = er.getSimpleName();
+            if (cur instanceof JavaParameterizedType && ("Optional".equals(s) || "List".equals(s) || "Set".equals(s)
+                    || "Collection".equals(s) || "HttpEntity".equals(s) || "RequestEntity".equals(s)
+                    || "Mono".equals(s) || "Flux".equals(s))) {
+                List<JavaType> args = ((JavaParameterizedType) cur).getActualTypeArguments();
+                if (!args.isEmpty()) { cur = args.get(0); continue; }
+            }
+            return er;
+        }
+        return cur.toErasure();
+    }
+
+    private static boolean isScalarOrBinaryPayload(JavaClass er) {
+        if (er.isPrimitive() || er.isEnum() || "byte[]".equals(er.getSimpleName()) || "char[]".equals(er.getSimpleName())) return true;
+        String n = er.getName(), s = er.getSimpleName();
+        return n.startsWith("java.lang.") || n.startsWith("java.math.") || n.startsWith("java.time.")
+                || "java.util.UUID".equals(n) || "java.net.URI".equals(n) || "java.net.URL".equals(n)
+                || "MultipartFile".equals(s) || "FilePart".equals(s) || "Resource".equals(s) || "InputStream".equals(s);
+    }
+
+    private static JavaType unwrapHttpWrapperType(JavaType retType) {
+        JavaType cur = retType;
+        for (int d = 0; d < 3; d++) {
+            if (cur instanceof JavaWildcardType) {
+                List<JavaType> ub = ((JavaWildcardType) cur).getUpperBounds();
+                if (!ub.isEmpty()) { cur = ub.get(0); continue; }
+            }
+            String s = cur.toErasure().getSimpleName();
+            if (cur instanceof JavaParameterizedType && ("ResponseEntity".equals(s) || "HttpEntity".equals(s)
+                    || "Callable".equals(s) || "CompletableFuture".equals(s) || "CompletionStage".equals(s) || "Mono".equals(s))) {
+                List<JavaType> args = ((JavaParameterizedType) cur).getActualTypeArguments();
+                if (!args.isEmpty()) { cur = args.get(0); continue; }
+            }
+            break;
+        }
+        return cur;
+    }
+
+    private static boolean isUnboundedReturnJavaType(JavaType retType) {
+        JavaClass er = unwrapHttpWrapperType(retType).toErasure();
+        if (er.isArray()) return !"byte[]".equals(er.getSimpleName()) && !"char[]".equals(er.getSimpleName());
+        String s = er.getSimpleName();
+        return "List".equals(s) || "ArrayList".equals(s) || "LinkedList".equals(s)
+                || "Set".equals(s) || "HashSet".equals(s) || "LinkedHashSet".equals(s)
+                || "TreeSet".equals(s) || "SortedSet".equals(s) || "SequencedSet".equals(s)
+                || "Collection".equals(s) || "SequencedCollection".equals(s)
+                || "Iterable".equals(s) || "Stream".equals(s) || "Flux".equals(s);
+    }
+
+    private static final Set<String> INT_PAGE_LIMIT_TYPES = new HashSet<>(
+            Arrays.asList("int", "Integer", "long", "Long", "short", "Short", "byte", "Byte"));
+
+    private static boolean hasBoundedPageParamBytecode(JavaClass c, JavaMethod m, ClassAsmFacts asm, List<String> violations) {
+        Set<Integer> typeMax = asm.typeMaxParams.getOrDefault(archMethodSigKey(m), Collections.emptySet());
+        List<JavaMethod> ifMethods = overriddenInterfaceMethods(c, m);
+        for (JavaParameter p : m.getParameters()) {
+            int idx = p.getIndex();
+            String ps = p.getRawType().getSimpleName();
+            if ("Pageable".equals(ps) || "Limit".equals(ps) || "ScrollPosition".equals(ps)) return true;
+            if (!INT_PAGE_LIMIT_TYPES.contains(ps)) continue;
+            if (typeMax.contains(idx) || hasMaxOrRangeAnn(p.getAnnotations())) return true;
+            for (JavaMethod im : ifMethods) {
+                if (hasMaxOrRangeAnn(im.getParameters().get(idx).getAnnotations())
+                        || inspectClassAsm(im.getOwner(), violations).typeMaxParams.getOrDefault(archMethodSigKey(im), Collections.emptySet()).contains(idx)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasMaxOrRangeAnn(Set<? extends JavaAnnotation<?>> anns) {
+        return anns.stream().anyMatch(a -> { String s = a.getRawType().getSimpleName();
+            return "Max".equals(s) || "Range".equals(s); });
     }
 
     private static boolean toggleActive(String key, boolean fallback) {
@@ -7343,6 +7774,31 @@ max.distance=
 # idioms.virtualThreads=on
 # idioms.virtualThreads.allow=
 
+# Observability, resilience, HTTP contracts (RFC 9457) and contract compatibility (5.8.0):
+# observability.checks=on
+# observability.shutdown=on
+# observability.probes=on
+# observability.tracing=on
+# observability.logging=on
+# observability.logging.allow=
+# observability.pii=on
+# observability.pii.allow=
+# resilience.checks=on
+# resilience.broker=on
+# resilience.broker.allow=
+# resilience.scheduled=on
+# resilience.scheduled.allow=
+# httpContract.checks=on
+# httpContract.problemDetail=on
+# httpContract.problemDetail.allow=
+# httpContract.validation=on
+# httpContract.validation.allow=
+# httpContract.pagination=on
+# httpContract.unboundedList.allow=
+# compatibility.openapi=on
+# compatibility.schemas=on
+# compatibility.dto=on
+
 ===== END FILE gauntlet/config/architecture.properties =====
 
 ===== BEGIN FILE gauntlet/config/checkstyle.xml =====
@@ -7483,6 +7939,16 @@ max.distance=
 
 ===== END FILE gauntlet/config/checkstyle.xml =====
 
+===== BEGIN FILE gauntlet/config/compatibility-allowlist.txt =====
+# =============================================================================
+#  Gauntlet contract compatibility allowlist (5.8.0, HUMAN-OWNED).
+#  Format: <RULE_ID> <repo-or-module-relative-path-or-glob> # <non-empty reason>
+#  Rules: COMPAT_OPENAPI_BREAKING, COMPAT_SCHEMA_BREAKING, COMPAT_DTO_BREAKING
+#  Blanket globs (*, **, **/*, **/*.yaml, **/*.java) and entries without '# reason' fail closed.
+# =============================================================================
+
+===== END FILE gauntlet/config/compatibility-allowlist.txt =====
+
 ===== BEGIN FILE gauntlet/config/crap-allowlist.txt =====
 # Human-approved CRAP exceptions. One method per line:  fully.qualified.Class#method   # reason
 # Use it for the case Uncle Bob allows: "a single switch that answers one question may stay
@@ -7555,6 +8021,10 @@ registry.dir=
 #   standards.packageStructure   package limits, naming, stereotypes, visibility and navigation.md (default on)
 #   standards.dbMigrations       database migrations - immutability against baseRef, zero-downtime Liquibase/Flyway SQL and ddl-auto (default on)
 #   standards.persistence        JPA/JDBC, transaction boundaries, slice table isolation, N+1 counter, Clock/money/virtual-threads hygiene (default on)
+#   standards.observability      graceful shutdown, K8s liveness/readiness probes, W3C/OTel traceId/spanId correlation, SLF4J hygiene and PII masking in toString() (default on)
+#   standards.resilience         broker poison-message DLQ/finite retries (@RabbitListener/@KafkaListener) and distributed @Scheduled locking across replicas (default on)
+#   standards.httpContract       RFC 9457 ProblemDetail error responses, mandatory @Valid/@Validated on DTO bindings and bounded pagination/list returns (default on)
+#   standards.compatibility      backward compatibility diff against baseRef for OpenAPI specs, JSON/YAML event schemas and public Java contract DTOs/enums (default on)
 #   standards.supplyChain        vulnerabilities, licenses, bill of materials - the nightly run and release (the
 #                                human's choice)
 #   standards.sast               static application security testing - CI (the human's choice)
@@ -7571,6 +8041,10 @@ standards.architecture=
 standards.packageStructure=
 standards.dbMigrations=
 standards.persistence=
+standards.observability=
+standards.resilience=
+standards.httpContract=
+standards.compatibility=
 standards.supplyChain=
 standards.sast=
 standards.apiLint=
@@ -8387,9 +8861,11 @@ def compiledGauntletTools = { String javaExecPath ->
                        'gherkin/GherkinSlowest.java', 'gherkin/GherkinStreams.java',
                        'integrity/IntegrityCli.java', 'integrity/IntegrityLexer.java', 'integrity/IntegritySource.java',
                        'pit/PitImpact.java',
-                       'security/SecurityArtifacts.java', 'security/SecurityCli.java', 'security/SecurityJavaSast.java',
-                       'standards/StandardsCli.java', 'standards/StandardsDbMigrations.java',
-                       'standards/StandardsPersistence.java', 'standards/StandardsRedOnBase.java',
+                       'security/SecurityArtifacts.java', 'security/SecurityCli.java',
+                       'security/SecurityHttpAuth.java', 'security/SecurityJavaSast.java',
+                       'standards/StandardsCli.java', 'standards/StandardsCompatibility.java',
+                       'standards/StandardsDbMigrations.java', 'standards/StandardsPersistence.java',
+                       'standards/StandardsRedOnBase.java', 'standards/StandardsRuntime.java',
                        'standards/StandardsSqlGraph.java'] as Set
     def toolSources = []
     Files.walk(toolsRootPath).withCloseable { stream ->
@@ -11952,7 +12428,9 @@ def collectOverrides = { ->
     def out = new LinkedHashMap<String, String>()
     def prefixes = ['gauntlet.standards.', 'gauntlet.tests.', 'gauntlet.git.',
                     'gauntlet.package.', 'gauntlet.navigation.', 'gauntlet.architecture.',
-                    'gauntlet.slice.', 'gauntlet.persistence.', 'gauntlet.idioms.']
+                    'gauntlet.slice.', 'gauntlet.persistence.', 'gauntlet.idioms.',
+                    'gauntlet.observability.', 'gauntlet.resilience.',
+                    'gauntlet.httpContract.', 'gauntlet.compatibility.']
     def exactKeys = ['gauntlet.slices', 'gauntlet.shared', 'gauntlet.technical'] as Set
     project.properties.each { k, v ->
         String ks = k.toString()
@@ -11963,45 +12441,21 @@ def collectOverrides = { ->
     return out
 }
 
-def resolveFormatTask = { ->
-    def custom = effectiveStd('standards.format.task', '')
-    if (custom) {
-        return [name: custom, task: tasks.findByName(custom)]
-    }
+def resolveStdTask = { String key, List<String> cands ->
+    def custom = effectiveStd(key, '')
+    if (custom) return [name: custom, custom: true, task: tasks.findByName(custom)]
     def firstDisabled = null
-    for (String cand : ['spotlessCheck', 'checkFormat', 'formatCheck']) {
+    for (String cand : cands) {
         def t = tasks.findByName(cand)
         if (t != null) {
-            if (t.enabled) {
-                return [name: cand, task: t]
-            }
-            if (firstDisabled == null) {
-                firstDisabled = [name: cand, task: t]
-            }
+            if (t.enabled) return [name: cand, custom: false, task: t]
+            if (firstDisabled == null) firstDisabled = [name: cand, custom: false, task: t]
         }
     }
-    return firstDisabled ?: [name: 'spotlessCheck/checkFormat/formatCheck', task: null]
+    return firstDisabled ?: [name: cands.join('/'), custom: false, task: null]
 }
-
-def resolveApiLintTask = { ->
-    def custom = effectiveStd('standards.apiLint.task', '')
-    if (custom) {
-        return [name: custom, custom: true, task: tasks.findByName(custom)]
-    }
-    def firstDisabled = null
-    for (String cand : ['openApiValidate', 'spectralLint', 'apiLint', 'lintOpenApi', 'swaggerValidate']) {
-        def t = tasks.findByName(cand)
-        if (t != null) {
-            if (t.enabled) {
-                return [name: cand, custom: false, task: t]
-            }
-            if (firstDisabled == null) {
-                firstDisabled = [name: cand, custom: false, task: t]
-            }
-        }
-    }
-    return firstDisabled ?: [name: 'openApiValidate/spectralLint/apiLint/lintOpenApi/swaggerValidate', custom: false, task: null]
-}
+def resolveFormatTask = { -> resolveStdTask('standards.format.task', ['spotlessCheck', 'checkFormat', 'formatCheck']) }
+def resolveApiLintTask = { -> resolveStdTask('standards.apiLint.task', ['openApiValidate', 'spectralLint', 'apiLint', 'lintOpenApi', 'swaggerValidate']) }
 
 def collectCompilerArgs = { JavaCompile compile ->
     def all = new ArrayList<String>(compile.options.compilerArgs.collect { it.toString() })
@@ -12017,23 +12471,12 @@ def collectCompilerArgs = { JavaCompile compile ->
 
 def checkCompilerChecks = { List<String> errors ->
     def compile = tasks.findByName('compileJava')
-    if (!(compile instanceof JavaCompile)) {
-        errors << 'standards.compilerChecks=on: compileJava task not found'
-        return
-    }
+    if (!(compile instanceof JavaCompile)) { errors << 'standards.compilerChecks=on: compileJava task not found'; return }
     def cArgs = collectCompilerArgs(compile)
-    if (!cArgs.contains('-Werror')) {
-        errors << 'standards.compilerChecks=on: compileJava.options.compilerArgs must include -Werror'
-    }
-    if (cArgs.contains('-nowarn')) {
-        errors << 'standards.compilerChecks=on: compileJava.options.compilerArgs must not include -nowarn'
-    }
-    if (cArgs.any { it == '-Xlint:none' || it == '-Xlint:-all' }) {
-        errors << 'standards.compilerChecks=on: compileJava.options.compilerArgs must not disable -Xlint'
-    }
-    if (!compile.options.warnings) {
-        errors << 'standards.compilerChecks=on: compileJava.options.warnings must not be false'
-    }
+    if (!cArgs.contains('-Werror')) errors << 'standards.compilerChecks=on: compileJava.options.compilerArgs must include -Werror'
+    if (cArgs.contains('-nowarn')) errors << 'standards.compilerChecks=on: compileJava.options.compilerArgs must not include -nowarn'
+    if (cArgs.any { it == '-Xlint:none' || it == '-Xlint:-all' }) errors << 'standards.compilerChecks=on: compileJava.options.compilerArgs must not disable -Xlint'
+    if (!compile.options.warnings) errors << 'standards.compilerChecks=on: compileJava.options.warnings must not be false'
     boolean hasDepArg = cArgs.any {
         it == '-deprecation' || it == '-Xlint:all' || it == '-Xlint:deprecation' ||
                 (it.startsWith('-Xlint:') && it.substring(7).split(',').any { seg -> seg == 'all' || seg == 'deprecation' })
@@ -12046,100 +12489,132 @@ def checkCompilerChecks = { List<String> errors ->
     }
 }
 
-def hasNullMarkedAnnotation = { File f ->
-    def raw = f.getText('UTF-8')
-    def cleaned = raw.replaceAll(/(?s)\/\*.*?\*\//, ' ').replaceAll(/(?m)\/\/.*$/, '')
-    return cleaned ==~ /(?s).*@(?:org\.jspecify\.annotations\.)?NullMarked\b.*/
+def resolveEffBasePkg = { ->
+    if (basePackage) return basePackage
+    def af = configFile('architecture.properties')
+    if (!af.isFile()) return ''
+    def ap = new Properties()
+    af.withReader('UTF-8') { ap.load(it) }
+    return (ap.getProperty('base.package', '') ?: '').trim()
 }
 
-def scanNullMarkedPackages = { ->
-    def pkgPrefix = basePackage ? basePackage.replace('.', '/') : ''
-    boolean moduleMarked = false
-    boolean anyNullMarked = false
-    def nonEmptyPkgs = new TreeSet<String>()
-    def markedPkgs = new HashSet<String>()
+def hasNullMarkedAnnotation = { File f ->
+    def cleaned = f.getText('UTF-8').replaceAll(/(?s)\/\*.*?\*\/|\/\/[^\r\n]*|"""(?:\\.|(?!""")[\s\S])*"""|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'/, ' ')
+    if (cleaned =~ /@\s*org\.jspecify\.annotations\.NullMarked\b/) return true
+    if (!(cleaned =~ /@\s*NullMarked\b/)) return false
+    if (cleaned =~ /\bimport\s+(?!org\.jspecify\.annotations\.)[\w.]+\.NullMarked\b/) return false
+    return (cleaned =~ /\bpackage\s+org\.jspecify\.annotations\b/) ||
+            (cleaned =~ /\bimport\s+org\.jspecify\.annotations\.(?:NullMarked|\*)\s*;/)
+}
+
+def scanNullMarkedPackages = { String effBase ->
+    def pkgPrefix = effBase ? effBase.replace('.', '/') : ''
+    def buildRoot = layout.buildDirectory.get().asFile.toPath().toAbsolutePath().normalize()
+    boolean moduleMarked = false, anyNullMarked = false
+    def nonEmptyPkgs = new TreeSet<String>(), markedPkgs = new HashSet<String>()
     for (File root : mainSourceRoots()) {
-        if (!root.isDirectory()) {
-            continue
-        }
+        if (!root.isDirectory() || root.toPath().toAbsolutePath().normalize().startsWith(buildRoot)) continue
         def modInfo = new File(root, 'module-info.java')
-        if (modInfo.isFile() && hasNullMarkedAnnotation(modInfo)) {
-            moduleMarked = true
-            anyNullMarked = true
-        }
+        if (modInfo.isFile() && hasNullMarkedAnnotation(modInfo)) { moduleMarked = true; anyNullMarked = true }
         def scanRoot = pkgPrefix ? new File(root, pkgPrefix) : root
-        if (!scanRoot.isDirectory()) {
-            continue
-        }
+        if (!scanRoot.isDirectory()) continue
         Files.walk(scanRoot.toPath()).withCloseable { stream ->
             stream.filter { p -> Files.isRegularFile(p) && p.fileName.toString().endsWith('.java') }.forEach { p ->
                 def fn = p.fileName.toString()
                 def relDir = root.toPath().relativize(p.parent).toString().replace('\\', '/')
                 def pkg = relDir ? relDir.replace('/', '.') : '(default)'
                 if (fn == 'package-info.java') {
-                    if (hasNullMarkedAnnotation(p.toFile())) {
-                        markedPkgs.add(pkg)
-                        anyNullMarked = true
-                    }
+                    if (hasNullMarkedAnnotation(p.toFile())) { markedPkgs.add(pkg); anyNullMarked = true }
                 } else if (fn != 'module-info.java') {
                     nonEmptyPkgs.add(pkg)
-                    if (!anyNullMarked && hasNullMarkedAnnotation(p.toFile())) {
-                        anyNullMarked = true
-                    }
+                    if (!anyNullMarked && hasNullMarkedAnnotation(p.toFile())) anyNullMarked = true
                 }
             }
         }
     }
-    def missing = nonEmptyPkgs.findAll { !markedPkgs.contains(it) }
-    return [moduleMarked: moduleMarked, anyNullMarked: anyNullMarked, missing: missing]
+    return [moduleMarked: moduleMarked, anyNullMarked: anyNullMarked, missing: nonEmptyPkgs.findAll { !markedPkgs.contains(it) }]
+}
+
+def epVal = { obj, String p ->
+    if (obj == null) return null
+    def cap = p.capitalize(), gm = "get${cap}", im = "is${cap}", noArgs = [] as Class[]
+    def v = obj.metaClass.respondsTo(obj, gm, noArgs) ? obj."$gm"()
+            : (obj.metaClass.respondsTo(obj, im, noArgs) ? obj."$im"()
+            : (obj instanceof Map ? obj[p]
+            : (obj.metaClass.hasProperty(obj, p) ? obj."$p"
+            : (obj.metaClass.hasProperty(obj, im) ? obj."$im" : null))))
+    return (v != null && v.metaClass.respondsTo(v, 'getOrNull', noArgs)) ? v.getOrNull() : v
 }
 
 def checkNullSafety = { List<String> errors ->
     def compile = tasks.findByName('compileJava')
-    boolean hasNullAway = false
-    boolean hasChecker = false
-    def cArgsRaw = []
+    boolean hasNullAway = false, hasChecker = false
+    def epTokens = [], cArgs = []
+    def addEpTok = { def raw ->
+        def tr = (raw ?: '').toString().trim()
+        if (!tr) return
+        if (tr.toLowerCase(Locale.ROOT) ==~ /-xplugin:errorprone(?:\s+[\s\S]*)?/) epTokens.addAll(tr.split(/\s+/))
+        else epTokens << tr
+    }
     if (compile instanceof JavaCompile) {
-        cArgsRaw = collectCompilerArgs(compile)
-        def cArgs = cArgsRaw.collect { it.toLowerCase(Locale.ROOT) }
-        if (cArgs.any { it.contains('nullaway') }) {
-            hasNullAway = true
+        if (!compile.enabled) errors << 'standards.nullSafety=on: compileJava task is disabled (enabled=false)'
+        def epExt = compile.options.extensions?.findByName('errorprone')
+        boolean epOff = epVal(epExt, 'enabled') == false
+        collectCompilerArgs(compile).each { addEpTok(it) }
+        if (epExt != null) {
+            ['disableAllChecks': '-XepDisableAllChecks', 'disableAllWarnings': '-XepDisableAllWarnings',
+             'allErrorsAsWarnings': '-XepAllErrorsAsWarnings', 'compilingTestOnlyCode': '-XepCompilingTestOnlyCode'].each { k, fl ->
+                if (epVal(epExt, k) == true) epTokens << fl
+            }
+            def exP = epVal(epExt, 'excludedPaths')
+            if (exP) epTokens << "-XepExcludedPaths:${exP}".toString()
+            def chks = epVal(epExt, 'checks')
+            if (chks instanceof Map) chks.each { k, v -> epTokens << (v != null ? "-Xep:${k}:${v}" : "-Xep:${k}").toString() }
+            def cOpts = epVal(epExt, 'checkOptions')
+            if (cOpts instanceof Map) cOpts.each { k, v -> epTokens << "-XepOpt:${k}=${v}".toString() }
+            def eArgs = epVal(epExt, 'errorproneArgs')
+            if (eArgs instanceof Iterable) eArgs.each { it?.toString()?.trim()?.split(/\s+/)?.each { t -> addEpTok(t) } }
+            def naExt = epExt.metaClass.respondsTo(epExt, 'getExtensions', [] as Class[]) ? epExt.extensions?.findByName('nullaway') : null
+            if (naExt != null) {
+                def sev = epVal(naExt, 'severity'), naAnn = epVal(naExt, 'annotatedPackages')
+                if (sev != null) epTokens << "-Xep:NullAway:${sev}".toString()
+                if (naAnn instanceof Iterable && naAnn) epTokens << "-XepOpt:NullAway:AnnotatedPackages=${naAnn.join(',')}".toString()
+                if (epVal(naExt, 'unannotatedSubPackages')) epTokens << '-XepOpt:NullAway:UnannotatedSubPackages=x'
+                if (epVal(naExt, 'unannotatedClasses')) epTokens << '-XepOpt:NullAway:UnannotatedClasses=x'
+                if (epVal(naExt, 'onlyNullMarked') == true) epTokens << '-XepOpt:NullAway:OnlyNullMarked=true'
+            }
         }
-        if (cArgs.any { it.contains('checkerframework') || it.contains('org.checkerframework') }) {
-            hasChecker = true
+        cArgs = epTokens.collect { it.toLowerCase(Locale.ROOT) }
+        if (epOff || cArgs.any {
+            it == '-proc:none' || it == '-proc:only' || it == '-xepcompilingtestonlycode' ||
+                    it == '-xepdisableallchecks' || it == '-xepdisableallwarnings' ||
+                    it == '-xepallerrorsaswarnings' || it == '-xepallsuggestionsaswarnings' ||
+                    it.startsWith('-xepexcludedpaths:') || it == '-xep:nullaway' ||
+                    (it.startsWith('-xep:nullaway:') && it != '-xep:nullaway:error') ||
+                    it.startsWith('-xepopt:nullaway:unannotatedsubpackages=') ||
+                    it.startsWith('-xepopt:nullaway:unannotatedclasses=')
+        }) {
+            errors << 'standards.nullSafety=on: NullAway must not be disabled, downgraded or excluded (-proc:none, -Xep:NullAway:OFF/WARN/SUGGESTION/DEFAULT, -XepDisableAllChecks/Warnings, -XepExcludedPaths, UnannotatedSubPackages/Classes)'
         }
+        if (cArgs.any { it.contains('nullaway') }) hasNullAway = true
+        if (cArgs.any { it.contains('checkerframework') || it.contains('org.checkerframework') }) hasChecker = true
         def apFiles = []
         try {
-            if (compile.options.annotationProcessorPath != null) {
-                apFiles.addAll(compile.options.annotationProcessorPath.files)
-            }
+            if (compile.options.annotationProcessorPath != null) apFiles.addAll(compile.options.annotationProcessorPath.files)
         } catch (Exception e) {
             logger.warn("standardsGate: cannot resolve compileJava.options.annotationProcessorPath: ${e.message}")
         }
         for (String cfgName : ['annotationProcessor', 'errorprone', 'checkerFramework']) {
-            def cfg = configurations.findByName(cfgName)
-            if (cfg != null) {
-                cfg.allDependencies.each { d ->
-                    def grp = (d.group ?: '').toLowerCase(Locale.ROOT)
-                    def nm = (d.name ?: '').toLowerCase(Locale.ROOT)
-                    def coord = "${grp}:${nm}"
-                    if (coord.contains('nullaway')) {
-                        hasNullAway = true
-                    }
-                    if ((coord.contains('checkerframework') || grp.contains('checkerframework')) && nm != 'checker-qual') {
-                        hasChecker = true
-                    }
-                }
+            configurations.findByName(cfgName)?.allDependencies?.each { d ->
+                def grp = (d.group ?: '').toLowerCase(Locale.ROOT), nm = (d.name ?: '').toLowerCase(Locale.ROOT)
+                if ("${grp}:${nm}".contains('nullaway')) hasNullAway = true
+                if (("${grp}:${nm}".contains('checkerframework') || grp.contains('checkerframework')) && nm != 'checker-qual') hasChecker = true
             }
         }
         apFiles.each { File f ->
             def n = f.name.toLowerCase(Locale.ROOT)
-            if (n.contains('nullaway')) {
-                hasNullAway = true
-            }
-            if ((n.contains('checker') && n.contains('framework')) || (n.startsWith('checker-') && !n.startsWith('checker-qual'))) {
-                hasChecker = true
-            }
+            if (n.contains('nullaway')) hasNullAway = true
+            if ((n.contains('checker') && n.contains('framework')) || (n.startsWith('checker-') && !n.startsWith('checker-qual'))) hasChecker = true
         }
     }
     if (!hasNullAway && !hasChecker) {
@@ -12147,131 +12622,84 @@ def checkNullSafety = { List<String> errors ->
         return
     }
     if (hasNullAway && !hasChecker) {
-        def pkgScan = scanNullMarkedPackages()
-        boolean hasAnnotatedPackages = cArgsRaw.any {
-            it.startsWith('-XepOpt:NullAway:AnnotatedPackages=') &&
-                    it.substring('-XepOpt:NullAway:AnnotatedPackages='.length()).trim().length() > 0
+        def effBase = resolveEffBasePkg(), pkgScan = scanNullMarkedPackages(effBase), annPkgs = new LinkedHashSet<String>()
+        epTokens.findAll { it.regionMatches(true, 0, '-XepOpt:NullAway:AnnotatedPackages=', 0, 35) }.each {
+            annPkgs.addAll(it.substring(35).split(',')*.trim().findAll { p -> p })
         }
-        if (!pkgScan.moduleMarked && !(hasAnnotatedPackages && !pkgScan.anyNullMarked) && !pkgScan.missing.isEmpty()) {
+        boolean onlyMarked = cArgs.any { it == '-xepopt:nullaway:onlynullmarked' || (it.startsWith('-xepopt:nullaway:onlynullmarked=') && it != '-xepopt:nullaway:onlynullmarked=false') }
+        if (annPkgs && effBase && !annPkgs.any { p -> effBase == p || effBase.startsWith(p + '.') }) {
+            errors << "standards.nullSafety=on: -XepOpt:NullAway:AnnotatedPackages=${annPkgs.join(',')} does not cover basePackage '${effBase}'"
+        }
+        boolean annCovers = annPkgs && !onlyMarked && !pkgScan.anyNullMarked &&
+                pkgScan.missing.every { np -> annPkgs.any { p -> np == p || np.startsWith(p + '.') } }
+        if (!pkgScan.moduleMarked && !annCovers && !pkgScan.missing.isEmpty()) {
             errors << "standards.nullSafety=on: missing @NullMarked package-info.java in package(s): ${pkgScan.missing.join(', ')}"
         }
     }
 }
 
+def verifyExtTask = { List<String> errors, String key, String missLbl, String lbl, String nm, def t ->
+    if (t == null) { errors << "${key}=on: ${missLbl} '${nm}' is not registered"; return false }
+    if (!t.enabled) { errors << "${key}=on: ${lbl} '${t.name}' is disabled (enabled=false)"; return false }
+    if (!gradle.taskGraph.hasTask(t)) { errors << "${key}=on: ${lbl} '${t.name}' was excluded from the task graph"; return false }
+    if (t.state.skipped && !(t.state.skipMessage in ['UP-TO-DATE', 'FROM-CACHE'])) {
+        errors << "${key}=on: ${lbl} '${t.name}' was skipped (${t.state.skipMessage})"; return false
+    }
+    return true
+}
+
 def checkGradleStandards = { List<String> errors, Map flags ->
     if (effectiveStd('standards.format') == 'on') {
         def fmt = resolveFormatTask()
-        if (fmt.task == null) {
-            errors << "standards.format=on: formatter check task '${fmt.name}' is not registered"
-        } else if (!fmt.task.enabled) {
-            errors << "standards.format=on: formatter task '${fmt.task.name}' is disabled (enabled=false)"
-        } else if (!gradle.taskGraph.hasTask(fmt.task)) {
-            errors << "standards.format=on: formatter task '${fmt.task.name}' was excluded from the task graph"
-        } else if (fmt.task.state.skipped && !(fmt.task.state.skipMessage in ['UP-TO-DATE', 'FROM-CACHE'])) {
-            errors << "standards.format=on: formatter task '${fmt.task.name}' was skipped (${fmt.task.state.skipMessage})"
-        }
+        verifyExtTask(errors, 'standards.format', 'formatter check task', 'formatter task', fmt.name, fmt.task)
     }
     if (effectiveStd('standards.apiLint') == 'on') {
         def api = resolveApiLintTask()
-        if (api.custom) {
-            if (api.task == null) {
-                errors << "standards.apiLint=on: API lint task '${api.name}' is not registered"
-            } else if (!api.task.enabled) {
-                errors << "standards.apiLint=on: API lint task '${api.task.name}' is disabled (enabled=false)"
-            } else if (!gradle.taskGraph.hasTask(api.task)) {
-                errors << "standards.apiLint=on: API lint task '${api.task.name}' was excluded from the task graph"
-            } else if (api.task.state.skipped && !(api.task.state.skipMessage in ['UP-TO-DATE', 'FROM-CACHE'])) {
-                errors << "standards.apiLint=on: API lint task '${api.task.name}' was skipped (${api.task.state.skipMessage})"
-            } else {
-                flags.apiLintTaskOk = true
-            }
-        } else if (api.task != null && api.task.enabled) {
-            if (!gradle.taskGraph.hasTask(api.task)) {
-                errors << "standards.apiLint=on: API lint task '${api.task.name}' was excluded from the task graph"
-            } else if (api.task.state.skipped && !(api.task.state.skipMessage in ['UP-TO-DATE', 'FROM-CACHE'])) {
-                errors << "standards.apiLint=on: API lint task '${api.task.name}' was skipped (${api.task.state.skipMessage})"
-            } else {
-                flags.apiLintTaskOk = true
-            }
+        if (api.custom || (api.task != null && api.task.enabled)) {
+            if (verifyExtTask(errors, 'standards.apiLint', 'API lint task', 'API lint task', api.name, api.task)) flags.apiLintTaskOk = true
         }
     }
     if (effectiveStd('standards.sast') == 'on') {
-        def sastTaskName = effectiveStd('standards.sast.task', '')
-        if (sastTaskName) {
-            def st = tasks.findByName(sastTaskName)
-            if (st == null) {
-                errors << "standards.sast=on: SAST task '${sastTaskName}' is not registered"
-            } else if (!st.enabled) {
-                errors << "standards.sast=on: SAST task '${sastTaskName}' is disabled (enabled=false)"
-            } else if (!gradle.taskGraph.hasTask(st)) {
-                errors << "standards.sast=on: SAST task '${st.name}' was excluded from the task graph"
-            } else if (st.state.skipped && !(st.state.skipMessage in ['UP-TO-DATE', 'FROM-CACHE'])) {
-                errors << "standards.sast=on: SAST task '${st.name}' was skipped (${st.state.skipMessage})"
-            }
-        }
+        def sn = effectiveStd('standards.sast.task', '')
+        if (sn) verifyExtTask(errors, 'standards.sast', 'SAST task', 'SAST task', sn, tasks.findByName(sn))
     }
-    if (effectiveStd('standards.nullSafety') == 'on') {
-        checkNullSafety(errors)
-    }
-    if (effectiveStd('standards.compilerChecks') == 'on') {
-        checkCompilerChecks(errors)
-    }
+    if (effectiveStd('standards.nullSafety') == 'on') checkNullSafety(errors)
+    if (effectiveStd('standards.compilerChecks') == 'on') checkCompilerChecks(errors)
     if (effectiveStd('standards.dependencyLocking') == 'on') {
-        def mode = project.dependencyLocking?.lockMode?.getOrNull()?.toString()
-        if (mode == 'LENIENT') {
+        if (project.dependencyLocking?.lockMode?.getOrNull()?.toString() == 'LENIENT') {
             errors << 'standards.dependencyLocking=on: dependencyLocking.lockMode is LENIENT'
         }
         def cpCfgs = ['compileClasspath', 'runtimeClasspath'].collect { configurations.findByName(it) }.findAll { it != null }
-        boolean lockingActive = cpCfgs
-                ? cpCfgs.every { it.resolutionStrategy.dependencyLockingEnabled == true }
+        boolean lockingActive = cpCfgs ? cpCfgs.every { it.resolutionStrategy.dependencyLockingEnabled == true }
                 : configurations.findAll { it.canBeResolved }.any { it.resolutionStrategy.dependencyLockingEnabled == true }
-        if (!lockingActive) {
-            errors << 'standards.dependencyLocking=on: dependency locking is not activated on compileClasspath/runtimeClasspath (call dependencyLocking { lockAllConfigurations() } or activateDependencyLocking())'
-        }
+        if (!lockingActive) errors << 'standards.dependencyLocking=on: dependency locking is not activated on compileClasspath/runtimeClasspath (call dependencyLocking { lockAllConfigurations() } or activateDependencyLocking())'
     }
 }
 
 def checkBuiltinStandards = { List<String> errors ->
     if (effectiveStd('standards.style') == 'on') {
-        def cs = tasks.findByName('checkstyleGate')
-        def cfg = configFile('checkstyle.xml')
-        if (cs == null || !cs.enabled) {
-            errors << 'standards.style=on: checkstyleGate is disabled or missing'
-        } else if (!cfg.isFile() || cfg.length() == 0) {
-            errors << 'standards.style=on: checkstyle.xml is missing or empty'
-        }
+        def cs = tasks.findByName('checkstyleGate'), cfg = configFile('checkstyle.xml')
+        if (cs == null || !cs.enabled) errors << 'standards.style=on: checkstyleGate is disabled or missing'
+        else if (!cfg.isFile() || cfg.length() == 0) errors << 'standards.style=on: checkstyle.xml is missing or empty'
     }
     if (effectiveStd('standards.staticAnalysis') == 'on') {
-        def pmd = tasks.findByName('pmdGate')
-        def cfg = configFile('pmd-ruleset.xml')
-        if (pmd == null || !pmd.enabled) {
-            errors << 'standards.staticAnalysis=on: pmdGate is disabled or missing'
-        } else if (!cfg.isFile() || cfg.length() == 0) {
-            errors << 'standards.staticAnalysis=on: pmd-ruleset.xml is missing or empty'
-        }
+        def pmd = tasks.findByName('pmdGate'), cfg = configFile('pmd-ruleset.xml')
+        if (pmd == null || !pmd.enabled) errors << 'standards.staticAnalysis=on: pmdGate is disabled or missing'
+        else if (!cfg.isFile() || cfg.length() == 0) errors << 'standards.staticAnalysis=on: pmd-ruleset.xml is missing or empty'
     }
     if (effectiveStd('standards.architecture') == 'on') {
-        def arch = tasks.findByName('archTest')
-        def cfg = configFile('architecture.properties')
-        if (arch == null || !arch.enabled) {
-            errors << 'standards.architecture=on: archTest is disabled or missing'
-        } else if (!cfg.isFile() || cfg.length() == 0) {
-            errors << 'standards.architecture=on: architecture.properties is missing or empty'
-        }
+        def arch = tasks.findByName('archTest'), cfg = configFile('architecture.properties')
+        if (arch == null || !arch.enabled) errors << 'standards.architecture=on: archTest is disabled or missing'
+        else if (!cfg.isFile() || cfg.length() == 0) errors << 'standards.architecture=on: architecture.properties is missing or empty'
     }
 }
 
 def loadProseProps = { ->
-    def p = new Properties()
-    def common = gauntletFile('config/prose.properties')
-    if (common.isFile()) {
-        common.withReader('UTF-8') { p.load(it) }
-    }
+    def p = new Properties(), common = gauntletFile('config/prose.properties')
+    if (common.isFile()) common.withReader('UTF-8') { p.load(it) }
     if (moduleName) {
         def mod = gauntletFile("config/${moduleName}/prose.properties")
-        if (mod.isFile()) {
-            mod.withReader('UTF-8') { p.load(it) }
-        }
+        if (mod.isFile()) mod.withReader('UTF-8') { p.load(it) }
     }
     return p
 }
@@ -12280,32 +12708,17 @@ def runProseStandards = { ->
     def pp = loadProseProps()
     boolean docStruct = effectiveStd('standards.docStructure') == 'on' || (pp.getProperty('doc.structure') ?: '').trim() == 'on'
     boolean proseRules = (pp.getProperty('prose.rules') ?: '').trim() == 'on'
-    if (!docStruct && !proseRules) {
-        return
-    }
+    if (!docStruct && !proseRules) return
     def script = gauntletFile('tools/prose_check.py')
-    if (!script.isFile()) {
-        throw new GradleException('standardsGate: gauntlet/tools/prose_check.py not found')
-    }
+    if (!script.isFile()) throw new GradleException('standardsGate: gauntlet/tools/prose_check.py not found')
     def repoRoot = gauntletDir.parentFile
-    def pyBins = System.getProperty('os.name', '').toLowerCase(Locale.ROOT).contains('win')
-            ? ['python3', 'python'] : ['python3']
+    def pyBins = System.getProperty('os.name', '').toLowerCase(Locale.ROOT).contains('win') ? ['python3', 'python'] : ['python3']
     for (String py : pyBins) {
         def cmd = [py, '-I', '-B', script.absolutePath, '--repo', repoRoot.absolutePath]
-        if (moduleName) {
-            cmd.addAll(['--module', moduleName])
-        }
-        if (scope == 'all') {
-            cmd.add('--all')
-        } else {
-            cmd.addAll(['--base', baseRef])
-        }
-        if (docStruct) {
-            cmd.add('--doc-structure')
-        }
-        if (proseRules) {
-            cmd.add('--prose-rules')
-        }
+        if (moduleName) cmd.addAll(['--module', moduleName])
+        if (scope == 'all') cmd.add('--all') else cmd.addAll(['--base', baseRef])
+        if (docStruct) cmd.add('--doc-structure')
+        if (proseRules) cmd.add('--prose-rules')
         try {
             def proc = new ProcessBuilder(cmd).directory(repoRoot).redirectErrorStream(true).start()
             proc.outputStream.close()
@@ -12326,15 +12739,11 @@ def runProseStandards = { ->
 }
 
 tasks.named('archTest', Test) { Test t ->
-    def archStd = effectiveStd('standards.architecture', '')
-    def pkgStd = effectiveStd('standards.packageStructure', '')
-    def persStd = effectiveStd('standards.persistence', '')
-    t.systemProperty 'gauntlet.standards.architecture', archStd
-    t.systemProperty 'gauntlet.standards.packageStructure', pkgStd
-    t.systemProperty 'gauntlet.standards.persistence', persStd
-    t.inputs.property('standardsArchitecture', archStd)
-    t.inputs.property('standardsPackageStructure', pkgStd)
-    t.inputs.property('standardsPersistence', persStd)
+    ['architecture', 'packageStructure', 'persistence', 'observability', 'resilience', 'httpContract'].each { String k ->
+        def val = effectiveStd("standards.${k}", '')
+        t.systemProperty "gauntlet.standards.${k}", val
+        t.inputs.property("std_${k}", val)
+    }
     def buildRoot = layout.buildDirectory.get().asFile.toPath().toAbsolutePath().normalize()
     def handwrittenRoots = {
         mainSourceRoots().findAll { File d ->
@@ -12346,7 +12755,7 @@ tasks.named('archTest', Test) { Test t ->
 
 tasks.register('standardsGate', Exec) {
     group = 'gauntlet'
-    description = 'Validates standards.* keys and enforces enabled project standards (format, nullSafety, compilerChecks, dependencyLocking, secretScan, gitConventions, docStructure, packageStructure, dbMigrations, persistence, apiLint, sast, supplyChain, tests.redOnBase).'
+    description = 'Validates standards.* keys and enforces enabled project standards (format, nullSafety, compilerChecks, dependencyLocking, secretScan, gitConventions, docStructure, packageStructure, dbMigrations, persistence, observability, resilience, httpContract, compatibility, apiLint, sast, supplyChain, tests.redOnBase).'
     dependsOn 'gauntletScope'
     mustRunAfter 'integrityCheck'
     executable javaBin
@@ -12356,62 +12765,41 @@ tasks.register('standardsGate', Exec) {
             '--scope', scope,
             '--base-ref', baseRef
     doFirst {
-        if (moduleName) {
-            args '--module', moduleName
-        }
-        if (basePackage) {
-            args '--base-package', basePackage
-        }
+        if (moduleName) args '--module', moduleName
+        if (basePackage) args '--base-package', basePackage
         def mainResRoots = (sourceSets.main.resources.srcDirs as List).collect { it.absolutePath }
         args '--arch-properties', configFile('architecture.properties').absolutePath,
                 '--main-roots-file', pathList('standards-main-roots', mainSourceRoots()*.absolutePath),
                 '--main-resource-roots-file', pathList('standards-main-res-roots', mainResRoots),
                 '--test-roots-file', pathList('standards-test-roots', testSourceRoots()*.absolutePath)
         def greenOnBase = effectiveStd('greenOnBase', '')
-        if (greenOnBase) {
-            args '--green-on-base', greenOnBase
-        }
-        collectOverrides().each { k, v ->
-            args '--override', "${k}=${v}".toString()
-        }
-        def errors = []
-        def flags = [apiLintTaskOk: false]
+        if (greenOnBase) args '--green-on-base', greenOnBase
+        collectOverrides().each { k, v -> args '--override', "${k}=${v}".toString() }
+        def errors = [], flags = [apiLintTaskOk: false]
         checkGradleStandards(errors, flags)
         checkBuiltinStandards(errors)
         if (errors) {
             errors.each { println "standardsGate: FAIL: ${it}" }
             throw new GradleException("standardsGate: ${errors.size()} Gradle standard violation(s):\n" + errors.join('\n'))
         }
-        if (flags.apiLintTaskOk) {
-            args '--api-lint-task-ok'
-        }
+        if (flags.apiLintTaskOk) args '--api-lint-task-ok'
     }
-    doLast {
-        runProseStandards()
-    }
+    doLast { runProseStandards() }
 }
 
 afterEvaluate {
     if (effectiveStd('standards.format') == 'on') {
         def fmt = resolveFormatTask()
-        if (fmt.task != null && fmt.task.enabled) {
-            tasks.named('standardsGate') { dependsOn fmt.task }
-        }
+        if (fmt.task != null && fmt.task.enabled) tasks.named('standardsGate') { dependsOn fmt.task }
     }
     if (effectiveStd('standards.apiLint') == 'on') {
         def api = resolveApiLintTask()
-        if (api.task != null && api.task.enabled) {
-            tasks.named('standardsGate') { dependsOn api.task }
-        }
+        if (api.task != null && api.task.enabled) tasks.named('standardsGate') { dependsOn api.task }
     }
     if (effectiveStd('standards.sast') == 'on') {
         def sastTaskName = effectiveStd('standards.sast.task', '')
-        if (sastTaskName) {
-            def st = tasks.findByName(sastTaskName)
-            if (st != null && st.enabled) {
-                tasks.named('standardsGate') { dependsOn st }
-            }
-        }
+        def st = sastTaskName ? tasks.findByName(sastTaskName) : null
+        if (st != null && st.enabled) tasks.named('standardsGate') { dependsOn st }
     }
 }
 
@@ -25019,26 +25407,46 @@ def fallback_baseline():
     return merge_base or git("hash-object", "-t", "tree", os.devnull) or EMPTY_TREE
 
 
+def _std_enabled(key, p, module=None):
+    if module is not None:
+        props = module_properties(module) if MODULES else properties()
+        return props.get(key, "").strip() == "on"
+    if not MODULES:
+        return properties().get(key, "").strip() == "on"
+    owner = max((m for m in MODULES if p.startswith(m + "/") or (m == "." and not p.startswith("gauntlet/"))),
+                key=lambda m: 0 if m == "." else len(m), default=None)
+    targets = [owner] if owner else MODULES
+    return any(module_properties(m).get(key, "").strip() == "on" for m in targets)
+
+
 def _is_api_lint_spec(p, module=None):
     low = p.rsplit("/", 1)[-1].lower()
     if "openapi" not in low or not low.endswith((".yaml", ".yml")):
         return False
-    if module is not None:
-        props = module_properties(module) if MODULES else properties()
-        return props.get("standards.apiLint", "").strip() == "on"
-    if not MODULES:
-        return properties().get("standards.apiLint", "").strip() == "on"
-    owner = max((m for m in MODULES if p.startswith(m + "/") or (m == "." and not p.startswith("gauntlet/"))),
-                key=lambda m: 0 if m == "." else len(m), default=None)
-    targets = [owner] if owner else MODULES
-    return any(module_properties(m).get("standards.apiLint", "").strip() == "on" for m in targets)
+    return _std_enabled("standards.apiLint", p, module)
+
+
+def _is_contract_spec(p, module=None):
+    low = p.lower()
+    if (low.startswith((".github/", ".git/", "gauntlet/", "tests/", "build/", "target/", ".gradle/", "node_modules/", "src/test/", "src/acceptancetest/"))
+            or any(s in low for s in ("/build/", "/target/", "/.gradle/", "/node_modules/", "/gauntlet/", "/src/test/", "/src/acceptancetest/", "/tests/"))):
+        return False
+    if not low.endswith((".yaml", ".yml", ".json")):
+        return False
+    fn = low.rsplit("/", 1)[-1]
+    if fn in ("package.json", "package-lock.json", "renovate.json") or fn.startswith("application"):
+        return False
+    is_cand = ("openapi" in fn or "swagger" in fn or "asyncapi" in fn or ".schema." in fn
+               or low.startswith(("schemas/", "contracts/", "events/", "api/", "docs/"))
+               or any(s in low for s in ("/schemas/", "/contracts/", "/events/", "/api/", "/docs/")))
+    return is_cand and _std_enabled("standards.compatibility", p, module)
 
 
 def _keep_watched_path(p, allowed_inputs=None, module=None):
     if not p or p.startswith(("build/", "target/", ".gradle/")) or any(s in p for s in ("/build/", "/target/", "/.gradle/")):
         return False
     inps = INPUTS if allowed_inputs is None else allowed_inputs
-    if _is_db_migration_path(p):
+    if _is_db_migration_path(p) or _is_contract_spec(p, module):
         return True
     base = p.rsplit("/", 1)[-1]
     low = base.lower()
@@ -25948,7 +26356,7 @@ def _is_db_migration_path(p):
 
 
 def is_nested_delivery_path(p):
-    if _is_db_migration_path(p):
+    if _is_db_migration_path(p) or _is_contract_spec(p):
         return True
     if p.lower().endswith(".json"):
         return _is_k8s_json(p)
@@ -27132,8 +27540,10 @@ for required in gauntlet/claude/settings.json gauntlet/claude/agents/reviewer.md
                 gauntlet/roles/coordinator.md gauntlet/roles/executor.md gauntlet/roles/reviewer.md \
                 gauntlet/roles/reviewer-checklist.md gauntlet/roles/tester.md gauntlet/hooks/diff_digest.py \
                 gauntlet/hooks/stop_journal.py gauntlet/tools/security/SecurityCli.java \
-                gauntlet/tools/integrity/IntegrityCli.java gauntlet/tools/standards/StandardsCli.java \
-                gauntlet/sql/GauntletSqlInspector.java gauntlet/config/db-migrations-allowlist.txt \
+                gauntlet/tools/security/SecurityHttpAuth.java gauntlet/tools/integrity/IntegrityCli.java \
+                gauntlet/tools/standards/StandardsCli.java gauntlet/tools/standards/StandardsRuntime.java \
+                gauntlet/tools/standards/StandardsCompatibility.java gauntlet/sql/GauntletSqlInspector.java \
+                gauntlet/config/db-migrations-allowlist.txt gauntlet/config/compatibility-allowlist.txt \
                 gauntlet/templates/task-card.md gauntlet/templates/pr-body.md gauntlet/templates/test-report.md \
                 gauntlet/templates/tester-report.md gauntlet/templates/CODEOWNERS \
                 gauntlet/adapters/antigravity/agy_hooks.py gauntlet/adapters/grok/grok_hooks.py; do
@@ -34522,13 +34932,16 @@ import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 
 /**
- * Application, container, Kubernetes/Helm and runtime ASM security gate (5.5.0).
+ * Application, container, Kubernetes/Helm and runtime ASM security gate (5.8.0).
  *
  * <p>Unconditionally checks repository/module delivery artifacts (Dockerfile + .dockerignore,
  * Kubernetes/Helm manifests, Spring Boot non-test runtime configuration & resource keystores,
  * OpenAPI array bounds when apiLint=on) and statically inspects Java/Spring application code
  * in src/main for injection, unsafe deserialization/XXE, weak crypto/TLS bypass, controller
- * JPA @Entity exposure, raw DB error leakage and timeout-less outbound HTTP clients.
+ * JPA @Entity exposure, raw DB error leakage, modern outbound HTTP client timeouts
+ * (RestTemplate/RestClient/WebClient/HttpClient), deny-by-default HTTP endpoint authentication
+ * (SEC_JAVA_ENDPOINT_UNAUTHENTICATED), mass assignment (SEC_JAVA_MASS_ASSIGNMENT) and CRLF log
+ * injection (SEC_JAVA_LOG_INJECTION).
  */
 public final class SecurityGate {
 
@@ -34607,7 +35020,8 @@ public final class SecurityGate {
             if (compiler == null) {
                 throw new IOException("JavaCompiler unavailable for source launch");
             }
-            List<String> activeSecurity = List.of("SecurityArtifacts.java", "SecurityCli.java", "SecurityJavaSast.java");
+            List<String> activeSecurity = List.of(
+                    "SecurityArtifacts.java", "SecurityCli.java", "SecurityHttpAuth.java", "SecurityJavaSast.java");
             List<Path> sources = activeSecurity.stream().map(pkgDir::resolve).filter(Files::isRegularFile).toList();
             if (sources.size() != activeSecurity.size()) {
                 throw new IOException("missing required security helper source in " + pkgDir);
@@ -34762,12 +35176,14 @@ import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 
 /**
- * Project standards gate (revision 5.7.0, contract section 17).
+ * Project standards gate (revision 5.8.0, contract section 17).
  *
  * <p>Delegates fail-closed validation of standards.* keys, architecture preset,
  * zero-downtime DB migrations (Liquibase/Flyway), JPA/JDBC & virtual-thread hygiene,
- * dependency locking, secret scan, git conventions, package structure, bidirectional
- * docs/navigation.md check and tests.redOnBase to gauntlet.tools.standards.*.
+ * observability (shutdown/probes/trace/SLF4J/PII), resilience (broker DLQ/scheduled locks),
+ * HTTP API contracts (RFC 9457 ProblemDetail/@Valid/bounded pagination), backward contract
+ * compatibility (OpenAPI/AsyncAPI/JSON Schema/DTO), dependency locking, secret scan,
+ * git conventions, package structure, docs/navigation.md and tests.redOnBase to gauntlet.tools.standards.*.
  */
 public final class StandardsGate {
 
@@ -34847,8 +35263,9 @@ public final class StandardsGate {
                 throw new IOException("JavaCompiler unavailable for source launch");
             }
             List<String> activeStandards = List.of(
-                    "StandardsCli.java", "StandardsDbMigrations.java", "StandardsPersistence.java",
-                    "StandardsRedOnBase.java", "StandardsSqlGraph.java");
+                    "StandardsCli.java", "StandardsCompatibility.java", "StandardsDbMigrations.java",
+                    "StandardsPersistence.java", "StandardsRedOnBase.java", "StandardsRuntime.java",
+                    "StandardsSqlGraph.java");
             List<Path> sources = activeStandards.stream().map(pkgDir::resolve).filter(Files::isRegularFile).toList();
             if (sources.size() != activeStandards.size()) {
                 throw new IOException("missing required standards helper source in " + pkgDir);
@@ -52025,6 +52442,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import static gauntlet.tools.security.SecurityJavaSast.javaLiteralMask;
 
 public final class SecurityCli {
 
@@ -52039,7 +52457,8 @@ public final class SecurityCli {
             "SEC_ASM_TLS_BYPASS", "SEC_ASM_OPENAPI_UNBOUNDED",
             "SEC_JAVA_SQL_INJECTION", "SEC_JAVA_CMD_SPEL_JNDI", "SEC_JAVA_DESERIALIZATION_XXE",
             "SEC_JAVA_WEAK_CRYPTO_TLS", "SEC_JAVA_ENTITY_EXPOSURE", "SEC_JAVA_RAW_DB_ERROR_LEAK",
-            "SEC_JAVA_HTTP_NO_TIMEOUT"
+            "SEC_JAVA_HTTP_NO_TIMEOUT", "SEC_JAVA_ENDPOINT_UNAUTHENTICATED",
+            "SEC_JAVA_MASS_ASSIGNMENT", "SEC_JAVA_LOG_INJECTION"
     );
 
     record AllowRule(String ruleId, String pattern, PathMatcher matcher) {}
@@ -52306,9 +52725,1892 @@ public final class SecurityCli {
         for (int i = 0; i < end; i++) if (src.charAt(i) == '\n') line++;
         return line;
     }
+
+    static String stripSecTypeAnns(String raw) {
+        if (raw == null || raw.indexOf('@') < 0) return raw == null ? "" : raw.trim();
+        BitSet lit = javaLiteralMask(raw);
+        StringBuilder sb = new StringBuilder(raw.length());
+        int i = 0, n = raw.length();
+        while (i < n) {
+            if (!lit.get(i) && raw.charAt(i) == '@') {
+                i++;
+                while (i < n && Character.isWhitespace(raw.charAt(i))) i++;
+                while (i < n && (Character.isJavaIdentifierPart(raw.charAt(i)) || raw.charAt(i) == '.')) i++;
+                while (i < n && Character.isWhitespace(raw.charAt(i))) i++;
+                if (i < n && raw.charAt(i) == '(') {
+                    int d = 1; i++;
+                    while (i < n && d > 0) {
+                        if (!lit.get(i)) { if (raw.charAt(i) == '(') d++; else if (raw.charAt(i) == ')') d--; }
+                        i++;
+                    }
+                }
+                sb.append(' ');
+            } else sb.append(raw.charAt(i++));
+        }
+        return sb.toString().replaceAll("\\s+", " ").replaceAll("(?<!\\.)\\s*\\.\\s*(?!\\.)", ".")
+                .replaceAll("\\s*<\\s*", "<").replaceAll("\\s*>\\s*", ">").replaceAll("\\s*\\[\\s*]", "[]").trim();
+    }
+
+    static String[] splitTopTernary(String expr) {
+        BitSet lit = javaLiteralMask(expr);
+        int d = 0, qIdx = -1, qDepth = 0;
+        for (int i = 0; i < expr.length(); i++) {
+            if (lit.get(i)) continue;
+            char c = expr.charAt(i);
+            if (c == '(' || c == '[' || c == '{') d++;
+            else if (c == ')' || c == ']' || c == '}') d = Math.max(0, d - 1);
+            else if (d == 0 && c == '?') { if (qDepth++ == 0) qIdx = i; }
+            else if (d == 0 && c == ':' && qDepth > 0 && --qDepth == 0) {
+                return new String[]{expr.substring(0, qIdx), expr.substring(qIdx + 1, i), expr.substring(i + 1)};
+            }
+        }
+        return null;
+    }
+
+    static String extractBalancedParensContent(String code, BitSet lit, int openAfterParen) {
+        int d = 1;
+        for (int i = openAfterParen; i < code.length(); i++) {
+            if (lit.get(i)) continue;
+            char c = code.charAt(i);
+            if (c == '(') d++;
+            else if (c == ')' && --d == 0) return code.substring(openAfterParen, i);
+        }
+        return code.substring(openAfterParen);
+    }
+
+    static List<String> splitTopLevelArgs(String s) {
+        List<String> out = new ArrayList<>();
+        BitSet lit = javaLiteralMask(s);
+        int depth = 0, last = 0;
+        for (int i = 0; i < s.length(); i++) {
+            if (lit.get(i)) continue;
+            char c = s.charAt(i);
+            if (c == '(' || c == '<' || c == '[' || c == '{') depth++;
+            else if (c == ')' || c == '>' || c == ']' || c == '}') depth = Math.max(0, depth - 1);
+            else if (c == ',' && depth == 0) { out.add(s.substring(last, i)); last = i + 1; }
+        }
+        if (last < s.length()) out.add(s.substring(last));
+        return out;
+    }
+
+    static List<String> splitConcatParts(String s) {
+        List<String> out = new ArrayList<>();
+        BitSet lit = javaLiteralMask(s);
+        int depth = 0, last = 0;
+        for (int i = 0; i < s.length(); i++) {
+            if (lit.get(i)) continue;
+            char c = s.charAt(i);
+            if (c == '(' || c == '[' || c == '{') depth++;
+            else if (c == ')' || c == ']' || c == '}') depth = Math.max(0, depth - 1);
+            else if (c == '+' && depth == 0) { out.add(s.substring(last, i)); last = i + 1; }
+        }
+        out.add(s.substring(last));
+        return out;
+    }
+
+    static String stripLeadingAnnotations(String param) {
+        String s = param.trim();
+        BitSet lit = javaLiteralMask(s);
+        int i = 0, n = s.length();
+        while (i < n) {
+            while (i < n && Character.isWhitespace(s.charAt(i))) i++;
+            if (i < n && s.charAt(i) == '@') {
+                i++;
+                while (i < n && (Character.isJavaIdentifierPart(s.charAt(i)) || s.charAt(i) == '.')) i++;
+                while (i < n && Character.isWhitespace(s.charAt(i))) i++;
+                if (i < n && s.charAt(i) == '(') i += 1 + extractBalancedParensContent(s, lit, i + 1).length() + 1;
+            } else if (s.startsWith("final ", i) || s.startsWith("final\t", i)) i += 6;
+            else break;
+        }
+        return s.substring(i).trim();
+    }
+
+    static String[] parseParamTypeAndName(String cleanDecl) {
+        String s = cleanDecl.replace("...", "[]").trim();
+        if (s.isEmpty()) return null;
+        int end = s.length() - 1;
+        while (end >= 0 && (s.charAt(end) == ']' || s.charAt(end) == '[' || Character.isWhitespace(s.charAt(end)))) end--;
+        int nameEnd = end + 1;
+        while (end >= 0 && Character.isJavaIdentifierPart(s.charAt(end))) end--;
+        String name = s.substring(end + 1, nameEnd).trim();
+        String type = (s.substring(0, end + 1).trim() + s.substring(nameEnd).trim()).trim();
+        return (name.isEmpty() || type.isEmpty()) ? null : new String[]{type, name};
+    }
+
+    static String simpleTypeOf(String rawType) {
+        String t = stripSecTypeAnns(rawType);
+        int lt = t.indexOf('<');
+        if (lt >= 0) t = t.substring(0, lt).trim();
+        while (t.endsWith("[]")) t = t.substring(0, t.length() - 2).trim();
+        int dot = t.lastIndexOf('.');
+        return dot >= 0 ? t.substring(dot + 1).trim() : t;
+    }
+
+    record SecPkgImports(String pkg, Map<String, String> explicitTypes, Set<String> wildcardPkgs,
+                         Map<String, String> explicitStatics, Set<String> wildcardStatics) {}
+
+    static String parseSecPackage(String masked) {
+        Matcher pm = Pattern.compile("(?m)^\\s*package\\s+([A-Za-z_][A-Za-z0-9_.]*)\\s*;").matcher(masked);
+        return pm.find() ? pm.group(1).trim() : "";
+    }
+
+    static SecPkgImports parseSecPkgImports(String masked) {
+        String pkg = parseSecPackage(masked);
+        Map<String, String> exp = new LinkedHashMap<>(), expSt = new LinkedHashMap<>();
+        Set<String> wild = new LinkedHashSet<>(), wildSt = new LinkedHashSet<>();
+        Matcher im = Pattern.compile("(?m)^\\s*import\\s+(static\\s+)?([A-Za-z_][A-Za-z0-9_.]*(?:\\.\\*)?)\\s*;").matcher(masked);
+        while (im.find()) {
+            boolean st = im.group(1) != null;
+            String ref = im.group(2).trim();
+            if (ref.endsWith(".*")) (st ? wildSt : wild).add(ref.substring(0, ref.length() - 2));
+            else {
+                int dot = ref.lastIndexOf('.');
+                if (dot > 0) (st ? expSt : exp).put(ref.substring(dot + 1), st ? ref.substring(0, dot) : ref);
+            }
+        }
+        return new SecPkgImports(pkg, exp, wild, expSt, wildSt);
+    }
+
+    static String cleanSecTypeRef(String rawRef) {
+        String t = stripSecTypeAnns(rawRef == null ? "" : rawRef);
+        int lt = t.indexOf('<');
+        if (lt >= 0) t = t.substring(0, lt);
+        return t.replace("...", "").replace("[]", "").replaceAll("\\s*\\.\\s*", ".").trim();
+    }
+
+    static String resolveSecTypeRef(String rawRef, String enclosingFqcn, SecPkgImports imp, Set<String> knownFqcns) {
+        String ref = cleanSecTypeRef(rawRef);
+        if (ref.isEmpty()) return "";
+        String pkg = imp != null ? imp.pkg() : "";
+        String scope = enclosingFqcn == null ? "" : enclosingFqcn;
+        while (!scope.isEmpty() && (pkg.isEmpty() || (scope.length() > pkg.length() && scope.startsWith(pkg + ".")))) {
+            if (knownFqcns.contains(scope + "." + ref)) return scope + "." + ref;
+            if (!ref.contains(".") && (scope.equals(ref) || scope.endsWith("." + ref))) return scope;
+            int ld = scope.lastIndexOf('.');
+            scope = ld > 0 ? scope.substring(0, ld) : "";
+        }
+        if (ref.contains(".")) {
+            if (knownFqcns.contains(ref)) return ref;
+            int fd = ref.indexOf('.');
+            String first = ref.substring(0, fd), rest = ref.substring(fd);
+            if (imp != null && imp.explicitTypes().containsKey(first)) return imp.explicitTypes().get(first) + rest;
+            String sp = pkg.isEmpty() ? ref : pkg + "." + ref;
+            if (knownFqcns.contains(sp)) return sp;
+            if (imp != null) for (String wp : imp.wildcardPkgs()) if (knownFqcns.contains(wp + "." + ref)) return wp + "." + ref;
+            return ref;
+        }
+        if (imp != null && imp.explicitTypes().containsKey(ref)) return imp.explicitTypes().get(ref);
+        String samePkg = pkg.isEmpty() ? ref : pkg + "." + ref;
+        if (knownFqcns.contains(samePkg)) return samePkg;
+        if (imp != null) for (String wp : imp.wildcardPkgs()) if (knownFqcns.contains(wp + "." + ref)) return wp + "." + ref;
+        return samePkg;
+    }
+
+    static int findTopSecKeyword(String hdrMask, String kw) {
+        int d = 0;
+        for (int i = 0; i < hdrMask.length(); i++) {
+            char c = hdrMask.charAt(i);
+            if (c == '(' || c == '<') d++;
+            else if (c == ')' || c == '>') d = Math.max(0, d - 1);
+            else if (d == 0 && hdrMask.startsWith(kw, i)
+                    && (i == 0 || !Character.isJavaIdentifierPart(hdrMask.charAt(i - 1)))
+                    && (i + kw.length() >= hdrMask.length() || !Character.isJavaIdentifierPart(hdrMask.charAt(i + kw.length())))) {
+                return i + kw.length();
+            }
+        }
+        return -1;
+    }
+
+    static String extractSecSuperclassRef(String hdrMask) {
+        int ext = findTopSecKeyword(hdrMask, "extends");
+        if (ext < 0) return "";
+        String tail = hdrMask.substring(ext).replaceFirst("\\b(?:implements|permits)\\b[\\s\\S]*$", "");
+        return cleanSecTypeRef(tail);
+    }
+
+    static List<String> extractSecSuperInterfaceRefs(String hdrMask, String kind) {
+        int kwIdx = findTopSecKeyword(hdrMask, "interface".equals(kind) ? "extends" : "implements");
+        if (kwIdx < 0) return List.of();
+        String tail = hdrMask.substring(kwIdx).replaceFirst("\\bpermits\\b[\\s\\S]*$", "");
+        List<String> out = new ArrayList<>();
+        int ad = 0, last = 0;
+        for (int i = 0; i < tail.length(); i++) {
+            char c = tail.charAt(i);
+            if (c == '<' || c == '(') ad++;
+            else if (c == '>' || c == ')') ad = Math.max(0, ad - 1);
+            else if (c == ',' && ad == 0) {
+                String cl = cleanSecTypeRef(tail.substring(last, i));
+                if (!cl.isEmpty()) out.add(cl);
+                last = i + 1;
+            }
+        }
+        String cl = cleanSecTypeRef(tail.substring(last));
+        if (!cl.isEmpty()) out.add(cl);
+        return out;
+    }
+
+    record SecSwitchArm(String preStmts, String resultExpr) {}
+
+    static List<SecSwitchArm> extractSwitchArms(String rawExpr) {
+        String expr = rawExpr.trim();
+        Matcher m = Pattern.compile("^switch\\s*\\(").matcher(expr);
+        if (!m.find()) return null;
+        BitSet lit = javaLiteralMask(expr);
+        int p = m.end() + extractBalancedParensContent(expr, lit, m.end()).length() + 1;
+        while (p < expr.length() && Character.isWhitespace(expr.charAt(p))) p++;
+        if (p >= expr.length() || expr.charAt(p) != '{' || SecurityJavaSast.blockEnd(expr, lit, p + 1) != expr.length() - 1) return null;
+        String body = expr.substring(p + 1, expr.length() - 1);
+        BitSet bLit = javaLiteralMask(body);
+        List<SecSwitchArm> out = new ArrayList<>();
+        boolean sawArrow = false, sawArm = false;
+        int br = 0, pr = 0, bk = 0;
+        for (int i = 0; i < body.length(); ) {
+            if (bLit.get(i)) { i++; continue; }
+            char c = body.charAt(i);
+            if (c == '(') { pr++; i++; } else if (c == ')') { pr = Math.max(0, pr - 1); i++; }
+            else if (c == '[') { bk++; i++; } else if (c == ']') { bk = Math.max(0, bk - 1); i++; }
+            else if (c == '{') { br++; i++; } else if (c == '}') { br = Math.max(0, br - 1); i++; }
+            else if (br == 0 && pr == 0 && bk == 0 && c == '-' && i + 1 < body.length() && body.charAt(i + 1) == '>') {
+                sawArrow = true;
+                int j = i + 2;
+                while (j < body.length() && Character.isWhitespace(body.charAt(j))) j++;
+                if (j < body.length() && body.charAt(j) == '{') {
+                    int blkEnd = SecurityJavaSast.blockEnd(body, bLit, j + 1);
+                    sawArm |= collectSecSwitchArms(body.substring(j + 1, blkEnd), false, out);
+                    i = blkEnd + 1;
+                } else {
+                    int semi = nextSecExprSemi(body, bLit, j);
+                    if (semi < 0) return null;
+                    String arm = body.substring(j, semi).trim();
+                    sawArm = true;
+                    if (!arm.matches("^throw\\b[\\s\\S]*")) out.add(new SecSwitchArm("", arm));
+                    i = semi + 1;
+                }
+            } else i++;
+        }
+        if (!sawArrow) sawArm = collectSecSwitchArms(body, true, out);
+        return sawArm ? out : null;
+    }
+
+    private static boolean collectSecSwitchArms(String blk, boolean colonSwitch, List<SecSwitchArm> out) {
+        BitSet lit = javaLiteralMask(blk);
+        boolean found = false;
+        int armStart = 0, br = 0;
+        for (int i = 0; i < blk.length(); ) {
+            if (lit.get(i)) { i++; continue; }
+            char c = blk.charAt(i);
+            if (c == '{') { br++; i++; continue; }
+            if (c == '}') { br = Math.max(0, br - 1); i++; continue; }
+            if (blk.startsWith("switch", i) && (i == 0 || !Character.isJavaIdentifierPart(blk.charAt(i - 1)))
+                    && (i + 6 >= blk.length() || !Character.isJavaIdentifierPart(blk.charAt(i + 6)))) {
+                int p = i + 6;
+                while (p < blk.length() && Character.isWhitespace(blk.charAt(p))) p++;
+                if (p < blk.length() && blk.charAt(p) == '(') {
+                    p += 1 + extractBalancedParensContent(blk, lit, p + 1).length() + 1;
+                    while (p < blk.length() && Character.isWhitespace(blk.charAt(p))) p++;
+                    if (p < blk.length() && blk.charAt(p) == '{') { i = SecurityJavaSast.blockEnd(blk, lit, p + 1) + 1; continue; }
+                }
+            }
+            if (blk.startsWith("throw", i) && (i == 0 || !Character.isJavaIdentifierPart(blk.charAt(i - 1)))
+                    && i + 5 < blk.length() && !Character.isJavaIdentifierPart(blk.charAt(i + 5))) {
+                found = true;
+                int semi = nextSecExprSemi(blk, lit, i + 5);
+                if (semi > i + 5) { i = semi + 1; if (colonSwitch && br == 0) armStart = i; continue; }
+            }
+            if (blk.startsWith("yield", i) && (i == 0 || (!Character.isJavaIdentifierPart(blk.charAt(i - 1)) && blk.charAt(i - 1) != '.'))
+                    && i + 5 < blk.length() && (Character.isWhitespace(blk.charAt(i + 5)) || blk.charAt(i + 5) == '(')) {
+                int semi = nextSecExprSemi(blk, lit, i + 5);
+                if (semi > i + 5) {
+                    String y = blk.substring(i + 5, semi).trim();
+                    if (!y.isEmpty() && !"()".equals(y)) {
+                        out.add(new SecSwitchArm(blk.substring(armStart, i), y));
+                        found = true; i = semi + 1; if (colonSwitch && br == 0) armStart = i; continue;
+                    }
+                }
+            }
+            i++;
+        }
+        return found;
+    }
+
+    static int nextSecExprSemi(String s, BitSet lit, int from) {
+        int p = 0, bk = 0, br = 0;
+        for (int i = from; i < s.length(); i++) {
+            if (lit.get(i)) continue;
+            char c = s.charAt(i);
+            if (c == '(') p++; else if (c == ')') { if (p == 0) return -1; p--; }
+            else if (c == '[') bk++; else if (c == ']') bk = Math.max(0, bk - 1);
+            else if (c == '{') br++; else if (c == '}') { if (br == 0) return -1; br--; }
+            else if (c == ';' && p == 0 && bk == 0 && br == 0) return i;
+        }
+        return -1;
+    }
+
+    static boolean antMatches(String pattern, String path) {
+        String pat = pattern.trim(), p = path.trim();
+        if (pat.isEmpty()) return false;
+        if ("/**".equals(pat) || "**".equals(pat) || ("/*".equals(pat) && p.indexOf('/', 1) < 0)) return true;
+        if (!pat.startsWith("/")) pat = "/" + pat;
+        if (!p.startsWith("/")) p = "/" + p;
+        StringBuilder rx = new StringBuilder("^");
+        for (int i = 0; i < pat.length(); ) {
+            if (pat.startsWith("/**", i)) { rx.append("(?:/.*)?"); i += 3; }
+            else if (pat.startsWith("**", i)) { rx.append(".*"); i += 2; }
+            else if (pat.charAt(i) == '*') { rx.append("[^/]*"); i++; }
+            else if (pat.charAt(i) == '?') { rx.append("[^/]"); i++; }
+            else if (pat.charAt(i) == '{') {
+                int close = pat.indexOf('}', i + 1);
+                rx.append(i + 1 < pat.length() && pat.charAt(i + 1) == '*' ? ".*" : "[^/]+");
+                i = close > i ? close + 1 : i + 1;
+            } else rx.append(Pattern.quote(String.valueOf(pat.charAt(i++))));
+        }
+        return Pattern.compile(rx.append("$").toString()).matcher(p).matches();
+    }
+
+    static void extractStringLiteralsInto(String src, List<String> out) {
+        Matcher m = Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(src);
+        while (m.find()) out.add(m.group(1));
+    }
+
+    static String compactTypeLabel(String typeAndName) {
+        String[] tp = parseParamTypeAndName(typeAndName);
+        return tp == null ? typeAndName : tp[0];
+    }
+
+    record SecIfaceMethod(
+            String name, Set<String> typeParams, List<String> rawParams, List<String> paramSimples,
+            boolean mapped, List<String> paths, boolean mutating, boolean hasAuth, boolean explicitlyPublic, boolean untypedBody) {}
+
+    static String paramSimpleSig(String rawParamDecl) {
+        String[] tp = parseParamTypeAndName(stripLeadingAnnotations(rawParamDecl));
+        if (tp == null) return "";
+        String t = stripSecTypeAnns(tp[0]);
+        StringBuilder ng = new StringBuilder();
+        int ad = 0;
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (c == '<') ad++; else if (c == '>') ad = Math.max(0, ad - 1);
+            else if (ad == 0 && !Character.isWhitespace(c)) ng.append(c);
+        }
+        String s = ng.toString();
+        int br = s.indexOf('[');
+        String base = br >= 0 ? s.substring(0, br) : s, dims = br >= 0 ? s.substring(br) : "";
+        int dot = base.lastIndexOf('.');
+        return (dot >= 0 ? base.substring(dot + 1) : base) + dims;
+    }
+
+    static void parseTypeParamNamesInto(String angleContent, Set<String> out) {
+        for (String seg : splitTopLevelArgs(angleContent)) {
+            Matcher m = Pattern.compile("\\b([A-Za-z_$][A-Za-z0-9_$]*)\\b").matcher(stripSecTypeAnns(seg));
+            if (m.find()) out.add(m.group(1));
+        }
+    }
+
+    static Set<String> extractSecIfaceTypeParams(String hdrMask, String ifaceName) {
+        Set<String> out = new LinkedHashSet<>();
+        Matcher m = Pattern.compile("\\binterface\\s+" + Pattern.quote(ifaceName) + "\\s*<").matcher(hdrMask);
+        if (m.find()) {
+            int start = m.end(), d = 1, i = start;
+            while (i < hdrMask.length() && d > 0) {
+                char c = hdrMask.charAt(i++);
+                if (c == '<') d++; else if (c == '>') d--;
+            }
+            if (d == 0) parseTypeParamNamesInto(hdrMask.substring(start, i - 1), out);
+        }
+        return out;
+    }
+
+    static Set<String> extractSecMethodTypeParams(String methodHdrMask, Set<String> inherited) {
+        Set<String> out = new LinkedHashSet<>(inherited);
+        BitSet lit = javaLiteralMask(methodHdrMask);
+        for (int i = 0, n = methodHdrMask.length(); i < n; ) {
+            char c = methodHdrMask.charAt(i);
+            if (c == '@') {
+                i++;
+                while (i < n && (Character.isJavaIdentifierPart(methodHdrMask.charAt(i)) || methodHdrMask.charAt(i) == '.')) i++;
+                while (i < n && Character.isWhitespace(methodHdrMask.charAt(i))) i++;
+                if (i < n && methodHdrMask.charAt(i) == '(') i += 1 + extractBalancedParensContent(methodHdrMask, lit, i + 1).length() + 1;
+            } else if (c == '<') {
+                int start = i + 1, d = 1; i++;
+                while (i < n && d > 0) {
+                    if (methodHdrMask.charAt(i) == '<') d++; else if (methodHdrMask.charAt(i) == '>') d--;
+                    i++;
+                }
+                if (d == 0) {
+                    String after = stripSecTypeAnns(methodHdrMask.substring(i)).trim();
+                    if (!after.isEmpty() && !after.startsWith("[") && !after.startsWith(".")) {
+                        parseTypeParamNamesInto(methodHdrMask.substring(start, i - 1), out);
+                    }
+                }
+            } else i++;
+        }
+        return out;
+    }
+
+    static List<SecIfaceMethod> matchingSecIfaceMethods(
+            Set<String> allIfaces, Map<String, List<SecIfaceMethod>> ifaceMethods, String mName, List<String> ctrlSimples) {
+        List<SecIfaceMethod> out = new ArrayList<>();
+        for (String iface : allIfaces) {
+            for (SecIfaceMethod im : ifaceMethods.getOrDefault(iface, List.of())) {
+                if (!im.name().equals(mName) || im.paramSimples().size() != ctrlSimples.size()) continue;
+                boolean ok = true;
+                for (int k = 0; k < ctrlSimples.size(); k++) {
+                    String is = im.paramSimples().get(k), cs = ctrlSimples.get(k);
+                    if (is.equals(cs)) continue;
+                    int br = is.indexOf('[');
+                    String ib = br >= 0 ? is.substring(0, br) : is, idims = br >= 0 ? is.substring(br) : "";
+                    if (im.typeParams().contains(ib) && (idims.isEmpty() || cs.endsWith(idims))) continue;
+                    ok = false; break;
+                }
+                if (ok) out.add(im);
+            }
+        }
+        return out;
+    }
 }
 
 ===== END FILE gauntlet/tools/security/SecurityCli.java =====
+
+===== BEGIN FILE gauntlet/tools/security/SecurityHttpAuth.java =====
+package gauntlet.tools.security;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static gauntlet.tools.security.SecurityCli.*;
+import static gauntlet.tools.security.SecurityJavaSast.*;
+
+final class SecurityHttpAuth {
+
+    private SecurityHttpAuth() {}
+
+    static final Set<String> SAFE_CRLF_SCALARS = Set.of(
+            "byte", "short", "int", "long", "float", "double", "boolean",
+            "Byte", "Short", "Integer", "Long", "Float", "Double", "Boolean",
+            "UUID", "BigDecimal", "BigInteger", "Instant", "LocalDate", "LocalTime",
+            "LocalDateTime", "OffsetDateTime", "OffsetTime", "ZonedDateTime", "Duration", "Period");
+
+    static final Set<String> UNTYPED_BIND_TYPES = Set.of(
+            "Map", "HashMap", "LinkedHashMap", "TreeMap", "SortedMap", "NavigableMap",
+            "ConcurrentMap", "ConcurrentHashMap", "MultiValueMap", "LinkedMultiValueMap", "Properties",
+            "JsonNode", "ObjectNode", "ArrayNode", "JsonObject", "JsonArray", "JsonStructure",
+            "JsonValue", "JsonElement", "JSONObject", "JSONArray", "Object");
+
+    static final Set<String> BIND_WRAPPERS = Set.of(
+            "Optional", "List", "Set", "Collection", "Iterable", "HttpEntity", "RequestEntity", "Mono", "Flux");
+
+    static final Pattern MAPPING_ANN = Pattern.compile(
+            "@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?(Get|Post|Put|Patch|Delete|Request)Mapping\\b");
+
+    static final Pattern AUTH_METHOD_OR_CLASS_ANN = Pattern.compile(
+            "@(?:org\\.springframework\\.security\\.access\\.prepost\\.|org\\.springframework\\.security\\.access\\.annotation\\."
+                    + "|jakarta\\.annotation\\.security\\.|javax\\.annotation\\.security\\.)?"
+                    + "(PreAuthorize|PostAuthorize|Secured|RolesAllowed|DenyAll)\\b\\s*(?:\\(([^)]*)\\))?");
+
+    static final Pattern OPEN_AUTH_EXPR = Pattern.compile(
+            "(?is)^\\s*\"\\s*(?:permitAll(?:\\s*\\(\\s*\\))?|true|anonymous|isAnonymous\\s*\\(\\s*\\)"
+                    + "|has(?:Any)?(?:Authority|Role)\\s*\\(\\s*'(?:ROLE_)?ANONYMOUS'\\s*\\))"
+                    + "(?:\\s*(?:\\bor\\b|\\|\\|)\\s*.*)?\\s*\"\\s*$"
+                    + "|(?is)^\\s*\"[^\"]*(?:\\bor\\b|\\|\\|)\\s*(?:permitAll|true\\b|isAnonymous)[^\"]*\"\\s*$");
+
+    record RepoSecIndex(
+            boolean hasGlobalAuthChain,
+            List<String> openAntPatterns,
+            Set<String> controllerAnns,
+            Set<String> knownTypes,
+            Map<String, String> superOf,
+            Map<String, Boolean> classHasAuth,
+            Map<String, Boolean> classExplicitlyPublic,
+            Map<String, List<String>> classBasePaths,
+            Map<String, Set<String>> interfacesOf,
+            Map<String, List<SecIfaceMethod>> ifaceMethods,
+            Set<String> enumFqcns,
+            Map<String, Map<String, String>> dtoMemberTypes,
+            Set<String> fullHttpFactoryOk,
+            Set<String> fullHttpFactoryBad,
+            Set<String> webConnectorOk,
+            Set<String> webConnectorBad,
+            Set<String> crlfSanitizerOk,
+            Set<String> crlfSanitizerBad) {}
+
+    record ScannedDecl(int nameStart, int hdrStart, String name, String paramsRaw, int bodyStart, int bodyEnd, boolean isAbstract) {}
+
+    static RepoSecIndex buildRepoSecIndex(List<Path> allJava) throws java.io.IOException {
+        Set<String> ctrlAnns = new HashSet<>(Set.of("RestController", "Controller")), knownTypes = new HashSet<>();
+        Map<Path, String> rawCodes = new LinkedHashMap<>(), maskedCodes = new LinkedHashMap<>();
+        Set<String> enums = new HashSet<>(), fullOk = new HashSet<>(), fullBad = new HashSet<>(),
+                wcOk = new HashSet<>(), wcBad = new HashSet<>(), crlfOk = new HashSet<>(), crlfBad = new HashSet<>();
+        Map<String, String> superOf = new HashMap<>();
+        Map<String, Boolean> clsAuth = new HashMap<>(), clsPub = new HashMap<>();
+        Map<String, List<String>> clsPaths = new HashMap<>();
+        Map<String, Set<String>> ifacesOf = new HashMap<>();
+        Map<String, List<SecIfaceMethod>> ifMethods = new HashMap<>();
+        Map<String, Map<String, String>> dtoMembers = new HashMap<>();
+        boolean globalAuth = false, globalPermitAll = false;
+        List<String> openPatterns = new ArrayList<>();
+
+        for (Path jf : allJava) {
+            String code = stripJavaComments(Files.readString(jf, StandardCharsets.UTF_8));
+            String masked = maskStringLiterals(code), fn = jf.getFileName().toString();
+            rawCodes.put(jf, code);
+            maskedCodes.put(jf, masked);
+            Matcher ma = Pattern.compile("@(?:org\\.springframework\\.(?:web\\.bind\\.annotation|stereotype)\\.)?(?:Rest)?Controller\\b[\\s\\S]{0,240}?@interface\\s+([A-Za-z_][A-Za-z0-9_]*)").matcher(code);
+            while (ma.find()) ctrlAnns.add(ma.group(1));
+            for (ScannedTypeUnit tu : scanTypeUnits(code, javaLiteralMask(code), fn.substring(0, fn.length() - 5))) {
+                knownTypes.add(tu.fqcn());
+                if ("enum".equals(tu.kind())) enums.add(tu.fqcn());
+            }
+        }
+        for (Map.Entry<Path, String> e : rawCodes.entrySet()) {
+            String fn = e.getKey().getFileName().toString(), cls = fn.substring(0, fn.length() - 5);
+            String code = e.getValue(), masked = maskedCodes.get(e.getKey());
+            BitSet lit = javaLiteralMask(code);
+            indexTypeHierarchyAndDto(cls, code, masked, lit, knownTypes, superOf, ifacesOf, clsAuth, clsPub, clsPaths, ifMethods, dtoMembers);
+            int[] chainFlags = indexSecurityFilterChains(code, lit, openPatterns);
+            if (chainFlags[0] > 0) globalAuth = true;
+            if (chainFlags[1] > 0) globalPermitAll = true;
+            indexModernHelpers(cls, code, lit, fullOk, fullBad, wcOk, wcBad, crlfOk, crlfBad);
+        }
+        return new RepoSecIndex(globalAuth && !globalPermitAll, openPatterns, ctrlAnns, knownTypes, superOf, clsAuth, clsPub,
+                clsPaths, ifacesOf, ifMethods, enums, dtoMembers, fullOk, fullBad, wcOk, wcBad, crlfOk, crlfBad);
+    }
+
+    record ScannedTypeUnit(String fqcn, String name, String kind, String hdrRaw, int bodyStart, int bodyEnd) {}
+
+    private static void indexTypeHierarchyAndDto(
+            String cls, String code, String masked, BitSet lit, Set<String> knownTypes, Map<String, String> superOf,
+            Map<String, Set<String>> ifacesOf, Map<String, Boolean> clsAuth, Map<String, Boolean> clsPub,
+            Map<String, List<String>> clsPaths, Map<String, List<SecIfaceMethod>> ifMethods,
+            Map<String, Map<String, String>> dtoMembers) {
+        SecPkgImports imp = parseSecPkgImports(masked);
+        for (ScannedTypeUnit tu : scanTypeUnits(code, lit, cls)) {
+            String fq = tu.fqcn(), hdr = tu.hdrRaw(), hdrMasked = maskStringLiterals(hdr);
+            BitSet hLit = javaLiteralMask(hdr);
+            if ("class".equals(tu.kind())) {
+                String supRef = extractSecSuperclassRef(hdrMasked);
+                if (!supRef.isEmpty()) superOf.put(fq, resolveSecTypeRef(supRef, fq, imp, knownTypes));
+            }
+            for (String ir : extractSecSuperInterfaceRefs(hdrMasked, tu.kind())) {
+                String ifq = resolveSecTypeRef(ir, fq, imp, knownTypes);
+                if (!ifq.isEmpty()) ifacesOf.computeIfAbsent(fq, k -> new HashSet<>()).add(ifq);
+            }
+            if (hasValidAuthAnnotation(hdr, hLit, 0)) clsAuth.put(fq, true);
+            if (has("@(?:jakarta\\.annotation\\.security\\.|javax\\.annotation\\.security\\.)?PermitAll\\b", hdrMasked)
+                    || hasExplicitOpenPreAuthorize(hdr, hLit, 0)) clsPub.put(fq, true);
+            List<String> cPaths = extractClassRequestMappingPaths(hdr);
+            if (!cPaths.isEmpty()) clsPaths.put(fq, cPaths);
+            if ("interface".equals(tu.kind())) {
+                indexInterfaceMappings(fq, extractSecIfaceTypeParams(hdrMasked, tu.name()), code, lit, tu.bodyStart(), tu.bodyEnd(), ifMethods);
+            } else if ("record".equals(tu.kind())) {
+                scanRecordHeaderInto(hdr, tu.name(), hLit, fq, imp, knownTypes, dtoMembers.computeIfAbsent(fq, k -> new HashMap<>()));
+            } else if ("class".equals(tu.kind())) {
+                scanTopLevelFieldsInto(code, lit, tu.bodyStart(), tu.bodyEnd(), fq, imp, knownTypes, dtoMembers.computeIfAbsent(fq, k -> new HashMap<>()));
+            }
+        }
+    }
+
+    private static void indexInterfaceMappings(
+            String fq, Set<String> ifaceTypeParams, String code, BitSet lit, int bodyStart, int bodyEnd,
+            Map<String, List<SecIfaceMethod>> ifMethods) {
+        for (ScannedDecl d : scanDirectMethods(code, lit, bodyStart, bodyEnd, true)) {
+            String hr = code.substring(d.hdrStart(), d.nameStart()), hm = maskStringLiterals(hr), mn = d.name();
+            List<String> ps = new ArrayList<>(), pSimples = new ArrayList<>();
+            for (String rp : splitTopLevelArgs(d.paramsRaw())) {
+                if (!rp.trim().isEmpty()) { ps.add(rp.trim()); pSimples.add(paramSimpleSig(rp.trim())); }
+            }
+            boolean mapped = MAPPING_ANN.matcher(hm).find();
+            boolean expPub = has("@(?:jakarta\\.annotation\\.security\\.|javax\\.annotation\\.security\\.)?PermitAll\\b", hm)
+                    || hasExplicitOpenPreAuthorize(hr, lit, d.hdrStart());
+            ifMethods.computeIfAbsent(fq, k -> new ArrayList<>()).add(new SecIfaceMethod(
+                    mn, extractSecMethodTypeParams(hm, ifaceTypeParams), ps, pSimples, mapped,
+                    mapped ? extractMethodMappingPaths(hr) : List.of(), mapped && isMutatingMapping(hr, hm),
+                    hasValidAuthAnnotation(hr, lit, d.hdrStart()), expPub, mapped && hasUntypedBoundParam(d.paramsRaw())));
+        }
+    }
+
+    private static int[] indexSecurityFilterChains(String code, BitSet lit, List<String> openPatterns) {
+        if (!code.contains("SecurityFilterChain") && !code.contains("SecurityWebFilterChain")) return new int[]{0, 0};
+        int auth = 0, permitAllAny = 0;
+        Matcher bm = Pattern.compile("\\bSecurity(?:Web)?FilterChain\\b[^{;]*\\{").matcher(code);
+        while (bm.find()) {
+            if (lit.get(bm.start())) continue;
+            int bEnd = blockEnd(code, lit, bm.end());
+            String body = code.substring(bm.end(), bEnd);
+            BitSet bLit = javaLiteralMask(body);
+            boolean scoped = body.contains(".securityMatcher(") || body.contains(".securityMatchers(");
+            boolean anyPermit = has("\\.\\s*any(?:Request|Exchange)\\s*\\(\\s*\\)\\s*\\.\\s*(?:permitAll|anonymous)\\s*\\(", body)
+                    || has("\\.\\s*any(?:Request|Exchange)\\s*\\(\\s*\\)\\s*\\.\\s*access\\s*\\([^)]*permitAll", body);
+            boolean anyAuth = has("\\.\\s*any(?:Request|Exchange)\\s*\\(\\s*\\)\\s*\\.\\s*(?:authenticated|fullyAuthenticated|denyAll|hasRole|hasAnyRole|hasAuthority|hasAnyAuthority|access)\\s*\\(", body)
+                    && !anyPermit;
+            if (!scoped && anyPermit) permitAllAny++;
+            if (!scoped && anyAuth) auth++;
+            if (scoped && anyPermit) extractBalancedCallLiterals(body, bLit, "\\.\\s*securityMatchers?\\s*\\(", null, openPatterns);
+            extractBalancedCallLiterals(body, bLit, "\\.\\s*(?:requestMatchers|pathMatchers)\\s*\\(", "^\\s*\\.\\s*(?:permitAll|anonymous)\\s*\\(", openPatterns);
+            extractBalancedCallLiterals(body, bLit, "\\.\\s*ignoring\\s*\\(\\s*\\)\\s*\\.\\s*requestMatchers\\s*\\(", null, openPatterns);
+        }
+        return new int[]{auth, permitAllAny};
+    }
+
+    private static void extractBalancedCallLiterals(String body, BitSet bLit, String openRx, String afterCloseRx, List<String> out) {
+        Matcher m = Pattern.compile(openRx).matcher(body);
+        while (m.find()) {
+            if (bLit.get(m.start())) continue;
+            String inner = extractBalancedParensContent(body, bLit, m.end());
+            int closeIdx = m.end() + inner.length();
+            if (afterCloseRx != null) {
+                String tail = closeIdx + 1 < body.length() ? body.substring(closeIdx + 1) : "";
+                if (!Pattern.compile(afterCloseRx).matcher(tail).find()) continue;
+            }
+            extractStringLiteralsInto(inner, out);
+        }
+    }
+
+    private static void indexModernHelpers(
+            String cls, String code, BitSet lit, Set<String> fullOk, Set<String> fullBad,
+            Set<String> wcOk, Set<String> wcBad, Set<String> crlfOk, Set<String> crlfBad) {
+        for (ScannedTypeUnit tu : scanTypeUnits(code, lit, cls)) {
+            for (ScannedDecl d : scanDirectMethods(code, lit, tu.bodyStart(), tu.bodyEnd(), false)) {
+                if (d.isAbstract()) continue;
+                String key = tu.fqcn() + "." + d.name();
+                String rawBody = code.substring(d.bodyStart(), d.bodyEnd()), maskedBody = maskStringLiterals(rawBody);
+                (isFullConnectAndReadFactorySafe(rawBody, maskedBody) ? fullOk : fullBad).add(key);
+                (isWebConnectorFactorySafe(rawBody, maskedBody) ? wcOk : wcBad).add(key);
+                List<String> ps = new ArrayList<>();
+                for (String rp : splitTopLevelArgs(d.paramsRaw())) if (!rp.trim().isEmpty()) ps.add(rp.trim());
+                String crlfKey = key + "#" + ps.size();
+                String[] firstParam = ps.size() == 1 ? parseParamTypeAndName(stripLeadingAnnotations(ps.get(0))) : null;
+                (firstParam != null && isMethodReturningCrlfSanitized(rawBody, firstParam[1]) ? crlfOk : crlfBad).add(crlfKey);
+            }
+        }
+    }
+
+    static boolean isZeroOrNegativeTimeout(String text) {
+        return has("\\bDuration\\s*\\.\\s*ZERO\\b"
+                + "|\\bDuration\\s*\\.\\s*of\\w+\\s*\\(\\s*(?:0[Ll]?|-\\d+[Ll]?)\\s*[,)]"
+                + "|\\b(?:(?:set|with)?(?:Connect|Read|Socket|Response|ConnectionRequest)Timeout|(?:connect|read|socket|response|connectionRequest)Timeout|timeout)\\s*\\(\\s*(?:0[Ll]?|-\\d+[Ll]?|null)\\s*\\)"
+                + "|\\bCONNECT_TIMEOUT_MILLIS\\s*,\\s*(?:0[Ll]?|-\\d+[Ll]?)\\b"
+                + "|\\bnew\\s+ReadTimeoutHandler\\s*\\(\\s*(?:0[Ll]?|-\\d+[Ll]?)\\b", text);
+    }
+
+    static boolean hasConnectTimeoutExpr(String s) {
+        return !isZeroOrNegativeTimeout(s) && has("\\.(?:(?:set|with)ConnectTimeout|connectTimeout)\\s*\\(|ChannelOption\\s*\\.\\s*CONNECT_TIMEOUT_MILLIS", s);
+    }
+
+    static boolean hasReadTimeoutExpr(String s) {
+        return !isZeroOrNegativeTimeout(s) && has("\\.(?:(?:set|with)(?:Read|Socket|Response)Timeout|readTimeout|responseTimeout)\\s*\\(|\\bnew\\s+ReadTimeoutHandler\\s*\\(", s);
+    }
+
+    private static boolean isFullConnectAndReadFactorySafe(String rawBody, String maskedBody) {
+        if (isZeroOrNegativeTimeout(maskedBody)) return false;
+        Matcher rm = Pattern.compile("\\breturn\\s+([^;]+);").matcher(maskedBody);
+        boolean any = false;
+        while (rm.find()) {
+            any = true;
+            String ex = rm.group(1).trim();
+            String pre = maskedBody.substring(0, rm.start());
+            if (hasConnectTimeoutExpr(ex) && hasReadTimeoutExpr(ex)) continue;
+            Matcher jdk = Pattern.compile("\\bnew\\s+(?:[A-Za-z0-9_$.]+\\.)?JdkClientHttpRequestFactory\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\)").matcher(ex);
+            if (jdk.find() && hasReadTimeoutExpr(ex) && isLocalVarConnectTimed(pre, jdk.group(1))) continue;
+            Matcher vm = Pattern.compile("^([A-Za-z_][A-Za-z0-9_]*)$").matcher(ex);
+            if (!vm.find()) return false;
+            String v = vm.group(1);
+            boolean conn = isLocalVarConnectTimed(pre, v);
+            if (!conn) {
+                Matcher jm = Pattern.compile("\\b" + Pattern.quote(v) + "\\s*=\\s*new\\s+(?:[A-Za-z0-9_$.]+\\.)?JdkClientHttpRequestFactory\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\)").matcher(pre);
+                if (jm.find()) conn = isLocalVarConnectTimed(pre, jm.group(1));
+            }
+            if (!conn || !isLocalVarReadTimed(pre, v)) return false;
+        }
+        return any;
+    }
+
+    private static boolean isWebConnectorFactorySafe(String rawBody, String maskedBody) {
+        if (isZeroOrNegativeTimeout(maskedBody)) return false;
+        Matcher rm = Pattern.compile("\\breturn\\s+([^;]+);").matcher(maskedBody);
+        boolean any = false;
+        while (rm.find()) {
+            any = true;
+            String ex = rm.group(1).trim(), pre = maskedBody.substring(0, rm.start());
+            if (isConnectorArgSafe(ex, pre)) continue;
+            Matcher vm = Pattern.compile("^([A-Za-z_][A-Za-z0-9_]*)$").matcher(ex);
+            if (!vm.find() || !isLocalConnectorVarSafe(pre, vm.group(1))) return false;
+        }
+        return any;
+    }
+
+    static boolean isLocalVarConnectTimed(String pre, String v) {
+        Matcher m = Pattern.compile("\\b" + Pattern.quote(v) + "\\s*(?:\\.\\s*setConnectTimeout\\s*\\([^;]*;|=\\s*[^;]*?(?:(?:set|with)ConnectTimeout|connectTimeout|CONNECT_TIMEOUT_MILLIS)[^;]*;)").matcher(pre);
+        int last = -1;
+        String lastMatch = "";
+        while (m.find()) { last = m.end(); lastMatch = m.group(); }
+        return last >= 0 && !isZeroOrNegativeTimeout(lastMatch)
+                && !Pattern.compile("\\b" + Pattern.quote(v) + "\\s*=(?!=)").matcher(pre).region(last, pre.length()).find();
+    }
+
+    static boolean isLocalVarReadTimed(String pre, String v) {
+        Matcher m = Pattern.compile("\\b" + Pattern.quote(v) + "\\s*(?:\\.\\s*(?:setReadTimeout|responseTimeout)\\s*\\([^;]*;|=\\s*[^;]*?(?:(?:set|with)(?:Read|Socket|Response)Timeout|readTimeout|responseTimeout|ReadTimeoutHandler)[^;]*;)").matcher(pre);
+        int last = -1;
+        String lastMatch = "";
+        while (m.find()) { last = m.end(); lastMatch = m.group(); }
+        return last >= 0 && !isZeroOrNegativeTimeout(lastMatch)
+                && !Pattern.compile("\\b" + Pattern.quote(v) + "\\s*=(?!=)").matcher(pre).region(last, pre.length()).find();
+    }
+
+    static boolean isConnectorArgSafe(String arg, String pre) {
+        if (hasConnectTimeoutExpr(arg) && hasReadTimeoutExpr(arg)) return true;
+        Matcher cm = Pattern.compile("\\bnew\\s+(?:[A-Za-z0-9_$.]+\\.)?(?:Reactor|Jdk|Jetty)ClientHttpConnector\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\)").matcher(arg);
+        if (cm.find()) {
+            String hc = cm.group(1);
+            return isLocalVarConnectTimed(pre, hc) && (isLocalVarReadTimed(pre, hc) || (arg.contains("ReadTimeoutHandler") && !isZeroOrNegativeTimeout(arg)));
+        }
+        return false;
+    }
+
+    static boolean isLocalConnectorVarSafe(String pre, String v) {
+        Matcher m = Pattern.compile("\\b" + Pattern.quote(v) + "\\s*=\\s*([^;]+);").matcher(pre);
+        String lastRhs = null;
+        while (m.find()) lastRhs = m.group(1);
+        return lastRhs != null && !isZeroOrNegativeTimeout(lastRhs) && isConnectorArgSafe(lastRhs, pre);
+    }
+
+    static void checkModernHttpTimeouts(
+            String rel, String cls, String code, String masked, SecPkgImports imp,
+            Set<String> rtOk, Set<String> rtBad, RepoSecIndex idx, List<Finding> findings) {
+        BitSet lit = javaLiteralMask(code);
+        List<ScannedTypeUnit> units = scanTypeUnits(code, lit, cls);
+        String defFq = imp.pkg().isEmpty() ? cls : imp.pkg() + "." + cls;
+        Matcher noTimeout = Pattern.compile(
+                "\\bnew\\s+(?:[A-Za-z0-9_$.]+\\.)?RestTemplate\\s*\\(([^)]*)\\)"
+                        + "|\\bHttpClient\\.newHttpClient\\s*\\(\\s*\\)"
+                        + "|\\b(?:RestClient|WebClient)\\.create\\s*\\(([^)]*)\\)").matcher(masked);
+        while (noTimeout.find()) {
+            String hit = noTimeout.group().trim();
+            if (noTimeout.group(1) != null) {
+                String ctorArg = noTimeout.group(1).trim(), preMasked = masked.substring(0, noTimeout.start());
+                if (ctorArg.matches("[A-Za-z_][A-Za-z0-9_]*") && isVarTimedOut(preMasked, ctorArg)
+                        && !has("\\b" + Pattern.quote(ctorArg) + "\\s*\\.[^;]*Duration\\.ZERO", preMasked)) continue;
+                Matcher fm = Pattern.compile("^(?!new\\b)(?:([A-Za-z_][A-Za-z0-9_$.]*)\\s*\\.\\s*)?([A-Za-z_][A-Za-z0-9_]*)\\s*\\(").matcher(ctorArg);
+                String curFq = enclosingTypeFqcnAt(units, noTimeout.start(), defFq);
+                if (fm.find() && resolveCrossHelper(fm.group(1), curFq, masked, imp, fm.group(2), idx, rtOk, rtBad)) continue;
+            }
+            findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, noTimeout.start()),
+                    "outbound HTTP client created without explicit connect/read timeout: " + hit));
+        }
+        checkInlineAndVarBuilders(rel, code, masked, lit, units, defFq, imp, idx, findings);
+    }
+
+    private static void checkInlineAndVarBuilders(
+            String rel, String code, String masked, BitSet lit, List<ScannedTypeUnit> units,
+            String defFq, SecPkgImports imp, RepoSecIndex idx, List<Finding> findings) {
+        Set<Integer> reportedLines = new HashSet<>();
+        for (String[] spec : List.of(
+                new String[]{"HttpClient\\.newBuilder\\s*\\(\\s*\\)", "hc", "HttpClient.newBuilder() used without positive .connectTimeout(...)"},
+                new String[]{"HttpRequest\\.newBuilder\\s*\\([^)]*\\)", "hr", "HttpRequest.newBuilder(...) used without positive .timeout(...)"},
+                new String[]{"RestClient\\.builder\\s*\\(\\s*\\)", "rc", "RestClient.builder() used without connect+read timeout .requestFactory(...)"},
+                new String[]{"WebClient\\.builder\\s*\\(\\s*\\)", "wc", "WebClient.builder() used without connect+read timeout .clientConnector(...)"},
+                new String[]{"new\\s+(?:[A-Za-z0-9_$.]+\\.)?RestTemplateBuilder\\s*\\([^)]*\\)", "rtb", "RestTemplateBuilder used without connect+read timeout configuration"})) {
+            Matcher bm = Pattern.compile("\\b" + spec[0]).matcher(code);
+            while (bm.find()) {
+                if (lit.get(bm.start())) continue;
+                int stmtStart = prevStmtBoundary(code, lit, bm.start());
+                int stmtEnd = nextStmtBoundary(code, lit, bm.end());
+                String stmtRaw = code.substring(stmtStart, stmtEnd);
+                String stmtMasked = maskStringLiterals(stmtRaw);
+                String preRaw = code.substring(0, stmtStart), preMasked = maskStringLiterals(preRaw);
+                Matcher lhs = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*$")
+                        .matcher(maskStringLiterals(code.substring(stmtStart, bm.start())).trim());
+                boolean assignedVar = lhs.find() && !maskStringLiterals(code.substring(bm.end(), stmtEnd)).contains(".build(");
+                String inspectRaw = stmtRaw, inspectMasked = stmtMasked;
+                if (assignedVar) {
+                    String v = lhs.group(1);
+                    int bEnd = blockEnd(code, lit, stmtEnd);
+                    String tail = sliceVarUsage(code, lit, v, stmtEnd, bEnd);
+                    inspectRaw = stmtRaw + "\n" + tail;
+                    inspectMasked = stmtMasked + "\n" + maskStringLiterals(tail);
+                }
+                String curFq = enclosingTypeFqcnAt(units, bm.start(), defFq);
+                if (!isBuilderChainSafe(spec[1], inspectRaw, inspectMasked, preRaw, preMasked, curFq, masked, imp, idx)) {
+                    int ln = lineOfOffset(code, bm.start());
+                    if (reportedLines.add(ln * 10 + spec[1].hashCode())) {
+                        findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, ln, spec[2]));
+                    }
+                }
+            }
+        }
+        checkInjectedBuilderParams(rel, code, masked, lit, units, defFq, imp, idx, reportedLines, findings);
+    }
+
+    private static void checkInjectedBuilderParams(
+            String rel, String code, String masked, BitSet lit, List<ScannedTypeUnit> units, String defFq,
+            SecPkgImports imp, RepoSecIndex idx, Set<Integer> reportedLines, List<Finding> findings) {
+        for (ScannedDecl d : scanDeclarations(code, lit, false)) {
+            if (d.isAbstract() || !d.paramsRaw().contains("Builder")) continue;
+            String rawBody = code.substring(d.bodyStart(), d.bodyEnd()), curFq = enclosingTypeFqcnAt(units, d.bodyStart(), defFq);
+            BitSet bodyLit = javaLiteralMask(rawBody);
+            for (String p : splitTopLevelArgs(d.paramsRaw())) {
+                String cleanP = stripSecTypeAnns(p).replaceFirst("^final\\s+", "");
+                String kind = cleanP.contains("RestClient.Builder") ? "rc"
+                        : (cleanP.contains("WebClient.Builder") ? "wc" : (cleanP.contains("RestTemplateBuilder") ? "rtb" : null));
+                if (kind == null) continue;
+                String[] tp = parseParamTypeAndName(cleanP);
+                if (tp == null) continue;
+                Matcher bld = Pattern.compile("\\b" + Pattern.quote(tp[1]) + "\\b[^;{}]*?\\.\\s*build\\s*\\(\\s*\\)").matcher(rawBody);
+                while (bld.find()) {
+                    if (bodyLit.get(bld.start())) continue;
+                    int stStart = prevStmtBoundary(rawBody, bodyLit, bld.start());
+                    String preRaw = rawBody.substring(0, stStart), preMasked = maskStringLiterals(preRaw);
+                    String chainRaw = preRaw + "\n" + rawBody.substring(stStart, bld.end());
+                    String chainMasked = maskStringLiterals(chainRaw);
+                    if (!isBuilderChainSafe(kind, chainRaw, chainMasked, preRaw, preMasked, curFq, masked, imp, idx)) {
+                        int ln = lineOfOffset(code, d.bodyStart() + bld.start());
+                        if (reportedLines.add(ln * 10 + kind.hashCode())) {
+                            String label = "rc".equals(kind) ? "RestClient.Builder"
+                                    : ("wc".equals(kind) ? "WebClient.Builder" : "RestTemplateBuilder");
+                            findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, ln,
+                                    label + " parameter built without connect+read timeout configuration"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean isBuilderChainSafe(
+            String kind, String rawChain, String maskedChain, String preRaw, String preMasked,
+            String curFq, String fullMasked, SecPkgImports imp, RepoSecIndex idx) {
+        if (isZeroOrNegativeTimeout(maskedChain)) return false;
+        if ("hc".equals(kind)) return maskedChain.contains(".connectTimeout(");
+        if ("hr".equals(kind)) return maskedChain.contains(".timeout(");
+        if ("rtb".equals(kind)) {
+            if (hasConnectTimeoutExpr(maskedChain) && hasReadTimeoutExpr(maskedChain)) return true;
+            return maskedChain.contains(".requestFactory(")
+                    && isBuilderChainSafe("rc", rawChain, maskedChain, preRaw, preMasked, curFq, fullMasked, imp, idx);
+        }
+        if ("rc".equals(kind)) {
+            int pos = maskedChain.indexOf(".requestFactory(");
+            if (pos < 0) return false;
+            String rfArg = extractFirstArg(maskedChain, pos + ".requestFactory(".length())
+                    .replaceFirst("^\\(\\s*\\)\\s*->\\s*", "").trim();
+            if (hasConnectTimeoutExpr(rfArg) && hasReadTimeoutExpr(rfArg)) return true;
+            Matcher jdk = Pattern.compile("\\bnew\\s+(?:[A-Za-z0-9_$.]+\\.)?JdkClientHttpRequestFactory\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\)").matcher(rfArg);
+            if (jdk.find() && hasReadTimeoutExpr(rfArg) && isLocalVarConnectTimed(preMasked, jdk.group(1))) return true;
+            if (rfArg.matches("[A-Za-z_][A-Za-z0-9_]*")) {
+                boolean conn = isLocalVarConnectTimed(preMasked, rfArg);
+                if (!conn) {
+                    Matcher jm = Pattern.compile("\\b" + Pattern.quote(rfArg) + "\\s*=\\s*new\\s+(?:[A-Za-z0-9_$.]+\\.)?JdkClientHttpRequestFactory\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\)").matcher(preMasked);
+                    if (jm.find()) conn = isLocalVarConnectTimed(preMasked, jm.group(1));
+                }
+                return conn && isLocalVarReadTimed(preMasked, rfArg);
+            }
+            Matcher fm = Pattern.compile("^(?!new\\b)(?:([A-Za-z_][A-Za-z0-9_$.]*)\\s*\\.\\s*)?([A-Za-z_][A-Za-z0-9_]*)\\s*\\(").matcher(rfArg);
+            return fm.find() && resolveCrossHelper(fm.group(1), curFq, fullMasked, imp, fm.group(2), idx, idx.fullHttpFactoryOk(), idx.fullHttpFactoryBad());
+        }
+        int pos = maskedChain.indexOf(".clientConnector(");
+        if (pos < 0) return false;
+        String cArg = extractFirstArg(maskedChain, pos + ".clientConnector(".length()).trim();
+        if (isConnectorArgSafe(cArg, preMasked)) return true;
+        if (cArg.matches("[A-Za-z_][A-Za-z0-9_]*")) return isLocalConnectorVarSafe(preMasked, cArg);
+        Matcher fm = Pattern.compile("^(?!new\\b)(?:([A-Za-z_][A-Za-z0-9_$.]*)\\s*\\.\\s*)?([A-Za-z_][A-Za-z0-9_]*)\\s*\\(").matcher(cArg);
+        return fm.find() && resolveCrossHelper(fm.group(1), curFq, fullMasked, imp, fm.group(2), idx, idx.webConnectorOk(), idx.webConnectorBad());
+    }
+
+    static void checkControllerAuthMassAssignAndLogs(
+            String rel, String cls, String code, String masked, SecPkgImports imp,
+            Set<String> entityNames, RepoSecIndex idx, List<Finding> findings) {
+        BitSet lit = javaLiteralMask(code);
+        for (ScannedTypeUnit tu : scanTypeUnits(code, lit, cls)) {
+            String tFq = tu.fqcn(), tName = tu.name(), tHdrMask = maskStringLiterals(tu.hdrRaw());
+            boolean isAdvice = Pattern.compile("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?(?:Rest)?ControllerAdvice\\b").matcher(tHdrMask).find();
+            boolean isCtrl = hasCtrlAnnHeader(tHdrMask, idx.controllerAnns());
+            boolean classProtected = isCtrl && hasHierarchyAuth(tFq, idx);
+            boolean classExplicitPublic = isCtrl && Boolean.TRUE.equals(idx.classExplicitlyPublic().get(tFq));
+            List<String> basePaths = isCtrl ? collectHierarchyBasePaths(tFq, idx) : List.of("");
+
+            Set<String> hierIfaces = isCtrl ? collectHierarchyInterfaces(tFq, idx) : Set.of();
+
+            for (ScannedDecl d : scanDirectMethods(code, lit, tu.bodyStart(), tu.bodyEnd(), false)) {
+                if (d.isAbstract()) continue;
+                int hdrStart = d.hdrStart();
+                String hdrRaw = code.substring(hdrStart, d.nameStart()), hdrMasked = maskStringLiterals(hdrRaw);
+                String bodyRaw = code.substring(d.bodyStart(), d.bodyEnd()), bodyMasked = maskStringLiterals(bodyRaw);
+                String paramsRaw = d.paramsRaw(), mName = d.name();
+                List<String> ctrlPs = new ArrayList<>(), ctrlSimples = new ArrayList<>();
+                for (String rp : splitTopLevelArgs(paramsRaw)) {
+                    if (!rp.trim().isEmpty()) { ctrlPs.add(rp.trim()); ctrlSimples.add(paramSimpleSig(rp.trim())); }
+                }
+                Matcher mapM = MAPPING_ANN.matcher(hdrRaw);
+                int mapOff = -1;
+                while (mapM.find()) {
+                    if (!lit.get(hdrStart + mapM.start())) { mapOff = mapM.start(); break; }
+                }
+                boolean directMap = mapOff >= 0, privOrStatic = has("\\b(?:private|static)\\b", hdrMasked);
+                List<SecIfaceMethod> matchedIf = (isCtrl && !privOrStatic)
+                        ? matchingSecIfaceMethods(hierIfaces, idx.ifaceMethods(), mName, ctrlSimples) : List.of();
+                List<SecIfaceMethod> mappedIf = matchedIf.stream().filter(SecIfaceMethod::mapped).toList();
+                if (isCtrl && (directMap || !mappedIf.isEmpty())) {
+                    int mapLn = directMap ? lineOfOffset(code, hdrStart + mapOff) : lineOfOffset(code, d.nameStart());
+                    boolean ownAuth = hasValidAuthAnnotation(hdrRaw, lit, hdrStart);
+                    boolean methodAuth = ownAuth || mappedIf.stream().anyMatch(SecIfaceMethod::hasAuth);
+                    boolean methodExplicitPublic = has("@(?:jakarta\\.annotation\\.security\\.|javax\\.annotation\\.security\\.)?PermitAll\\b", hdrMasked)
+                            || hasExplicitOpenPreAuthorize(hdrRaw, lit, hdrStart)
+                            || (!ownAuth && mappedIf.stream().anyMatch(SecIfaceMethod::explicitlyPublic));
+                    boolean explicitlyPublic = methodExplicitPublic || (classExplicitPublic && !methodAuth);
+                    List<String> subPaths = directMap ? extractMethodMappingPaths(hdrRaw) : collectInheritedSubPaths(mappedIf);
+                    List<String> fullPaths = combinePaths(basePaths, subPaths);
+                    boolean chainCovers = !explicitlyPublic && idx.hasGlobalAuthChain()
+                            && fullPaths.stream().noneMatch(p -> idx.openAntPatterns().stream().anyMatch(pat -> antMatches(pat, p)));
+                    if (explicitlyPublic || (!methodAuth && !classProtected && !chainCovers)) {
+                        findings.add(new Finding("SEC_JAVA_ENDPOINT_UNAUTHENTICATED", rel, mapLn,
+                                "HTTP endpoint '" + tName + "." + mName + "' lacks explicit @PreAuthorize/@RolesAllowed/@Secured or global authenticated SecurityFilterChain"));
+                    }
+                    if (directMap ? isMutatingMapping(hdrRaw, hdrMasked) : mappedIf.stream().anyMatch(SecIfaceMethod::mutating)) {
+                        checkMassAssignmentOnMethod(rel, tName, mName, mapLn, paramsRaw, bodyMasked, masked,
+                                mappedIf.stream().anyMatch(SecIfaceMethod::untypedBody), entityNames, findings);
+                    }
+                    checkMethodLogInjection(rel, code, masked, tFq, imp, d.bodyStart(), ctrlPs,
+                            matchedIf.stream().map(SecIfaceMethod::rawParams).toList(), bodyRaw, bodyMasked, true, idx, findings);
+                } else if ((isAdvice && hdrMasked.contains("ExceptionHandler"))
+                        || has("@(?:(?:org\\.springframework\\.(?:amqp\\.rabbit\\.annotation|kafka\\.annotation|jms\\.annotation)|io\\.awspring\\.cloud\\.sqs\\.annotation)\\.)?(?:Rabbit|Kafka|Jms|Sqs)Listener\\b", hdrMasked)) {
+                    checkMethodLogInjection(rel, code, masked, tFq, imp, d.bodyStart(), ctrlPs, List.of(), bodyRaw, bodyMasked, false, idx, findings);
+                }
+            }
+        }
+    }
+
+    private static boolean hasCtrlAnnHeader(String hdrMasked, Set<String> ctrlAnns) {
+        for (String a : ctrlAnns) {
+            if (Pattern.compile("@(?:[a-z0-9_]+\\.)*" + Pattern.quote(a) + "\\b").matcher(hdrMasked).find()) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasHierarchyAuth(String clsFq, RepoSecIndex idx) {
+        Set<String> seen = new HashSet<>();
+        for (String c = clsFq; c != null && seen.add(c); c = idx.superOf().get(c)) {
+            if (Boolean.TRUE.equals(idx.classHasAuth().get(c))) return true;
+            for (String iface : collectTransitiveInterfaces(c, idx)) {
+                if (Boolean.TRUE.equals(idx.classHasAuth().get(iface))) return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<String> collectHierarchyBasePaths(String clsFq, RepoSecIndex idx) {
+        Set<String> seen = new HashSet<>();
+        for (String c = clsFq; c != null && seen.add(c); c = idx.superOf().get(c)) {
+            List<String> ps = idx.classBasePaths().get(c);
+            if (ps != null && !ps.isEmpty()) return ps;
+            for (String iface : collectTransitiveInterfaces(c, idx)) {
+                List<String> ips = idx.classBasePaths().get(iface);
+                if (ips != null && !ips.isEmpty()) return ips;
+            }
+        }
+        return List.of("");
+    }
+
+    private static Set<String> collectHierarchyInterfaces(String clsFq, RepoSecIndex idx) {
+        Set<String> out = new LinkedHashSet<>(), seen = new HashSet<>();
+        for (String c = clsFq; c != null && seen.add(c); c = idx.superOf().get(c)) {
+            out.addAll(collectTransitiveInterfaces(c, idx));
+        }
+        return out;
+    }
+
+    private static List<String> collectInheritedSubPaths(List<SecIfaceMethod> mappedIf) {
+        Set<String> paths = new LinkedHashSet<>();
+        for (SecIfaceMethod im : mappedIf) paths.addAll(im.paths());
+        return paths.isEmpty() ? List.of("") : new ArrayList<>(paths);
+    }
+
+    private static Set<String> collectTransitiveInterfaces(String typeName, RepoSecIndex idx) {
+        Set<String> out = new LinkedHashSet<>();
+        ArrayDeque<String> q = new ArrayDeque<>(idx.interfacesOf().getOrDefault(typeName, Set.of()));
+        while (!q.isEmpty()) {
+            String cur = q.poll();
+            if (out.add(cur)) q.addAll(idx.interfacesOf().getOrDefault(cur, Set.of()));
+        }
+        return out;
+    }
+
+    private static boolean isMutatingMapping(String hdrRaw, String hdrMasked) {
+        if (has("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?(?:Post|Put|Patch|Delete)Mapping\\b", hdrMasked)) return true;
+        BitSet lit = javaLiteralMask(hdrRaw);
+        Matcher rm = Pattern.compile("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?RequestMapping\\b").matcher(hdrRaw);
+        while (rm.find()) {
+            if (lit.get(rm.start())) continue;
+            int p = rm.end();
+            while (p < hdrRaw.length() && Character.isWhitespace(hdrRaw.charAt(p))) p++;
+            String args = (p < hdrRaw.length() && hdrRaw.charAt(p) == '(') ? extractBalancedParensContent(hdrRaw, lit, p + 1) : "";
+            if (!args.contains("method") || has("\\b(?:POST|PUT|PATCH|DELETE)\\b", args)) return true;
+        }
+        return false;
+    }
+
+    static boolean hasUntypedBoundParam(String paramsRaw) {
+        for (String rawParam : splitTopLevelArgs(paramsRaw)) {
+            String p = rawParam.trim();
+            if (p.isEmpty()) continue;
+            if ((has("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?(?:RequestBody|RequestPart|ModelAttribute)\\b", p)
+                    || has("\\b(?:HttpEntity|RequestEntity)\\s*<", p))
+                    && isUntypedMassAssignType(stripLeadingAnnotations(p))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void checkMassAssignmentOnMethod(
+            String rel, String cls, String method, int ln, String paramsRaw, String bodyMasked,
+            String codeMasked, boolean inheritedUntypedBody, Set<String> entityNames, List<Finding> findings) {
+        boolean reportedUntyped = false;
+        for (String rawParam : splitTopLevelArgs(paramsRaw)) {
+            String p = rawParam.trim();
+            if (p.isEmpty()) continue;
+            boolean explicitBodyBind = has("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?(?:RequestBody|RequestPart|ModelAttribute)\\b", p)
+                    || has("\\b(?:HttpEntity|RequestEntity)\\s*<", p);
+            if (!explicitBodyBind) continue;
+            String typePart = stripLeadingAnnotations(p);
+            if (isUntypedMassAssignType(typePart)) {
+                reportedUntyped = true;
+                findings.add(new Finding("SEC_JAVA_MASS_ASSIGNMENT", rel, ln,
+                        "mutating endpoint '" + cls + "." + method + "' binds untyped payload (" + compactTypeLabel(typePart)
+                                + "); use a dedicated typed DTO/record"));
+            }
+        }
+        if (!reportedUntyped && inheritedUntypedBody) {
+            findings.add(new Finding("SEC_JAVA_MASS_ASSIGNMENT", rel, ln,
+                    "mutating endpoint '" + cls + "." + method + "' implements interface binding untyped payload; use a dedicated typed DTO/record"));
+        }
+        if (bodyMasked.contains("readerForUpdating(") || bodyMasked.contains(".updateValue(")
+                || (bodyMasked.contains("BeanUtils.copyProperties(") && entityNames.stream().anyMatch(e -> has("\\b" + Pattern.quote(e) + "\\b", codeMasked)))) {
+            findings.add(new Finding("SEC_JAVA_MASS_ASSIGNMENT", rel, ln,
+                    "mutating endpoint '" + cls + "." + method + "' merges request payload directly into mutable target/entity"));
+        }
+    }
+
+    private static boolean isUntypedMassAssignType(String typeAndName) {
+        String[] tp = parseParamTypeAndName(typeAndName);
+        return tp != null && isUntypedRawTypeExpr(tp[0], 0);
+    }
+
+    private static boolean isUntypedRawTypeExpr(String rawType, int depth) {
+        if (depth > 5 || rawType == null) return false;
+        String t = stripLeadingAnnotations(rawType).replaceFirst("^\\?\\s*(?:extends|super)\\s+", "").trim();
+        if ("?".equals(t)) return true;
+        while (t.endsWith("[]")) t = t.substring(0, t.length() - 2).trim();
+        int lt = t.indexOf('<'), gt = t.lastIndexOf('>');
+        String outer = simpleTypeOf(lt >= 0 ? t.substring(0, lt) : t);
+        if (UNTYPED_BIND_TYPES.contains(outer)) return true;
+        if (lt >= 0 && gt > lt && BIND_WRAPPERS.contains(outer)) {
+            for (String ga : splitTopLevelArgs(t.substring(lt + 1, gt))) {
+                if (isUntypedRawTypeExpr(ga, depth + 1)) return true;
+            }
+        }
+        return false;
+    }
+
+    record TaintAssign(int off, boolean unconditional, boolean pureNullGuard, boolean inLoop, String var, String op, String rhs) {}
+
+    private static final Pattern SERVER_ONLY_PARAM_ANN = Pattern.compile(
+            "@(?:[\\w.]+\\.)?(?:Value|Autowired|Qualifier|AuthenticationPrincipal|CurrentSecurityContext)\\b");
+    private static final Set<String> NON_DTO_HTTP_PARAMS = Set.of(
+            "Principal", "Authentication", "HttpServletResponse", "ServletResponse", "ServerHttpResponse",
+            "Model", "ModelMap", "BindingResult", "Errors", "UriComponentsBuilder", "Locale", "TimeZone", "ZoneId", "HttpSession");
+
+    private static void checkMethodLogInjection(
+            String rel, String fullCode, String fullMasked, String curFq, SecPkgImports imp,
+            int bodyStartOff, List<String> ctrlPs, List<List<String>> ifParamLists, String bodyRaw, String bodyMasked,
+            boolean isHttpHandler, RepoSecIndex idx, List<Finding> findings) {
+        if (!has("\\b(?:log|logger|LOG|LOGGER)\\s*\\.|\\bSystem\\s*\\.\\s*(?:out|err)\\s*\\.\\s*(?:print|format)", bodyMasked)) return;
+        Set<String> initTainted = new HashSet<>(), reqObjVars = new HashSet<>();
+        Map<String, String> dtoVars = new HashMap<>();
+        for (int pi = 0; pi < ctrlPs.size(); pi++) {
+            String p = ctrlPs.get(pi);
+            StringBuilder cb = new StringBuilder(p);
+            for (List<String> ips : ifParamLists) cb.append(' ').append(ips.get(pi));
+            String combP = cb.toString();
+            if (isSafeSingleLinePattern(combP)) continue;
+            String[] tp = parseParamTypeAndName(stripLeadingAnnotations(p));
+            if (tp == null) continue;
+            String rawType = tp[0], simple = simpleTypeOf(rawType), vName = tp[1];
+            if (Set.of("HttpServletRequest", "ServletRequest", "ServerHttpRequest", "WebRequest", "NativeWebRequest").contains(simple)) {
+                reqObjVars.add(vName);
+            } else if (isStringLikeParam(rawType, simple)) {
+                if (!isHttpHandler || !SERVER_ONLY_PARAM_ANN.matcher(combP).find()) initTainted.add(vName);
+            } else if (isHttpHandler && !SAFE_CRLF_SCALARS.contains(simple) && !NON_DTO_HTTP_PARAMS.contains(simple)) {
+                String dtoFq = resolveSecTypeRef(rawType, curFq, imp, idx.knownTypes());
+                if (!idx.enumFqcns().contains(dtoFq)
+                        && (has("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?(?:RequestBody|ModelAttribute|RequestPart)\\b", combP)
+                        || idx.dtoMemberTypes().containsKey(dtoFq))) {
+                    dtoVars.put(vName, dtoFq);
+                }
+            }
+        }
+        BitSet lit = javaLiteralMask(bodyRaw);
+        List<TaintAssign> assigns = collectOrderedAssignments(bodyRaw, lit);
+        Matcher sink = Pattern.compile("(?:\\b(?:log|logger|LOG|LOGGER)\\s*\\.\\s*(?:trace|debug|info|warn|error|log|addKeyValue|setMessage|addArgument)"
+                + "|\\.\\s*(?:addKeyValue|setMessage|addArgument|log)"
+                + "|\\bSystem\\s*\\.\\s*(?:out|err)\\s*\\.\\s*(?:println?|printf|format))\\s*\\(").matcher(bodyRaw);
+        Set<Integer> reported = new HashSet<>();
+        while (sink.find()) {
+            if (lit.get(sink.start())) continue;
+            int stStart = prevStmtBoundary(bodyRaw, lit, sink.start());
+            if (!has("\\b(?:log|logger|LOG|LOGGER)\\s*\\.|\\bSystem\\s*\\.\\s*(?:out|err)\\s*\\.", bodyRaw.substring(stStart, sink.end()))) continue;
+            String argBlock = extractBalancedParensContent(bodyRaw, lit, sink.end());
+            Set<String> taintedAtSink = computeTaintedAtOffset(sink.end() + argBlock.length(), assigns, initTainted, reqObjVars, dtoVars, curFq, fullMasked, imp, idx);
+            for (String arg : splitTopLevelArgs(argBlock)) {
+                if (isExprTaintedUnsanitized(arg, taintedAtSink, reqObjVars, dtoVars, curFq, fullMasked, imp, idx)) {
+                    int ln = lineOfOffset(fullCode, bodyStartOff + sink.start());
+                    if (reported.add(ln)) {
+                        findings.add(new Finding("SEC_JAVA_LOG_INJECTION", rel, ln,
+                                "unsanitized external request/message value logged without CRLF stripping (strip \\r and \\n before logging)"));
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    private static List<TaintAssign> collectOrderedAssignments(String bodyRaw, BitSet lit) {
+        List<TaintAssign> out = new ArrayList<>();
+        Matcher am = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(\\+=|(?<![=!<>])=(?!=))").matcher(bodyRaw);
+        while (am.find()) {
+            if (lit.get(am.start())) continue;
+            int semi = nextSecExprSemi(bodyRaw, lit, am.end());
+            if (semi < 0) continue;
+            String vName = am.group(1), rhs = bodyRaw.substring(am.end(), semi);
+            int depth = 0, topOpenBrace = -1;
+            ArrayDeque<Character> delim = new ArrayDeque<>();
+            for (int i = 0; i < am.start(); i++) {
+                if (!lit.get(i)) {
+                    char c = bodyRaw.charAt(i);
+                    if (c == '(') delim.addLast('(');
+                    else if (c == ')') { if (!delim.isEmpty() && delim.peekLast() == '(') delim.removeLast(); }
+                    else if (c == '{') { if (depth == 0) topOpenBrace = i; depth++; delim.addLast('{'); }
+                    else if (c == '}') {
+                        depth = Math.max(0, depth - 1); if (depth == 0) topOpenBrace = -1;
+                        if (!delim.isEmpty() && delim.peekLast() == '{') delim.removeLast();
+                    }
+                }
+            }
+            if (!delim.isEmpty() && delim.peekLast() == '(') continue;
+            int stStart = prevStmtBoundary(bodyRaw, lit, am.start());
+            String stmtLead = bodyRaw.substring(stStart, am.start()), stmtLeadMask = maskStringLiterals(stmtLead);
+            boolean bracelessBranch = has("\\b(?:if|else|for|while|case)\\b", stmtLeadMask);
+            boolean inLoop = (depth > 0 && has("\\b(?:for|while|do)\\b", maskStringLiterals(bodyRaw.substring(0, am.start()))))
+                    || has("\\b(?:for|while)\\b", stmtLeadMask);
+            boolean uncond = depth == 0 && !bracelessBranch && !inLoop;
+            String condHdr = null;
+            if (depth == 0 && bracelessBranch && !inLoop) condHdr = extractSingleIfCond(stmtLead);
+            else if (depth == 1 && topOpenBrace >= 0 && !inLoop && !bracelessBranch) {
+                condHdr = extractSingleIfCond(bodyRaw.substring(prevStmtBoundary(bodyRaw, lit, topOpenBrace), topOpenBrace));
+            }
+            boolean nullGuard = condHdr != null && isPureNullOrEmptyGuardOn(condHdr, vName);
+            out.add(new TaintAssign(semi, uncond, nullGuard, inLoop, vName, am.group(2), rhs));
+        }
+        out.sort(Comparator.comparingInt(TaintAssign::off));
+        return out;
+    }
+
+    private static String extractSingleIfCond(String lead) {
+        String tr = lead.trim();
+        BitSet lit = javaLiteralMask(tr);
+        Matcher m = Pattern.compile("^if\\s*\\(").matcher(tr);
+        if (!m.find()) return null;
+        String cond = extractBalancedParensContent(tr, lit, m.end());
+        int afterClose = m.end() + cond.length() + 1;
+        return (afterClose <= tr.length() && tr.substring(afterClose).trim().isEmpty()) ? cond : null;
+    }
+
+    private static boolean isPureNullOrEmptyGuardOn(String cond, String varName) {
+        String cm = unwrapOuterParens(maskStringLiterals(cond).trim());
+        if (cm.contains("&") || cm.contains("|") || cm.contains("?")) return false;
+        String vq = Pattern.quote(varName);
+        return cm.matches("^(?:" + vq + "\\s*!=\\s*null|null\\s*!=\\s*" + vq
+                + "|(?:java\\.util\\.)?Objects\\s*\\.\\s*nonNull\\s*\\(\\s*" + vq + "\\s*\\)"
+                + "|!\\s*" + vq + "\\s*\\.\\s*is(?:Empty|Blank)\\s*\\(\\s*\\)"
+                + "|(?:org\\.springframework\\.util\\.)?StringUtils\\s*\\.\\s*has(?:Text|Length)\\s*\\(\\s*" + vq + "\\s*\\))$");
+    }
+
+    private static Set<String> computeTaintedAtOffset(
+            int sinkOff, List<TaintAssign> assigns, Set<String> initTainted, Set<String> reqObjVars,
+            Map<String, String> dtoVars, String curFq, String fullMasked, SecPkgImports imp, RepoSecIndex idx) {
+        Set<String> cur = new HashSet<>(initTainted);
+        boolean anyLoop = false;
+        for (TaintAssign a : assigns) {
+            if (a.off() >= sinkOff) break;
+            if (a.inLoop()) anyLoop = true;
+            boolean rhsTainted = isExprTaintedUnsanitized(a.rhs(), cur, reqObjVars, dtoVars, curFq, fullMasked, imp, idx);
+            if (rhsTainted) {
+                cur.add(a.var());
+            } else if ("=".equals(a.op())) {
+                if (a.unconditional() || a.pureNullGuard()) cur.remove(a.var());
+            }
+        }
+        if (anyLoop) {
+            for (TaintAssign a : assigns) {
+                if (a.off() >= sinkOff) break;
+                if (a.inLoop() && isExprTaintedUnsanitized(a.rhs(), cur, reqObjVars, dtoVars, curFq, fullMasked, imp, idx)) cur.add(a.var());
+            }
+        }
+        return cur;
+    }
+
+    private static boolean anySwitchArmTainted(
+            List<SecSwitchArm> arms, Set<String> taintedVars, Set<String> reqObjVars, Map<String, String> dtoVars,
+            String curFq, String fullMasked, SecPkgImports imp, RepoSecIndex idx) {
+        for (SecSwitchArm arm : arms) {
+            String pre = arm.preStmts();
+            Set<String> armTainted = pre.isBlank() ? taintedVars
+                    : computeTaintedAtOffset(pre.length(), collectOrderedAssignments(pre, javaLiteralMask(pre)),
+                            taintedVars, reqObjVars, dtoVars, curFq, fullMasked, imp, idx);
+            if (isExprTaintedUnsanitized(arm.resultExpr(), armTainted, reqObjVars, dtoVars, curFq, fullMasked, imp, idx)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isExprTaintedUnsanitized(
+            String expr, Set<String> taintedVars, Set<String> reqObjVars, Map<String, String> dtoVars,
+            String curFq, String fullMasked, SecPkgImports imp, RepoSecIndex idx) {
+        String tr = unwrapOuterParens(expr.trim());
+        if (tr.isEmpty()) return false;
+        List<SecSwitchArm> sw = extractSwitchArms(tr);
+        if (sw != null) return anySwitchArmTainted(sw, taintedVars, reqObjVars, dtoVars, curFq, fullMasked, imp, idx);
+        String[] tern = splitTopTernary(tr);
+        if (tern != null) {
+            return isExprTaintedUnsanitized(tern[1], taintedVars, reqObjVars, dtoVars, curFq, fullMasked, imp, idx)
+                    || isExprTaintedUnsanitized(tern[2], taintedVars, reqObjVars, dtoVars, curFq, fullMasked, imp, idx);
+        }
+        if (isWholePartCrlfSanitized(tr, curFq, fullMasked, imp, idx)) return false;
+        for (String part : splitConcatParts(tr)) {
+            String p = unwrapOuterParens(part.trim());
+            if (p.isEmpty()) continue;
+            List<SecSwitchArm> pSw = extractSwitchArms(p);
+            if (pSw != null) {
+                if (anySwitchArmTainted(pSw, taintedVars, reqObjVars, dtoVars, curFq, fullMasked, imp, idx)) return true;
+                continue;
+            }
+            String[] pTern = splitTopTernary(p);
+            if (pTern != null) {
+                if (isExprTaintedUnsanitized(pTern[1], taintedVars, reqObjVars, dtoVars, curFq, fullMasked, imp, idx)
+                        || isExprTaintedUnsanitized(pTern[2], taintedVars, reqObjVars, dtoVars, curFq, fullMasked, imp, idx)) return true;
+                continue;
+            }
+            if (isWholePartCrlfSanitized(p, curFq, fullMasked, imp, idx)) continue;
+            String pm = maskStringLiterals(p);
+            for (String tv : taintedVars) {
+                if (has("\\b" + Pattern.quote(tv) + "\\b", pm)) return true;
+            }
+            for (String rv : reqObjVars) {
+                if (has("\\b" + Pattern.quote(rv) + "\\s*\\.\\s*get(?:Parameter\\w*|Header\\w*|QueryString|RequestURI|RequestURL|PathInfo|ServletPath|RemoteUser|Cookies)\\s*\\(", pm)) {
+                    return true;
+                }
+            }
+            for (Map.Entry<String, String> de : dtoVars.entrySet()) {
+                Matcher dm = Pattern.compile("\\b" + Pattern.quote(de.getKey()) + "\\s*\\.\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\(\\s*\\))?").matcher(pm);
+                while (dm.find()) {
+                    String acc = dm.group(1);
+                    if ("hashCode".equals(acc) || "getClass".equals(acc)) continue;
+                    String prop = acc.startsWith("get") && acc.length() > 3 && Character.isUpperCase(acc.charAt(3))
+                            ? Character.toLowerCase(acc.charAt(3)) + acc.substring(4) : acc;
+                    String mType = idx.dtoMemberTypes().getOrDefault(de.getValue(), Map.of()).get(prop);
+                    if (mType == null || (!SAFE_CRLF_SCALARS.contains(simpleTypeOf(mType)) && !idx.enumFqcns().contains(mType))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    static boolean isMethodReturningCrlfSanitized(String rawBody, String paramName) {
+        Matcher rm = Pattern.compile("\\breturn\\s+([^;]+);").matcher(rawBody);
+        boolean any = false;
+        while (rm.find()) {
+            String ex = rm.group(1).trim();
+            if ("null".equals(ex) || "\"\"".equals(ex)) continue;
+            if (!has("\\b" + Pattern.quote(paramName) + "\\b", ex) || !isWholePartCrlfSanitized(ex, "", "", null, null)) return false;
+            any = true;
+        }
+        return any;
+    }
+
+    private static String unwrapOuterParens(String s) {
+        String cur = s.trim();
+        while (cur.startsWith("(") && cur.endsWith(")")) {
+            BitSet lit = javaLiteralMask(cur);
+            String inner = extractBalancedParensContent(cur, lit, 1);
+            if (1 + inner.length() == cur.length() - 1) cur = inner.trim();
+            else break;
+        }
+        return cur;
+    }
+
+    static boolean isWholePartCrlfSanitized(String rawExpr, String curFq, String fullMasked, SecPkgImports imp, RepoSecIndex idx) {
+        String expr = unwrapOuterParens(rawExpr);
+        if (expr.isEmpty() || splitTopTernary(expr) != null || splitConcatParts(expr).size() > 1 || extractSwitchArms(expr) != null) return false;
+        if (has("\\.\\s*replaceAll\\s*\\(\\s*\"(?:[^\"\\\\]|\\\\.)*(?:\\\\R|\\\\p\\{Cntrl\\}|\\[[^\\]\"]*\\\\r[^\\]\"]*\\\\n[^\\]\"]*\\]|\\[[^\\]\"]*\\\\n[^\\]\"]*\\\\r[^\\]\"]*\\])\"\\s*,\\s*\"(?!(?:[^\"\\\\]|\\\\.)*\\\\[rn])(?:[^\"\\\\]|\\\\.)*\"\\s*\\)\\s*$", expr)) {
+            return true;
+        }
+        if (has("\\.\\s*replace\\s*\\(\\s*(?:'\\\\[rn]'|\"\\\\[rn]\")\\s*,\\s*(?!'\\\\[rn]'|\"(?:[^\"\\\\]|\\\\.)*\\\\[rn]\")[^()]*\\)\\s*$", expr)) {
+            boolean repR = has("\\.\\s*replace\\s*\\(\\s*(?:'\\\\r'|\"\\\\r\")\\s*,\\s*(?!'\\\\[rn]'|\"(?:[^\"\\\\]|\\\\.)*\\\\[rn]\")", expr);
+            boolean repN = has("\\.\\s*replace\\s*\\(\\s*(?:'\\\\n'|\"\\\\n\")\\s*,\\s*(?!'\\\\[rn]'|\"(?:[^\"\\\\]|\\\\.)*\\\\[rn]\")", expr);
+            if (repR && repN) return true;
+        }
+        BitSet lit = javaLiteralMask(expr);
+        Matcher topCall = Pattern.compile("^(?:([A-Za-z_][A-Za-z0-9_$.]*)\\s*\\.\\s*)?([A-Za-z_][A-Za-z0-9_]*)\\s*\\(").matcher(expr);
+        if (topCall.find()) {
+            String inner = extractBalancedParensContent(expr, lit, topCall.end());
+            if (topCall.end() + inner.length() == expr.length() - 1) {
+                String q = topCall.group(1), fn = topCall.group(2);
+                String qSimple = q != null && q.contains(".") ? q.substring(q.lastIndexOf('.') + 1) : q;
+                boolean repoShadow = q != null && idx != null && idx.knownTypes().contains(resolveSecTypeRef(q, curFq, imp, idx.knownTypes()));
+                if (qSimple != null && !repoShadow && Set.of("HtmlUtils.htmlEscape", "URLEncoder.encode", "StringEscapeUtils.escapeJava",
+                        "StringEscapeUtils.escapeJson", "Encode.forJava").contains(qSimple + "." + fn)) return true;
+                int arity = inner.trim().isEmpty() ? 0 : splitTopLevelArgs(inner).size();
+                return idx != null && resolveCrossHelper(q, curFq, fullMasked, imp, fn + "#" + arity, idx, idx.crlfSanitizerOk(), idx.crlfSanitizerBad());
+            }
+        }
+        return false;
+    }
+
+    private static boolean isSafeSingleLinePattern(String paramDecl) {
+        BitSet lit = javaLiteralMask(paramDecl);
+        Matcher pm = Pattern.compile("@(?:jakarta\\.validation\\.constraints\\.|javax\\.validation\\.constraints\\.)?Pattern\\s*\\(").matcher(paramDecl);
+        while (pm.find()) {
+            if (lit.get(pm.start())) continue;
+            String args = extractBalancedParensContent(paramDecl, lit, pm.end());
+            Matcher rx = Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(args);
+            if (rx.find()) {
+                String pat = rx.group(1);
+                if (pat.startsWith("^") && pat.endsWith("$") && !pat.contains("(?s)")
+                        && !pat.contains("\\n") && !pat.contains("\\r") && !pat.contains("\\s") && !pat.contains(".*") && !pat.contains(".+")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isStringLikeParam(String rawType, String simple) {
+        if ("String".equals(simple) || "CharSequence".equals(simple)) return true;
+        String ct = stripSecTypeAnns(rawType).replaceAll("\\bjava\\.lang\\.", "");
+        if ("String[]".equals(ct) || "CharSequence[]".equals(ct)) return true;
+        return BIND_WRAPPERS.contains(simple) && has("<\\s*(?:String|CharSequence)\\s*>|,\\s*(?:String|CharSequence)\\s*>", ct);
+    }
+
+    static boolean hasValidAuthAnnotation(String hdrRaw, BitSet fullLit, int baseOff) {
+        Matcher m = Pattern.compile("@(?:org\\.springframework\\.security\\.access\\.prepost\\.|org\\.springframework\\.security\\.access\\.annotation\\."
+                + "|jakarta\\.annotation\\.security\\.|javax\\.annotation\\.security\\.)?"
+                + "(PreAuthorize|PostAuthorize|Secured|RolesAllowed|DenyAll)\\b").matcher(hdrRaw);
+        while (m.find()) {
+            if (fullLit.get(baseOff + m.start())) continue;
+            String kind = m.group(1);
+            if ("DenyAll".equals(kind)) return true;
+            int p = m.end();
+            while (p < hdrRaw.length() && Character.isWhitespace(hdrRaw.charAt(p))) p++;
+            if (p >= hdrRaw.length() || hdrRaw.charAt(p) != '(') continue;
+            BitSet localLit = javaLiteralMask(hdrRaw);
+            String inner = extractBalancedParensContent(hdrRaw, localLit, p + 1).trim();
+            if (inner.isEmpty()) continue;
+            if (("PreAuthorize".equals(kind) || "PostAuthorize".equals(kind))) {
+                if (isOpenPreAuthorizeArg(inner)) continue;
+                return true;
+            }
+            String valPart = inner.replaceFirst("^value\\s*=\\s*", "").trim();
+            List<String> lits = new ArrayList<>();
+            extractStringLiteralsInto(valPart, lits);
+            boolean nonBlankRole = lits.stream().anyMatch(s -> !s.trim().isEmpty())
+                    || has("[A-Za-z_$][A-Za-z0-9_$]*", maskStringLiterals(valPart).replaceAll("\"S\"", ""));
+            if (nonBlankRole) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasExplicitOpenPreAuthorize(String hdrRaw, BitSet fullLit, int baseOff) {
+        Matcher m = Pattern.compile("@(?:org\\.springframework\\.security\\.access\\.prepost\\.)?(PreAuthorize|PostAuthorize)\\b").matcher(hdrRaw);
+        BitSet localLit = javaLiteralMask(hdrRaw);
+        while (m.find()) {
+            if (fullLit.get(baseOff + m.start())) continue;
+            int p = m.end();
+            while (p < hdrRaw.length() && Character.isWhitespace(hdrRaw.charAt(p))) p++;
+            if (p < hdrRaw.length() && hdrRaw.charAt(p) == '(' && isOpenPreAuthorizeArg(extractBalancedParensContent(hdrRaw, localLit, p + 1).trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isOpenPreAuthorizeArg(String inner) {
+        String val = inner.replaceFirst("^value\\s*=\\s*", "").trim();
+        return OPEN_AUTH_EXPR.matcher(val).matches();
+    }
+
+    private static List<String> extractClassRequestMappingPaths(String hdrRaw) {
+        return extractMappingAnnPaths(hdrRaw, "RequestMapping");
+    }
+
+    private static List<String> extractMethodMappingPaths(String hdrRaw) {
+        List<String> out = extractMappingAnnPaths(hdrRaw, "(?:Get|Post|Put|Patch|Delete|Request)Mapping");
+        return out.isEmpty() ? List.of("") : out;
+    }
+
+    private static List<String> extractMappingAnnPaths(String hdrRaw, String annPattern) {
+        List<String> paths = new ArrayList<>();
+        BitSet lit = javaLiteralMask(hdrRaw);
+        Matcher m = Pattern.compile("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?" + annPattern + "\\b").matcher(hdrRaw);
+        while (m.find()) {
+            if (lit.get(m.start())) continue;
+            int p = m.end();
+            while (p < hdrRaw.length() && Character.isWhitespace(hdrRaw.charAt(p))) p++;
+            if (p >= hdrRaw.length() || hdrRaw.charAt(p) != '(') { paths.add(""); continue; }
+            String args = extractBalancedParensContent(hdrRaw, lit, p + 1).trim();
+            if (args.isEmpty()) { paths.add(""); continue; }
+            List<String> found = new ArrayList<>();
+            boolean hasNamedAttr = false;
+            for (String topArg : splitTopLevelArgs(args)) {
+                String ta = topArg.trim();
+                BitSet taLit = javaLiteralMask(ta);
+                int eq = -1;
+                for (int i = 0; i < ta.length(); i++) {
+                    if (!taLit.get(i) && ta.charAt(i) == '=') { eq = i; break; }
+                }
+                if (eq > 0) {
+                    hasNamedAttr = true;
+                    String k = ta.substring(0, eq).trim();
+                    if ("value".equals(k) || "path".equals(k)) extractStringLiteralsInto(ta.substring(eq + 1), found);
+                }
+            }
+            if (found.isEmpty() && !hasNamedAttr) extractStringLiteralsInto(args, found);
+            if (found.isEmpty()) paths.add("");
+            else paths.addAll(found);
+        }
+        return paths;
+    }
+
+    private static List<String> combinePaths(List<String> bases, List<String> subs) {
+        List<String> out = new ArrayList<>();
+        for (String b : (bases.isEmpty() ? List.of("") : bases)) {
+            for (String s : (subs.isEmpty() ? List.of("") : subs)) {
+                String bp = b.isEmpty() ? "" : (b.startsWith("/") ? b : "/" + b);
+                if (bp.endsWith("/")) bp = bp.substring(0, bp.length() - 1);
+                String sp = s.isEmpty() ? "" : (s.startsWith("/") ? s : "/" + s);
+                String full = (bp + sp).isEmpty() ? "/" : (bp + sp);
+                out.add(full);
+            }
+        }
+        return out;
+    }
+
+    static int nextUnmaskedChar(String code, BitSet lit, int from, char target) {
+        for (int i = from; i < code.length(); i++) {
+            if (!lit.get(i) && code.charAt(i) == target) return i;
+        }
+        return -1;
+    }
+
+    static int prevStmtBoundary(String code, BitSet lit, int pos) {
+        int i = pos - 1;
+        while (i >= 0 && (lit.get(i) || ";{}".indexOf(code.charAt(i)) < 0)) i--;
+        return i + 1;
+    }
+
+    static int nextStmtBoundary(String code, BitSet lit, int pos) {
+        int d = 0;
+        for (int i = pos; i < code.length(); i++) {
+            if (lit.get(i)) continue;
+            char c = code.charAt(i);
+            if (c == '(') d++;
+            else if (c == ')') d = Math.max(0, d - 1);
+            else if (d == 0 && (c == ';' || c == '{' || c == '}')) return i;
+        }
+        return code.length();
+    }
+
+    static int prevMemberHeaderStart(String code, BitSet lit, int methodNameStart) {
+        int d = 0;
+        for (int i = methodNameStart - 1; i >= 0; i--) {
+            if (lit.get(i)) continue;
+            char c = code.charAt(i);
+            if (c == ')' || c == ']') d++;
+            else if (c == '(' || c == '[') d = Math.max(0, d - 1);
+            else if (d == 0 && (c == ';' || c == '{' || c == '}')) return i + 1;
+        }
+        return 0;
+    }
+
+    static String sliceVarUsage(String code, BitSet lit, String varName, int from, int bEnd) {
+        int end = bEnd;
+        Matcher rm = Pattern.compile("\\b" + Pattern.quote(varName) + "\\s*=(?!=)\\s*(?!\\b" + Pattern.quote(varName) + "\\s*\\.)").matcher(code);
+        rm.region(from, bEnd);
+        while (rm.find()) {
+            if (!lit.get(rm.start())) { end = rm.start(); break; }
+        }
+        return code.substring(from, Math.max(from, end));
+    }
+
+    static String enclosingTypeFqcnAt(List<ScannedTypeUnit> units, int off, String fallbackFqcn) {
+        ScannedTypeUnit best = null;
+        for (ScannedTypeUnit tu : units) {
+            if (off >= tu.bodyStart() && off <= tu.bodyEnd()
+                    && (best == null || (tu.bodyEnd() - tu.bodyStart()) < (best.bodyEnd() - best.bodyStart()))) {
+                best = tu;
+            }
+        }
+        return best != null ? best.fqcn() : (!units.isEmpty() ? units.get(0).fqcn() : fallbackFqcn);
+    }
+
+    static List<ScannedTypeUnit> scanTypeUnits(String code, BitSet lit, String fallbackName) {
+        List<ScannedTypeUnit> out = new ArrayList<>();
+        String pkg = parseSecPackage(maskStringLiterals(code));
+        String pfx = pkg.isEmpty() ? "" : pkg + ".";
+        scanTypeUnitsInRange(code, lit, 0, code.length(), false, pfx, fallbackName, out);
+        return out;
+    }
+
+    private static void scanTypeUnitsInRange(
+            String code, BitSet lit, int from, int to, boolean insideBody, String pfx, String fallbackName, List<ScannedTypeUnit> out) {
+        int i = from;
+        if (insideBody && from > 0) {
+            int hdrSt = prevMemberHeaderStart(code, lit, from - 1);
+            if (has("\\benum\\s+[A-Z][A-Za-z0-9_$]*\\b", maskStringLiterals(code.substring(hdrSt, from - 1)))) {
+                int semi = findTopEnumSemi(code, lit, from, to);
+                if (semi < 0) return;
+                i = semi + 1;
+            }
+        }
+        while (i < to) {
+            while (i < to && Character.isWhitespace(code.charAt(i))) i++;
+            if (i >= to) break;
+            int term = nextTopBraceOrSemi(code, lit, i, to);
+            if (term < 0) break;
+            if (code.charAt(term) == ';') { i = term + 1; continue; }
+            int bEnd = blockEnd(code, lit, term + 1);
+            String hdr = code.substring(i, term), hdrMask = maskStringLiterals(hdr);
+            if (!hasTopLevelEquals(code, lit, i, term) && !has("\\s*@\\s*interface\\b", hdrMask)) {
+                Matcher tm = Pattern.compile("\\b(class|interface|enum|record)\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\b").matcher(hdrMask);
+                if (tm.find()) {
+                    String fq = pfx + tm.group(2);
+                    out.add(new ScannedTypeUnit(fq, tm.group(2), tm.group(1), hdr, term + 1, bEnd));
+                    scanTypeUnitsInRange(code, lit, term + 1, bEnd, true, fq + ".", tm.group(2), out);
+                } else if (!insideBody) {
+                    out.add(new ScannedTypeUnit(pfx + fallbackName, fallbackName, "class", hdr, term + 1, bEnd));
+                }
+            }
+            i = bEnd + 1;
+        }
+    }
+
+    static List<ScannedDecl> scanDirectMethods(String code, BitSet lit, int from, int to, boolean includeAbstract) {
+        List<ScannedDecl> out = new ArrayList<>();
+        scanTypeMembers(code, lit, from, to, includeAbstract, false, out);
+        return out;
+    }
+
+    static List<ScannedDecl> scanDeclarations(String code, BitSet lit, boolean includeAbstract) {
+        List<ScannedDecl> out = new ArrayList<>();
+        int p = 0, n = code.length();
+        while (p < n) {
+            int br = nextTopBraceOrSemi(code, lit, p, n);
+            if (br < 0) break;
+            if (code.charAt(br) == ';') { p = br + 1; continue; }
+            int bEnd = blockEnd(code, lit, br + 1);
+            scanTypeMembers(code, lit, br + 1, bEnd, includeAbstract, true, out);
+            p = bEnd + 1;
+        }
+        return out;
+    }
+
+    private static void scanTypeMembers(
+            String code, BitSet lit, int from, int to, boolean includeAbstract, boolean recurseNestedTypes, List<ScannedDecl> out) {
+        int i = from;
+        if (from > 0) {
+            int prevBrace = from - 1;
+            int hdrSt = prevMemberHeaderStart(code, lit, Math.max(0, prevBrace));
+            if (has("\\benum\\s+[A-Z][A-Za-z0-9_$]*\\b", maskStringLiterals(code.substring(hdrSt, prevBrace)))) {
+                int semi = findTopEnumSemi(code, lit, from, to);
+                if (semi < 0) return;
+                i = semi + 1;
+            }
+        }
+        while (i < to) {
+            while (i < to && Character.isWhitespace(code.charAt(i))) i++;
+            if (i >= to) break;
+            int term = nextTopBraceOrSemi(code, lit, i, to);
+            if (term < 0) break;
+            char tc = code.charAt(term);
+            String head = code.substring(i, term), headMask = maskStringLiterals(head);
+            boolean hasEq = hasTopLevelEquals(code, lit, i, term);
+            if (tc == '{') {
+                int bEnd = blockEnd(code, lit, term + 1);
+                if (!hasEq && has("\\b(?:class|interface|enum|record)\\s+[A-Za-z_$]", headMask) && !has("\\s*@\\s*interface\\b", headMask)) {
+                    if (recurseNestedTypes) scanTypeMembers(code, lit, term + 1, bEnd, includeAbstract, true, out);
+                } else if (!hasEq) {
+                    ScannedDecl d = parseMemberMethodHeader(code, lit, i, term, term + 1, bEnd, false);
+                    if (d != null) out.add(d);
+                }
+                i = bEnd + 1;
+            } else {
+                if (includeAbstract && !hasEq) {
+                    ScannedDecl d = parseMemberMethodHeader(code, lit, i, term, term, term, true);
+                    if (d != null) out.add(d);
+                }
+                i = term + 1;
+            }
+        }
+    }
+
+    private static final Set<String> NON_METHOD_NAMES = Set.of(
+            "if", "for", "while", "switch", "catch", "synchronized", "try",
+            "return", "throw", "new", "super", "this", "assert", "when");
+
+    static int nextTopBraceOrSemi(String code, BitSet lit, int from, int to) {
+        int paren = 0, bracket = 0, brace = 0;
+        boolean seenEq = false;
+        for (int i = from; i < to; i++) {
+            if (lit.get(i)) continue;
+            char c = code.charAt(i);
+            if (c == '(') paren++;
+            else if (c == ')') paren = Math.max(0, paren - 1);
+            else if (c == '[') bracket++;
+            else if (c == ']') bracket = Math.max(0, bracket - 1);
+            else if (paren == 0 && bracket == 0 && brace == 0) {
+                if (c == ';') return i;
+                if (c == '{' && !seenEq) return i;
+                if (c == '=' && (i + 1 >= to || code.charAt(i + 1) != '=')
+                        && (i == from || "!<>=".indexOf(code.charAt(i - 1)) < 0)) seenEq = true;
+                else if (c == '{') brace++;
+            } else if (c == '{') brace++;
+            else if (c == '}' && brace > 0) brace--;
+        }
+        return -1;
+    }
+
+    static int findTopEnumSemi(String code, BitSet lit, int from, int to) {
+        int paren = 0, brace = 0;
+        for (int i = from; i < to; i++) {
+            if (lit.get(i)) continue;
+            char c = code.charAt(i);
+            if (c == '(') paren++;
+            else if (c == ')') paren = Math.max(0, paren - 1);
+            else if (c == '{') brace++;
+            else if (c == '}') brace = Math.max(0, brace - 1);
+            else if (c == ';' && paren == 0 && brace == 0) return i;
+        }
+        return -1;
+    }
+
+    static boolean hasTopLevelEquals(String code, BitSet lit, int from, int to) {
+        return firstTopLevelEquals(code, lit, from, to) >= 0;
+    }
+
+    static int firstTopLevelEquals(String code, BitSet lit, int from, int to) {
+        int paren = 0, bracket = 0, brace = 0;
+        for (int i = from; i < to; i++) {
+            if (lit.get(i)) continue;
+            char c = code.charAt(i);
+            if (c == '(') paren++;
+            else if (c == ')') paren = Math.max(0, paren - 1);
+            else if (c == '[') bracket++;
+            else if (c == ']') bracket = Math.max(0, bracket - 1);
+            else if (c == '{') brace++;
+            else if (c == '}') brace = Math.max(0, brace - 1);
+            else if (c == '=' && paren == 0 && bracket == 0 && brace == 0
+                    && (i + 1 >= to || code.charAt(i + 1) != '=')
+                    && (i == from || "!<>=".indexOf(code.charAt(i - 1)) < 0)) return i;
+        }
+        return -1;
+    }
+
+    static ScannedDecl parseMemberMethodHeader(
+            String code, BitSet lit, int hdrStart, int termIdx, int bodyStart, int bodyEnd, boolean isAbstract) {
+        int i = hdrStart, lp = -1;
+        while (i < termIdx) {
+            if (lit.get(i) || Character.isWhitespace(code.charAt(i))) { i++; continue; }
+            char c = code.charAt(i);
+            if (c == '@') {
+                i++;
+                while (i < termIdx && Character.isWhitespace(code.charAt(i))) i++;
+                while (i < termIdx && (Character.isJavaIdentifierPart(code.charAt(i)) || code.charAt(i) == '.')) i++;
+                while (i < termIdx && Character.isWhitespace(code.charAt(i))) i++;
+                if (i < termIdx && code.charAt(i) == '(') {
+                    String inner = extractBalancedParensContent(code, lit, i + 1);
+                    i += 1 + inner.length() + 1;
+                }
+            } else if (c == '<') {
+                int d = 1; i++;
+                while (i < termIdx && d > 0) {
+                    if (!lit.get(i)) {
+                        if (code.charAt(i) == '<') d++;
+                        else if (code.charAt(i) == '>') d--;
+                    }
+                    i++;
+                }
+            } else if (c == '(') {
+                lp = i;
+                break;
+            } else {
+                i++;
+            }
+        }
+        if (lp <= hdrStart) return null;
+        int ne = lp;
+        while (ne > hdrStart && Character.isWhitespace(code.charAt(ne - 1))) ne--;
+        int ns = ne;
+        while (ns > hdrStart && Character.isJavaIdentifierPart(code.charAt(ns - 1))) ns--;
+        if (ns >= ne || !Character.isJavaIdentifierStart(code.charAt(ns))) return null;
+        String name = code.substring(ns, ne);
+        if (NON_METHOD_NAMES.contains(name)) return null;
+        String paramsRaw = extractBalancedParensContent(code, lit, lp + 1);
+        return new ScannedDecl(ns, hdrStart, name, paramsRaw, bodyStart, bodyEnd, isAbstract);
+    }
+
+    static void scanRecordHeaderInto(
+            String hdr, String recName, BitSet lit, String enclFq, SecPkgImports imp, Set<String> known, Map<String, String> map) {
+        Matcher rm = Pattern.compile("\\brecord\\s+" + Pattern.quote(recName) + "\\b").matcher(hdr);
+        while (rm.find()) {
+            if (lit.get(rm.start())) continue;
+            int i = rm.end(), n = hdr.length();
+            while (i < n && Character.isWhitespace(hdr.charAt(i))) i++;
+            if (i < n && hdr.charAt(i) == '<') {
+                int d = 1; i++;
+                while (i < n && d > 0) {
+                    if (!lit.get(i)) { if (hdr.charAt(i) == '<') d++; else if (hdr.charAt(i) == '>') d--; }
+                    i++;
+                }
+            }
+            while (i < n && Character.isWhitespace(hdr.charAt(i))) i++;
+            if (i >= n || hdr.charAt(i) != '(') continue;
+            for (String c : splitTopLevelArgs(extractBalancedParensContent(hdr, lit, i + 1))) {
+                String[] tp = parseParamTypeAndName(stripLeadingAnnotations(c));
+                if (tp != null) {
+                    String st = simpleTypeOf(tp[0]);
+                    map.put(tp[1], SAFE_CRLF_SCALARS.contains(st) ? st : resolveSecTypeRef(tp[0], enclFq, imp, known));
+                }
+            }
+        }
+    }
+
+    static void scanTopLevelFieldsInto(
+            String code, BitSet lit, int from, int to, String enclFq, SecPkgImports imp, Set<String> known, Map<String, String> members) {
+        int i = from;
+        if (from > 0) {
+            int hdrSt = prevMemberHeaderStart(code, lit, from - 1);
+            if (has("\\benum\\s+[A-Z][A-Za-z0-9_$]*\\b", maskStringLiterals(code.substring(hdrSt, from - 1)))) {
+                int semi = findTopEnumSemi(code, lit, from, to);
+                if (semi < 0) return;
+                i = semi + 1;
+            }
+        }
+        while (i < to) {
+            while (i < to && Character.isWhitespace(code.charAt(i))) i++;
+            if (i >= to) break;
+            int term = nextTopBraceOrSemi(code, lit, i, to);
+            if (term < 0) break;
+            if (code.charAt(term) == '{') { i = blockEnd(code, lit, term + 1) + 1; continue; }
+            List<String> decls = splitFieldDeclarators(code.substring(i, term));
+            i = term + 1;
+            if (decls.isEmpty()) continue;
+            String clean0 = stripFieldModifiersAndAnns(stripInitPart(decls.get(0)));
+            if (clean0 == null || hasUnannotatedParen(clean0)) continue;
+            String[] tp = parseParamTypeAndName(clean0);
+            if (tp == null || NON_METHOD_NAMES.contains(tp[0])) continue;
+            String st = simpleTypeOf(tp[0]), mVal = SAFE_CRLF_SCALARS.contains(st) ? st : resolveSecTypeRef(tp[0], enclFq, imp, known);
+            members.put(tp[1], mVal);
+            for (int k = 1; k < decls.size(); k++) {
+                String dk = stripInitPart(decls.get(k)).replaceAll("\\[\\s*]", "").trim();
+                if (dk.matches("[A-Za-z_$][A-Za-z0-9_$]*")) members.put(dk, mVal);
+            }
+        }
+    }
+
+    private static boolean hasUnannotatedParen(String s) {
+        BitSet lit = javaLiteralMask(s);
+        for (int i = 0, n = s.length(); i < n; ) {
+            if (lit.get(i)) { i++; continue; }
+            char c = s.charAt(i);
+            if (c == '@') {
+                i++;
+                while (i < n && Character.isWhitespace(s.charAt(i))) i++;
+                while (i < n && (Character.isJavaIdentifierPart(s.charAt(i)) || s.charAt(i) == '.')) i++;
+                while (i < n && Character.isWhitespace(s.charAt(i))) i++;
+                if (i < n && s.charAt(i) == '(') i += 1 + extractBalancedParensContent(s, lit, i + 1).length() + 1;
+            } else if (c == '(') {
+                return true;
+            } else {
+                i++;
+            }
+        }
+        return false;
+    }
+
+    private static List<String> splitFieldDeclarators(String stmt) {
+        List<String> out = new ArrayList<>();
+        BitSet lit = javaLiteralMask(stmt);
+        int paren = 0, bracket = 0, brace = 0, angle = 0, last = 0;
+        boolean seenEq = false;
+        for (int i = 0; i < stmt.length(); i++) {
+            if (lit.get(i)) continue;
+            char c = stmt.charAt(i);
+            if (c == '(') paren++;
+            else if (c == ')') paren = Math.max(0, paren - 1);
+            else if (c == '[') bracket++;
+            else if (c == ']') bracket = Math.max(0, bracket - 1);
+            else if (c == '{') brace++;
+            else if (c == '}') brace = Math.max(0, brace - 1);
+            else if (!seenEq && c == '<') angle++;
+            else if (!seenEq && c == '>' && angle > 0) angle--;
+            else if (paren == 0 && bracket == 0 && brace == 0 && angle == 0) {
+                if (c == '=' && (i + 1 >= stmt.length() || stmt.charAt(i + 1) != '=')
+                        && (i == 0 || "!<>=".indexOf(stmt.charAt(i - 1)) < 0)) seenEq = true;
+                else if (c == ',') { out.add(stmt.substring(last, i)); last = i + 1; seenEq = false; }
+            }
+        }
+        if (last < stmt.length()) out.add(stmt.substring(last));
+        return out;
+    }
+
+    private static String stripInitPart(String decl) {
+        BitSet lit = javaLiteralMask(decl);
+        int eq = firstTopLevelEquals(decl, lit, 0, decl.length());
+        return (eq >= 0 ? decl.substring(0, eq) : decl).trim();
+    }
+
+    private static String stripFieldModifiersAndAnns(String declNoInit) {
+        String s = declNoInit.trim();
+        BitSet lit = javaLiteralMask(s);
+        int i = 0, n = s.length();
+        while (i < n) {
+            while (i < n && Character.isWhitespace(s.charAt(i))) i++;
+            if (i < n && s.charAt(i) == '@') {
+                i++;
+                while (i < n && Character.isWhitespace(s.charAt(i))) i++;
+                while (i < n && (Character.isJavaIdentifierPart(s.charAt(i)) || s.charAt(i) == '.')) i++;
+                while (i < n && Character.isWhitespace(s.charAt(i))) i++;
+                if (i < n && s.charAt(i) == '(') {
+                    String inner = extractBalancedParensContent(s, lit, i + 1);
+                    i += 1 + inner.length() + 1;
+                }
+            } else {
+                Matcher mm = Pattern.compile("^(public|protected|private|static|final|volatile|transient)\\b").matcher(s.substring(i));
+                if (!mm.find()) break;
+                String mod = mm.group(1);
+                if ("static".equals(mod) || "transient".equals(mod)) return null;
+                i += mm.end();
+            }
+        }
+        return s.substring(i).trim();
+    }
+}
+
+
+
+
+===== END FILE gauntlet/tools/security/SecurityHttpAuth.java =====
 
 ===== BEGIN FILE gauntlet/tools/security/SecurityJavaSast.java =====
 package gauntlet.tools.security;
@@ -52338,22 +54640,24 @@ final class SecurityJavaSast {
         }
         Set<String> entitySimpleNames = new HashSet<>(), xxeOk = new HashSet<>(), xxeBad = new HashSet<>(),
                 rtOk = new HashSet<>(), rtBad = new HashSet<>();
-        Map<String, String> superOf = new java.util.HashMap<>();
+        SecurityHttpAuth.RepoSecIndex secIdx = SecurityHttpAuth.buildRepoSecIndex(allJava);
         for (Path jf : allJava) {
             String code = stripJavaComments(Files.readString(jf, StandardCharsets.UTF_8));
             String fn = jf.getFileName().toString();
             String cls = fn.substring(0, fn.length() - 5);
             if (Pattern.compile("@(?:jakarta\\.persistence\\.|javax\\.persistence\\.)?Entity\\b").matcher(code).find()) {
                 entitySimpleNames.add(cls);
+                Matcher entM = Pattern.compile("@(?:jakarta\\.persistence\\.|javax\\.persistence\\.)?Entity\\b[\\s\\S]{0,400}?\\bclass\\s+([A-Z][A-Za-z0-9_]*)\\b").matcher(code);
+                while (entM.find()) entitySimpleNames.add(entM.group(1));
             }
-            indexJavaHelpers(cls, code, superOf, xxeOk, xxeBad, rtOk, rtBad);
+            indexJavaHelpers(cls, code, xxeOk, xxeBad, rtOk, rtBad);
         }
         for (Path jf : allJava) {
             Path norm = jf.toAbsolutePath().normalize();
             if (javaScope != null && !javaScope.contains(norm)) continue;
             String fn = jf.getFileName().toString();
             inspectJavaFile(relPath(root, jf), fn.substring(0, fn.length() - 5), Files.readString(jf, StandardCharsets.UTF_8),
-                    entitySimpleNames, superOf, xxeOk, xxeBad, rtOk, rtBad, findings);
+                    entitySimpleNames, xxeOk, xxeBad, rtOk, rtBad, secIdx, findings);
         }
     }
 
@@ -52390,32 +54694,32 @@ final class SecurityJavaSast {
         return any;
     }
 
-    static void indexJavaHelpers(String cls, String code, Map<String, String> superOf, Set<String> xxeOk, Set<String> xxeBad, Set<String> rtOk, Set<String> rtBad) {
-        String masked = maskStringLiterals(code);
-        Matcher ext = Pattern.compile("\\bclass\\s+([A-Z][A-Za-z0-9_]*)\\b[^{;]*?\\bextends\\s+(?:[a-z0-9_]+\\.)*([A-Z][A-Za-z0-9_]*)").matcher(masked);
-        while (ext.find()) superOf.put(ext.group(1), ext.group(2));
+    static void indexJavaHelpers(String cls, String code, Set<String> xxeOk, Set<String> xxeBad, Set<String> rtOk, Set<String> rtBad) {
         java.util.BitSet lit = javaLiteralMask(code);
         Set<String> tC = new HashSet<>(), fC = new HashSet<>(), eC = new HashSet<>();
         collectXxeConsts(code, lit, tC, fC, eC);
-        Matcher dm = Pattern.compile("\\b(?!if\\b|for\\b|while\\b|switch\\b|catch\\b|synchronized\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*\\(([^)]*)\\)\\s*(?:throws[^{]*)?\\{").matcher(code);
-        while (dm.find()) {
-            if (lit.get(dm.start())) continue;
-            int mEnd = blockEnd(code, lit, dm.end());
-            String key = cls + "." + dm.group(1), body = maskStringLiterals(code.substring(dm.end(), mEnd));
-            Matcher pm = Pattern.compile("([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\[\\s*\\])*$").matcher(dm.group(2).split(",", 2)[0].trim());
-            if (pm.find()) {
-                String pv = pm.group(1);
-                boolean ok = !Pattern.compile("\\b" + Pattern.quote(pv) + "\\s*=(?!=)").matcher(body).find()
-                        && isVarXxeHardened(code, lit, pv, dm.end(), mEnd, tC, fC, eC);
-                (ok ? xxeOk : xxeBad).add(key);
+        for (SecurityHttpAuth.ScannedTypeUnit tu : SecurityHttpAuth.scanTypeUnits(code, lit, cls)) {
+            for (SecurityHttpAuth.ScannedDecl d : SecurityHttpAuth.scanDirectMethods(code, lit, tu.bodyStart(), tu.bodyEnd(), false)) {
+                if (d.isAbstract()) continue;
+                String key = tu.fqcn() + "." + d.name(), body = maskStringLiterals(code.substring(d.bodyStart(), d.bodyEnd()));
+                List<String> ps = splitTopLevelArgs(d.paramsRaw());
+                String[] fp = ps.isEmpty() ? null : parseParamTypeAndName(stripLeadingAnnotations(ps.get(0)));
+                if (fp != null) {
+                    String pv = fp[1];
+                    boolean ok = !Pattern.compile("\\b" + Pattern.quote(pv) + "\\s*=(?!=)").matcher(body).find()
+                            && isVarXxeHardened(code, lit, pv, d.bodyStart(), d.bodyEnd(), tC, fC, eC);
+                    (ok ? xxeOk : xxeBad).add(key);
+                }
+                (isRtFactorySafe(body) ? rtOk : rtBad).add(key);
             }
-            (isRtFactorySafe(body) ? rtOk : rtBad).add(key);
         }
     }
 
-    static void inspectJavaFile(String rel, String cls, String raw, Set<String> entityNames, Map<String, String> superOf,
-                                Set<String> xxeOk, Set<String> xxeBad, Set<String> rtOk, Set<String> rtBad, List<Finding> findings) {
+    static void inspectJavaFile(String rel, String cls, String raw, Set<String> entityNames,
+                                Set<String> xxeOk, Set<String> xxeBad, Set<String> rtOk, Set<String> rtBad,
+                                SecurityHttpAuth.RepoSecIndex secIdx, List<Finding> findings) {
         String code = stripJavaComments(raw), masked = maskStringLiterals(code);
+        SecPkgImports imp = parseSecPkgImports(masked);
         checkJavaSqlInjection(rel, code, masked, findings);
         Matcher cmd = CMD_SPEL_JNDI.matcher(masked);
         while (cmd.find()) {
@@ -52434,7 +54738,7 @@ final class SecurityJavaSast {
             findings.add(new Finding("SEC_JAVA_DESERIALIZATION_XXE", rel, lineOfOffset(masked, deser.start()),
                     "unsafe Java/XML/polymorphic Jackson deserialization: " + deser.group().trim()));
         }
-        checkJavaXxe(rel, cls, code, masked, superOf, xxeOk, xxeBad, findings);
+        checkJavaXxe(rel, cls, code, masked, imp, secIdx, xxeOk, xxeBad, findings);
         Matcher crypto = WEAK_CRYPTO.matcher(code);
         while (crypto.find()) {
             findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, lineOfOffset(code, crypto.start()),
@@ -52450,7 +54754,9 @@ final class SecurityJavaSast {
             findings.add(new Finding("SEC_JAVA_WEAK_CRYPTO_TLS", rel, 1,
                     "non-cryptographic PRNG (Random/Math.random/ThreadLocalRandom) in security-sensitive class; use SecureRandom"));
         }
-        checkControllerAndAdviceAndHttp(rel, cls, masked, entityNames, superOf, rtOk, rtBad, findings);
+        checkControllerAndAdviceAndHttp(rel, masked, entityNames, findings);
+        SecurityHttpAuth.checkModernHttpTimeouts(rel, cls, code, masked, imp, rtOk, rtBad, secIdx, findings);
+        SecurityHttpAuth.checkControllerAuthMassAssignAndLogs(rel, cls, code, masked, imp, entityNames, secIdx, findings);
     }
 
     static java.util.BitSet javaLiteralMask(String code) {
@@ -52500,32 +54806,43 @@ final class SecurityJavaSast {
         return false;
     }
 
-    static boolean resolveCrossHelper(String qual, String cls, String maskedSrc, String fn, Map<String, String> superOf,
-                                      Set<String> ok, Set<String> bad) {
+    static boolean resolveCrossHelper(String qual, String curFqcn, String maskedSrc, SecPkgImports imp, String fn,
+                                      SecurityHttpAuth.RepoSecIndex secIdx, Set<String> ok, Set<String> bad) {
+        Map<String, String> superOf = secIdx.superOf();
+        Set<String> known = secIdx.knownTypes();
         if (qual != null) {
-            if ("this".equals(qual)) return isClsHelperOk(cls, fn, superOf, ok, bad);
-            if ("super".equals(qual)) return isClsHelperOk(superOf.get(cls), fn, superOf, ok, bad);
-            if (Character.isUpperCase(qual.charAt(0))) return isClsHelperOk(qual, fn, superOf, ok, bad);
+            String q = qual.trim();
+            if ("this".equals(q)) return isClsHelperOk(curFqcn, fn, superOf, ok, bad);
+            if ("super".equals(q)) return isClsHelperOk(superOf.get(curFqcn), fn, superOf, ok, bad);
+            String asType = resolveSecTypeRef(q, curFqcn, imp, known);
+            if (Character.isUpperCase(q.charAt(0)) || known.contains(asType)) return isClsHelperOk(asType, fn, superOf, ok, bad);
+            String vq = q.replaceFirst("^this\\.", "");
             Set<String> types = new HashSet<>();
-            Matcher dm = Pattern.compile("\\b([A-Z][A-Za-z0-9_]*)(?:<[^;{}]*>)?\\s+" + Pattern.quote(qual) + "\\b|\\b(?:var\\s+)?" + Pattern.quote(qual) + "\\s*=\\s*new\\s+(?:[a-z0-9_]+\\.)*([A-Z][A-Za-z0-9_]*)\\s*[<(]").matcher(maskedSrc);
-            while (dm.find()) types.add(dm.group(1) != null ? dm.group(1) : dm.group(2));
+            Matcher dm = Pattern.compile("\\b((?:[a-z_][a-z0-9_]*\\.)*[A-Z][A-Za-z0-9_$.]*)(?:<[^;{}]*>)?\\s+" + Pattern.quote(vq)
+                    + "\\b|\\b(?:var\\s+)?" + Pattern.quote(vq) + "\\s*=\\s*new\\s+((?:[a-z_][a-z0-9_]*\\.)*[A-Z][A-Za-z0-9_$.]*)\\s*[<(]").matcher(maskedSrc);
+            while (dm.find()) types.add(resolveSecTypeRef(dm.group(1) != null ? dm.group(1) : dm.group(2), curFqcn, imp, known));
             return !types.isEmpty() && types.stream().allMatch(t -> isClsHelperOk(t, fn, superOf, ok, bad));
         }
-        if (isClsHelperOk(cls, fn, superOf, ok, bad)) return true;
+        if (isClsHelperOk(curFqcn, fn, superOf, ok, bad)) return true;
         Set<String> seen = new HashSet<>();
-        for (String cur = cls; cur != null && seen.add(cur); cur = superOf.get(cur)) {
+        for (String cur = curFqcn; cur != null && seen.add(cur); cur = superOf.get(cur)) {
             if (bad.contains(cur + "." + fn)) return false;
         }
-        Set<String> imps = new HashSet<>();
-        Matcher im = Pattern.compile("\\bimport\\s+static\\s+(?:[a-z0-9_]+\\.)*([A-Z][A-Za-z0-9_]*)\\s*\\.\\s*(?:" + Pattern.quote(fn) + "|\\*)\\s*;").matcher(maskedSrc);
-        while (im.find()) imps.add(im.group(1));
-        return !imps.isEmpty() && imps.stream().noneMatch(c -> bad.contains(c + "." + fn))
-                && imps.stream().anyMatch(c -> isClsHelperOk(c, fn, superOf, ok, bad));
+        String baseFn = fn.indexOf('#') >= 0 ? fn.substring(0, fn.indexOf('#')) : fn;
+        if (imp != null && imp.explicitStatics().containsKey(baseFn)) {
+            String c = imp.explicitStatics().get(baseFn);
+            return !bad.contains(c + "." + fn) && isClsHelperOk(c, fn, superOf, ok, bad);
+        }
+        Set<String> ws = imp != null ? imp.wildcardStatics() : Set.of();
+        return !ws.isEmpty() && ws.stream().noneMatch(c -> bad.contains(c + "." + fn))
+                && ws.stream().anyMatch(c -> isClsHelperOk(c, fn, superOf, ok, bad));
     }
 
-    static void checkJavaXxe(String rel, String cls, String code, String masked, Map<String, String> superOf,
-                             Set<String> xxeOk, Set<String> xxeBad, List<Finding> findings) {
+    static void checkJavaXxe(String rel, String cls, String code, String masked, SecPkgImports imp,
+                             SecurityHttpAuth.RepoSecIndex secIdx, Set<String> xxeOk, Set<String> xxeBad, List<Finding> findings) {
         java.util.BitSet lit = javaLiteralMask(code);
+        List<SecurityHttpAuth.ScannedTypeUnit> units = SecurityHttpAuth.scanTypeUnits(code, lit, cls);
+        String defFqcn = imp.pkg().isEmpty() ? cls : imp.pkg() + "." + cls;
         Set<String> tC = new HashSet<>(), fC = new HashSet<>(), eC = new HashSet<>();
         collectXxeConsts(code, lit, tC, fC, eC);
         Matcher xml = XML_FACTORY.matcher(code);
@@ -52544,9 +54861,10 @@ final class SecurityJavaSast {
                 while (rm.find()) { if (!lit.get(rm.start())) { lifeEnd = rm.start(); break; } }
                 hardened = isVarXxeHardened(code, lit, v, xml.end(), lifeEnd, bEnd, tC, fC, eC);
             } else {
-                Matcher hm = Pattern.compile("(?:(?:[A-Za-z0-9_$]+\\.)*([A-Za-z_][A-Za-z0-9_]*)\\s*\\.\\s*)?\\b(?!return\\b|throw\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*\\(\\s*(?:[A-Za-z0-9_$.]+\\.)?$").matcher(pre);
+                Matcher hm = Pattern.compile("(?:([A-Za-z_][A-Za-z0-9_$.]*)\\s*\\.\\s*)?\\b(?!return\\b|throw\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*\\(\\s*(?:[A-Za-z0-9_$.]+\\.)?$").matcher(pre);
                 if (hm.find()) {
-                    hardened = resolveCrossHelper(hm.group(1), cls, masked, hm.group(2), superOf, xxeOk, xxeBad);
+                    String curFq = SecurityHttpAuth.enclosingTypeFqcnAt(units, xml.start(), defFqcn);
+                    hardened = resolveCrossHelper(hm.group(1), curFq, masked, imp, hm.group(2), secIdx, xxeOk, xxeBad);
                 }
             }
             if (!hardened) {
@@ -52645,8 +54963,7 @@ final class SecurityJavaSast {
 
     static final String SPRING_WEB_ANN = "@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?";
 
-    static void checkControllerAndAdviceAndHttp(String rel, String cls, String masked, Set<String> entityNames,
-                                                Map<String, String> superOf, Set<String> rtOk, Set<String> rtBad, List<Finding> findings) {
+    static void checkControllerAndAdviceAndHttp(String rel, String masked, Set<String> entityNames, List<Finding> findings) {
         if (!entityNames.isEmpty() && Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?Controller\\b").matcher(masked).find()
                 && !Pattern.compile(SPRING_WEB_ANN + "(?:Rest)?ControllerAdvice\\b").matcher(masked).find()) {
             Matcher mapping = Pattern.compile(SPRING_WEB_ANN + "(?:Get|Post|Put|Patch|Delete|Request)Mapping\\b[^{;]*?\\)").matcher(masked);
@@ -52686,43 +55003,6 @@ final class SecurityJavaSast {
                     findings.add(new Finding("SEC_JAVA_RAW_DB_ERROR_LEAK", rel, lineOfOffset(masked, eh.start()),
                             "exception handler leaks raw database exception message to HTTP response"));
                 }
-            }
-        }
-        Matcher noTimeout = Pattern.compile("\\bnew\\s+(?:[A-Za-z0-9_$.]+\\.)?RestTemplate\\s*\\(([^)]*)\\)|\\bHttpClient\\.newHttpClient\\s*\\(\\s*\\)|\\b(?:RestClient|WebClient)\\.create\\s*\\(").matcher(masked);
-        while (noTimeout.find()) {
-            String hit = noTimeout.group().trim();
-            if (noTimeout.group(1) != null) {
-                String ctorArg = noTimeout.group(1).trim();
-                if (ctorArg.matches("[A-Za-z_][A-Za-z0-9_]*") && isVarTimedOut(masked.substring(0, noTimeout.start()), ctorArg)) {
-                    continue;
-                }
-                Matcher fm = Pattern.compile("^(?!new\\b)(?:(?:[A-Za-z0-9_$]+\\.)*([A-Za-z_][A-Za-z0-9_]*)\\s*\\.\\s*)?([A-Za-z_][A-Za-z0-9_]*)\\s*\\(").matcher(ctorArg);
-                if (fm.find() && resolveCrossHelper(fm.group(1), cls, masked, fm.group(2), superOf, rtOk, rtBad)) {
-                    continue;
-                }
-            }
-            findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, noTimeout.start()),
-                    "outbound HTTP client created without explicit connect/read timeout: " + hit));
-        }
-        Matcher hcBuilder = Pattern.compile("\\bHttpClient\\.newBuilder\\s*\\(\\s*\\)[^;{}]*").matcher(masked);
-        while (hcBuilder.find()) {
-            if (!hcBuilder.group().contains(".connectTimeout(")) {
-                findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, hcBuilder.start()),
-                        "HttpClient.newBuilder() used without .connectTimeout(...)"));
-            }
-        }
-        Matcher wcBuilder = Pattern.compile("\\bWebClient\\.builder\\s*\\(\\s*\\)[^;{}]*\\.build\\s*\\(\\s*\\)").matcher(masked);
-        while (wcBuilder.find()) {
-            if (!wcBuilder.group().contains(".clientConnector(")) {
-                findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, wcBuilder.start()),
-                        "WebClient.builder().build() used without timeout-configured .clientConnector(...)"));
-            }
-        }
-        Matcher rcBuilder = Pattern.compile("\\bRestClient\\.builder\\s*\\(\\s*\\)[^;{}]*\\.build\\s*\\(\\s*\\)").matcher(masked);
-        while (rcBuilder.find()) {
-            if (!rcBuilder.group().contains(".requestFactory(")) {
-                findings.add(new Finding("SEC_JAVA_HTTP_NO_TIMEOUT", rel, lineOfOffset(masked, rcBuilder.start()),
-                        "RestClient.builder().build() used without timeout-configured .requestFactory(...)"));
             }
         }
     }
@@ -52967,6 +55247,7 @@ public final class StandardsCli {
             "format", "style", "staticAnalysis", "nullSafety", "compilerChecks",
             "architecture", "releaseTags", "gitConventions", "dependencyLocking",
             "secretScan", "docStructure", "packageStructure", "dbMigrations", "persistence",
+            "observability", "resilience", "httpContract", "compatibility",
             "supplyChain", "sast", "apiLint");
     static final Set<String> ALLOWED_VALUES = Set.of("", "on", "off", "later");
     static final Set<String> ALLOWED_TOGGLES = Set.of("", "on", "off");
@@ -53098,6 +55379,8 @@ public final class StandardsCli {
             if (k.startsWith("package.") || k.startsWith("navigation.") || k.startsWith("architecture.")
                     || k.startsWith("slice.") || k.startsWith("allowed.") || k.startsWith("forbidden.")
                     || k.startsWith("only.in.") || k.startsWith("persistence.") || k.startsWith("idioms.")
+                    || k.startsWith("observability.") || k.startsWith("resilience.")
+                    || k.startsWith("httpContract.") || k.startsWith("compatibility.")
                     || k.equals("slices") || k.equals("shared") || k.equals("technical")) {
                 archProps.setProperty(k, ov.getValue());
             }
@@ -53126,19 +55409,31 @@ public final class StandardsCli {
             checkGitConventions(repo, root, props, baseRef, findings);
         }
         if ("on".equals(prop(props, "standards.apiLint", ""))) {
-            checkApiLint(root, repo, testRoots, apiLintTaskOk, findings);
+            StandardsRuntime.checkApiLint(root, repo, testRoots, apiLintTaskOk, findings);
         }
         if ("on".equals(prop(props, "standards.sast", ""))) {
-            checkSast(root, repo, props, findings);
+            StandardsRuntime.checkSast(root, repo, props, findings);
         }
         if ("on".equals(prop(props, "standards.supplyChain", ""))) {
-            checkSupplyChain(root, repo, props, findings);
+            StandardsRuntime.checkSupplyChain(root, repo, props, findings);
         }
         if ("on".equals(prop(props, "standards.dbMigrations", ""))) {
             StandardsDbMigrations.check(repo, root, gauntletDir, module, scope, baseRef, mainResRoots, findings);
         }
         if ("on".equals(prop(props, "standards.persistence", ""))) {
             StandardsPersistence.check(root, repo, archProps, mainRoots, mainResRoots, basePkg, findings);
+        }
+        if ("on".equals(prop(props, "standards.observability", ""))) {
+            StandardsRuntime.checkObservability(root, repo, archProps, mainRoots, mainResRoots, findings);
+        }
+        if ("on".equals(prop(props, "standards.resilience", ""))) {
+            StandardsRuntime.checkResilience(root, repo, archProps, mainRoots, mainResRoots, findings);
+        }
+        if ("on".equals(prop(props, "standards.httpContract", ""))) {
+            StandardsRuntime.checkHttpContract(root, repo, archProps, mainRoots, mainResRoots, findings);
+        }
+        if ("on".equals(prop(props, "standards.compatibility", ""))) {
+            StandardsCompatibility.check(repo, root, gauntletDir, module, scope, baseRef, archProps, mainRoots, basePkg, findings);
         }
         checkPackageStructure(root, repo, props, archProps, mainRoots, testRoots, basePkg, findings);
         if (forceRedOnBase || "on".equals(prop(props, "tests.redOnBase", ""))) {
@@ -53451,282 +55746,6 @@ public final class StandardsCli {
                 ? p.matcher(value).find() : p.matcher(value).matches();
     }
 
-    static void checkApiLint(
-            Path root, Path repo, List<Path> testRoots, boolean apiLintTaskOk, List<String> findings) {
-        if (apiLintTaskOk) {
-            return;
-        }
-        List<Path> specDirs = new ArrayList<>(List.of(root.resolve("docs"), root.resolve("src")));
-        if (repo != null && !repo.equals(root)) {
-            specDirs.add(repo.resolve("docs"));
-            specDirs.add(repo.resolve("src"));
-        }
-        boolean hasSpec = hasMatchingFile(specDirs, fn -> {
-            String low = fn.toLowerCase(Locale.ROOT);
-            return low.equals("openapi.yaml") || low.equals("openapi.yml") || low.equals("openapi.json");
-        }, "standards.apiLint=on", findings);
-        List<Path> contractDirs = new ArrayList<>(testRoots);
-        Path defaultTestDir = root.resolve("src/test").toAbsolutePath().normalize();
-        if (!contractDirs.contains(defaultTestDir)) {
-            contractDirs.add(defaultTestDir);
-        }
-        boolean hasContractTest = hasMatchingFile(contractDirs, fn ->
-                fn.endsWith("Test.java") && (fn.contains("OpenApi") || fn.endsWith("ApiContractTest.java")),
-                "standards.apiLint=on", findings);
-        if (!hasSpec || !hasContractTest) {
-            findings.add("standards.apiLint=on: register an enabled API lint Gradle task (or set standards.apiLint.task) "
-                    + "or keep both a non-empty OpenAPI spec (openapi.yaml/yml/json under docs/ or src/) and a contract test "
-                    + "(*OpenApi*Test.java or *ApiContractTest.java under src/test)"
-                    + " [spec=" + (hasSpec ? "ok" : "missing") + ", contractTest=" + (hasContractTest ? "ok" : "missing") + "]");
-        }
-    }
-
-    static boolean hasMatchingFile(
-            List<Path> dirs, java.util.function.Predicate<String> namePred, String label, List<String> findings) {
-        for (Path dir : dirs) {
-            if (dir == null || !Files.isDirectory(dir)) {
-                continue;
-            }
-            try (Stream<Path> walk = Files.walk(dir)) {
-                boolean found = walk.filter(Files::isRegularFile)
-                        .filter(p -> namePred.test(p.getFileName().toString()))
-                        .anyMatch(p -> {
-                            try {
-                                String raw = Files.readString(p, StandardCharsets.UTF_8);
-                                String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
-                                String body = (low.endsWith(".yaml") || low.endsWith(".yml"))
-                                        ? stripYamlComments(raw) : raw;
-                                return !body.trim().isEmpty();
-                            } catch (IOException e) {
-                                throw new UncheckedIOException(e);
-                            }
-                        });
-                if (found) {
-                    return true;
-                }
-            } catch (IOException | UncheckedIOException e) {
-                Throwable cause = e instanceof UncheckedIOException && e.getCause() != null ? e.getCause() : e;
-                findings.add(label + ": cannot walk " + dir + ": " + cause);
-            }
-        }
-        return false;
-    }
-
-    static void checkSast(Path root, Path repo, Properties props, List<String> findings) {
-        if (!prop(props, "standards.sast.task", "").isEmpty()) {
-            return;
-        }
-        String customWf = prop(props, "standards.sast.workflow", "");
-        List<String> tools = List.of(
-                "codeql", "semgrep", "sonarqube", "sonar-scanner", "spotbugs", "snyk code", "snyk/code", "qodana");
-        if (hasWorkflowMatching(root, repo, customWf, "standards.sast=on", findings,
-                body -> tools.stream().anyMatch(body::contains) || SNYK_CODE_TOKEN.matcher(body).find())) {
-            return;
-        }
-        findings.add("standards.sast=on: configure standards.sast.task or add a non-empty SAST workflow "
-                + "(codeql, semgrep, sonarqube, sonar-scanner, spotbugs, snyk code, snyk/code, qodana) in "
-                + (customWf.isEmpty() ? ".github/workflows/" : customWf));
-    }
-
-    static void checkSupplyChain(Path root, Path repo, Properties props, List<String> findings) {
-        String customWf = prop(props, "standards.supplyChain.workflow", "");
-        List<Path> bases = uniqueBases(root, repo);
-        List<String> cfgRelPaths = List.of(
-                ".github/dependabot.yml", ".github/dependabot.yaml",
-                "renovate.json", ".renovaterc", ".renovaterc.json", ".github/renovate.json");
-        for (Path base : bases) {
-            for (String rel : cfgRelPaths) {
-                Path p = base.resolve(rel);
-                if (Files.isRegularFile(p)) {
-                    String raw;
-                    try {
-                        raw = Files.readString(p, StandardCharsets.UTF_8);
-                    } catch (IOException e) {
-                        findings.add("standards.supplyChain=on: cannot read " + p + ": " + e.getMessage());
-                        continue;
-                    }
-                    String body = rel.endsWith(".yml") || rel.endsWith(".yaml") ? stripYamlComments(raw) : raw;
-                    if (!body.trim().isEmpty()) {
-                        return;
-                    }
-                }
-            }
-        }
-        List<String> tools = List.of(
-                "dependency-review", "trivy", "grype", "cyclonedx", "dependency-check", "osv-scanner");
-        if (hasWorkflowMatching(root, repo, customWf, "standards.supplyChain=on", findings,
-                body -> tools.stream().anyMatch(body::contains)
-                        || SNYK_WORD.matcher(SNYK_CODE_TOKEN.matcher(body).replaceAll(" ")).find())) {
-            return;
-        }
-        findings.add("standards.supplyChain=on: missing non-empty dependabot/renovate config or supply-chain workflow "
-                + "(dependency-review, trivy, grype, cyclonedx, dependency-check, osv-scanner, snyk)"
-                + (customWf.isEmpty() ? "" : " in " + customWf));
-    }
-
-    static List<Path> uniqueBases(Path root, Path repo) {
-        List<Path> bases = new ArrayList<>();
-        if (repo != null) {
-            bases.add(repo);
-        }
-        if (root != null && !bases.contains(root)) {
-            bases.add(root);
-        }
-        return bases;
-    }
-
-    static boolean hasWorkflowMatching(
-            Path root, Path repo, String customWf, String label, List<String> findings,
-            java.util.function.Predicate<String> bodyPred) {
-        for (Path wf : workflowFiles(root, repo, customWf, label, findings)) {
-            String raw;
-            try {
-                raw = Files.readString(wf, StandardCharsets.UTF_8);
-            } catch (IOException e) {
-                findings.add(label + ": cannot read " + wf + ": " + e.getMessage());
-                continue;
-            }
-            String body = executableWorkflowBody(raw);
-            if (body.trim().isEmpty()) {
-                continue;
-            }
-            if (bodyPred.test(body)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    static String executableWorkflowBody(String text) {
-        StringBuilder sb = new StringBuilder();
-        int runBlockIndent = -1;
-        for (String raw : text.split("\r?\n")) {
-            String trimmed = raw.trim();
-            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
-                continue;
-            }
-            int indent = leadingIndent(raw);
-            if (runBlockIndent >= 0) {
-                if (indent > runBlockIndent) {
-                    appendNonEchoShell(sb, stripInlineYamlComment(trimmed));
-                    continue;
-                }
-                runBlockIndent = -1;
-            }
-            String clean = stripInlineYamlComment(trimmed);
-            if (clean.startsWith("- ")) {
-                clean = clean.substring(2).trim();
-            } else if (clean.equals("-")) {
-                continue;
-            }
-            int colon = clean.indexOf(':');
-            if (colon <= 0) {
-                continue;
-            }
-            String key = clean.substring(0, colon).trim().toLowerCase(Locale.ROOT);
-            String val = unquoteYamlScalar(clean.substring(colon + 1).trim());
-            if (key.equals("uses") || key.equals("image") || key.equals("container")) {
-                if (!val.isEmpty()) {
-                    sb.append(val.toLowerCase(Locale.ROOT)).append('\n');
-                }
-            } else if (key.equals("run")) {
-                if (val.isEmpty() || val.startsWith("|") || val.startsWith(">")) {
-                    runBlockIndent = indent;
-                } else {
-                    appendNonEchoShell(sb, val);
-                }
-            }
-        }
-        return sb.toString();
-    }
-
-    static List<Path> workflowFiles(
-            Path root, Path repo, String customWf, String label, List<String> findings) {
-        List<Path> out = new ArrayList<>();
-        for (Path base : uniqueBases(root, repo)) {
-            Path wfDir = base.resolve(".github/workflows");
-            if (!customWf.isEmpty()) {
-                for (Path cand : List.of(wfDir.resolve(customWf).normalize(), base.resolve(customWf).normalize())) {
-                    if (cand.startsWith(base) && Files.isRegularFile(cand) && !out.contains(cand)) {
-                        out.add(cand);
-                    }
-                }
-                continue;
-            }
-            if (!Files.isDirectory(wfDir)) {
-                continue;
-            }
-            try (Stream<Path> s = Files.list(wfDir)) {
-                s.filter(Files::isRegularFile).sorted().forEach(p -> {
-                    String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
-                    if ((low.endsWith(".yml") || low.endsWith(".yaml")) && !low.equals("gauntlet-kit.yml") && !out.contains(p)) {
-                        out.add(p);
-                    }
-                });
-            } catch (IOException e) {
-                findings.add(label + ": cannot read " + wfDir + ": " + e.getMessage());
-            }
-        }
-        return out;
-    }
-
-    static String stripYamlComments(String text) {
-        StringBuilder sb = new StringBuilder(text.length());
-        for (String raw : text.split("\r?\n")) {
-            String t = raw.trim();
-            if (!t.isEmpty() && !t.startsWith("#")) {
-                sb.append(t).append('\n');
-            }
-        }
-        return sb.toString();
-    }
-
-    private static int leadingIndent(String line) {
-        int n = 0;
-        while (n < line.length() && (line.charAt(n) == ' ' || line.charAt(n) == '\t')) {
-            n += line.charAt(n) == '\t' ? 2 : 1;
-        }
-        return n;
-    }
-
-    private static String stripInlineYamlComment(String line) {
-        boolean singleQ = false;
-        boolean doubleQ = false;
-        for (int i = 0; i < line.length(); i++) {
-            char c = line.charAt(i);
-            if (c == '\'' && !doubleQ) {
-                singleQ = !singleQ;
-            } else if (c == '"' && !singleQ && (i == 0 || line.charAt(i - 1) != '\\')) {
-                doubleQ = !doubleQ;
-            } else if (c == '#' && !singleQ && !doubleQ && i > 0 && Character.isWhitespace(line.charAt(i - 1))) {
-                return line.substring(0, i).trim();
-            }
-        }
-        return line;
-    }
-
-    private static String unquoteYamlScalar(String val) {
-        if (val.length() >= 2 && ((val.startsWith("\"") && val.endsWith("\""))
-                || (val.startsWith("'") && val.endsWith("'")))) {
-            return val.substring(1, val.length() - 1).trim();
-        }
-        return val;
-    }
-
-    private static void appendNonEchoShell(StringBuilder sb, String cmdLine) {
-        for (String part : cmdLine.split("(?:&&|\\|\\||;)")) {
-            String s = unquoteYamlScalar(part.trim());
-            if (s.isEmpty() || s.startsWith("#")) {
-                continue;
-            }
-            String low = s.toLowerCase(Locale.ROOT);
-            if (low.matches("^(?:echo|printf|true|false|:)(?:\\s.*|$)")) {
-                continue;
-            }
-            sb.append(low).append('\n');
-        }
-    }
-
     static void checkArchitecturePolicy(Properties props, Properties archProps, List<String> findings) {
         for (String k : archProps.stringPropertyNames()) {
             if (k.startsWith("only.in.") && k.substring("only.in.".length()).trim().isEmpty()) {
@@ -53809,7 +55828,12 @@ public final class StandardsCli {
         if (!ALLOWED_TOGGLES.contains(rawVis) && !"all".equals(rawVis)) {
             findings.add("invalid package.strictVisibility='" + rawVis + "' (allowed: empty, on, off, all)");
         }
-        for (String tk : new String[]{"persistence.checks", "idioms.checks", "idioms.clock", "idioms.money", "idioms.optional", "idioms.virtualThreads"}) {
+        for (String tk : new String[]{
+                "persistence.checks", "idioms.checks", "idioms.clock", "idioms.money", "idioms.optional", "idioms.virtualThreads",
+                "observability.checks", "observability.shutdown", "observability.probes", "observability.tracing",
+                "observability.logging", "observability.pii", "resilience.checks", "resilience.broker", "resilience.scheduled",
+                "httpContract.checks", "httpContract.problemDetail", "httpContract.validation", "httpContract.pagination",
+                "compatibility.openapi", "compatibility.schemas", "compatibility.dto"}) {
             String tv = prop(archProps, tk, "");
             if (!ALLOWED_TOGGLES.contains(tv)) {
                 findings.add("invalid " + tk + "='" + tv + "' (allowed: empty, on, off)");
@@ -54783,9 +56807,1554 @@ public final class StandardsCli {
         return methods;
     }
 
+    static Object parseScalarToken(String tok) {
+        String t = tok.trim();
+        if ("null".equalsIgnoreCase(t) || "~".equals(t)) return null;
+        if ("true".equalsIgnoreCase(t)) return Boolean.TRUE;
+        if ("false".equalsIgnoreCase(t)) return Boolean.FALSE;
+        if (t.matches("^-?[0-9]+$")) {
+            try { return Long.parseLong(t); } catch (NumberFormatException e) { return t; }
+        }
+        if (t.matches("^-?[0-9]+\\.[0-9]+$")) {
+            try { return Double.parseDouble(t); } catch (NumberFormatException e) { return t; }
+        }
+        return t;
+    }
+
+    static final class JsonReader {
+        final String s;
+        int p = 0;
+        JsonReader(String s) { this.s = s; }
+        void ws() { while (p < s.length() && Character.isWhitespace(s.charAt(p))) p++; }
+        Object parseVal() {
+            ws();
+            if (p >= s.length()) throw new IllegalArgumentException("eof");
+            char c = s.charAt(p);
+            if (c == '{') return parseObj();
+            if (c == '[') return parseArr();
+            if (c == '"' || c == '\'') return parseStr(c);
+            int st = p;
+            while (p < s.length() && ",]}".indexOf(s.charAt(p)) < 0) p++;
+            return parseScalarToken(s.substring(st, p));
+        }
+        Map<String, Object> parseObj() {
+            p++; ws();
+            Map<String, Object> m = new LinkedHashMap<>();
+            if (p < s.length() && s.charAt(p) == '}') { p++; return m; }
+            while (p < s.length()) {
+                ws();
+                String k = (s.charAt(p) == '"' || s.charAt(p) == '\'') ? parseStr(s.charAt(p)) : readBareKey();
+                ws();
+                if (p >= s.length() || s.charAt(p) != ':') throw new IllegalArgumentException("expected :");
+                p++;
+                m.put(k, parseVal());
+                ws();
+                if (p < s.length() && s.charAt(p) == ',') { p++; ws(); if (p < s.length() && s.charAt(p) == '}') { p++; break; } }
+                else if (p < s.length() && s.charAt(p) == '}') { p++; break; }
+                else throw new IllegalArgumentException("expected , or }");
+            }
+            return m;
+        }
+        String readBareKey() {
+            int st = p;
+            while (p < s.length() && ":,}".indexOf(s.charAt(p)) < 0) p++;
+            return s.substring(st, p).trim();
+        }
+        List<Object> parseArr() {
+            p++; ws();
+            List<Object> a = new ArrayList<>();
+            if (p < s.length() && s.charAt(p) == ']') { p++; return a; }
+            while (p < s.length()) {
+                a.add(parseVal());
+                ws();
+                if (p < s.length() && s.charAt(p) == ',') { p++; ws(); if (p < s.length() && s.charAt(p) == ']') { p++; break; } }
+                else if (p < s.length() && s.charAt(p) == ']') { p++; break; }
+                else throw new IllegalArgumentException("expected , or ]");
+            }
+            return a;
+        }
+        String parseStr(char q) {
+            p++;
+            StringBuilder sb = new StringBuilder();
+            while (p < s.length()) {
+                char c = s.charAt(p++);
+                if (c == q) break;
+                if (c == '\\' && p < s.length()) {
+                    char e = s.charAt(p++);
+                    if (e == 'n') sb.append('\n'); else if (e == 'r') sb.append('\r'); else if (e == 't') sb.append('\t');
+                    else if (e == 'u' && p + 4 <= s.length()) { sb.append((char) Integer.parseInt(s.substring(p, p + 4), 16)); p += 4; }
+                    else sb.append(e);
+                } else sb.append(c);
+            }
+            return sb.toString();
+        }
+    }
+
 }
 
 ===== END FILE gauntlet/tools/standards/StandardsCli.java =====
+
+===== BEGIN FILE gauntlet/tools/standards/StandardsCompatibility.java =====
+package gauntlet.tools.standards;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.PathMatcher;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static gauntlet.tools.standards.StandardsCli.*;
+import static gauntlet.tools.standards.StandardsDbMigrations.*;
+import static gauntlet.tools.standards.StandardsRedOnBase.*;
+import static gauntlet.tools.standards.StandardsRuntime.*;
+
+final class StandardsCompatibility {
+
+    private StandardsCompatibility() {}
+
+    static final Set<String> KNOWN_COMPAT_RULES = Set.of(
+            "COMPAT_OPENAPI_BREAKING", "COMPAT_SCHEMA_BREAKING", "COMPAT_DTO_BREAKING");
+
+    static final Set<String> HTTP_OPS = Set.of(
+            "get", "post", "put", "patch", "delete", "head", "options");
+
+    static final Set<String> SKIP_DIRS = Set.of(
+            ".git", ".github", ".gradle", "build", "target", "node_modules", "gauntlet", "tests");
+
+    record CompatAllow(String ruleId, PathMatcher matcher) {}
+
+    record DtoField(String wireName, String typeNorm, boolean requiredConstraint) {}
+
+    record DtoType(String relPath, String pkg, String topSimpleName, String fqcn, String simpleName,
+                   boolean isEnum, Set<String> enumConsts, Map<String, DtoField> fields) {}
+
+    record OpenApiPathEntry(List<String> pathVars, Map<String, Object> item) {}
+
+    static void check(
+            Path repo, Path root, Path gauntletDir, String module, String scope, String baseRef,
+            Properties archProps, List<Path> mainRoots, String basePkg, List<String> findings) {
+        if (repo == null) {
+            findings.add("compatibility: git repository root not found for '" + root + "'");
+            return;
+        }
+        String mergeBase = mergeBase(repo, baseRef);
+        if (mergeBase == null) {
+            findings.add("compatibility: cannot resolve merge-base of HEAD and '" + baseRef + "'");
+            return;
+        }
+        List<CompatAllow> allow = loadCompatAllowlist(repo, root, gauntletDir, module, findings);
+        if (!"off".equals(prop(archProps, "compatibility.openapi", "")) || !"off".equals(prop(archProps, "compatibility.schemas", ""))) {
+            checkOpenApiAndSchemas(repo, root, gauntletDir, module, mergeBase, archProps, allow, findings);
+        }
+        if (!"off".equals(prop(archProps, "compatibility.dto", ""))) {
+            checkJavaContractDtos(repo, root, mergeBase, archProps, mainRoots, basePkg, allow, findings);
+        }
+    }
+
+    private static List<CompatAllow> loadCompatAllowlist(
+            Path repo, Path root, Path gauntletDir, String module, List<String> findings) {
+        Path p = configFile(gauntletDir, module, "compatibility-allowlist.txt");
+        for (Path cur = p.toAbsolutePath().normalize(); cur != null && !cur.equals(repo.toAbsolutePath().normalize()); cur = cur.getParent()) {
+            if (Files.isSymbolicLink(cur)) {
+                findings.add("compatibility [COMPAT_ALLOWLIST] " + p + " - allowlist path must not traverse symbolic links");
+                return List.of();
+            }
+        }
+        if (!Files.isRegularFile(p)) return List.of();
+        String disp = relPath(repo, p);
+        List<CompatAllow> out = new ArrayList<>();
+        String raw = readUtf8(p);
+        String[] lines = raw.split("\r?\n");
+        for (int i = 0; i < lines.length; i++) {
+            String ln = (i == 0 && lines[0].startsWith("\uFEFF") ? lines[0].substring(1) : lines[i]).trim();
+            if (ln.isEmpty() || ln.startsWith("#")) continue;
+            int hash = ln.indexOf('#');
+            String reason = hash >= 0 ? ln.substring(hash + 1).trim() : "";
+            String head = (hash >= 0 ? ln.substring(0, hash) : ln).trim();
+            String[] parts = head.split("\\s+", 2);
+            if (parts.length < 2 || reason.isEmpty()) {
+                findings.add("compatibility [COMPAT_ALLOWLIST] " + disp + ":" + (i + 1)
+                        + " - entry must be '<RULE_ID> <path-or-glob> # <non-empty reason>'");
+                continue;
+            }
+            String rule = parts[0].trim(), glob = parts[1].trim().replace('\\', '/');
+            if (!KNOWN_COMPAT_RULES.contains(rule)) {
+                findings.add("compatibility [COMPAT_ALLOWLIST] " + disp + ":" + (i + 1) + " - unknown rule '" + rule + "'");
+                continue;
+            }
+            if (glob.startsWith("/") || glob.contains("..") || isBlanketCompatGlob(glob)) {
+                findings.add("compatibility [COMPAT_ALLOWLIST] " + disp + ":" + (i + 1)
+                        + " - invalid or blanket glob '" + glob + "'");
+                continue;
+            }
+            try {
+                out.add(new CompatAllow(rule, FileSystems.getDefault().getPathMatcher("glob:" + glob)));
+            } catch (IllegalArgumentException e) {
+                findings.add("compatibility [COMPAT_ALLOWLIST] " + disp + ":" + (i + 1) + " - bad glob: " + e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    private static boolean isBlanketCompatGlob(String g) {
+        String s = g.trim();
+        return Set.of("*", "**", "**/*", "*.*", "**/*.*", "{**}", "?*/**").contains(s)
+                || s.matches("^\\*\\*/\\*\\.[A-Za-z0-9]+$") || s.matches("^\\*\\.[A-Za-z0-9]+$");
+    }
+
+    private static boolean isCompatAllowed(String ruleId, String repoRel, Path repo, Path root, List<CompatAllow> allow) {
+        Path rp = Path.of(repoRel);
+        Path mp = (!repo.equals(root) && repo.resolve(repoRel).startsWith(root))
+                ? Path.of(relPath(root, repo.resolve(repoRel))) : rp;
+        for (CompatAllow a : allow) {
+            if (a.ruleId().equals(ruleId) && (a.matcher().matches(rp) || a.matcher().matches(mp))) return true;
+        }
+        return false;
+    }
+
+    private static void emitCompat(
+            String ruleId, String repoRel, String msg, Path repo, Path root, List<CompatAllow> allow, List<String> findings) {
+        if (!isCompatAllowed(ruleId, repoRel, repo, root, allow)) {
+            findings.add("compatibility [" + ruleId + "] " + repoRel + " - " + msg);
+        }
+    }
+
+    private static void checkOpenApiAndSchemas(
+            Path repo, Path root, Path gauntletDir, String module, String mergeBase, Properties archProps,
+            List<CompatAllow> allow, List<String> findings) {
+        boolean oaOn = !"off".equals(prop(archProps, "compatibility.openapi", ""));
+        boolean scOn = !"off".equals(prop(archProps, "compatibility.schemas", ""));
+        String normMod = (module == null || ".".equals(module)) ? "" : module.replace('\\', '/').replaceAll("^/+|/+$", "");
+        String modPfx = normMod.isEmpty() ? "" : normMod + "/";
+        Set<String> siblingPfxs = loadSiblingModulePrefixes(repo, root, gauntletDir, normMod, findings);
+        Map<String, String> headFiles = collectHeadCandidateSpecFiles(repo, modPfx, siblingPfxs, findings);
+        Map<String, String> baseFiles = collectBaseCandidateSpecFiles(repo, mergeBase, modPfx, siblingPfxs);
+        Set<String> allPaths = new TreeSet<>(headFiles.keySet());
+        allPaths.addAll(baseFiles.keySet());
+        for (String rel : allPaths) {
+            String baseText = baseFiles.get(rel);
+            if (baseText == null) continue;
+            Object baseDoc = parseStructuredDoc(rel, baseText);
+            if (!(baseDoc instanceof Map<?, ?> baseMapRaw)) continue;
+            Map<String, Object> baseMap = castMap(baseMapRaw);
+            boolean isOa = isOpenApiRoot(baseMap, rel);
+            boolean isAsync = !isOa && baseMap.containsKey("asyncapi");
+            boolean isSchema = !isOa && (isAsync || isContractSchemaRoot(baseMap, rel));
+            if (!isOa && !isSchema) continue;
+            if ((isOa && !oaOn) || (isSchema && !scOn)) continue;
+            String rule = isOa ? "COMPAT_OPENAPI_BREAKING" : "COMPAT_SCHEMA_BREAKING";
+            String headText = headFiles.get(rel);
+            if (headText == null) {
+                emitCompat(rule, rel, (isOa ? "OpenAPI specification" : "contract schema")
+                        + " existed on baseRef and was deleted", repo, root, allow, findings);
+                continue;
+            }
+            if (headText.equals(baseText)) continue;
+            Object headDoc = parseStructuredDoc(rel, headText);
+            if (!(headDoc instanceof Map<?, ?> headMapRaw)) {
+                emitCompat(rule, rel, "contract file could not be parsed as a JSON/YAML object", repo, root, allow, findings);
+                continue;
+            }
+            Map<String, Object> headMap = castMap(headMapRaw);
+            if (isOa) diffOpenApi(rel, baseMap, headMap, repo, root, allow, findings);
+            else if (isAsync) diffAsyncApi(rel, baseMap, headMap, repo, root, allow, findings);
+            else diffSchemaNode(rel, "#", baseMap, headMap, baseMap, headMap, SchemaRole.EVENT, new HashSet<>(), rule, repo, root, allow, findings);
+        }
+    }
+
+    private enum SchemaRole { INPUT, OUTPUT, EVENT }
+
+    private static Set<String> loadSiblingModulePrefixes(
+            Path repo, Path root, Path gauntletDir, String currentMod, List<String> findings) {
+        if (currentMod.isEmpty() && repo.equals(root)) return Set.of();
+        String active = !currentMod.isEmpty() ? currentMod : relPath(repo, root).replaceAll("^/+|/+$", "");
+        Set<String> out = new HashSet<>();
+        Path gp = gauntletDir != null ? gauntletDir.resolve("config/gauntlet.properties") : repo.resolve("gauntlet/config/gauntlet.properties");
+        if (Files.isRegularFile(gp)) {
+            Properties p = new Properties();
+            try (var r = Files.newBufferedReader(gp, StandardCharsets.UTF_8)) {
+                p.load(r);
+            } catch (IOException e) {
+                findings.add("compatibility: cannot read '" + relPath(repo, gp) + "': " + e.getMessage());
+            }
+            for (String m : p.getProperty("module", "").split(",")) {
+                String clean = m.trim().replace('\\', '/').replaceAll("^\\./|^/+|/+$", "");
+                if (!clean.isEmpty() && !clean.equals(active)) out.add(clean + "/");
+            }
+        }
+        try (Stream<Path> ds = Files.list(repo)) {
+            ds.filter(Files::isDirectory).forEach(d -> {
+                String fn = d.getFileName().toString();
+                if (!SKIP_DIRS.contains(fn) && !fn.equals(active)
+                        && (Files.isRegularFile(d.resolve("build.gradle")) || Files.isRegularFile(d.resolve("build.gradle.kts")))) {
+                    out.add(fn + "/");
+                }
+            });
+        } catch (IOException e) {
+            findings.add("compatibility: cannot list repository directories: " + e.getMessage());
+        }
+        return out;
+    }
+
+    private static boolean isOpenApiRoot(Map<String, Object> m, String rel) {
+        return (m.containsKey("openapi") || m.containsKey("swagger")) && m.get("paths") instanceof Map<?, ?>;
+    }
+
+    private static boolean isContractSchemaRoot(Map<String, Object> m, String rel) {
+        String low = rel.toLowerCase(Locale.ROOT);
+        if (low.endsWith(".schema.json") || low.endsWith(".schema.yaml") || low.endsWith(".schema.yml")) return true;
+        if (m.containsKey("$schema") || m.containsKey("asyncapi")) return true;
+        boolean inContractDir = low.startsWith("schemas/") || low.startsWith("contracts/") || low.startsWith("events/")
+                || low.contains("/schemas/") || low.contains("/contracts/") || low.contains("/events/");
+        return inContractDir && (m.containsKey("properties") || m.containsKey("type") || m.containsKey("enum") || m.containsKey("allOf") || m.containsKey("channels"));
+    }
+
+    private static Map<String, String> collectHeadCandidateSpecFiles(
+            Path repo, String modPfx, Set<String> siblingPfxs, List<String> findings) {
+        Map<String, String> out = new LinkedHashMap<>();
+        try (Stream<Path> walk = Files.walk(repo)) {
+            walk.filter(Files::isRegularFile).sorted().forEach(p -> {
+                String rel = relPath(repo, p);
+                if (isCandidateSpecRelPath(rel, modPfx, siblingPfxs)) out.put(rel, readUtf8(p));
+            });
+        } catch (IOException e) {
+            findings.add("compatibility: cannot scan repository contract files: " + e.getMessage());
+        }
+        return out;
+    }
+
+    private static Map<String, String> collectBaseCandidateSpecFiles(
+            Path repo, String mergeBase, String modPfx, Set<String> siblingPfxs) {
+        Map<String, String> out = new LinkedHashMap<>();
+        CmdResult ls = runGit(repo, "ls-tree", "-r", "--name-only", mergeBase);
+        if (ls.code() != 0) return out;
+        for (String line : ls.out().split("\r?\n")) {
+            String rel = line.trim();
+            if (!isCandidateSpecRelPath(rel, modPfx, siblingPfxs)) continue;
+            CmdResult show = runGit(repo, "show", mergeBase + ":" + rel);
+            if (show.code() == 0) out.put(rel, show.out());
+        }
+        return out;
+    }
+
+    static boolean isCandidateSpecRelPath(String rel, String modPfx, Set<String> siblingPfxs) {
+        for (String sib : siblingPfxs) {
+            if (rel.startsWith(sib)) return false;
+        }
+        String low = rel.toLowerCase(Locale.ROOT);
+        if (!(low.endsWith(".yaml") || low.endsWith(".yml") || low.endsWith(".json"))) return false;
+        for (String seg : low.split("/")) {
+            if (SKIP_DIRS.contains(seg)) return false;
+        }
+        if (low.contains("src/test/") || low.contains("src/acceptancetest/") || low.contains("db/changelog/") || low.contains("db/migration/")) {
+            return false;
+        }
+        if (!modPfx.isEmpty() && !rel.startsWith(modPfx)
+                && !(low.startsWith("docs/") || low.startsWith("schemas/") || low.startsWith("contracts/") || low.startsWith("events/") || low.startsWith("api/"))) {
+            return false;
+        }
+        String fn = low.substring(low.lastIndexOf('/') + 1);
+        if (fn.startsWith("application") || fn.equals("package.json") || fn.equals("package-lock.json") || fn.equals("renovate.json")) {
+            return false;
+        }
+        return fn.contains("openapi") || fn.contains("swagger") || fn.contains("asyncapi") || fn.contains(".schema.")
+                || low.startsWith("docs/") || low.contains("/docs/")
+                || low.startsWith("schemas/") || low.contains("/schemas/")
+                || low.startsWith("contracts/") || low.contains("/contracts/")
+                || low.startsWith("events/") || low.contains("/events/")
+                || low.startsWith("api/") || low.contains("/api/");
+    }
+
+    private static void diffOpenApi(
+            String rel, Map<String, Object> baseRoot, Map<String, Object> headRoot,
+            Path repo, Path root, List<CompatAllow> allow, List<String> findings) {
+        Map<String, OpenApiPathEntry> basePaths = indexOpenApiPaths(baseRoot);
+        Map<String, OpenApiPathEntry> headPaths = indexOpenApiPaths(headRoot);
+        for (Map.Entry<String, OpenApiPathEntry> pe : basePaths.entrySet()) {
+            String normPath = pe.getKey();
+            OpenApiPathEntry bEntry = pe.getValue();
+            Map<String, Object> bItem = resolveNode(bEntry.item(), baseRoot, new HashSet<>());
+            OpenApiPathEntry hEntry = headPaths.get(normPath);
+            if (hEntry == null) {
+                emitCompat("COMPAT_OPENAPI_BREAKING", rel, "removed path '" + normPath + "'", repo, root, allow, findings);
+                continue;
+            }
+            Map<String, Object> hItem = resolveNode(hEntry.item(), headRoot, new HashSet<>());
+            for (String verb : HTTP_OPS) {
+                if (!(bItem.get(verb) instanceof Map<?, ?> bOpRaw)) continue;
+                if (!(hItem.get(verb) instanceof Map<?, ?> hOpRaw)) {
+                    emitCompat("COMPAT_OPENAPI_BREAKING", rel, "removed HTTP operation " + verb.toUpperCase(Locale.ROOT) + " " + normPath,
+                            repo, root, allow, findings);
+                    continue;
+                }
+                String opCtx = verb.toUpperCase(Locale.ROOT) + " " + normPath;
+                Map<String, Object> bOp = castMap(bOpRaw), hOp = castMap(hOpRaw);
+                diffOpenApiParams(rel, opCtx,
+                        collectOpParams(bItem, bOp, baseRoot, bEntry.pathVars()),
+                        collectOpParams(hItem, hOp, headRoot, hEntry.pathVars()),
+                        baseRoot, headRoot, repo, root, allow, findings);
+                diffOpenApiRequestBody(rel, opCtx, bOp.get("requestBody"), hOp.get("requestBody"), baseRoot, headRoot, repo, root, allow, findings);
+                diffOpenApiResponses(rel, opCtx, bOp.get("responses"), hOp.get("responses"), baseRoot, headRoot, repo, root, allow, findings);
+            }
+        }
+    }
+
+    private static void diffAsyncApi(
+            String rel, Map<String, Object> bRoot, Map<String, Object> hRoot,
+            Path repo, Path root, List<CompatAllow> allow, List<String> findings) {
+        if (!hRoot.containsKey("asyncapi")) {
+            emitCompat("COMPAT_SCHEMA_BREAKING", rel, "removed 'asyncapi' root specification", repo, root, allow, findings);
+            return;
+        }
+        if (bRoot.get("channels") instanceof Map<?, ?> bChRaw) {
+            Map<String, Object> hChs = hRoot.get("channels") instanceof Map<?, ?> hm ? castMap(hm) : Map.of();
+            for (Map.Entry<String, Object> ce : castMap(bChRaw).entrySet()) {
+                String ch = ce.getKey();
+                if (!(hChs.get(ch) instanceof Map<?, ?> hItemRaw)) {
+                    emitCompat("COMPAT_SCHEMA_BREAKING", rel, "removed channel '" + ch + "'", repo, root, allow, findings);
+                    continue;
+                }
+                if (!(ce.getValue() instanceof Map<?, ?> bItemRaw)) continue;
+                Map<String, Object> bCh = resolveNode(castMap(bItemRaw), bRoot, new HashSet<>());
+                Map<String, Object> hCh = resolveNode(castMap(hItemRaw), hRoot, new HashSet<>());
+                if (bCh.get("address") instanceof String ba && !ba.isBlank()
+                        && !ba.trim().equals(String.valueOf(hCh.getOrDefault("address", "")).trim())) {
+                    emitCompat("COMPAT_SCHEMA_BREAKING", rel, "channel '" + ch + "' changed address '" + ba.trim() + "'", repo, root, allow, findings);
+                }
+                if (bCh.get("parameters") instanceof Map<?, ?> bPm) {
+                    Map<String, Object> hPm = hCh.get("parameters") instanceof Map<?, ?> hm ? castMap(hm) : Map.of();
+                    for (Map.Entry<String, Object> pe : castMap(bPm).entrySet()) {
+                        if (!(hPm.get(pe.getKey()) instanceof Map<?, ?> hpv)) {
+                            emitCompat("COMPAT_SCHEMA_BREAKING", rel, "channel '" + ch + "' removed parameter '" + pe.getKey() + "'", repo, root, allow, findings);
+                        } else if (pe.getValue() instanceof Map<?, ?> bpv
+                                && resolveNode(castMap(bpv), bRoot, new HashSet<>()).get("schema") instanceof Map<?, ?> bs
+                                && resolveNode(castMap(hpv), hRoot, new HashSet<>()).get("schema") instanceof Map<?, ?> hs) {
+                            diffSchemaNode(rel, "channel " + ch + " param " + pe.getKey(), castMap(bs), castMap(hs), bRoot, hRoot,
+                                    SchemaRole.EVENT, new HashSet<>(), "COMPAT_SCHEMA_BREAKING", repo, root, allow, findings);
+                        }
+                    }
+                }
+                for (String op : List.of("publish", "subscribe")) {
+                    if (!(bCh.get(op) instanceof Map<?, ?> bOpRaw)) continue;
+                    if (!(hCh.get(op) instanceof Map<?, ?> hOpRaw)) {
+                        emitCompat("COMPAT_SCHEMA_BREAKING", rel, "channel '" + ch + "' removed '" + op + "' operation", repo, root, allow, findings);
+                        continue;
+                    }
+                    Map<String, Object> bOp = resolveNode(castMap(bOpRaw), bRoot, new HashSet<>());
+                    Map<String, Object> hOp = resolveNode(castMap(hOpRaw), hRoot, new HashSet<>());
+                    diffAsyncMessageSlot(rel, "channel " + ch + " " + op, bOp.get("message"), hOp.get("message"), bRoot, hRoot, repo, root, allow, findings);
+                }
+                if (bCh.get("messages") instanceof Map<?, ?> bMsgs) {
+                    Map<String, Object> hMsgs = hCh.get("messages") instanceof Map<?, ?> hm ? castMap(hm) : Map.of();
+                    for (Map.Entry<String, Object> me : castMap(bMsgs).entrySet()) {
+                        if (!(hMsgs.get(me.getKey()) instanceof Map<?, ?> hMv)) {
+                            emitCompat("COMPAT_SCHEMA_BREAKING", rel, "channel '" + ch + "' removed message '" + me.getKey() + "'", repo, root, allow, findings);
+                        } else if (me.getValue() instanceof Map<?, ?> bMv) {
+                            diffSingleAsyncMessage(rel, "channel " + ch + " message " + me.getKey(), castMap(bMv), castMap(hMv), bRoot, hRoot, repo, root, allow, findings);
+                        }
+                    }
+                }
+            }
+        }
+        if (bRoot.get("operations") instanceof Map<?, ?> bOps) {
+            Map<String, Object> hOps = hRoot.get("operations") instanceof Map<?, ?> hm ? castMap(hm) : Map.of();
+            for (Map.Entry<String, Object> oe : castMap(bOps).entrySet()) {
+                if (!(hOps.get(oe.getKey()) instanceof Map<?, ?> hOpRaw)) {
+                    emitCompat("COMPAT_SCHEMA_BREAKING", rel, "removed AsyncAPI operation '" + oe.getKey() + "'", repo, root, allow, findings);
+                    continue;
+                }
+                if (!(oe.getValue() instanceof Map<?, ?> bOpRaw)) continue;
+                Map<String, Object> bOp = resolveNode(castMap(bOpRaw), bRoot, new HashSet<>());
+                Map<String, Object> hOp = resolveNode(castMap(hOpRaw), hRoot, new HashSet<>());
+                if (bOp.get("action") != null && !String.valueOf(bOp.get("action")).trim().equals(String.valueOf(hOp.getOrDefault("action", "")).trim())) {
+                    emitCompat("COMPAT_SCHEMA_BREAKING", rel, "operation '" + oe.getKey() + "' changed action '" + bOp.get("action") + "'", repo, root, allow, findings);
+                }
+                if (bOp.get("messages") instanceof List<?> bml && !bml.isEmpty()) {
+                    diffAsyncMessageSlot(rel, "operation " + oe.getKey(), Map.of("oneOf", bml),
+                            Map.of("oneOf", hOp.get("messages") instanceof List<?> hml ? hml : List.of()), bRoot, hRoot, repo, root, allow, findings);
+                }
+            }
+        }
+    }
+
+    private static void diffAsyncMessageSlot(
+            String rel, String ctx, Object bSlot, Object hSlot, Map<String, Object> bRoot, Map<String, Object> hRoot,
+            Path repo, Path root, List<CompatAllow> allow, List<String> findings) {
+        if (!(bSlot instanceof Map<?, ?> bRaw)) return;
+        if (!(hSlot instanceof Map<?, ?> hRaw)) {
+            emitCompat("COMPAT_SCHEMA_BREAKING", rel, ctx + ": removed message definition", repo, root, allow, findings);
+            return;
+        }
+        Map<String, Object> bRes = resolveNode(castMap(bRaw), bRoot, new HashSet<>());
+        Map<String, Object> hRes = resolveNode(castMap(hRaw), hRoot, new HashSet<>());
+        if (bRes.get("oneOf") instanceof List<?> bList) {
+            List<?> hList = hRes.get("oneOf") instanceof List<?> hl ? hl : List.of(hRaw);
+            if (bList.size() == 1 && hList.size() == 1 && bList.get(0) instanceof Map<?, ?> bm0 && hList.get(0) instanceof Map<?, ?> hm0) {
+                diffSingleAsyncMessage(rel, ctx, castMap(bm0), castMap(hm0), bRoot, hRoot, repo, root, allow, findings);
+                return;
+            }
+            Map<String, Map<String, Object>> hByKey = new LinkedHashMap<>();
+            for (int i = 0; i < hList.size(); i++) {
+                if (hList.get(i) instanceof Map<?, ?> hm) hByKey.put(asyncMsgKey(castMap(hm), hRoot, i), castMap(hm));
+            }
+            for (int i = 0; i < bList.size(); i++) {
+                if (!(bList.get(i) instanceof Map<?, ?> bm)) continue;
+                String mk = asyncMsgKey(castMap(bm), bRoot, i);
+                Map<String, Object> matched = hByKey.get(mk);
+                if (matched == null) emitCompat("COMPAT_SCHEMA_BREAKING", rel, ctx + ": removed message variant '" + mk + "'", repo, root, allow, findings);
+                else diffSingleAsyncMessage(rel, ctx + "[" + mk + "]", castMap(bm), matched, bRoot, hRoot, repo, root, allow, findings);
+            }
+            return;
+        }
+        diffSingleAsyncMessage(rel, ctx, castMap(bRaw), castMap(hRaw), bRoot, hRoot, repo, root, allow, findings);
+    }
+
+    private static String asyncMsgKey(Map<String, Object> m, Map<String, Object> docRoot, int idx) {
+        if (m.get("$ref") instanceof String ref && !ref.isBlank()) return ref.substring(ref.lastIndexOf('/') + 1).trim();
+        Map<String, Object> r = resolveNode(m, docRoot, new HashSet<>());
+        for (String k : List.of("messageId", "name", "title")) {
+            if (r.get(k) instanceof String s && !s.isBlank()) return s.trim();
+        }
+        return "#" + idx;
+    }
+
+    private static void diffSingleAsyncMessage(
+            String rel, String ctx, Map<String, Object> bRaw, Map<String, Object> hRaw,
+            Map<String, Object> bRoot, Map<String, Object> hRoot, Path repo, Path root, List<CompatAllow> allow, List<String> findings) {
+        Map<String, Object> bMsg = resolveNode(bRaw, bRoot, new HashSet<>()), hMsg = resolveNode(hRaw, hRoot, new HashSet<>());
+        for (String part : List.of("payload", "headers")) {
+            if (!(bMsg.get(part) instanceof Map<?, ?> bpRaw)) continue;
+            if (!(hMsg.get(part) instanceof Map<?, ?> hpRaw)) {
+                emitCompat("COMPAT_SCHEMA_BREAKING", rel, ctx + ": removed message " + part, repo, root, allow, findings);
+                continue;
+            }
+            Map<String, Object> bp = resolveNode(castMap(bpRaw), bRoot, new HashSet<>()), hp = resolveNode(castMap(hpRaw), hRoot, new HashSet<>());
+            if (bp.get("schema") instanceof Map<?, ?> bInner && !bp.containsKey("properties") && !bp.containsKey("type")) bp = castMap(bInner);
+            if (hp.get("schema") instanceof Map<?, ?> hInner && !hp.containsKey("properties") && !hp.containsKey("type")) hp = castMap(hInner);
+            diffSchemaNode(rel, ctx + "." + part, bp, hp, bRoot, hRoot, SchemaRole.EVENT, new HashSet<>(), "COMPAT_SCHEMA_BREAKING", repo, root, allow, findings);
+        }
+    }
+
+    private static Map<String, OpenApiPathEntry> indexOpenApiPaths(Map<String, Object> docRoot) {
+        Map<String, OpenApiPathEntry> out = new LinkedHashMap<>();
+        if (!(docRoot.get("paths") instanceof Map<?, ?> pm)) return out;
+        for (Map.Entry<?, ?> e : pm.entrySet()) {
+            String rawPath = String.valueOf(e.getKey()).trim();
+            List<String> vars = new ArrayList<>();
+            Matcher vm = Pattern.compile("\\{([^/{}]+)\\}").matcher(rawPath);
+            while (vm.find()) vars.add(vm.group(1).trim());
+            String norm = rawPath.replaceAll("\\{[^/{}]+\\}", "{}");
+            if (e.getValue() instanceof Map<?, ?> itemMap) out.put(norm, new OpenApiPathEntry(vars, castMap(itemMap)));
+        }
+        return out;
+    }
+
+    private static Map<String, Map<String, Object>> collectOpParams(
+            Map<String, Object> pathItem, Map<String, Object> op, Map<String, Object> docRoot, List<String> pathVars) {
+        Map<String, Map<String, Object>> out = new LinkedHashMap<>();
+        for (Object src : List.of(pathItem.getOrDefault("parameters", List.of()), op.getOrDefault("parameters", List.of()))) {
+            if (!(src instanceof List<?> list)) continue;
+            for (Object item : list) {
+                if (!(item instanceof Map<?, ?> pm)) continue;
+                Map<String, Object> r = resolveNode(castMap(pm), docRoot, new HashSet<>());
+                String in = String.valueOf(r.getOrDefault("in", "query")).trim().toLowerCase(Locale.ROOT);
+                String nm = String.valueOf(r.getOrDefault("name", "")).trim();
+                if (nm.isEmpty()) continue;
+                if ("path".equals(in)) {
+                    int pos = pathVars.indexOf(nm);
+                    out.put(pos >= 0 ? ("path#" + pos) : ("path:" + nm), r);
+                } else {
+                    out.put(in + ":" + nm, r);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static void diffOpenApiParams(
+            String rel, String opCtx, Map<String, Map<String, Object>> bParams, Map<String, Map<String, Object>> hParams,
+            Map<String, Object> bRoot, Map<String, Object> hRoot, Path repo, Path root, List<CompatAllow> allow, List<String> findings) {
+        for (String bk : bParams.keySet()) {
+            if (!hParams.containsKey(bk)) {
+                emitCompat("COMPAT_OPENAPI_BREAKING", rel, opCtx + ": removed parameter '" + bk + "'", repo, root, allow, findings);
+            }
+        }
+        for (Map.Entry<String, Map<String, Object>> he : hParams.entrySet()) {
+            Map<String, Object> hp = he.getValue(), bp = bParams.get(he.getKey());
+            boolean hReq = isTruthy(hp.get("required")) || "path".equalsIgnoreCase(String.valueOf(hp.get("in")));
+            if (bp == null) {
+                if (hReq) emitCompat("COMPAT_OPENAPI_BREAKING", rel, opCtx + ": added new required parameter '" + he.getKey() + "'", repo, root, allow, findings);
+            } else {
+                boolean bReq = isTruthy(bp.get("required")) || "path".equalsIgnoreCase(String.valueOf(bp.get("in")));
+                if (!bReq && hReq) emitCompat("COMPAT_OPENAPI_BREAKING", rel, opCtx + ": parameter '" + he.getKey() + "' changed from optional to required", repo, root, allow, findings);
+                if (bp.get("schema") instanceof Map<?, ?> bs && hp.get("schema") instanceof Map<?, ?> hs) {
+                    diffSchemaNode(rel, opCtx + " param " + he.getKey(), castMap(bs), castMap(hs), bRoot, hRoot, SchemaRole.INPUT, new HashSet<>(),
+                            "COMPAT_OPENAPI_BREAKING", repo, root, allow, findings);
+                }
+            }
+        }
+    }
+
+    private static void diffOpenApiRequestBody(
+            String rel, String opCtx, Object bRbObj, Object hRbObj, Map<String, Object> bRoot, Map<String, Object> hRoot,
+            Path repo, Path root, List<CompatAllow> allow, List<String> findings) {
+        if (!(hRbObj instanceof Map<?, ?> hRbRaw)) {
+            if (bRbObj instanceof Map<?, ?>) {
+                emitCompat("COMPAT_OPENAPI_BREAKING", rel, opCtx + ": removed requestBody", repo, root, allow, findings);
+            }
+            return;
+        }
+        Map<String, Object> hRb = resolveNode(castMap(hRbRaw), hRoot, new HashSet<>());
+        if (!(bRbObj instanceof Map<?, ?> bRbRaw)) {
+            if (isTruthy(hRb.get("required"))) {
+                emitCompat("COMPAT_OPENAPI_BREAKING", rel, opCtx + ": added required requestBody to operation without prior body", repo, root, allow, findings);
+            }
+            return;
+        }
+        Map<String, Object> bRb = resolveNode(castMap(bRbRaw), bRoot, new HashSet<>());
+        if (!isTruthy(bRb.get("required")) && isTruthy(hRb.get("required"))) {
+            emitCompat("COMPAT_OPENAPI_BREAKING", rel, opCtx + ": requestBody tightened from optional to required", repo, root, allow, findings);
+        }
+        diffMediaContent(rel, opCtx + " requestBody", bRb.get("content"), hRb.get("content"), bRoot, hRoot, SchemaRole.INPUT, repo, root, allow, findings);
+    }
+
+    private static void diffOpenApiResponses(
+            String rel, String opCtx, Object bRespObj, Object hRespObj, Map<String, Object> bRoot, Map<String, Object> hRoot,
+            Path repo, Path root, List<CompatAllow> allow, List<String> findings) {
+        if (!(bRespObj instanceof Map<?, ?> bMapRaw)) return;
+        Map<String, Object> bMap = castMap(bMapRaw);
+        Map<String, Object> hMap = hRespObj instanceof Map<?, ?> hm ? castMap(hm) : Map.of();
+        for (Map.Entry<String, Object> e : bMap.entrySet()) {
+            String code = e.getKey().trim();
+            if (!(code.startsWith("2") || "default".equalsIgnoreCase(code)) || !(e.getValue() instanceof Map<?, ?> brRaw)) continue;
+            if (!(hMap.get(code) instanceof Map<?, ?> hrRaw)) {
+                emitCompat("COMPAT_OPENAPI_BREAKING", rel, opCtx + ": removed response status '" + code + "'", repo, root, allow, findings);
+                continue;
+            }
+            Map<String, Object> br = resolveNode(castMap(brRaw), bRoot, new HashSet<>());
+            Map<String, Object> hr = resolveNode(castMap(hrRaw), hRoot, new HashSet<>());
+            diffMediaContent(rel, opCtx + " response " + code, br.get("content"), hr.get("content"), bRoot, hRoot, SchemaRole.OUTPUT, repo, root, allow, findings);
+        }
+    }
+
+    private static void diffMediaContent(
+            String rel, String ctx, Object bContObj, Object hContObj, Map<String, Object> bRoot, Map<String, Object> hRoot,
+            SchemaRole role, Path repo, Path root, List<CompatAllow> allow, List<String> findings) {
+        if (!(bContObj instanceof Map<?, ?> bcRaw)) return;
+        Map<String, Object> bc = castMap(bcRaw), hc = hContObj instanceof Map<?, ?> hm ? castMap(hm) : Map.of();
+        for (Map.Entry<String, Object> me : bc.entrySet()) {
+            if (!(hc.get(me.getKey()) instanceof Map<?, ?> hMedia)) {
+                emitCompat("COMPAT_OPENAPI_BREAKING", rel, ctx + ": removed media type '" + me.getKey() + "'", repo, root, allow, findings);
+                continue;
+            }
+            if (me.getValue() instanceof Map<?, ?> bMedia && bMedia.get("schema") instanceof Map<?, ?> bs) {
+                if (hMedia.get("schema") instanceof Map<?, ?> hs) {
+                    diffSchemaNode(rel, ctx + " (" + me.getKey() + ")", castMap(bs), castMap(hs), bRoot, hRoot, role, new HashSet<>(),
+                            "COMPAT_OPENAPI_BREAKING", repo, root, allow, findings);
+                } else {
+                    emitCompat("COMPAT_OPENAPI_BREAKING", rel, ctx + " (" + me.getKey() + "): removed media schema", repo, root, allow, findings);
+                }
+            }
+        }
+    }
+
+    private static void diffSchemaNode(
+            String rel, String ctx, Map<String, Object> bRaw, Map<String, Object> hRaw,
+            Map<String, Object> bRoot, Map<String, Object> hRoot, SchemaRole role, Set<String> seenPairs,
+            String rule, Path repo, Path root, List<CompatAllow> allow, List<String> findings) {
+        String pairKey = System.identityHashCode(bRaw) + ":" + bRaw.getOrDefault("$ref", "")
+                + "|" + System.identityHashCode(hRaw) + ":" + hRaw.getOrDefault("$ref", "") + "|" + role;
+        if (!seenPairs.add(pairKey)) return;
+        Map<String, Object> b = resolveSchema(bRaw, bRoot, new HashSet<>());
+        Map<String, Object> h = resolveSchema(hRaw, hRoot, new HashSet<>());
+        Set<String> bTypes = effectiveSchemaTypes(b, bRoot, new HashSet<>());
+        Set<String> hTypes = effectiveSchemaTypes(h, hRoot, new HashSet<>());
+        if (!bTypes.equals(hTypes) && !typesCompatible(bTypes, hTypes, role)) {
+            emitCompat(rule, rel, ctx + ": incompatible type change " + bTypes + " -> " + hTypes, repo, root, allow, findings);
+            return;
+        }
+        boolean bNull = isSchemaNullable(b, bRoot, new HashSet<>()), hNull = isSchemaNullable(h, hRoot, new HashSet<>());
+        if (role != SchemaRole.INPUT && !bNull && hNull) {
+            emitCompat(rule, rel, ctx + ": " + (role == SchemaRole.EVENT ? "event" : "response")
+                    + " field changed from non-nullable to nullable", repo, root, allow, findings);
+        } else if (role != SchemaRole.OUTPUT && bNull && !hNull) {
+            emitCompat(rule, rel, ctx + ": " + (role == SchemaRole.EVENT ? "event" : "request")
+                    + " field tightened from nullable to non-nullable", repo, root, allow, findings);
+        }
+        String bFmt = String.valueOf(b.getOrDefault("format", "")).trim(), hFmt = String.valueOf(h.getOrDefault("format", "")).trim();
+        if ("int64".equalsIgnoreCase(bFmt) && "int32".equalsIgnoreCase(hFmt)) {
+            emitCompat(rule, rel, ctx + ": integer format narrowed from int64 to int32", repo, root, allow, findings);
+        }
+        Set<String> bVals = effectiveAllowedValues(b, bRoot, new HashSet<>());
+        Set<String> hVals = effectiveAllowedValues(h, hRoot, new HashSet<>());
+        if (bVals != null && hVals != null) {
+            for (String v : bVals) {
+                if (!hVals.contains(v)) emitCompat(rule, rel, ctx + ": removed enum value '" + v + "'", repo, root, allow, findings);
+            }
+        } else if (bVals == null && hVals != null && role != SchemaRole.OUTPUT) {
+            emitCompat(rule, rel, ctx + ": narrowed unconstrained field to closed enum/const " + hVals, repo, root, allow, findings);
+        } else if (bVals != null && hVals == null && role != SchemaRole.INPUT) {
+            emitCompat(rule, rel, ctx + ": dropped enum/const constraint", repo, root, allow, findings);
+        }
+        if (role != SchemaRole.OUTPUT) checkInputBoundTightening(rel, ctx, b, h, rule, repo, root, allow, findings);
+        Set<String> bReq = schemaRequired(b), hReq = schemaRequired(h);
+        Map<String, Object> bProps = b.get("properties") instanceof Map<?, ?> bpm ? castMap(bpm) : Map.of();
+        Map<String, Object> hProps = h.get("properties") instanceof Map<?, ?> hpm ? castMap(hpm) : Map.of();
+        if (role != SchemaRole.OUTPUT) {
+            for (String rq : hReq) {
+                if (!bReq.contains(rq)) emitCompat(rule, rel, ctx + ": added required property '" + rq + "'", repo, root, allow, findings);
+            }
+        }
+        if (role != SchemaRole.INPUT) {
+            for (String rq : bReq) {
+                if (!hReq.contains(rq) && hProps.containsKey(rq)) {
+                    emitCompat(rule, rel, ctx + ": " + (role == SchemaRole.EVENT ? "event" : "response")
+                            + " property '" + rq + "' dropped from required", repo, root, allow, findings);
+                }
+            }
+        }
+        for (Map.Entry<String, Object> pe : bProps.entrySet()) {
+            String propName = pe.getKey();
+            if (!(hProps.get(propName) instanceof Map<?, ?> hChild)) {
+                emitCompat(rule, rel, ctx + ": removed property '" + propName + "'", repo, root, allow, findings);
+            } else if (pe.getValue() instanceof Map<?, ?> bChild) {
+                diffSchemaNode(rel, ctx + "." + propName, castMap(bChild), castMap(hChild), bRoot, hRoot, role,
+                        seenPairs, rule, repo, root, allow, findings);
+            }
+        }
+        if (b.get("items") instanceof Map<?, ?> bi && h.get("items") instanceof Map<?, ?> hi) {
+            diffSchemaNode(rel, ctx + "[]", castMap(bi), castMap(hi), bRoot, hRoot, role, seenPairs, rule, repo, root, allow, findings);
+        }
+    }
+
+    private static void checkInputBoundTightening(
+            String rel, String ctx, Map<String, Object> b, Map<String, Object> h,
+            String rule, Path repo, Path root, List<CompatAllow> allow, List<String> findings) {
+        for (String maxK : List.of("maxLength", "maximum", "maxItems")) {
+            Double bv = toDouble(b.get(maxK)), hv = toDouble(h.get(maxK));
+            if (hv != null && (bv == null || hv < bv)) {
+                emitCompat(rule, rel, ctx + ": tightened '" + maxK + "' from " + (bv == null ? "unbounded" : bv) + " to " + hv,
+                        repo, root, allow, findings);
+            }
+        }
+        for (String minK : List.of("minLength", "minimum", "minItems")) {
+            Double bv = toDouble(b.get(minK)), hv = toDouble(h.get(minK));
+            if (hv != null && hv > (bv == null ? 0.0 : bv)) {
+                emitCompat(rule, rel, ctx + ": raised '" + minK + "' from " + (bv == null ? 0 : bv) + " to " + hv,
+                        repo, root, allow, findings);
+            }
+        }
+    }
+
+    private static Map<String, Object> resolveNode(Map<String, Object> node, Map<String, Object> docRoot, Set<String> seen) {
+        Object refObj = node.get("$ref");
+        if (refObj instanceof String ref && ref.startsWith("#/") && seen.add(ref)) {
+            Object target = lookupJsonPointer(docRoot, ref);
+            if (target instanceof Map<?, ?> tm) {
+                Map<String, Object> merged = new LinkedHashMap<>(resolveNode(castMap(tm), docRoot, seen));
+                for (Map.Entry<String, Object> e : node.entrySet()) {
+                    if (!"$ref".equals(e.getKey())) merged.put(e.getKey(), e.getValue());
+                }
+                return merged;
+            }
+        }
+        return node;
+    }
+
+    private static Map<String, Object> resolveSchema(Map<String, Object> raw, Map<String, Object> docRoot, Set<String> seen) {
+        if (!seen.add("id:" + System.identityHashCode(raw))) return raw;
+        Map<String, Object> cur = new LinkedHashMap<>(resolveNode(raw, docRoot, seen));
+        if (cur.get("allOf") instanceof List<?> all) {
+            Map<String, Object> props = new LinkedHashMap<>();
+            List<Object> req = new ArrayList<>();
+            for (Object sub : all) {
+                if (!(sub instanceof Map<?, ?> sm)) continue;
+                Map<String, Object> rs = resolveSchema(castMap(sm), docRoot, new HashSet<>(seen));
+                if (rs.get("properties") instanceof Map<?, ?> pm) props.putAll(castMap(pm));
+                if (rs.get("required") instanceof List<?> rl) req.addAll(rl);
+                for (Map.Entry<String, Object> e : rs.entrySet()) {
+                    if (!"properties".equals(e.getKey()) && !"required".equals(e.getKey())) cur.putIfAbsent(e.getKey(), e.getValue());
+                }
+            }
+            if (cur.get("properties") instanceof Map<?, ?> ownP) props.putAll(castMap(ownP));
+            if (cur.get("required") instanceof List<?> ownR) req.addAll(ownR);
+            if (!props.isEmpty()) cur.put("properties", props);
+            if (!req.isEmpty()) cur.put("required", req);
+        }
+        for (String uk : List.of("anyOf", "oneOf")) {
+            if (!(cur.get(uk) instanceof List<?> ul)) continue;
+            List<Map<String, Object>> nonNull = new ArrayList<>();
+            boolean sawNull = false;
+            for (Object sub : ul) {
+                if (!(sub instanceof Map<?, ?> sm)) continue;
+                Map<String, Object> rs = resolveSchema(castMap(sm), docRoot, new HashSet<>(seen));
+                if (isPureNullBranch(rs)) sawNull = true; else nonNull.add(rs);
+            }
+            if (sawNull && nonNull.size() == 1) {
+                cur.put("nullable", Boolean.TRUE);
+                for (Map.Entry<String, Object> e : nonNull.get(0).entrySet()) {
+                    if (!"nullable".equals(e.getKey())) cur.putIfAbsent(e.getKey(), e.getValue());
+                }
+            }
+        }
+        return cur;
+    }
+
+    private static Object lookupJsonPointer(Map<String, Object> root, String ref) {
+        Object cur = root;
+        for (String seg : ref.substring(2).split("/")) {
+            String key = seg.replace("~1", "/").replace("~0", "~");
+            if (!(cur instanceof Map<?, ?> m)) return null;
+            cur = m.get(key);
+        }
+        return cur;
+    }
+
+    private static final Set<String> ALL_JSON_TYPES = Set.of("object", "array", "string", "number", "integer", "boolean");
+
+    private static boolean isNullScalar(Object x) {
+        return x == null || "null".equalsIgnoreCase(String.valueOf(x).trim());
+    }
+
+    private static boolean isPureNullBranch(Map<String, Object> s) {
+        Object t = s.get("type");
+        if (t instanceof String ts && "null".equalsIgnoreCase(ts.trim())) return true;
+        if (t instanceof List<?> tl && !tl.isEmpty() && tl.stream().allMatch(StandardsCompatibility::isNullScalar)) return true;
+        if (s.containsKey("const") && isNullScalar(s.get("const"))) return true;
+        return s.get("enum") instanceof List<?> en && !en.isEmpty() && en.stream().allMatch(StandardsCompatibility::isNullScalar);
+    }
+
+    private static String jsonValueType(Object x) {
+        if (x instanceof Boolean) return "boolean";
+        if (x instanceof Integer || x instanceof Long) return "integer";
+        if (x instanceof Number) return "number";
+        if (x instanceof Map<?, ?>) return "object";
+        if (x instanceof List<?>) return "array";
+        return "string";
+    }
+
+    private static Set<String> directNonNullTypes(Map<String, Object> s) {
+        Set<String> out = new TreeSet<>();
+        Object t = s.get("type");
+        if (t instanceof String ts) {
+            String v = ts.trim().toLowerCase(Locale.ROOT);
+            if (!v.isEmpty() && !"null".equals(v)) out.add(v);
+        } else if (t instanceof List<?> tl) {
+            for (Object x : tl) {
+                if (!isNullScalar(x)) {
+                    String v = String.valueOf(x).trim().toLowerCase(Locale.ROOT);
+                    if (!v.isEmpty()) out.add(v);
+                }
+            }
+        }
+        if (out.isEmpty() && (s.get("properties") instanceof Map<?, ?> || s.get("required") instanceof List<?> || s.containsKey("additionalProperties"))) out.add("object");
+        if (out.isEmpty() && s.get("items") != null) out.add("array");
+        if (out.isEmpty() && s.containsKey("const") && !isNullScalar(s.get("const"))) out.add(jsonValueType(s.get("const")));
+        if (out.isEmpty() && s.get("enum") instanceof List<?> en) {
+            for (Object x : en) if (!isNullScalar(x)) out.add(jsonValueType(x));
+        }
+        return out;
+    }
+
+    private static Set<String> effectiveSchemaTypes(Map<String, Object> s, Map<String, Object> docRoot, Set<Integer> seen) {
+        if (!seen.add(System.identityHashCode(s))) return Set.of();
+        Set<String> direct = directNonNullTypes(s);
+        boolean hasUnion = false;
+        Set<String> branchTypes = new TreeSet<>();
+        for (String uk : List.of("anyOf", "oneOf")) {
+            if (!(s.get(uk) instanceof List<?> ul)) continue;
+            hasUnion = true;
+            for (Object sub : ul) {
+                if (sub instanceof Map<?, ?> sm) {
+                    branchTypes.addAll(effectiveSchemaTypes(resolveSchema(castMap(sm), docRoot, new HashSet<>()), docRoot, new HashSet<>(seen)));
+                }
+            }
+        }
+        if (hasUnion) {
+            if (!direct.isEmpty()) { direct.retainAll(branchTypes); return direct; }
+            return branchTypes;
+        }
+        if (!direct.isEmpty()) return direct;
+        return isPureNullBranch(s) ? Set.of() : ALL_JSON_TYPES;
+    }
+
+    private static boolean isSchemaNullable(Map<String, Object> s, Map<String, Object> docRoot, Set<Integer> seen) {
+        if (!seen.add(System.identityHashCode(s))) return false;
+        if (isTruthy(s.get("nullable")) || isPureNullBranch(s)) return true;
+        if (s.get("type") instanceof List<?> tl && tl.stream().anyMatch(StandardsCompatibility::isNullScalar)) return true;
+        if (s.get("enum") instanceof List<?> en && en.stream().anyMatch(StandardsCompatibility::isNullScalar)) return true;
+        boolean hasUnion = false;
+        for (String uk : List.of("anyOf", "oneOf")) {
+            if (!(s.get(uk) instanceof List<?> ul)) continue;
+            hasUnion = true;
+            for (Object sub : ul) {
+                if (sub instanceof Map<?, ?> sm && isSchemaNullable(resolveSchema(castMap(sm), docRoot, new HashSet<>()), docRoot, new HashSet<>(seen))) {
+                    return true;
+                }
+            }
+        }
+        return !hasUnion && directNonNullTypes(s).isEmpty();
+    }
+
+    private static Set<String> effectiveAllowedValues(Map<String, Object> s, Map<String, Object> docRoot, Set<Integer> seen) {
+        if (!seen.add(System.identityHashCode(s))) return null;
+        Set<String> direct = null;
+        if (s.get("enum") instanceof List<?> en) {
+            direct = new LinkedHashSet<>();
+            for (Object x : en) if (!isNullScalar(x)) direct.add(String.valueOf(x));
+        } else if (s.containsKey("const")) {
+            Object c = s.get("const");
+            direct = isNullScalar(c) ? new LinkedHashSet<>() : new LinkedHashSet<>(Set.of(String.valueOf(c)));
+        }
+        for (String uk : List.of("anyOf", "oneOf")) {
+            if (!(s.get(uk) instanceof List<?> ul) || ul.isEmpty()) continue;
+            Set<String> union = new LinkedHashSet<>();
+            boolean anyNonNull = false;
+            for (Object sub : ul) {
+                if (!(sub instanceof Map<?, ?> sm)) return direct;
+                Map<String, Object> rs = resolveSchema(castMap(sm), docRoot, new HashSet<>());
+                if (isPureNullBranch(rs)) continue;
+                anyNonNull = true;
+                Set<String> bv = effectiveAllowedValues(rs, docRoot, new HashSet<>(seen));
+                if (bv == null) return direct;
+                union.addAll(bv);
+            }
+            if (!anyNonNull) return direct;
+            if (direct != null) { direct.retainAll(union); return direct; }
+            return union;
+        }
+        return direct;
+    }
+
+    private static boolean typesCompatible(Set<String> baseTypes, Set<String> headTypes, SchemaRole role) {
+        if (baseTypes.equals(headTypes)) return true;
+        if (role == SchemaRole.EVENT) return false;
+        if (role == SchemaRole.INPUT) {
+            for (String bt : baseTypes) {
+                if (!headTypes.contains(bt) && !("integer".equals(bt) && headTypes.contains("number"))) return false;
+            }
+            return true;
+        }
+        for (String ht : headTypes) {
+            if (!baseTypes.contains(ht) && !("integer".equals(ht) && baseTypes.contains("number"))) return false;
+        }
+        return true;
+    }
+
+    private static Set<String> schemaRequired(Map<String, Object> s) {
+        if (s.get("required") instanceof List<?> rl) return toStrSet(rl);
+        return Set.of();
+    }
+
+    private static Set<String> toStrSet(List<?> list) {
+        Set<String> out = new LinkedHashSet<>();
+        for (Object x : list) if (x != null) out.add(String.valueOf(x).trim());
+        return out;
+    }
+
+    private static boolean isTruthy(Object v) {
+        return v instanceof Boolean b ? b : "true".equalsIgnoreCase(String.valueOf(v).trim());
+    }
+
+    private static Double toDouble(Object v) {
+        if (v instanceof Number n) return n.doubleValue();
+        if (v == null) return null;
+        try { return Double.parseDouble(String.valueOf(v).trim()); }
+        catch (NumberFormatException e) { return null; }
+    }
+
+    private static void checkJavaContractDtos(
+            Path repo, Path root, String mergeBase, Properties archProps,
+            List<Path> mainRoots, String basePkg, List<CompatAllow> allow, List<String> findings) {
+        Map<String, String> baseJava = collectBaseMainJava(repo, root, mergeBase, mainRoots);
+        if (baseJava.isEmpty()) return;
+        Map<String, String> headJava = collectHeadMainJava(repo, mainRoots, findings);
+        Map<String, DtoType> baseContracts = extractContractDtos(baseJava, archProps, basePkg);
+        if (baseContracts.isEmpty()) return;
+        Map<String, DtoType> headAllDtos = extractAllPublicDtos(headJava);
+        for (Map.Entry<String, DtoType> be : baseContracts.entrySet()) {
+            DtoType bt = be.getValue();
+            DtoType ht = headAllDtos.get(bt.fqcn());
+            if (ht == null) {
+                emitCompat("COMPAT_DTO_BREAKING", bt.relPath(), "public contract type '" + bt.fqcn()
+                        + "' existed on baseRef and was deleted, renamed or made non-public", repo, root, allow, findings);
+                continue;
+            }
+            if (bt.isEnum() != ht.isEnum()) {
+                emitCompat("COMPAT_DTO_BREAKING", ht.relPath(), "contract type '" + bt.fqcn() + "' changed kind (enum vs class/record)",
+                        repo, root, allow, findings);
+                continue;
+            }
+            if (bt.isEnum()) {
+                for (String c : bt.enumConsts()) {
+                    if (!ht.enumConsts().contains(c)) {
+                        emitCompat("COMPAT_DTO_BREAKING", ht.relPath(), "contract enum '" + bt.fqcn() + "' removed constant '" + c + "'",
+                                repo, root, allow, findings);
+                    }
+                }
+                continue;
+            }
+            for (Map.Entry<String, DtoField> fe : bt.fields().entrySet()) {
+                DtoField bf = fe.getValue(), hf = ht.fields().get(fe.getKey());
+                if (hf == null) {
+                    emitCompat("COMPAT_DTO_BREAKING", ht.relPath(), "contract DTO '" + bt.fqcn()
+                            + "' removed serialized field '" + bf.wireName() + "'", repo, root, allow, findings);
+                } else if (!isDtoFieldTypeCompatible(bf.typeNorm(), hf.typeNorm())) {
+                    emitCompat("COMPAT_DTO_BREAKING", ht.relPath(), "contract DTO '" + bt.fqcn() + "." + bf.wireName()
+                            + "' incompatible type change '" + bf.typeNorm() + "' -> '" + hf.typeNorm() + "'", repo, root, allow, findings);
+                } else if (!bf.requiredConstraint() && hf.requiredConstraint()) {
+                    emitCompat("COMPAT_DTO_BREAKING", ht.relPath(), "contract DTO '" + bt.fqcn() + "." + bf.wireName()
+                            + "' tightened validation from optional to @NotNull/@NotBlank/@NotEmpty", repo, root, allow, findings);
+                }
+            }
+            for (Map.Entry<String, DtoField> he : ht.fields().entrySet()) {
+                if (!bt.fields().containsKey(he.getKey()) && he.getValue().requiredConstraint()) {
+                    emitCompat("COMPAT_DTO_BREAKING", ht.relPath(), "contract DTO '" + bt.fqcn()
+                            + "' added new mandatory @NotNull/@NotBlank/@NotEmpty field '" + he.getKey() + "'", repo, root, allow, findings);
+                }
+            }
+        }
+    }
+
+    private static Map<String, String> collectHeadMainJava(Path repo, List<Path> mainRoots, List<String> findings) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (Path jf : collectJavaFiles(mainRoots, "compatibility", findings)) {
+            if (!jf.getFileName().toString().equals("package-info.java") && !jf.getFileName().toString().equals("module-info.java")) {
+                out.put(relPath(repo, jf), readUtf8(jf));
+            }
+        }
+        return out;
+    }
+
+    private static Map<String, String> collectBaseMainJava(Path repo, Path root, String mergeBase, List<Path> mainRoots) {
+        Map<String, String> out = new LinkedHashMap<>();
+        List<String> rootPfxs = new ArrayList<>();
+        for (Path mr : mainRoots) {
+            Path abs = mr.toAbsolutePath().normalize();
+            if (abs.startsWith(repo)) rootPfxs.add(relPath(repo, abs) + "/");
+        }
+        if (rootPfxs.isEmpty() && root.startsWith(repo)) {
+            String relRoot = root.equals(repo) ? "" : relPath(repo, root) + "/";
+            rootPfxs.add(relRoot + "src/main/java/");
+        }
+        CmdResult ls = runGit(repo, "ls-tree", "-r", "--name-only", mergeBase);
+        if (ls.code() != 0) return out;
+        for (String line : ls.out().split("\r?\n")) {
+            String rel = line.trim();
+            if (!rel.endsWith(".java") || rel.endsWith("package-info.java") || rel.endsWith("module-info.java")) continue;
+            if (rootPfxs.stream().noneMatch(rel::startsWith)) continue;
+            CmdResult show = runGit(repo, "show", mergeBase + ":" + rel);
+            if (show.code() == 0) out.put(rel, show.out());
+        }
+        return out;
+    }
+
+    private static final Pattern EXCLUDED_DTO_BEAN_ANNS = Pattern.compile(
+            "@(?:[\\w.]+\\.)?(?:(?:Rest)?Controller(?:Advice)?|Service|Component|Repository|Configuration|ConfigurationProperties|Entity|MappedSuperclass|Mapper)\\b");
+
+    private static Map<String, DtoType> extractContractDtos(Map<String, String> javaByRel, Properties archProps, String basePkg) {
+        Map<String, DtoType> allPublic = extractAllPublicDtos(javaByRel);
+        Map<String, StdPkgImports> impByRel = new HashMap<>();
+        for (Map.Entry<String, String> e : javaByRel.entrySet()) {
+            impByRel.put(e.getKey(), parseStdPkgImports(maskJavaLiterals(stripCommentsKeepLiterals(e.getValue()))));
+        }
+        Set<String> refFqcns = collectHandlerReferencedFqcns(javaByRel, impByRel, allPublic.keySet());
+        Set<String> slices = csv(prop(archProps, "slices", "")), shared = csv(prop(archProps, "shared", ""));
+        Map<String, DtoType> out = new LinkedHashMap<>();
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (DtoType dt : allPublic.values()) {
+                String pkg = dt.pkg(), topFq = pkg.isEmpty() ? dt.topSimpleName() : pkg + "." + dt.topSimpleName();
+                boolean inContractPkg = pkg.matches(".*\\.(?:api|dto|dtos|contract|contracts|event|events|message|messages)(?:\\..+)?$")
+                        || (!basePkg.isEmpty() && slices.stream().anyMatch(s -> pkg.equals(basePkg + "." + s)))
+                        || (!basePkg.isEmpty() && shared.stream().anyMatch(sh -> pkg.equals(basePkg + "." + sh) || pkg.startsWith(basePkg + "." + sh + ".")));
+                if ((inContractPkg || refFqcns.contains(dt.fqcn()) || refFqcns.contains(topFq)) && out.putIfAbsent(dt.fqcn(), dt) == null) {
+                    changed = true;
+                    StdPkgImports imp = impByRel.get(dt.relPath());
+                    for (DtoField df : dt.fields().values()) {
+                        Matcher fm = Pattern.compile("\\b([A-Z][A-Za-z0-9_$]*(?:\\.[A-Z][A-Za-z0-9_$]*)*)\\b").matcher(df.typeNorm());
+                        while (fm.find()) refFqcns.add(resolveStdTypeRef(fm.group(1), dt.fqcn(), imp, allPublic.keySet()));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private static Set<String> collectHandlerReferencedFqcns(
+            Map<String, String> javaByRel, Map<String, StdPkgImports> impByRel, Set<String> knownFqcns) {
+        Set<String> out = new HashSet<>();
+        Pattern handlerAnn = Pattern.compile("@(?:[\\w.]+\\.)?(?:(?:Get|Post|Put|Patch|Delete|Request)Mapping|(?:Rabbit|Kafka|Jms|Sqs)Listener|ExceptionHandler)\\b");
+        Pattern refTok = Pattern.compile("\\b(?:[a-z_][a-z0-9_]*\\.)*[A-Z][A-Za-z0-9_$]*(?:\\.[A-Z][A-Za-z0-9_$]*)*\\b");
+        for (Map.Entry<String, String> e : javaByRel.entrySet()) {
+            String code = stripCommentsKeepLiterals(e.getValue());
+            BitSet lit = javaLitMask(code);
+            StdPkgImports imp = impByRel.get(e.getKey());
+            for (StdTypeUnit tu : scanStdTypeUnits(code, lit, "Type")) {
+                String tHdr = maskJavaLiterals(tu.hdrRaw());
+                boolean ctrlImplements = Pattern.compile("@(?:[\\w.]+\\.)?(?:Rest)?Controller\\b").matcher(tHdr).find()
+                        && Pattern.compile("\\bimplements\\b").matcher(tHdr).find();
+                for (StdMethodDecl d : scanStdDirectMethods(code, lit, tu.bodyStart(), tu.bodyEnd(), true)) {
+                    String hm = maskJavaLiterals(code.substring(d.hdrStart(), d.nameStart()));
+                    if (!handlerAnn.matcher(hm).find() && !(ctrlImplements && Pattern.compile("\\bpublic\\b").matcher(hm).find())) continue;
+                    String sig = stripAllTypeAnnotations(hm + " " + maskJavaLiterals(d.paramsRaw()));
+                    Matcher tok = refTok.matcher(sig);
+                    while (tok.find()) out.add(resolveStdTypeRef(tok.group(), tu.fqcn(), imp, knownFqcns));
+                }
+            }
+        }
+        return out;
+    }
+
+    private static Map<String, DtoType> extractAllPublicDtos(Map<String, String> javaByRel) {
+        Map<String, DtoType> out = new LinkedHashMap<>();
+        for (Map.Entry<String, String> e : javaByRel.entrySet()) {
+            String code = stripCommentsKeepLiterals(e.getValue()), mc = maskJavaLiterals(code);
+            BitSet lit = javaLitMask(code);
+            Matcher pm = PKG_DECL.matcher(mc);
+            String pkg = pm.find() ? pm.group(1).trim() : "";
+            scanPublicDtoTypesInRange(e.getKey(), pkg, "", pkg, code, lit, 0, code.length(), false, false, out);
+        }
+        return out;
+    }
+
+    private static void scanPublicDtoTypesInRange(
+            String rel, String pkg, String topSimple, String fqcnPrefix, String code, BitSet lit,
+            int from, int to, boolean insideBody, boolean enclosingPubIface, Map<String, DtoType> out) {
+        int i = from;
+        if (insideBody && from > 0) {
+            int hs = prevMemberStart(code, lit, from - 1);
+            if (Pattern.compile("\\benum\\s+[A-Z][A-Za-z0-9_$]*\\b").matcher(maskJavaLiterals(code.substring(hs, from - 1))).find()) {
+                int semi = findStdEnumSemi(code, lit, from, to);
+                if (semi < 0) return;
+                i = semi + 1;
+            }
+        }
+        while (i < to) {
+            while (i < to && Character.isWhitespace(code.charAt(i))) i++;
+            if (i >= to) break;
+            int term = nextStdBraceOrSemi(code, lit, i, to);
+            if (term < 0) break;
+            if (code.charAt(term) == ';') { i = term + 1; continue; }
+            int bEnd = braceEnd(code, lit, term + 1);
+            String hdrRaw = code.substring(i, term), hdrMask = maskJavaLiterals(hdrRaw);
+            boolean hasEq = firstStdTopEquals(code, lit, i, term) >= 0;
+            Matcher tm = (!hasEq && !Pattern.compile("@\\s*interface\\b").matcher(hdrMask).find())
+                    ? Pattern.compile("\\b(record|enum|class|interface)\\s+([A-Z][A-Za-z0-9_]*)\\b").matcher(hdrMask) : null;
+            if (tm != null && tm.find()) {
+                String kind = tm.group(1), simple = tm.group(2);
+                boolean isPub = enclosingPubIface || Pattern.compile("\\bpublic\\b").matcher(hdrMask).find();
+                if (isPub) {
+                    String curTop = topSimple.isEmpty() ? simple : topSimple;
+                    String fqcn = fqcnPrefix.isEmpty() ? simple : (fqcnPrefix + "." + simple);
+                    boolean isBean = EXCLUDED_DTO_BEAN_ANNS.matcher(hdrMask).find()
+                            || simple.endsWith("Exception") || simple.endsWith("Error");
+                    if (!isBean && "enum".equals(kind)) {
+                        int semi = findStdEnumSemi(code, lit, term + 1, bEnd);
+                        String constPart = code.substring(term + 1, semi >= 0 ? semi : bEnd);
+                        Set<String> consts = new LinkedHashSet<>();
+                        for (String item : splitTopArgs(constPart)) {
+                            String stripped = stripParamAnnotations(item);
+                            Matcher cm = Pattern.compile("^([A-Z_][A-Za-z0-9_]*)\\b").matcher(stripped);
+                            if (cm.find()) consts.add(cm.group(1));
+                        }
+                        out.put(fqcn, new DtoType(rel, pkg, curTop, fqcn, simple, true, consts, Map.of()));
+                    } else if (!isBean && "record".equals(kind)) {
+                        Map<String, DtoField> fields = new LinkedHashMap<>();
+                        String comps = extractRecordHeaderComps(hdrRaw, simple);
+                        if (comps != null) {
+                            for (String c : splitTopArgs(comps)) addParsedDtoField(c, fields);
+                        }
+                        if (!fields.isEmpty()) out.put(fqcn, new DtoType(rel, pkg, curTop, fqcn, simple, false, Set.of(), fields));
+                    } else if (!isBean && "class".equals(kind)) {
+                        Map<String, DtoField> fields = new LinkedHashMap<>();
+                        for (StdFieldDecl fd : scanStdFieldsInBody(code, lit, term + 1, bEnd)) {
+                            addParsedDtoField(fd.rawDecl(), fields);
+                        }
+                        if (!fields.isEmpty()) out.put(fqcn, new DtoType(rel, pkg, curTop, fqcn, simple, false, Set.of(), fields));
+                    }
+                    scanPublicDtoTypesInRange(rel, pkg, curTop, fqcn, code, lit, term + 1, bEnd, true, "interface".equals(kind), out);
+                }
+            }
+            i = bEnd + 1;
+        }
+    }
+
+    private static String extractRecordHeaderComps(String hdrRaw, String simple) {
+        BitSet hLit = javaLitMask(hdrRaw);
+        Matcher rm = Pattern.compile("\\brecord\\s+" + Pattern.quote(simple) + "\\b").matcher(hdrRaw);
+        while (rm.find()) {
+            if (hLit.get(rm.start())) continue;
+            int p = rm.end(), n = hdrRaw.length();
+            while (p < n && Character.isWhitespace(hdrRaw.charAt(p))) p++;
+            if (p < n && hdrRaw.charAt(p) == '<') p = skipStdAngles(hdrRaw, hLit, p);
+            while (p < n && Character.isWhitespace(hdrRaw.charAt(p))) p++;
+            if (p < n && hdrRaw.charAt(p) == '(') return balancedParens(hdrRaw, hLit, p + 1);
+        }
+        return null;
+    }
+
+    private static void addParsedDtoField(String decl, Map<String, DtoField> fields) {
+        if (Pattern.compile("@(?:com\\.fasterxml\\.jackson\\.annotation\\.|tools\\.jackson\\.annotation\\.)?JsonIgnore\\b").matcher(decl).find()) return;
+        String clean = stripStdFieldModsAndAnns(decl);
+        String[] tp = clean == null ? null : typeAndName(clean);
+        if (tp == null) return;
+        String wire = tp[1];
+        Matcher jp = Pattern.compile("@(?:[\\w.]+\\.)?JsonProperty\\s*\\(\\s*(?:value\\s*=\\s*)?\"([^\"]+)\"").matcher(decl);
+        if (jp.find() && !jp.group(1).trim().isEmpty()) wire = jp.group(1).trim();
+        boolean req = Pattern.compile("@(?:jakarta\\.validation\\.constraints\\.|javax\\.validation\\.constraints\\.)?(?:NotNull|NotBlank|NotEmpty)\\b").matcher(decl).find();
+        fields.put(wire, new DtoField(wire, normalizeJavaWireType(tp[0]), req));
+    }
+
+    private static String normalizeJavaWireType(String raw) {
+        String t = stripAllTypeAnnotations(raw).replaceAll("\\b[a-z0-9_]+\\.", "").replaceAll("\\s+", "");
+        if (Set.of("int", "Integer", "short", "Short", "byte", "Byte").contains(t)) return "int32";
+        if (Set.of("long", "Long", "BigInteger").contains(t)) return "int64";
+        if (Set.of("double", "Double", "float", "Float", "BigDecimal").contains(t)) return "decimal";
+        if (Set.of("boolean", "Boolean").contains(t)) return "bool";
+        if (Set.of("String", "CharSequence").contains(t)) return "string";
+        if (t.startsWith("Optional<") && t.endsWith(">")) return normalizeJavaWireType(t.substring(9, t.length() - 1));
+        if (t.matches("^(?:List|Set|Collection|SequencedCollection|Iterable)<.+>$")) {
+            return "array<" + normalizeJavaWireType(t.substring(t.indexOf('<') + 1, t.length() - 1)) + ">";
+        }
+        if (t.endsWith("[]") && !"byte[]".equals(t)) return "array<" + normalizeJavaWireType(t.substring(0, t.length() - 2)) + ">";
+        return t;
+    }
+
+    private static boolean isDtoFieldTypeCompatible(String baseType, String headType) {
+        if (baseType.equals(headType)) return true;
+        return ("int32".equals(baseType) && ("int64".equals(headType) || "decimal".equals(headType)))
+                || ("int64".equals(baseType) && "decimal".equals(headType));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> castMap(Map<?, ?> m) {
+        return (Map<String, Object>) m;
+    }
+
+    static Object parseStructuredDoc(String rel, String text) {
+        String s = text.startsWith("\uFEFF") ? text.substring(1) : text;
+        String tr = s.trim();
+        if (tr.isEmpty()) return null;
+        if (rel.toLowerCase(Locale.ROOT).endsWith(".json") || tr.startsWith("{") || tr.startsWith("[")) {
+            try { return new JsonReader(tr).parseVal(); }
+            catch (RuntimeException e) { return null; }
+        }
+        try { return parseYamlValue(s); }
+        catch (RuntimeException e) { return null; }
+    }
+
+
+    record YLine(int indent, String text) {}
+
+    private static Object parseYamlValue(String raw) {
+        List<YLine> lines = new ArrayList<>();
+        String[] split = raw.split("\r?\n");
+        for (int i = 0; i < split.length; i++) {
+            String t = split[i].trim();
+            if (t.isEmpty() || t.startsWith("#") || t.equals("---") || t.equals("...")) continue;
+            int ind = leadingIndent(split[i]);
+            String clean = stripInlineYamlComment(t);
+            if (clean.isEmpty()) continue;
+            int flow = yamlFlowDelta(clean);
+            if (flow > 0) {
+                StringBuilder sb = new StringBuilder(clean);
+                while (flow > 0 && i + 1 < split.length) {
+                    String nt = split[++i].trim();
+                    if (nt.isEmpty() || nt.startsWith("#")) continue;
+                    String nc = stripInlineYamlComment(nt);
+                    if (!nc.isEmpty()) {
+                        sb.append(' ').append(nc);
+                        flow = Math.max(0, flow + yamlFlowDelta(nc));
+                    }
+                }
+                clean = sb.toString();
+            }
+            lines.add(new YLine(ind, clean));
+        }
+        if (lines.isEmpty()) return Map.of();
+        int[] idx = {0};
+        return parseYamlBlock(lines, idx, lines.get(0).indent());
+    }
+
+    private static int yamlFlowDelta(String s) {
+        boolean sq = false, dq = false;
+        int d = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\'' && !dq) sq = !sq;
+            else if (c == '"' && !sq && (i == 0 || s.charAt(i - 1) != '\\')) dq = !dq;
+            else if (!sq && !dq) {
+                if (c == '[' || c == '{') d++;
+                else if (c == ']' || c == '}') d--;
+            }
+        }
+        return d;
+    }
+
+    private static Object parseYamlBlock(List<YLine> lines, int[] idx, int minIndent) {
+        if (idx[0] >= lines.size() || lines.get(idx[0]).indent() < minIndent) return Map.of();
+        String ft = lines.get(idx[0]).text();
+        if ((ft.startsWith("[") && ft.endsWith("]")) || (ft.startsWith("{") && ft.endsWith("}"))) {
+            idx[0]++;
+            return parseYamlInlineScalarOrFlow(ft);
+        }
+        if (ft.startsWith("-") && (ft.length() == 1 || Character.isWhitespace(ft.charAt(1)))) {
+            return parseYamlSeq(lines, idx, lines.get(idx[0]).indent());
+        }
+        return parseYamlMap(lines, idx, lines.get(idx[0]).indent());
+    }
+
+    private static List<Object> parseYamlSeq(List<YLine> lines, int[] idx, int seqIndent) {
+        List<Object> list = new ArrayList<>();
+        while (idx[0] < lines.size()) {
+            YLine cur = lines.get(idx[0]);
+            if (cur.indent() < seqIndent) break;
+            if (cur.indent() > seqIndent || !(cur.text().equals("-") || cur.text().startsWith("- "))) break;
+            String rest = cur.text().length() == 1 ? "" : cur.text().substring(2).trim();
+            idx[0]++;
+            if (rest.isEmpty()) {
+                list.add(idx[0] < lines.size() && lines.get(idx[0]).indent() > seqIndent
+                        ? parseYamlBlock(lines, idx, lines.get(idx[0]).indent()) : "");
+            } else if (findTopYamlColon(rest) > 0 && !rest.startsWith("{") && !rest.startsWith("[")) {
+                Map<String, Object> itemMap = new LinkedHashMap<>();
+                int itemIndent = cur.indent() + 2;
+                putYamlKeyVal(itemMap, rest, lines, idx, itemIndent);
+                if (idx[0] < lines.size() && lines.get(idx[0]).indent() >= itemIndent
+                        && !(lines.get(idx[0]).indent() == seqIndent && lines.get(idx[0]).text().startsWith("-"))) {
+                    Object extra = parseYamlMap(lines, idx, lines.get(idx[0]).indent());
+                    if (extra instanceof Map<?, ?> em) itemMap.putAll(castMap(em));
+                }
+                list.add(itemMap);
+            } else {
+                list.add(parseYamlInlineScalarOrFlow(rest));
+            }
+        }
+        return list;
+    }
+
+    private static Map<String, Object> parseYamlMap(List<YLine> lines, int[] idx, int mapIndent) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        while (idx[0] < lines.size()) {
+            YLine cur = lines.get(idx[0]);
+            if (cur.indent() < mapIndent) break;
+            if (cur.indent() > mapIndent) { idx[0]++; continue; }
+            if (cur.text().equals("-") || cur.text().startsWith("- ")) break;
+            if (findTopYamlColon(cur.text()) < 0) { idx[0]++; continue; }
+            String entryText = cur.text();
+            idx[0]++;
+            putYamlKeyVal(map, entryText, lines, idx, mapIndent + 1);
+        }
+        return map;
+    }
+
+    private static void putYamlKeyVal(Map<String, Object> map, String entryText, List<YLine> lines, int[] idx, int childMinIndent) {
+        int c = findTopYamlColon(entryText);
+        if (c <= 0) return;
+        String k = unquoteYamlScalar(entryText.substring(0, c).trim());
+        String v = entryText.substring(c + 1).trim();
+        if (v.isEmpty() || "|".equals(v) || ">".equals(v) || "|-".equals(v) || ">-".equals(v)) {
+            if (v.startsWith("|") || v.startsWith(">")) {
+                StringBuilder sb = new StringBuilder();
+                while (idx[0] < lines.size() && lines.get(idx[0]).indent() >= childMinIndent) {
+                    if (sb.length() > 0) sb.append('\n');
+                    sb.append(lines.get(idx[0]++).text());
+                }
+                map.put(k, sb.toString());
+            } else if (idx[0] < lines.size() && lines.get(idx[0]).indent() >= childMinIndent
+                    || (idx[0] < lines.size() && lines.get(idx[0]).indent() == childMinIndent - 1 && lines.get(idx[0]).text().startsWith("-"))) {
+                map.put(k, parseYamlBlock(lines, idx, lines.get(idx[0]).indent()));
+            } else {
+                map.put(k, "");
+            }
+        } else {
+            map.put(k, parseYamlInlineScalarOrFlow(v));
+        }
+    }
+
+    private static int findTopYamlColon(String s) {
+        boolean sq = false, dq = false;
+        int d = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\'' && !dq) sq = !sq;
+            else if (c == '"' && !sq && (i == 0 || s.charAt(i - 1) != '\\')) dq = !dq;
+            else if (!sq && !dq) {
+                if (c == '{' || c == '[') d++;
+                else if (c == '}' || c == ']') d = Math.max(0, d - 1);
+                else if (c == ':' && d == 0 && (i + 1 == s.length() || Character.isWhitespace(s.charAt(i + 1)))) return i;
+            }
+        }
+        return -1;
+    }
+
+    private static Object parseYamlInlineScalarOrFlow(String v) {
+        String tr = v.trim();
+        if ((tr.startsWith("{") && tr.endsWith("}")) || (tr.startsWith("[") && tr.endsWith("]"))) {
+            return new JsonReader(tr).parseVal();
+        }
+        if ((tr.startsWith("\"") && tr.endsWith("\"")) || (tr.startsWith("'") && tr.endsWith("'"))) {
+            return unquoteYamlScalar(tr);
+        }
+        return parseScalarToken(tr);
+    }
+
+
+    record StdRecordDecl(int start, int hdrStart, String name, String compsRaw, int bodyStart, int bodyEnd) {}
+
+    record StdClassDecl(int start, int hdrStart, String name, String hdrRaw, int bodyStart, int bodyEnd) {}
+
+    record StdFieldDecl(int start, String rawDecl, String rawType, String name) {}
+
+    static List<StdRecordDecl> scanStdRecords(String code, BitSet lit) {
+        List<StdRecordDecl> out = new ArrayList<>();
+        Matcher rm = Pattern.compile("\\brecord\\s+([A-Z][A-Za-z0-9_$]*)\\b").matcher(code);
+        while (rm.find()) {
+            if (lit.get(rm.start())) continue;
+            int hs = prevMemberStart(code, lit, rm.start());
+            int p = rm.end(), n = code.length();
+            while (p < n && Character.isWhitespace(code.charAt(p))) p++;
+            if (p < n && code.charAt(p) == '<') p = skipStdAngles(code, lit, p);
+            while (p < n && Character.isWhitespace(code.charAt(p))) p++;
+            if (p >= n || code.charAt(p) != '(') continue;
+            String comps = balancedParens(code, lit, p + 1);
+            int afterParens = p + 1 + comps.length() + 1;
+            int br = nextStdBraceOrSemi(code, lit, afterParens, n);
+            if (br < 0 || code.charAt(br) != '{') continue;
+            int bEnd = braceEnd(code, lit, br + 1);
+            out.add(new StdRecordDecl(rm.start(), hs, rm.group(1), comps, br + 1, bEnd));
+        }
+        return out;
+    }
+
+    static List<StdClassDecl> scanStdClasses(String code, BitSet lit) {
+        List<StdClassDecl> out = new ArrayList<>();
+        Matcher cm = Pattern.compile("\\bclass\\s+([A-Z][A-Za-z0-9_$]*)\\b").matcher(code);
+        while (cm.find()) {
+            if (lit.get(cm.start())) continue;
+            int hs = prevMemberStart(code, lit, cm.start());
+            int br = nextStdBraceOrSemi(code, lit, cm.end(), code.length());
+            if (br < 0 || code.charAt(br) != '{') continue;
+            int bEnd = braceEnd(code, lit, br + 1);
+            out.add(new StdClassDecl(cm.start(), hs, cm.group(1), code.substring(hs, br), br + 1, bEnd));
+        }
+        return out;
+    }
+
+    static List<StdFieldDecl> scanStdFieldsInBody(String code, BitSet lit, int from, int to) {
+        List<StdFieldDecl> out = new ArrayList<>();
+        int i = from;
+        if (from > 0) {
+            int hs = prevMemberStart(code, lit, from - 1);
+            if (Pattern.compile("\\benum\\s+[A-Z][A-Za-z0-9_$]*\\b").matcher(maskJavaLiterals(code.substring(hs, from - 1))).find()) {
+                int semi = findStdEnumSemi(code, lit, from, to);
+                if (semi < 0) return out;
+                i = semi + 1;
+            }
+        }
+        while (i < to) {
+            while (i < to && Character.isWhitespace(code.charAt(i))) i++;
+            if (i >= to) break;
+            int term = nextStdBraceOrSemi(code, lit, i, to);
+            if (term < 0) break;
+            if (code.charAt(term) == '{') {
+                i = braceEnd(code, lit, term + 1) + 1;
+                continue;
+            }
+            int stmtStart = i;
+            List<String> decls = splitStdFieldDecls(code.substring(i, term));
+            i = term + 1;
+            if (decls.isEmpty()) continue;
+            String d0 = stripStdInit(decls.get(0));
+            String clean0 = stripStdFieldModsAndAnns(d0);
+            if (clean0 == null || hasStdUnannotatedParen(clean0)) continue;
+            String[] tp = typeAndName(clean0);
+            if (tp == null || NON_STD_METHOD_NAMES.contains(tp[0])) continue;
+            String prefix = d0.substring(0, Math.max(0, d0.length() - clean0.length())).trim();
+            out.add(new StdFieldDecl(stmtStart, d0, tp[0], tp[1]));
+            for (int k = 1; k < decls.size(); k++) {
+                String dk = stripStdInit(decls.get(k)).replaceAll("\\[\\s*]", "").trim();
+                if (dk.matches("[A-Za-z_$][A-Za-z0-9_$]*")) {
+                    out.add(new StdFieldDecl(stmtStart, (prefix + " " + tp[0] + " " + dk).trim(), tp[0], dk));
+                }
+            }
+        }
+        return out;
+    }
+
+    private static List<String> splitStdFieldDecls(String stmt) {
+        List<String> out = new ArrayList<>();
+        BitSet lit = javaLitMask(stmt);
+        int paren = 0, bracket = 0, brace = 0, angle = 0, last = 0;
+        boolean seenEq = false;
+        for (int i = 0; i < stmt.length(); i++) {
+            if (lit.get(i)) continue;
+            char c = stmt.charAt(i);
+            if (c == '(') paren++;
+            else if (c == ')') paren = Math.max(0, paren - 1);
+            else if (c == '[') bracket++;
+            else if (c == ']') bracket = Math.max(0, bracket - 1);
+            else if (c == '{') brace++;
+            else if (c == '}') brace = Math.max(0, brace - 1);
+            else if (!seenEq && c == '<') angle++;
+            else if (!seenEq && c == '>' && angle > 0) angle--;
+            else if (paren == 0 && bracket == 0 && brace == 0 && angle == 0) {
+                if (c == '=' && (i + 1 >= stmt.length() || stmt.charAt(i + 1) != '=')
+                        && (i == 0 || "!<>=".indexOf(stmt.charAt(i - 1)) < 0)) seenEq = true;
+                else if (c == ',') { out.add(stmt.substring(last, i)); last = i + 1; seenEq = false; }
+            }
+        }
+        if (last < stmt.length()) out.add(stmt.substring(last));
+        return out;
+    }
+
+    private static String stripStdInit(String decl) {
+        BitSet lit = javaLitMask(decl);
+        int eq = firstStdTopEquals(decl, lit, 0, decl.length());
+        return (eq >= 0 ? decl.substring(0, eq) : decl).trim();
+    }
+
+    static String stripStdFieldModsAndAnns(String declNoInit) {
+        String s = declNoInit.trim();
+        BitSet lit = javaLitMask(s);
+        int i = 0, n = s.length();
+        while (i < n) {
+            while (i < n && Character.isWhitespace(s.charAt(i))) i++;
+            if (i < n && s.charAt(i) == '@') {
+                i = skipStdAnnotation(s, lit, i, n);
+            } else {
+                Matcher mm = Pattern.compile("^(public|protected|private|static|final|volatile|transient)\\b").matcher(s.substring(i));
+                if (!mm.find()) break;
+                String mod = mm.group(1);
+                if ("static".equals(mod) || "transient".equals(mod)) return null;
+                i += mm.end();
+            }
+        }
+        return s.substring(i).trim();
+    }
+
+    private static boolean hasStdUnannotatedParen(String s) {
+        BitSet lit = javaLitMask(s);
+        for (int i = 0, n = s.length(); i < n; ) {
+            if (lit.get(i)) { i++; continue; }
+            if (s.charAt(i) == '@') i = skipStdAnnotation(s, lit, i, n);
+            else if (s.charAt(i) == '(') return true;
+            else i++;
+        }
+        return false;
+    }
+}
+
+
+
+
+===== END FILE gauntlet/tools/standards/StandardsCompatibility.java =====
 
 ===== BEGIN FILE gauntlet/tools/standards/StandardsDbMigrations.java =====
 package gauntlet.tools.standards;
@@ -57993,6 +61562,7 @@ import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.Objects;
@@ -59071,9 +62641,2003 @@ final class StandardsRedOnBase {
         for (String d : headDir) addUnique(directFindings, d);
     }
 
+    static String stripAllTypeAnnotations(String raw) {
+        if (raw == null || raw.indexOf('@') < 0) return raw == null ? "" : raw.trim();
+        BitSet lit = javaLitMask(raw);
+        StringBuilder sb = new StringBuilder(raw.length());
+        int i = 0, n = raw.length();
+        while (i < n) {
+            if (!lit.get(i) && raw.charAt(i) == '@') {
+                i = skipStdAnnotation(raw, lit, i, n);
+                sb.append(' ');
+            } else sb.append(raw.charAt(i++));
+        }
+        return sb.toString().replaceAll("\\s+", " ").replaceAll("(?<!\\.)\\s*\\.\\s*(?!\\.)", ".")
+                .replaceAll("\\s*<\\s*", "<").replaceAll("\\s*>\\s*", ">").replaceAll("\\s*\\[\\s*]", "[]").trim();
+    }
+
+    static BitSet javaLitMask(String code) {
+        BitSet lit = new BitSet(code.length());
+        int n = code.length(), i = 0;
+        while (i < n) {
+            char c = code.charAt(i);
+            if (i + 2 < n && c == '"' && code.charAt(i + 1) == '"' && code.charAt(i + 2) == '"') {
+                int s = i; i += 3;
+                while (i < n) {
+                    if (code.charAt(i) == '\\' && i + 1 < n) i += 2;
+                    else if (i + 2 < n && code.charAt(i) == '"' && code.charAt(i + 1) == '"' && code.charAt(i + 2) == '"') { i += 3; break; }
+                    else i++;
+                }
+                lit.set(s, i);
+            } else if (c == '"' || c == '\'') {
+                int s = i; char q = c; i++;
+                while (i < n) {
+                    char ch = code.charAt(i++);
+                    if (ch == '\\' && i < n) i++;
+                    else if (ch == q || ch == '\n') break;
+                }
+                lit.set(s, i);
+            } else i++;
+        }
+        return lit;
+    }
+
+    static String maskJavaLiterals(String code) {
+        StringBuilder sb = new StringBuilder(code.length());
+        int n = code.length(), i = 0;
+        while (i < n) {
+            char c = code.charAt(i);
+            if (i + 2 < n && c == '"' && code.charAt(i + 1) == '"' && code.charAt(i + 2) == '"') {
+                sb.append("\"S\""); i += 3;
+                while (i < n) {
+                    if (code.charAt(i) == '\\' && i + 1 < n) i += 2;
+                    else if (i + 2 < n && code.charAt(i) == '"' && code.charAt(i + 1) == '"' && code.charAt(i + 2) == '"') { i += 3; break; }
+                    else i++;
+                }
+            } else if (c == '"' || c == '\'') {
+                sb.append(c == '"' ? "\"S\"" : "'C'"); i++;
+                while (i < n) {
+                    char ch = code.charAt(i++);
+                    if (ch == '\\' && i < n) i++;
+                    else if (ch == c || ch == '\n') break;
+                }
+            } else sb.append(code.charAt(i++));
+        }
+        return sb.toString();
+    }
+
+    static int braceEnd(String code, BitSet lit, int from) {
+        int d = 1;
+        for (int i = from; i < code.length(); i++) {
+            if (!lit.get(i)) {
+                if (code.charAt(i) == '{') d++;
+                else if (code.charAt(i) == '}' && --d == 0) return i;
+            }
+        }
+        return code.length();
+    }
+
+    static String balancedParens(String code, BitSet lit, int openAfter) {
+        int d = 1;
+        for (int i = openAfter; i < code.length(); i++) {
+            if (!lit.get(i)) {
+                if (code.charAt(i) == '(') d++;
+                else if (code.charAt(i) == ')' && --d == 0) return code.substring(openAfter, i);
+            }
+        }
+        return code.substring(openAfter);
+    }
+
+    record StdTypeUnit(String fqcn, String name, String kind, String hdrRaw, int bodyStart, int bodyEnd) {}
+
+    record StdMethodDecl(int nameStart, int hdrStart, String name, String paramsRaw, int bodyStart, int bodyEnd, boolean isAbstract) {}
+
+    record StdPkgImports(String pkg, Map<String, String> explicitTypes, Set<String> wildcardPkgs) {}
+
+    record IfaceMethodSig(String name, Set<String> typeParams, boolean isMapped, boolean isGet, List<String> rawParams, List<String> paramSimpleTypes) {}
+
+    static final Set<String> NON_STD_METHOD_NAMES = Set.of(
+            "if", "for", "while", "switch", "catch", "synchronized", "try",
+            "return", "throw", "new", "super", "this", "assert", "when");
+
+    static List<StdTypeUnit> scanStdTypeUnits(String code, BitSet lit, String fallbackName) {
+        List<StdTypeUnit> out = new ArrayList<>();
+        String pkg = parseStdPackage(maskJavaLiterals(code));
+        String pfx = pkg.isEmpty() ? "" : pkg + ".";
+        scanStdTypeUnitsInRange(code, lit, 0, code.length(), false, pfx, fallbackName, out);
+        return out;
+    }
+
+    private static void scanStdTypeUnitsInRange(
+            String code, BitSet lit, int from, int to, boolean insideBody, String pfx, String fallbackName, List<StdTypeUnit> out) {
+        int i = from;
+        if (insideBody && from > 0) {
+            int hs = prevStdMemberStart(code, lit, from - 1);
+            if (Pattern.compile("\\benum\\s+[A-Z][A-Za-z0-9_$]*\\b").matcher(maskJavaLiterals(code.substring(hs, from - 1))).find()) {
+                int semi = findStdEnumSemi(code, lit, from, to);
+                if (semi < 0) return;
+                i = semi + 1;
+            }
+        }
+        while (i < to) {
+            while (i < to && Character.isWhitespace(code.charAt(i))) i++;
+            if (i >= to) break;
+            int term = nextStdBraceOrSemi(code, lit, i, to);
+            if (term < 0) break;
+            if (code.charAt(term) == ';') { i = term + 1; continue; }
+            int bEnd = braceEnd(code, lit, term + 1);
+            String hdr = code.substring(i, term), hdrMask = maskJavaLiterals(hdr);
+            if (firstStdTopEquals(code, lit, i, term) < 0 && !Pattern.compile("@\\s*interface\\b").matcher(hdrMask).find()) {
+                Matcher tm = Pattern.compile("\\b(class|interface|enum|record)\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\b").matcher(hdrMask);
+                if (tm.find()) {
+                    String fq = pfx + tm.group(2);
+                    out.add(new StdTypeUnit(fq, tm.group(2), tm.group(1), hdr, term + 1, bEnd));
+                    scanStdTypeUnitsInRange(code, lit, term + 1, bEnd, true, fq + ".", tm.group(2), out);
+                } else if (!insideBody) {
+                    out.add(new StdTypeUnit(pfx + fallbackName, fallbackName, "class", hdr, term + 1, bEnd));
+                }
+            }
+            i = bEnd + 1;
+        }
+    }
+
+    static List<StdMethodDecl> scanStdDirectMethods(String code, BitSet lit, int from, int to, boolean includeAbstract) {
+        List<StdMethodDecl> out = new ArrayList<>();
+        scanStdTypeMembers(code, lit, from, to, includeAbstract, false, out);
+        return out;
+    }
+
+    static List<StdMethodDecl> scanStdMethods(String code, BitSet lit, boolean includeAbstract) {
+        List<StdMethodDecl> out = new ArrayList<>();
+        int p = 0, n = code.length();
+        while (p < n) {
+            int br = nextStdBraceOrSemi(code, lit, p, n);
+            if (br < 0) break;
+            if (code.charAt(br) == ';') { p = br + 1; continue; }
+            int bEnd = braceEnd(code, lit, br + 1);
+            scanStdTypeMembers(code, lit, br + 1, bEnd, includeAbstract, true, out);
+            p = bEnd + 1;
+        }
+        return out;
+    }
+
+    private static void scanStdTypeMembers(
+            String code, BitSet lit, int from, int to, boolean includeAbstract, boolean recurseNested, List<StdMethodDecl> out) {
+        int i = from;
+        if (from > 0) {
+            int hs = prevStdMemberStart(code, lit, from - 1);
+            if (Pattern.compile("\\benum\\s+[A-Z][A-Za-z0-9_$]*\\b").matcher(maskJavaLiterals(code.substring(hs, from - 1))).find()) {
+                int semi = findStdEnumSemi(code, lit, from, to);
+                if (semi < 0) return;
+                i = semi + 1;
+            }
+        }
+        while (i < to) {
+            while (i < to && Character.isWhitespace(code.charAt(i))) i++;
+            if (i >= to) break;
+            int term = nextStdBraceOrSemi(code, lit, i, to);
+            if (term < 0) break;
+            String headMask = maskJavaLiterals(code.substring(i, term));
+            boolean hasEq = firstStdTopEquals(code, lit, i, term) >= 0;
+            if (code.charAt(term) == '{') {
+                int bEnd = braceEnd(code, lit, term + 1);
+                if (!hasEq && Pattern.compile("\\b(?:class|interface|enum|record)\\s+[A-Za-z_$]").matcher(headMask).find()
+                        && !Pattern.compile("@\\s*interface\\b").matcher(headMask).find()) {
+                    if (recurseNested) scanStdTypeMembers(code, lit, term + 1, bEnd, includeAbstract, true, out);
+                } else if (!hasEq) {
+                    StdMethodDecl d = parseStdMethodHeader(code, lit, i, term, term + 1, bEnd, false);
+                    if (d != null) out.add(d);
+                }
+                i = bEnd + 1;
+            } else {
+                if (includeAbstract && !hasEq) {
+                    StdMethodDecl d = parseStdMethodHeader(code, lit, i, term, term, term, true);
+                    if (d != null) out.add(d);
+                }
+                i = term + 1;
+            }
+        }
+    }
+
+    static StdMethodDecl parseStdMethodHeader(
+            String code, BitSet lit, int hdrStart, int termIdx, int bodyStart, int bodyEnd, boolean isAbstract) {
+        int i = hdrStart, lp = -1;
+        while (i < termIdx) {
+            if (lit.get(i) || Character.isWhitespace(code.charAt(i))) { i++; continue; }
+            char c = code.charAt(i);
+            if (c == '@') i = skipStdAnnotation(code, lit, i, termIdx);
+            else if (c == '<') i = skipStdAngles(code, lit, i);
+            else if (c == '(') { lp = i; break; }
+            else i++;
+        }
+        if (lp <= hdrStart) return null;
+        int ne = lp;
+        while (ne > hdrStart && Character.isWhitespace(code.charAt(ne - 1))) ne--;
+        int ns = ne;
+        while (ns > hdrStart && Character.isJavaIdentifierPart(code.charAt(ns - 1))) ns--;
+        if (ns >= ne || !Character.isJavaIdentifierStart(code.charAt(ns))) return null;
+        String name = code.substring(ns, ne);
+        return NON_STD_METHOD_NAMES.contains(name) ? null
+                : new StdMethodDecl(ns, hdrStart, name, balancedParens(code, lit, lp + 1), bodyStart, bodyEnd, isAbstract);
+    }
+
+    static int skipStdAnnotation(String s, BitSet lit, int atIdx, int limit) {
+        int i = atIdx + 1;
+        while (i < limit && Character.isWhitespace(s.charAt(i))) i++;
+        while (i < limit && (Character.isJavaIdentifierPart(s.charAt(i)) || s.charAt(i) == '.')) i++;
+        while (i < limit && Character.isWhitespace(s.charAt(i))) i++;
+        return (i < limit && s.charAt(i) == '(') ? i + 1 + balancedParens(s, lit, i + 1).length() + 1 : i;
+    }
+
+    static int skipStdAngles(String s, BitSet lit, int ltIdx) {
+        int d = 1, i = ltIdx + 1, n = s.length();
+        while (i < n && d > 0) {
+            if (!lit.get(i)) { if (s.charAt(i) == '<') d++; else if (s.charAt(i) == '>') d--; }
+            i++;
+        }
+        return i;
+    }
+
+    static int nextStdBraceOrSemi(String code, BitSet lit, int from, int to) {
+        int paren = 0, bracket = 0, brace = 0;
+        boolean seenEq = false;
+        for (int i = from; i < to; i++) {
+            if (lit.get(i)) continue;
+            char c = code.charAt(i);
+            if (c == '(') paren++;
+            else if (c == ')') paren = Math.max(0, paren - 1);
+            else if (c == '[') bracket++;
+            else if (c == ']') bracket = Math.max(0, bracket - 1);
+            else if (paren == 0 && bracket == 0 && brace == 0) {
+                if (c == ';') return i;
+                if (c == '{' && !seenEq) return i;
+                if (c == '=' && (i + 1 >= to || code.charAt(i + 1) != '=')
+                        && (i == from || "!<>=".indexOf(code.charAt(i - 1)) < 0)) seenEq = true;
+                else if (c == '{') brace++;
+            } else if (c == '{') brace++;
+            else if (c == '}' && brace > 0) brace--;
+        }
+        return -1;
+    }
+
+    static int findStdEnumSemi(String code, BitSet lit, int from, int to) {
+        int paren = 0, brace = 0;
+        for (int i = from; i < to; i++) {
+            if (lit.get(i)) continue;
+            char c = code.charAt(i);
+            if (c == '(') paren++;
+            else if (c == ')') paren = Math.max(0, paren - 1);
+            else if (c == '{') brace++;
+            else if (c == '}') brace = Math.max(0, brace - 1);
+            else if (c == ';' && paren == 0 && brace == 0) return i;
+        }
+        return -1;
+    }
+
+    static int firstStdTopEquals(String code, BitSet lit, int from, int to) {
+        int paren = 0, bracket = 0, brace = 0;
+        for (int i = from; i < to; i++) {
+            if (lit.get(i)) continue;
+            char c = code.charAt(i);
+            if (c == '(') paren++;
+            else if (c == ')') paren = Math.max(0, paren - 1);
+            else if (c == '[') bracket++;
+            else if (c == ']') bracket = Math.max(0, bracket - 1);
+            else if (c == '{') brace++;
+            else if (c == '}') brace = Math.max(0, brace - 1);
+            else if (c == '=' && paren == 0 && bracket == 0 && brace == 0
+                    && (i + 1 >= to || code.charAt(i + 1) != '=')
+                    && (i == from || "!<>=".indexOf(code.charAt(i - 1)) < 0)) return i;
+        }
+        return -1;
+    }
+
+    private static int prevStdMemberStart(String code, BitSet lit, int pos) {
+        int d = 0;
+        for (int i = pos - 1; i >= 0; i--) {
+            if (lit.get(i)) continue;
+            char c = code.charAt(i);
+            if (c == ')' || c == ']') d++;
+            else if (c == '(' || c == '[') d = Math.max(0, d - 1);
+            else if (d == 0 && (c == ';' || c == '{' || c == '}')) return i + 1;
+        }
+        return 0;
+    }
+
+    static String parseStdPackage(String maskedCode) {
+        Matcher pm = Pattern.compile("(?m)^\\s*package\\s+([A-Za-z_][A-Za-z0-9_.]*)\\s*;").matcher(maskedCode);
+        return pm.find() ? pm.group(1).trim() : "";
+    }
+
+    static StdPkgImports parseStdPkgImports(String maskedCode) {
+        String pkg = parseStdPackage(maskedCode);
+        Map<String, String> exp = new LinkedHashMap<>();
+        Set<String> wild = new LinkedHashSet<>();
+        Matcher im = Pattern.compile("(?m)^\\s*import\\s+(?!static\\b)([A-Za-z_][A-Za-z0-9_.]*(?:\\.\\*)?)\\s*;").matcher(maskedCode);
+        while (im.find()) {
+            String ref = im.group(1).trim();
+            if (ref.endsWith(".*")) wild.add(ref.substring(0, ref.length() - 2));
+            else {
+                int dot = ref.lastIndexOf('.');
+                if (dot > 0) exp.put(ref.substring(dot + 1), ref);
+            }
+        }
+        return new StdPkgImports(pkg, exp, wild);
+    }
+
+    static String cleanStdTypeRef(String rawRef) {
+        String t = stripAllTypeAnnotations(rawRef == null ? "" : rawRef);
+        int lt = t.indexOf('<');
+        if (lt >= 0) t = t.substring(0, lt);
+        return t.replace("...", "").replace("[]", "").replaceAll("\\s*\\.\\s*", ".").trim();
+    }
+
+    static String resolveStdTypeRef(String rawRef, String enclosingFqcn, StdPkgImports imp, Set<String> knownFqcns) {
+        String ref = cleanStdTypeRef(rawRef);
+        if (ref.isEmpty()) return "";
+        String pkg = imp != null ? imp.pkg() : "";
+        String scope = enclosingFqcn == null ? "" : enclosingFqcn;
+        while (!scope.isEmpty() && (pkg.isEmpty() || (scope.length() > pkg.length() && scope.startsWith(pkg + ".")))) {
+            if (knownFqcns.contains(scope + "." + ref)) return scope + "." + ref;
+            if (!ref.contains(".") && (scope.equals(ref) || scope.endsWith("." + ref))) return scope;
+            int ld = scope.lastIndexOf('.');
+            scope = ld > 0 ? scope.substring(0, ld) : "";
+        }
+        if (ref.contains(".")) {
+            if (knownFqcns.contains(ref)) return ref;
+            int fd = ref.indexOf('.');
+            String first = ref.substring(0, fd), rest = ref.substring(fd);
+            if (imp != null && imp.explicitTypes().containsKey(first)) return imp.explicitTypes().get(first) + rest;
+            String sp = pkg.isEmpty() ? ref : pkg + "." + ref;
+            if (knownFqcns.contains(sp)) return sp;
+            if (imp != null) for (String wp : imp.wildcardPkgs()) if (knownFqcns.contains(wp + "." + ref)) return wp + "." + ref;
+            return ref;
+        }
+        if (imp != null && imp.explicitTypes().containsKey(ref)) return imp.explicitTypes().get(ref);
+        String samePkg = pkg.isEmpty() ? ref : pkg + "." + ref;
+        if (knownFqcns.contains(samePkg)) return samePkg;
+        if (imp != null) for (String wp : imp.wildcardPkgs()) if (knownFqcns.contains(wp + "." + ref)) return wp + "." + ref;
+        return samePkg;
+    }
+
+    static List<String> extractStdSuperInterfaceRefs(String hdrMask, String kind) {
+        String kw = "interface".equals(kind) ? "extends" : "implements";
+        int kwIdx = -1, d = 0;
+        for (int i = 0; i < hdrMask.length(); i++) {
+            char c = hdrMask.charAt(i);
+            if (c == '(' || c == '<') d++;
+            else if (c == ')' || c == '>') d = Math.max(0, d - 1);
+            else if (d == 0 && hdrMask.startsWith(kw, i)
+                    && (i == 0 || !Character.isJavaIdentifierPart(hdrMask.charAt(i - 1)))
+                    && (i + kw.length() >= hdrMask.length() || !Character.isJavaIdentifierPart(hdrMask.charAt(i + kw.length())))) {
+                kwIdx = i + kw.length();
+                break;
+            }
+        }
+        if (kwIdx < 0) return List.of();
+        String tail = hdrMask.substring(kwIdx).replaceFirst("\\bpermits\\b[\\s\\S]*$", "");
+        List<String> out = new ArrayList<>();
+        int ad = 0, last = 0;
+        for (int i = 0; i < tail.length(); i++) {
+            char c = tail.charAt(i);
+            if (c == '<' || c == '(') ad++;
+            else if (c == '>' || c == ')') ad = Math.max(0, ad - 1);
+            else if (c == ',' && ad == 0) {
+                String cl = cleanStdTypeRef(tail.substring(last, i));
+                if (!cl.isEmpty()) out.add(cl);
+                last = i + 1;
+            }
+        }
+        String cl = cleanStdTypeRef(tail.substring(last));
+        if (!cl.isEmpty()) out.add(cl);
+        return out;
+    }
+
+    static String stdParamSimpleSig(String rawParam) {
+        String[] tp = StandardsRuntime.typeAndName(StandardsRuntime.stripParamAnnotations(rawParam));
+        if (tp == null) return "";
+        String t = stripAllTypeAnnotations(tp[0].replace("...", "[]"));
+        String ng = stripStdAngleBlocks(t).replaceAll("\\s+", "");
+        int br = ng.indexOf('[');
+        String base = br >= 0 ? ng.substring(0, br) : ng, dims = br >= 0 ? ng.substring(br) : "";
+        int dot = base.lastIndexOf('.');
+        return (dot >= 0 ? base.substring(dot + 1) : base) + dims;
+    }
+
+    static List<IfaceMethodSig> matchingStdIfaceSigs(
+            Set<String> allIfaces, Map<String, List<IfaceMethodSig>> ifSigs, String mName, List<String> ctrlParamSimples) {
+        List<IfaceMethodSig> out = new ArrayList<>();
+        for (String ifFq : allIfaces) {
+            for (IfaceMethodSig sig : ifSigs.getOrDefault(ifFq, List.of())) {
+                if (!sig.name().equals(mName) || sig.rawParams().size() != ctrlParamSimples.size()) continue;
+                boolean ok = true;
+                for (int k = 0; k < ctrlParamSimples.size(); k++) {
+                    String is = sig.paramSimpleTypes().get(k), cs = ctrlParamSimples.get(k);
+                    if (is.equals(cs)) continue;
+                    int br = is.indexOf('[');
+                    String ib = br >= 0 ? is.substring(0, br) : is, idims = br >= 0 ? is.substring(br) : "";
+                    if (sig.typeParams().contains(ib) && (idims.isEmpty() || cs.endsWith(idims))) continue;
+                    ok = false; break;
+                }
+                if (ok) out.add(sig);
+            }
+        }
+        return out;
+    }
+
+    static String stripCommentsKeepLiterals(String src) {
+        StringBuilder sb = new StringBuilder(src.length());
+        int n = src.length(), i = 0;
+        while (i < n) {
+            char c = src.charAt(i);
+            if (i + 1 < n && c == '/' && src.charAt(i + 1) == '/') {
+                i += 2;
+                while (i < n && src.charAt(i) != '\n') i++;
+            } else if (i + 1 < n && c == '/' && src.charAt(i + 1) == '*') {
+                sb.append(' ');
+                i += 2;
+                while (i + 1 < n && !(src.charAt(i) == '*' && src.charAt(i + 1) == '/')) {
+                    if (src.charAt(i) == '\n') sb.append('\n');
+                    i++;
+                }
+                i = Math.min(n, i + 2);
+            } else i = appendStdLitOrChar(src, n, i, c, sb);
+        }
+        return sb.toString();
+    }
+
+    private static int appendStdLitOrChar(String src, int n, int i, char c, StringBuilder sb) {
+        if (src.startsWith("\"\"\"", i)) {
+            sb.append("\"\"\"");
+            i += 3;
+            while (i < n) {
+                if (src.charAt(i) == '\\' && i + 1 < n) { sb.append(src, i, i + 2); i += 2; }
+                else if (src.startsWith("\"\"\"", i)) { sb.append("\"\"\""); i += 3; break; }
+                else sb.append(src.charAt(i++));
+            }
+            return i;
+        }
+        if (c == '"' || c == '\'') {
+            sb.append(c);
+            i++;
+            while (i < n) {
+                char ch = src.charAt(i++);
+                sb.append(ch);
+                if (ch == '\\' && i < n) sb.append(src.charAt(i++));
+                else if (ch == c || ch == '\n') break;
+            }
+            return i;
+        }
+        sb.append(src.charAt(i));
+        return i + 1;
+    }
+
+    static final Set<String> SINGLE_ARG_VALID_CONTAINERS = Set.of(
+            "List", "ArrayList", "LinkedList", "Set", "HashSet", "LinkedHashSet", "TreeSet",
+            "SortedSet", "NavigableSet", "SequencedSet", "Collection", "SequencedCollection",
+            "Iterable", "Optional", "HttpEntity", "RequestEntity", "Mono", "Flux");
+    static final Set<String> MAP_VALID_CONTAINERS = Set.of(
+            "Map", "HashMap", "LinkedHashMap", "TreeMap", "SortedMap", "NavigableMap",
+            "SequencedMap", "ConcurrentMap", "ConcurrentHashMap");
+    private static final Pattern STD_VALID_ANN_RX = Pattern.compile(
+            "@(?:jakarta\\.validation\\.|javax\\.validation\\.|org\\.springframework\\.validation\\.annotation\\.)?(?:Valid|Validated)\\b");
+
+    static String stripStdAngleBlocks(String s) {
+        StringBuilder sb = new StringBuilder(s.length());
+        BitSet lit = javaLitMask(s);
+        int ad = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (!lit.get(i) && c == '<') ad++;
+            else if (!lit.get(i) && c == '>') ad = Math.max(0, ad - 1);
+            else if (ad == 0) sb.append(c);
+        }
+        return sb.toString();
+    }
+
+    static boolean hasEffectiveParamValid(String rawParamDecl) {
+        String masked = maskJavaLiterals(rawParamDecl);
+        if (STD_VALID_ANN_RX.matcher(stripStdAngleBlocks(masked)).find()) return true;
+        String[] tp = StandardsRuntime.typeAndName(StandardsRuntime.stripParamAnnotations(masked));
+        if (tp == null) return false;
+        String cur = tp[0].trim();
+        for (int d = 0; d < 5; d++) {
+            cur = cur.replaceFirst("^\\?\\s*(?:extends|super)\\s+", "").trim();
+            if (STD_VALID_ANN_RX.matcher(stripStdAngleBlocks(cur)).find()) return true;
+            cur = StandardsRuntime.stripParamAnnotations(cur);
+            int lt = cur.indexOf('<'), gt = cur.lastIndexOf('>');
+            if (lt < 0 || gt <= lt) return false;
+            String outer = StandardsRuntime.simpleType(stripAllTypeAnnotations(cur.substring(0, lt)));
+            List<String> tArgs = StandardsRuntime.splitTopArgs(cur.substring(lt + 1, gt));
+            if (SINGLE_ARG_VALID_CONTAINERS.contains(outer) && tArgs.size() == 1) cur = tArgs.get(0).trim();
+            else if (MAP_VALID_CONTAINERS.contains(outer) && tArgs.size() == 2) cur = tArgs.get(1).trim();
+            else return false;
+        }
+        return false;
+    }
+
+    private static void parseStdTypeParamNamesInto(String angleContent, Set<String> out) {
+        for (String seg : StandardsRuntime.splitTopArgs(angleContent)) {
+            Matcher m = Pattern.compile("\\b([A-Za-z_$][A-Za-z0-9_$]*)\\b").matcher(stripAllTypeAnnotations(seg));
+            if (m.find()) out.add(m.group(1));
+        }
+    }
+
+    static Set<String> extractStdIfaceTypeParams(String hdrMask, String ifaceName) {
+        Set<String> out = new LinkedHashSet<>();
+        Matcher m = Pattern.compile("\\binterface\\s+" + Pattern.quote(ifaceName) + "\\s*<").matcher(hdrMask);
+        if (m.find()) {
+            int start = m.end(), d = 1, i = start;
+            while (i < hdrMask.length() && d > 0) {
+                char c = hdrMask.charAt(i++);
+                if (c == '<') d++; else if (c == '>') d--;
+            }
+            if (d == 0) parseStdTypeParamNamesInto(hdrMask.substring(start, i - 1), out);
+        }
+        return out;
+    }
+
+    static Set<String> extractStdMethodTypeParams(String methodHdrMask, Set<String> inherited) {
+        Set<String> out = new LinkedHashSet<>(inherited);
+        BitSet lit = javaLitMask(methodHdrMask);
+        for (int i = 0, n = methodHdrMask.length(); i < n; ) {
+            char c = methodHdrMask.charAt(i);
+            if (c == '@') {
+                i++;
+                while (i < n && (Character.isJavaIdentifierPart(methodHdrMask.charAt(i)) || methodHdrMask.charAt(i) == '.')) i++;
+                while (i < n && Character.isWhitespace(methodHdrMask.charAt(i))) i++;
+                if (i < n && methodHdrMask.charAt(i) == '(') {
+                    int d = 1; i++;
+                    while (i < n && d > 0) {
+                        if (!lit.get(i)) { if (methodHdrMask.charAt(i) == '(') d++; else if (methodHdrMask.charAt(i) == ')') d--; }
+                        i++;
+                    }
+                }
+            } else if (c == '<') {
+                int start = i + 1, d = 1; i++;
+                while (i < n && d > 0) {
+                    if (methodHdrMask.charAt(i) == '<') d++; else if (methodHdrMask.charAt(i) == '>') d--;
+                    i++;
+                }
+                if (d == 0) {
+                    String after = stripAllTypeAnnotations(methodHdrMask.substring(i)).trim();
+                    if (!after.isEmpty() && !after.startsWith("[") && !after.startsWith(".")) {
+                        parseStdTypeParamNamesInto(methodHdrMask.substring(start, i - 1), out);
+                    }
+                }
+            } else i++;
+        }
+        return out;
+    }
 }
 
 ===== END FILE gauntlet/tools/standards/StandardsRedOnBase.java =====
+
+===== BEGIN FILE gauntlet/tools/standards/StandardsRuntime.java =====
+package gauntlet.tools.standards;
+
+import java.io.IOException;
+import java.io.StringReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static gauntlet.tools.standards.StandardsCli.*;
+import static gauntlet.tools.standards.StandardsCompatibility.*;
+import static gauntlet.tools.standards.StandardsDbMigrations.*;
+import static gauntlet.tools.standards.StandardsRedOnBase.*;
+
+final class StandardsRuntime {
+
+    private StandardsRuntime() {}
+
+    static final Set<String> NON_DTO_TYPES = Set.of(
+            "byte", "short", "int", "long", "float", "double", "boolean", "char",
+            "Byte", "Short", "Integer", "Long", "Float", "Double", "Boolean", "Character",
+            "String", "CharSequence", "UUID", "BigDecimal", "BigInteger", "URI", "URL",
+            "Instant", "LocalDate", "LocalTime", "LocalDateTime", "OffsetDateTime", "OffsetTime",
+            "ZonedDateTime", "Duration", "Period", "MultipartFile", "FilePart", "Part",
+            "Resource", "InputStream", "Reader", "Principal", "Locale", "TimeZone", "ZoneId");
+
+    static final Set<String> PROBLEM_TYPES = Set.of(
+            "ProblemDetail", "ErrorResponse", "ErrorResponseException");
+
+    static final Set<String> UNBOUNDED_SEQ_TYPES = Set.of(
+            "List", "ArrayList", "LinkedList", "Set", "HashSet", "LinkedHashSet", "TreeSet",
+            "SortedSet", "SequencedSet", "Collection", "SequencedCollection", "Iterable", "Stream", "Flux");
+
+    static final Set<String> HTTP_WRAPPERS = Set.of(
+            "ResponseEntity", "HttpEntity", "Callable", "CompletableFuture", "CompletionStage", "Mono");
+
+    static final Pattern SENSITIVE_PII_SUBSTR = Pattern.compile(
+            "(?i).*(?:password|passwd|secret(?!ariat)|api_?key|private_?key|signing_?key|master_?key"
+                    + "|access_?token|refresh_?token|id_?token|auth_?token|bearer_?token|pin_?code"
+                    + "|card_?number|passport|phone_?number|email_?address|snils|iban).*");
+
+    static final Set<String> SENSITIVE_PII_WORDS = Set.of(
+            "password", "passwd", "pwd", "secret", "token", "jwt", "pin", "cvv", "cvc",
+            "pan", "iban", "inn", "snils", "ssn", "passport", "phone", "email", "credential", "credentials", "otp");
+
+    static final Pattern SAFE_PII_SUFFIX = Pattern.compile(
+            "(?i).*(?:Count|Length|Len|Size|Flag|Enabled|Disabled|Verified|Confirmed|Expired|Valid|Present|Required|Allowed|Status|State|Type|Kind|Mode|Format|Pattern|Policy|At|Time|Date|Millis|Seconds|Ttl)$");
+
+    static final Set<String> NON_PII_FIELD_TYPES = Set.of(
+            "boolean", "Boolean", "Instant", "LocalDate", "LocalTime", "LocalDateTime",
+            "OffsetDateTime", "OffsetTime", "ZonedDateTime", "Duration", "Period");
+
+    static void checkApiLint(
+            Path root, Path repo, List<Path> testRoots, boolean apiLintTaskOk, List<String> findings) {
+        if (apiLintTaskOk) {
+            return;
+        }
+        List<Path> specDirs = new ArrayList<>(List.of(root.resolve("docs"), root.resolve("src")));
+        if (repo != null && !repo.equals(root)) {
+            specDirs.add(repo.resolve("docs"));
+            specDirs.add(repo.resolve("src"));
+        }
+        boolean hasSpec = hasMatchingFile(specDirs, fn -> {
+            String low = fn.toLowerCase(Locale.ROOT);
+            return low.equals("openapi.yaml") || low.equals("openapi.yml") || low.equals("openapi.json");
+        }, "standards.apiLint=on", findings);
+        List<Path> contractDirs = new ArrayList<>(testRoots);
+        Path defaultTestDir = root.resolve("src/test").toAbsolutePath().normalize();
+        if (!contractDirs.contains(defaultTestDir)) {
+            contractDirs.add(defaultTestDir);
+        }
+        boolean hasContractTest = hasMatchingFile(contractDirs, fn ->
+                fn.endsWith("Test.java") && (fn.contains("OpenApi") || fn.endsWith("ApiContractTest.java")),
+                "standards.apiLint=on", findings);
+        if (!hasSpec || !hasContractTest) {
+            findings.add("standards.apiLint=on: register an enabled API lint Gradle task (or set standards.apiLint.task) "
+                    + "or keep both a non-empty OpenAPI spec (openapi.yaml/yml/json under docs/ or src/) and a contract test "
+                    + "(*OpenApi*Test.java or *ApiContractTest.java under src/test)"
+                    + " [spec=" + (hasSpec ? "ok" : "missing") + ", contractTest=" + (hasContractTest ? "ok" : "missing") + "]");
+        }
+    }
+
+    static boolean hasMatchingFile(
+            List<Path> dirs, java.util.function.Predicate<String> namePred, String label, List<String> findings) {
+        for (Path dir : dirs) {
+            if (dir == null || !Files.isDirectory(dir)) continue;
+            try (Stream<Path> walk = Files.walk(dir)) {
+                boolean found = walk.filter(Files::isRegularFile)
+                        .filter(p -> namePred.test(p.getFileName().toString()))
+                        .anyMatch(p -> {
+                            try {
+                                String raw = Files.readString(p, StandardCharsets.UTF_8);
+                                String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                                String body = (low.endsWith(".yaml") || low.endsWith(".yml")) ? stripYamlComments(raw) : raw;
+                                return !body.trim().isEmpty();
+                            } catch (IOException e) {
+                                throw new UncheckedIOException(e);
+                            }
+                        });
+                if (found) return true;
+            } catch (IOException | UncheckedIOException e) {
+                Throwable cause = e instanceof UncheckedIOException && e.getCause() != null ? e.getCause() : e;
+                findings.add(label + ": cannot walk " + dir + ": " + cause);
+            }
+        }
+        return false;
+    }
+
+    static void checkSast(Path root, Path repo, Properties props, List<String> findings) {
+        if (!prop(props, "standards.sast.task", "").isEmpty()) return;
+        String customWf = prop(props, "standards.sast.workflow", "");
+        List<String> tools = List.of("codeql", "semgrep", "sonarqube", "sonar-scanner", "spotbugs", "snyk code", "snyk/code", "qodana");
+        if (hasWorkflowMatching(root, repo, customWf, "standards.sast=on", findings,
+                body -> tools.stream().anyMatch(body::contains) || SNYK_CODE_TOKEN.matcher(body).find())) {
+            return;
+        }
+        findings.add("standards.sast=on: configure standards.sast.task or add a non-empty SAST workflow "
+                + "(codeql, semgrep, sonarqube, sonar-scanner, spotbugs, snyk code, snyk/code, qodana) in "
+                + (customWf.isEmpty() ? ".github/workflows/" : customWf));
+    }
+
+    static void checkSupplyChain(Path root, Path repo, Properties props, List<String> findings) {
+        String customWf = prop(props, "standards.supplyChain.workflow", "");
+        List<String> cfgRelPaths = List.of(
+                ".github/dependabot.yml", ".github/dependabot.yaml",
+                "renovate.json", ".renovaterc", ".renovaterc.json", ".github/renovate.json");
+        for (Path base : uniqueBases(root, repo)) {
+            for (String rel : cfgRelPaths) {
+                Path p = base.resolve(rel);
+                if (Files.isRegularFile(p)) {
+                    try {
+                        String raw = Files.readString(p, StandardCharsets.UTF_8);
+                        String body = rel.endsWith(".yml") || rel.endsWith(".yaml") ? stripYamlComments(raw) : raw;
+                        if (!body.trim().isEmpty()) return;
+                    } catch (IOException e) {
+                        findings.add("standards.supplyChain=on: cannot read " + p + ": " + e.getMessage());
+                    }
+                }
+            }
+        }
+        List<String> tools = List.of("dependency-review", "trivy", "grype", "cyclonedx", "dependency-check", "osv-scanner");
+        if (hasWorkflowMatching(root, repo, customWf, "standards.supplyChain=on", findings,
+                body -> tools.stream().anyMatch(body::contains)
+                        || SNYK_WORD.matcher(SNYK_CODE_TOKEN.matcher(body).replaceAll(" ")).find())) {
+            return;
+        }
+        findings.add("standards.supplyChain=on: missing non-empty dependabot/renovate config or supply-chain workflow "
+                + "(dependency-review, trivy, grype, cyclonedx, dependency-check, osv-scanner, snyk)"
+                + (customWf.isEmpty() ? "" : " in " + customWf));
+    }
+
+    static List<Path> uniqueBases(Path root, Path repo) {
+        List<Path> bases = new ArrayList<>();
+        if (repo != null) bases.add(repo);
+        if (root != null && !bases.contains(root)) bases.add(root);
+        return bases;
+    }
+
+    static boolean hasWorkflowMatching(
+            Path root, Path repo, String customWf, String label, List<String> findings,
+            java.util.function.Predicate<String> bodyPred) {
+        for (Path wf : workflowFiles(root, repo, customWf, label, findings)) {
+            try {
+                String body = executableWorkflowBody(Files.readString(wf, StandardCharsets.UTF_8));
+                if (!body.trim().isEmpty() && bodyPred.test(body)) return true;
+            } catch (IOException e) {
+                findings.add(label + ": cannot read " + wf + ": " + e.getMessage());
+            }
+        }
+        return false;
+    }
+
+    static String executableWorkflowBody(String text) {
+        StringBuilder sb = new StringBuilder();
+        int runBlockIndent = -1;
+        for (String raw : text.split("\r?\n")) {
+            String trimmed = raw.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
+            int indent = leadingIndent(raw);
+            if (runBlockIndent >= 0) {
+                if (indent > runBlockIndent) {
+                    appendNonEchoShell(sb, stripInlineYamlComment(trimmed));
+                    continue;
+                }
+                runBlockIndent = -1;
+            }
+            String clean = stripInlineYamlComment(trimmed);
+            if (clean.startsWith("- ")) clean = clean.substring(2).trim();
+            else if (clean.equals("-")) continue;
+            int colon = clean.indexOf(':');
+            if (colon <= 0) continue;
+            String key = clean.substring(0, colon).trim().toLowerCase(Locale.ROOT);
+            String val = unquoteYamlScalar(clean.substring(colon + 1).trim());
+            if ((key.equals("uses") || key.equals("image") || key.equals("container")) && !val.isEmpty()) {
+                sb.append(val.toLowerCase(Locale.ROOT)).append('\n');
+            } else if (key.equals("run")) {
+                if (val.isEmpty() || val.startsWith("|") || val.startsWith(">")) runBlockIndent = indent;
+                else appendNonEchoShell(sb, val);
+            }
+        }
+        return sb.toString();
+    }
+
+    static List<Path> workflowFiles(Path root, Path repo, String customWf, String label, List<String> findings) {
+        List<Path> out = new ArrayList<>();
+        for (Path base : uniqueBases(root, repo)) {
+            Path wfDir = base.resolve(".github/workflows");
+            if (!customWf.isEmpty()) {
+                for (Path cand : List.of(wfDir.resolve(customWf).normalize(), base.resolve(customWf).normalize())) {
+                    if (cand.startsWith(base) && Files.isRegularFile(cand) && !out.contains(cand)) out.add(cand);
+                }
+                continue;
+            }
+            if (!Files.isDirectory(wfDir)) continue;
+            try (Stream<Path> s = Files.list(wfDir)) {
+                s.filter(Files::isRegularFile).sorted().forEach(p -> {
+                    String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                    if ((low.endsWith(".yml") || low.endsWith(".yaml")) && !low.equals("gauntlet-kit.yml") && !out.contains(p)) out.add(p);
+                });
+            } catch (IOException e) {
+                findings.add(label + ": cannot read " + wfDir + ": " + e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    static String stripYamlComments(String text) {
+        StringBuilder sb = new StringBuilder(text.length());
+        for (String raw : text.split("\r?\n")) {
+            String t = raw.trim();
+            if (!t.isEmpty() && !t.startsWith("#")) sb.append(t).append('\n');
+        }
+        return sb.toString();
+    }
+
+    static int leadingIndent(String line) {
+        int n = 0;
+        while (n < line.length() && (line.charAt(n) == ' ' || line.charAt(n) == '\t')) {
+            n += line.charAt(n) == '\t' ? 2 : 1;
+        }
+        return n;
+    }
+
+    static String stripInlineYamlComment(String line) {
+        boolean singleQ = false, doubleQ = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '\'' && !doubleQ) singleQ = !singleQ;
+            else if (c == '"' && !singleQ && (i == 0 || line.charAt(i - 1) != '\\')) doubleQ = !doubleQ;
+            else if (c == '#' && !singleQ && !doubleQ && i > 0 && Character.isWhitespace(line.charAt(i - 1))) {
+                return line.substring(0, i).trim();
+            }
+        }
+        return line;
+    }
+
+    static String unquoteYamlScalar(String val) {
+        if (val.length() >= 2 && ((val.startsWith("\"") && val.endsWith("\""))
+                || (val.startsWith("'") && val.endsWith("'")))) {
+            return val.substring(1, val.length() - 1).trim();
+        }
+        return val;
+    }
+
+    private static void appendNonEchoShell(StringBuilder sb, String cmdLine) {
+        for (String part : cmdLine.split("(?:&&|\\|\\||;)")) {
+            String s = unquoteYamlScalar(part.trim());
+            if (s.isEmpty() || s.startsWith("#")) continue;
+            String low = s.toLowerCase(Locale.ROOT);
+            if (!low.matches("^(?:echo|printf|true|false|:)(?:\\s.*|$)")) sb.append(low).append('\n');
+        }
+    }
+
+    record CfgDoc(String path, boolean baseDefault, Map<String, String> entries) {}
+
+    static String canonCfgKey(String k) {
+        return k.trim().toLowerCase(Locale.ROOT).replace("-", "").replace("_", "");
+    }
+
+    static List<CfgDoc> loadNonTestAppConfigs(Path root, Path base, List<Path> mainResRoots, String label, List<String> findings) {
+        Set<Path> files = new LinkedHashSet<>();
+        List<Path> dirs = new ArrayList<>(mainResRoots);
+        Path rootCfg = root.resolve("config").toAbsolutePath().normalize();
+        if (Files.isDirectory(rootCfg) && !dirs.contains(rootCfg)) dirs.add(rootCfg);
+        for (Path d : dirs) {
+            if (!Files.isDirectory(d)) continue;
+            try (Stream<Path> walk = Files.walk(d)) {
+                walk.filter(Files::isRegularFile).sorted().forEach(p -> {
+                    String fn = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                    if (fn.startsWith("application") && (fn.endsWith(".yml") || fn.endsWith(".yaml") || fn.endsWith(".properties"))) {
+                        if (!fn.matches("^application-(?:test|tests|it|local)\\.(?:yml|yaml|properties)$")) files.add(p);
+                    }
+                });
+            } catch (IOException e) {
+                findings.add(label + ": cannot walk resources '" + d + "': " + e.getMessage());
+            }
+        }
+        List<CfgDoc> out = new ArrayList<>();
+        for (Path f : files) {
+            String fn = f.getFileName().toString().toLowerCase(Locale.ROOT);
+            boolean baseFile = fn.equals("application.yml") || fn.equals("application.yaml") || fn.equals("application.properties");
+            String disp = relPath(base, f);
+            String raw = readUtf8(f);
+            if (fn.endsWith(".properties")) {
+                String[] docs = raw.split("(?m)^\\s*[#!]---\\s*$");
+                for (int di = 0; di < docs.length; di++) {
+                    Properties p = new Properties();
+                    try {
+                        p.load(new StringReader(docs[di]));
+                    } catch (IOException | IllegalArgumentException e) {
+                        findings.add(label + ": cannot parse properties '" + disp + "': " + e.getMessage());
+                        continue;
+                    }
+                    Map<String, String> m = new LinkedHashMap<>();
+                    for (String k : p.stringPropertyNames()) m.put(canonCfgKey(k), p.getProperty(k, "").trim());
+                    String prof = m.getOrDefault("spring.config.activate.onprofile", m.getOrDefault("spring.profiles", ""));
+                    if (isPureTestOrLocalProfile(prof)) continue;
+                    out.add(new CfgDoc(disp, baseFile && prof.isEmpty(), m));
+                }
+            } else {
+                out.addAll(parseYamlAppDocs(disp, baseFile, raw));
+            }
+        }
+        return out;
+    }
+
+    private static boolean isPureTestOrLocalProfile(String prof) {
+        String p = unquoteYamlScalar(prof).trim().toLowerCase(Locale.ROOT);
+        if (p.isEmpty() || p.contains("!")) return false;
+        boolean any = false;
+        for (String item : p.split("[,|&()\\s]+")) {
+            String t = item.trim();
+            if (t.isEmpty() || "and".equals(t) || "or".equals(t)) continue;
+            if (!Set.of("test", "tests", "it", "local").contains(t)) return false;
+            any = true;
+        }
+        return any;
+    }
+
+    static List<CfgDoc> parseYamlAppDocs(String disp, boolean baseFile, String raw) {
+        List<CfgDoc> docs = new ArrayList<>();
+        for (String chunk : raw.split("(?m)^---\\s*(?:#.*)?$")) {
+            Map<String, String> m = new LinkedHashMap<>();
+            List<String> stack = new ArrayList<>();
+            List<Integer> indents = new ArrayList<>();
+            String listKey = null;
+            int listIndent = -1;
+            for (String line : chunk.split("\r?\n")) {
+                String tr = stripInlineYamlComment(line.trim());
+                if (tr.isEmpty() || tr.startsWith("#") || tr.equals("...")) continue;
+                int ind = leadingIndent(line);
+                if (listKey != null && ind >= listIndent && tr.startsWith("-")) {
+                    String item = unquoteYamlScalar(tr.substring(1).trim());
+                    if (!item.isEmpty() && !item.contains(":")) {
+                        m.merge(listKey, item, (a, b) -> a + "," + b);
+                        continue;
+                    }
+                }
+                listKey = null;
+                while (!indents.isEmpty() && ind <= indents.get(indents.size() - 1)) {
+                    indents.remove(indents.size() - 1);
+                    stack.remove(stack.size() - 1);
+                }
+                int colon = findYamlKeyColon(tr);
+                if (colon <= 0) continue;
+                String k = canonCfgKey(unquoteYamlScalar(tr.substring(0, colon)));
+                String v = tr.substring(colon + 1).trim();
+                stack.add(k);
+                indents.add(ind);
+                String full = String.join(".", stack);
+                if (v.isEmpty()) {
+                    listKey = full;
+                    listIndent = ind;
+                } else if (v.startsWith("{") && v.endsWith("}")) {
+                    parseFlowYamlMap(full, v.substring(1, v.length() - 1), m);
+                    stack.remove(stack.size() - 1);
+                    indents.remove(indents.size() - 1);
+                } else {
+                    String cleanVal = v.startsWith("[") && v.endsWith("]")
+                            ? v.substring(1, v.length() - 1).replace("\"", "").replace("'", "").trim()
+                            : unquoteYamlScalar(v);
+                    m.put(full, cleanVal);
+                    stack.remove(stack.size() - 1);
+                    indents.remove(indents.size() - 1);
+                }
+            }
+            if (m.isEmpty()) continue;
+            String prof = m.getOrDefault("spring.config.activate.onprofile", m.getOrDefault("spring.profiles", ""));
+            if (!isPureTestOrLocalProfile(prof)) docs.add(new CfgDoc(disp, baseFile && prof.isEmpty(), m));
+        }
+        return docs;
+    }
+
+    private static int findYamlKeyColon(String tr) {
+        boolean sq = false, dq = false;
+        for (int i = 0; i < tr.length(); i++) {
+            char c = tr.charAt(i);
+            if (c == '\'' && !dq) sq = !sq;
+            else if (c == '"' && !sq) dq = !dq;
+            else if (c == ':' && !sq && !dq && (i + 1 == tr.length() || Character.isWhitespace(tr.charAt(i + 1)))) return i;
+        }
+        return -1;
+    }
+
+    private static void parseFlowYamlMap(String prefix, String inner, Map<String, String> out) {
+        for (String entry : splitTopArgs(inner)) {
+            int c = findYamlKeyColon(entry.trim());
+            if (c <= 0) continue;
+            String k = canonCfgKey(unquoteYamlScalar(entry.trim().substring(0, c)));
+            String v = entry.trim().substring(c + 1).trim();
+            if (v.startsWith("{") && v.endsWith("}")) parseFlowYamlMap(prefix + "." + k, v.substring(1, v.length() - 1), out);
+            else if (v.startsWith("[") && v.endsWith("]")) out.put(prefix + "." + k, v.substring(1, v.length() - 1).replace("\"", "").replace("'", "").trim());
+            else out.put(prefix + "." + k, unquoteYamlScalar(v));
+        }
+    }
+
+    static List<Path> collectJavaFiles(List<Path> roots, String label, List<String> findings) {
+        List<Path> out = new ArrayList<>();
+        for (Path r : roots) {
+            if (!Files.isDirectory(r)) continue;
+            try (Stream<Path> walk = Files.walk(r)) {
+                walk.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".java"))
+                        .sorted().forEach(out::add);
+            } catch (IOException e) {
+                findings.add(label + ": cannot walk '" + r + "': " + e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    private static boolean isSpringWebOrBootService(Path root, List<Path> javaFiles, List<CfgDoc> cfgs) {
+        if (!cfgs.isEmpty()) return true;
+        for (String bf : List.of("build.gradle", "build.gradle.kts")) {
+            Path p = root.resolve(bf);
+            if (Files.isRegularFile(p) && Pattern.compile("(?i)spring-boot-starter-(?:web|webflux|actuator)|org\\.springframework\\.boot").matcher(readUtf8(p)).find()) {
+                return true;
+            }
+        }
+        for (Path jf : javaFiles) {
+            if (Pattern.compile("@(?:org\\.springframework\\.boot\\.autoconfigure\\.)?SpringBootApplication\\b|@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?RestController\\b")
+                    .matcher(stripJavaComments(readUtf8(jf))).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static void checkObservability(
+            Path root, Path repo, Properties archProps, List<Path> mainRoots, List<Path> mainResRoots, List<String> findings) {
+        if ("off".equals(prop(archProps, "observability.checks", ""))) return;
+        Path base = repo != null ? repo : root;
+        boolean shutdownOn = !"off".equals(prop(archProps, "observability.shutdown", ""));
+        boolean probesOn = !"off".equals(prop(archProps, "observability.probes", ""));
+        boolean tracingOn = !"off".equals(prop(archProps, "observability.tracing", ""));
+        boolean loggingOn = !"off".equals(prop(archProps, "observability.logging", ""));
+        boolean piiOn = !"off".equals(prop(archProps, "observability.pii", ""));
+        List<Path> javaFiles = collectJavaFiles(mainRoots, "observability", findings);
+        List<CfgDoc> cfgs = loadNonTestAppConfigs(root, base, mainResRoots, "observability", findings);
+        if (isSpringWebOrBootService(root, javaFiles, cfgs)) {
+            if (shutdownOn) checkGracefulShutdown(cfgs, findings);
+            if (probesOn) checkK8sProbes(cfgs, findings);
+            if (tracingOn) checkTraceCorrelation(base, mainResRoots, cfgs, findings);
+        }
+        Set<String> logAllow = csv(prop(archProps, "observability.logging.allow", ""));
+        Set<String> piiAllow = csv(prop(archProps, "observability.pii.allow", ""));
+        Set<String> enumNames = collectEnumSimpleNames(javaFiles);
+        for (Path jf : javaFiles) {
+            String disp = relPath(base, jf);
+            String raw = readUtf8(jf);
+            String fn = jf.getFileName().toString();
+            String cls = fn.substring(0, fn.length() - 5);
+            if (loggingOn) checkSlf4jAndStacktrace(disp, cls, raw, logAllow, findings);
+            if (piiOn) checkPiiToString(disp, cls, raw, enumNames, piiAllow, findings);
+        }
+    }
+
+    private static void checkGracefulShutdown(List<CfgDoc> cfgs, List<String> findings) {
+        boolean baseGraceful = false, baseTimeout = false;
+        for (CfgDoc d : cfgs) {
+            String sh = d.entries().get("server.shutdown");
+            if (sh != null) {
+                String v = resolvePlaceholder(sh);
+                if ("graceful".equalsIgnoreCase(v)) {
+                    if (d.baseDefault()) baseGraceful = true;
+                } else {
+                    findings.add("observability [OBS_GRACEFUL_SHUTDOWN] " + d.path()
+                            + " - server.shutdown='" + sh + "' must resolve to 'graceful'");
+                }
+            }
+            String to = d.entries().get("spring.lifecycle.timeoutpershutdownphase");
+            if (to != null) {
+                if (isPositiveDurationValue(resolvePlaceholder(to))) {
+                    if (d.baseDefault()) baseTimeout = true;
+                } else {
+                    findings.add("observability [OBS_GRACEFUL_SHUTDOWN] " + d.path()
+                            + " - spring.lifecycle.timeout-per-shutdown-phase='" + to + "' must resolve to a positive duration (e.g. 20s)");
+                }
+            }
+        }
+        if (!baseGraceful || !baseTimeout) {
+            findings.add("observability [OBS_GRACEFUL_SHUTDOWN] src/main/resources/application.yml"
+                    + " - configure server.shutdown=graceful and positive spring.lifecycle.timeout-per-shutdown-phase in base config");
+        }
+    }
+
+    private static boolean isPositiveDurationValue(String raw) {
+        String s = unquoteYamlScalar(raw).trim();
+        return s.matches("(?i)^(?:PT(?=[0-9])(?:[0-9]+[HMS])*(?:[1-9][0-9]*[HMS])(?:[0-9]+[HMS])*|[1-9][0-9]*(?:ns|us|ms|s|m|h|d)?)$");
+    }
+
+    private static void checkK8sProbes(List<CfgDoc> cfgs, List<String> findings) {
+        boolean baseProbes = false, baseLive = false, baseReady = false;
+        for (CfgDoc d : cfgs) {
+            String pr = d.entries().get("management.endpoint.health.probes.enabled");
+            if (pr != null) {
+                if ("true".equalsIgnoreCase(resolvePlaceholder(pr))) { if (d.baseDefault()) baseProbes = true; }
+                else findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.endpoint.health.probes.enabled='" + pr + "' must resolve to true");
+            }
+            String lv = d.entries().get("management.health.livenessstate.enabled");
+            if (lv != null) {
+                if ("true".equalsIgnoreCase(resolvePlaceholder(lv))) { if (d.baseDefault()) baseLive = true; }
+                else findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.health.livenessstate.enabled='" + lv + "' must not disable liveness probe");
+            }
+            String rd = d.entries().get("management.health.readinessstate.enabled");
+            if (rd != null) {
+                if ("true".equalsIgnoreCase(resolvePlaceholder(rd))) { if (d.baseDefault()) baseReady = true; }
+                else findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.health.readinessstate.enabled='" + rd + "' must not disable readiness probe");
+            }
+            String inc = d.entries().get("management.endpoints.web.exposure.include");
+            if (inc != null && !inc.isEmpty() && !csvLower(resolvePlaceholder(inc)).contains("health") && !csvLower(resolvePlaceholder(inc)).contains("*")) {
+                findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.endpoints.web.exposure.include='" + inc + "' hides 'health' endpoint");
+            }
+            String exc = d.entries().get("management.endpoints.web.exposure.exclude");
+            if (exc != null && (csvLower(resolvePlaceholder(exc)).contains("health") || csvLower(resolvePlaceholder(exc)).contains("*"))) {
+                findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.endpoints.web.exposure.exclude='" + exc + "' blocks 'health' endpoint");
+            }
+        }
+        if (!baseProbes && !(baseLive && baseReady)) {
+            findings.add("observability [OBS_K8S_PROBES] src/main/resources/application.yml"
+                    + " - enable management.endpoint.health.probes.enabled=true (or both livenessState and readinessState)");
+        }
+    }
+
+    private static void checkTraceCorrelation(Path base, List<Path> mainResRoots, List<CfgDoc> cfgs, List<String> findings) {
+        boolean correlated = false;
+        for (CfgDoc d : cfgs) {
+            if (!d.baseDefault()) continue;
+            for (String k : List.of("logging.structured.format.console", "logging.structured.format.file")) {
+                String fmt = resolvePlaceholder(d.entries().getOrDefault(k, "")).trim();
+                if (!fmt.isEmpty() && !fmt.startsWith("${") && !"none".equalsIgnoreCase(fmt) && !"off".equalsIgnoreCase(fmt)) {
+                    correlated = true;
+                }
+            }
+            StringBuilder pats = new StringBuilder();
+            for (Map.Entry<String, String> e : d.entries().entrySet()) {
+                if (e.getKey().startsWith("logging.pattern.")) pats.append(' ').append(e.getValue());
+            }
+            if (hasTraceAndSpanTokens(pats.toString())) correlated = true;
+        }
+        if (!correlated) {
+            for (Path dir : mainResRoots) {
+                if (!Files.isDirectory(dir)) continue;
+                try (Stream<Path> walk = Files.walk(dir)) {
+                    boolean xmlOk = walk.filter(Files::isRegularFile).anyMatch(p -> {
+                        String fn = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                        if (!(fn.startsWith("logback") || fn.startsWith("log4j2")) || !fn.endsWith(".xml") || fn.contains("test")) return false;
+                        try {
+                            String body = Files.readString(p, StandardCharsets.UTF_8).replaceAll("<!--[\\s\\S]*?-->", " ");
+                            return hasTraceAndSpanTokens(body)
+                                    || Pattern.compile("LogstashEncoder|LoggingEventCompositeJsonEncoder|JsonTemplateLayout|EcsEncoder").matcher(body).find();
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                    });
+                    if (xmlOk) { correlated = true; break; }
+                } catch (IOException | UncheckedIOException e) {
+                    findings.add("observability: cannot read logging configuration in '" + relPath(base, dir) + "': " + e.getMessage());
+                }
+            }
+        }
+        if (!correlated) {
+            findings.add("observability [OBS_TRACE_CORRELATION] src/main/resources/application.yml"
+                    + " - missing W3C/OTel trace correlation (set logging.structured.format.console=ecs|logstash|gelf or include traceId & spanId in logging.pattern.* / logback-spring.xml)");
+        }
+    }
+
+    private static boolean hasTraceAndSpanTokens(String text) {
+        return Pattern.compile("(?i)trace[_-]?id").matcher(text).find()
+                && Pattern.compile("(?i)span[_-]?id").matcher(text).find();
+    }
+
+    private static Set<String> csvLower(String s) {
+        Set<String> out = new HashSet<>();
+        for (String p : s.split(",")) {
+            String t = p.trim().toLowerCase(Locale.ROOT);
+            if (!t.isEmpty()) out.add(t);
+        }
+        return out;
+    }
+
+    private static void checkSlf4jAndStacktrace(
+            String disp, String cls, String raw, Set<String> logAllow, List<String> findings) {
+        if (logAllow.contains(cls)) return;
+        String code = stripCommentsKeepLiterals(raw);
+        BitSet lit = javaLitMask(code);
+        List<StdMethodDecl> methods = scanStdMethods(code, lit, false);
+        Set<String> strConsts = new HashSet<>();
+        Matcher cm = Pattern.compile("\\b(?:static\\s+final|final\\s+static|final)\\s+String\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\s*=").matcher(code);
+        while (cm.find()) if (!lit.get(cm.start())) strConsts.add(cm.group(1));
+        Set<String> markerVars = new HashSet<>();
+        Matcher mvm = Pattern.compile("\\b(?:org\\.slf4j\\.)?Marker\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\b").matcher(code);
+        while (mvm.find()) if (!lit.get(mvm.start())) markerVars.add(mvm.group(1));
+        if (code.contains("printStackTrace")) {
+            Matcher pst = Pattern.compile("\\.\\s*printStackTrace\\s*\\(").matcher(code);
+            while (pst.find()) {
+                if (!lit.get(pst.start()) && !isOffsetInAllowedMethod(methods, cls, pst.start(), logAllow)) {
+                    findings.add("observability [OBS_LOST_STACKTRACE] " + disp + ":" + lineAt(code, pst.start())
+                            + " - direct printStackTrace() writes unstructured stderr; pass Throwable to SLF4J logger");
+                }
+            }
+        }
+        Matcher lm = Pattern.compile("\\b(?:log|logger|LOG|LOGGER)\\s*\\.\\s*(trace|debug|info|warn|error)\\s*\\("
+                + "|\\.\\s*(?:at(?:Trace|Debug|Info|Warn|Error)\\s*\\(\\s*\\)[\\s\\S]{0,160}?\\.\\s*(log|setMessage))\\s*\\(").matcher(code);
+        while (lm.find()) {
+            if (lit.get(lm.start()) || isOffsetInAllowedMethod(methods, cls, lm.start(), logAllow)) continue;
+            if (lm.group(1) == null) {
+                int st = prevStmtStart(code, lit, lm.start());
+                if (!Pattern.compile("\\b(?:log|logger|LOG|LOGGER)\\s*\\.").matcher(code.substring(st, lm.end())).find()) continue;
+            }
+            String argStr = balancedParens(code, lit, lm.end());
+            List<String> args = splitTopArgs(argStr);
+            if (args.isEmpty()) continue;
+            int msgIdx = (lm.group(1) != null && args.size() >= 2 && isSlf4jMarkerArg(args.get(0), markerVars, strConsts)) ? 1 : 0;
+            if (isDynamicSlf4jMessage(args.get(msgIdx), strConsts)) {
+                findings.add("observability [OBS_SLF4J_CONCAT] " + disp + ":" + lineAt(code, lm.start())
+                        + " - non-constant string concatenation/formatting in SLF4J message (use '{}' placeholders or addKeyValue)");
+            }
+        }
+        checkCatchAndHandlerLostStacktrace(disp, cls, code, lit, methods, logAllow, findings);
+    }
+
+    private static boolean isSlf4jMarkerArg(String arg, Set<String> markerVars, Set<String> strConsts) {
+        String tr = arg.trim();
+        if (tr.isEmpty()) return false;
+        if (Pattern.compile("^(?:org\\.slf4j\\.)?MarkerFactory\\s*\\.\\s*(?:getMarker|getDetachedMarker)\\s*\\(|^(?:net\\.logstash\\.logback\\.marker\\.)?Markers\\s*\\.[A-Za-z0-9_]+\\s*\\(").matcher(tr).find()) {
+            return true;
+        }
+        if (!tr.matches("^[A-Za-z_$][A-Za-z0-9_$.]*$")) return false;
+        String simple = tr.contains(".") ? tr.substring(tr.lastIndexOf('.') + 1) : tr;
+        if (strConsts.contains(simple)) return false;
+        return markerVars.contains(simple) || markerVars.contains(tr)
+                || Pattern.compile("(?i)(?:^|[._])marker(?:$|[0-9_])").matcher(tr).find();
+    }
+
+    private static boolean isDynamicSlf4jMessage(String expr, Set<String> strConsts) {
+        String tr = expr.trim();
+        if (tr.isEmpty()) return false;
+        String masked = maskJavaLiterals(tr);
+        if (Pattern.compile("\\bString\\s*\\.\\s*format\\s*\\(|\\.\\s*formatted\\s*\\(|\\bMessageFormat\\s*\\.\\s*format\\s*\\(|\\bStringBuilder\\b").matcher(masked).find()) {
+            return true;
+        }
+        List<String> parts = splitPlusTop(tr);
+        if (parts.size() <= 1) return false;
+        for (String p : parts) {
+            String pm = maskJavaLiterals(p.trim()).trim();
+            while (pm.startsWith("(") && pm.endsWith(")")) pm = pm.substring(1, pm.length() - 1).trim();
+            if (!"\"S\"".equals(pm) && !strConsts.contains(pm)) return true;
+        }
+        return false;
+    }
+
+    private static void checkCatchAndHandlerLostStacktrace(
+            String disp, String cls, String code, BitSet lit, List<StdMethodDecl> methods, Set<String> logAllow, List<String> findings) {
+        Matcher cb = Pattern.compile("\\bcatch\\s*\\((?:final\\s+)?[A-Za-z0-9_$.|<> \\t]+\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\s*\\)\\s*\\{").matcher(code);
+        while (cb.find()) {
+            if (lit.get(cb.start()) || isOffsetInAllowedMethod(methods, cls, cb.start(), logAllow)) continue;
+            int bEnd = braceEnd(code, lit, cb.end());
+            inspectExceptionScope(disp, code, cb.end(), code.substring(cb.end(), bEnd), cb.group(1), true, findings);
+        }
+        for (StdMethodDecl d : methods) {
+            if (d.isAbstract() || logAllow.contains(cls + "#" + d.name())) continue;
+            String hdrMask = maskJavaLiterals(code.substring(d.hdrStart(), d.nameStart()));
+            if (!Pattern.compile("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?ExceptionHandler\\b").matcher(hdrMask).find()) continue;
+            String body = code.substring(d.bodyStart(), d.bodyEnd());
+            for (String p : splitTopArgs(d.paramsRaw())) {
+                String[] tp = typeAndName(stripParamAnnotations(p));
+                if (tp != null && tp[0].matches("(?s).*(?:Exception|Throwable|Error)\\b.*")) {
+                    inspectExceptionScope(disp, code, d.bodyStart(), body, tp[1], false, findings);
+                }
+            }
+        }
+    }
+
+    private static void inspectExceptionScope(
+            String disp, String fullCode, int baseOff, String body, String exVar, boolean allowWarnOnRethrow, List<String> findings) {
+        BitSet lit = javaLitMask(body);
+        Set<String> exAliases = new HashSet<>(Set.of(exVar));
+        Set<String> msgAliases = new HashSet<>();
+        Matcher al = Pattern.compile("\\b([A-Za-z_$][A-Za-z0-9_$]*)\\s*=\\s*([^;]+);").matcher(body);
+        while (al.find()) {
+            if (lit.get(al.start())) continue;
+            String rhs = al.group(2).trim();
+            if (rhs.matches("^(?:\\([^)]+\\)\\s*)?" + Pattern.quote(exVar) + "(?:\\s*\\.\\s*get(?:Cause|RootCause|MostSpecificCause)\\s*\\(\\s*\\))?$")) {
+                exAliases.add(al.group(1));
+            } else if (mentionsExStringOnly(rhs, exAliases)) {
+                msgAliases.add(al.group(1));
+            }
+        }
+        boolean rethrows = allowWarnOnRethrow && Pattern.compile("\\bthrow\\b[^;]*\\b" + Pattern.quote(exVar) + "\\b").matcher(maskJavaLiterals(body)).find();
+        Matcher lm = Pattern.compile("\\b(?:log|logger|LOG|LOGGER)\\s*\\.\\s*(error|warn)\\s*\\("
+                + "|\\b(?:log|logger|LOG|LOGGER)\\s*\\.\\s*at(Error|Warn)\\s*\\(\\s*\\)([^;]*?)\\.\\s*log\\s*\\(").matcher(body);
+        while (lm.find()) {
+            if (lit.get(lm.start())) continue;
+            String lvl = lm.group(1) != null ? lm.group(1).toLowerCase(Locale.ROOT) : lm.group(2).toLowerCase(Locale.ROOT);
+            if ("warn".equals(lvl) && rethrows) continue;
+            boolean fluentSetCause = lm.group(3) != null && lm.group(3).contains(".setCause(");
+            List<String> args = splitTopArgs(balancedParens(body, lit, lm.end()));
+            boolean usesMsg = args.stream().anyMatch(a -> mentionsExStringOnly(a, exAliases)
+                    || msgAliases.stream().anyMatch(m -> Pattern.compile("\\b" + Pattern.quote(m) + "\\b").matcher(maskJavaLiterals(a)).find()));
+            if (!usesMsg || fluentSetCause) continue;
+            String last = args.isEmpty() ? "" : maskJavaLiterals(args.get(args.size() - 1)).trim();
+            boolean hasThrowableArg = !mentionsExStringOnly(last, exAliases) && exAliases.stream().anyMatch(v ->
+                    last.matches("^(?:\\([^)]+\\)\\s*)?" + Pattern.quote(v) + "(?:\\s*\\.\\s*get(?:Cause|RootCause|MostSpecificCause)\\s*\\(\\s*\\))?$"));
+            if (!hasThrowableArg) {
+                findings.add("observability [OBS_LOST_STACKTRACE] " + disp + ":" + lineAt(fullCode, baseOff + lm.start())
+                        + " - logging '" + exVar + ".getMessage()/toString()' without passing Throwable cause drops stacktrace");
+            }
+        }
+    }
+
+    private static boolean mentionsExStringOnly(String expr, Set<String> exAliases) {
+        String m = maskJavaLiterals(expr);
+        for (String v : exAliases) {
+            if (Pattern.compile("\\b" + Pattern.quote(v) + "\\s*\\.\\s*(?:getMessage|getLocalizedMessage|toString)\\s*\\(|\\bString\\s*\\.\\s*valueOf\\s*\\(\\s*" + Pattern.quote(v) + "\\s*\\)").matcher(m).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean isSensitivePiiField(String typeSimple, String fieldName, Set<String> enumNames) {
+        if (NON_PII_FIELD_TYPES.contains(typeSimple) || enumNames.contains(typeSimple)) return false;
+        if (SAFE_PII_SUFFIX.matcher(fieldName).matches()) return false;
+        if (SENSITIVE_PII_SUBSTR.matcher(fieldName).matches()) return true;
+        String split = fieldName.replace('$', '_')
+                .replaceAll("([A-Z]+)([A-Z][a-z])", "$1_$2")
+                .replaceAll("([a-z0-9])([A-Z])", "$1_$2");
+        for (String rawTok : split.split("_+")) {
+            String tok = rawTok.replaceAll("[0-9]+$", "").toLowerCase(Locale.ROOT);
+            if (!tok.isEmpty() && SENSITIVE_PII_WORDS.contains(tok)) return true;
+        }
+        return false;
+    }
+
+    private static void checkPiiToString(
+            String disp, String topCls, String raw, Set<String> enumNames, Set<String> piiAllow, List<String> findings) {
+        if (piiAllow.contains(topCls)) return;
+        String code = stripCommentsKeepLiterals(raw);
+        BitSet lit = javaLitMask(code);
+        for (StdRecordDecl rd : scanStdRecords(code, lit)) {
+            String rName = rd.name();
+            if (piiAllow.contains(rName)) continue;
+            String rBody = code.substring(rd.bodyStart(), rd.bodyEnd());
+            String tsBody = extractToStringBody(rBody);
+            for (String comp : splitTopArgs(rd.compsRaw())) {
+                String[] tp = typeAndName(stripParamAnnotations(comp));
+                if (tp == null) continue;
+                String fName = tp[1], fSimple = simpleType(tp[0]);
+                if (!isSensitivePiiField(fSimple, fName, enumNames) || isFieldPiiAllowed(topCls, rName, fName, piiAllow)) continue;
+                if (tsBody == null) {
+                    findings.add("observability [OBS_PII_TOSTRING] " + disp + ":" + lineAt(code, rd.start())
+                            + " - record '" + rName + "' exposes sensitive component '" + fName + "' in default toString(); override toString() with masking");
+                } else if (leaksFieldInToString(tsBody, fName)) {
+                    findings.add("observability [OBS_PII_TOSTRING] " + disp + ":" + lineAt(code, rd.start())
+                            + " - record '" + rName + ".toString()' logs unmasked sensitive component '" + fName + "'");
+                }
+            }
+        }
+        checkClassPiiToString(disp, topCls, code, lit, enumNames, piiAllow, findings);
+    }
+
+    private static void checkClassPiiToString(
+            String disp, String topCls, String code, BitSet lit, Set<String> enumNames, Set<String> piiAllow, List<String> findings) {
+        for (StdClassDecl cd : scanStdClasses(code, lit)) {
+            String cName = cd.name();
+            if (piiAllow.contains(cName)) continue;
+            String hdr = cd.hdrRaw();
+            String cBody = code.substring(cd.bodyStart(), cd.bodyEnd());
+            boolean lombokTs = Pattern.compile("@(?:lombok\\.)?(?:Data|Value|ToString)\\b").matcher(maskJavaLiterals(hdr)).find();
+            boolean onlyIncluded = hasLombokOnlyExplicitlyIncluded(hdr);
+            Set<String> lombokExcl = extractLombokExcludedFields(hdr);
+            String tsBody = extractToStringBody(cBody);
+            for (StdFieldDecl fd : scanStdFieldsInBody(code, lit, cd.bodyStart(), cd.bodyEnd())) {
+                String mods = fd.rawDecl(), fSimple = simpleType(fd.rawType()), fName = fd.name();
+                if (!isSensitivePiiField(fSimple, fName, enumNames) || isFieldPiiAllowed(topCls, cName, fName, piiAllow)) continue;
+                int ln = lineAt(code, fd.start());
+                if (tsBody != null) {
+                    if (leaksFieldInToString(tsBody, fName)) {
+                        findings.add("observability [OBS_PII_TOSTRING] " + disp + ":" + ln
+                                + " - class '" + cName + ".toString()' includes unmasked sensitive field '" + fName + "'");
+                    }
+                } else if (lombokTs && !lombokExcl.contains(fName) && !mods.contains("ToString.Exclude")
+                        && (!onlyIncluded || mods.contains("ToString.Include"))) {
+                    findings.add("observability [OBS_PII_TOSTRING] " + disp + ":" + ln
+                            + " - Lombok @ToString/@Data/@Value on '" + cName + "' exposes sensitive field '" + fName + "' without @ToString.Exclude");
+                }
+            }
+        }
+    }
+
+    private static boolean isFieldPiiAllowed(String topCls, String ownerCls, String field, Set<String> allow) {
+        return allow.contains(ownerCls + "." + field) || allow.contains(topCls + "." + field) || allow.contains(field);
+    }
+
+    private static boolean hasLombokOnlyExplicitlyIncluded(String hdr) {
+        BitSet lit = javaLitMask(hdr);
+        Matcher m = Pattern.compile("@(?:lombok\\.)?ToString\\b\\s*\\(").matcher(hdr);
+        while (m.find()) {
+            if (!lit.get(m.start()) && balancedParens(hdr, lit, m.end()).matches("(?s).*\\bonlyExplicitlyIncluded\\s*=\\s*true\\b.*")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Set<String> extractLombokExcludedFields(String hdr) {
+        Set<String> out = new HashSet<>();
+        BitSet lit = javaLitMask(hdr);
+        Matcher m = Pattern.compile("@(?:lombok\\.)?ToString\\b\\s*\\(").matcher(hdr);
+        while (m.find()) {
+            if (lit.get(m.start())) continue;
+            String args = balancedParens(hdr, lit, m.end());
+            Matcher ex = Pattern.compile("\\bexclude\\s*=\\s*(\\{[^}]*\\}|\"[^\"]*\")").matcher(args);
+            while (ex.find()) {
+                Matcher s = Pattern.compile("\"([^\"]+)\"").matcher(ex.group(1));
+                while (s.find()) out.add(s.group(1).trim());
+            }
+        }
+        return out;
+    }
+
+    private static String extractToStringBody(String typeBody) {
+        BitSet lit = javaLitMask(typeBody);
+        Matcher m = Pattern.compile("\\bString\\s+toString\\s*\\(\\s*\\)\\s*\\{").matcher(typeBody);
+        while (m.find()) {
+            if (!lit.get(m.start())) return typeBody.substring(m.end(), braceEnd(typeBody, lit, m.end()));
+        }
+        return null;
+    }
+
+    private static boolean leaksFieldInToString(String tsBody, String field) {
+        String masked = maskJavaLiterals(tsBody);
+        String getter = "get" + Character.toUpperCase(field.charAt(0)) + field.substring(1);
+        String cleaned = masked
+                .replaceAll("\\b(?:this\\.)?" + Pattern.quote(field) + "\\s*(?:[=!]=\\s*null|\\.\\s*(?:length|isEmpty|isBlank)\\s*\\(\\s*\\))", "OK")
+                .replaceAll("\\b(?:this\\.)?" + Pattern.quote(getter) + "\\s*\\(\\s*\\)\\s*(?:[=!]=\\s*null|\\.\\s*(?:length|isEmpty|isBlank)\\s*\\(\\s*\\))", "OK");
+        return Pattern.compile("\\b" + Pattern.quote(field) + "\\b|\\b" + Pattern.quote(getter) + "\\s*\\(\\s*\\)").matcher(cleaned).find();
+    }
+
+    private static Set<String> collectEnumSimpleNames(List<Path> javaFiles) {
+        Set<String> out = new HashSet<>();
+        for (Path jf : javaFiles) {
+            Matcher em = Pattern.compile("\\benum\\s+([A-Z][A-Za-z0-9_$]*)\\b").matcher(maskJavaLiterals(stripCommentsKeepLiterals(readUtf8(jf))));
+            while (em.find()) out.add(em.group(1));
+        }
+        return out;
+    }
+
+    static void checkResilience(
+            Path root, Path repo, Properties archProps, List<Path> mainRoots, List<Path> mainResRoots, List<String> findings) {
+        if ("off".equals(prop(archProps, "resilience.checks", ""))) return;
+        Path base = repo != null ? repo : root;
+        boolean brokerOn = !"off".equals(prop(archProps, "resilience.broker", ""));
+        boolean schedOn = !"off".equals(prop(archProps, "resilience.scheduled", ""));
+        Set<String> brokerAllow = csv(prop(archProps, "resilience.broker.allow", ""));
+        Set<String> schedAllow = csv(prop(archProps, "resilience.scheduled.allow", ""));
+        List<Path> javaFiles = collectJavaFiles(mainRoots, "resilience", findings);
+        List<CfgDoc> cfgs = loadNonTestAppConfigs(root, base, mainResRoots, "resilience", findings);
+        boolean rabbitCfgSafe = isRabbitConfigNoInfiniteRequeue(cfgs, findings);
+        boolean quartzClustered = cfgs.stream().anyMatch(d -> d.baseDefault()
+                && "true".equalsIgnoreCase(resolvePlaceholder(d.entries().getOrDefault("spring.quartz.properties.org.quartz.jobstore.isclustered", ""))));
+        boolean repoRabbitBeanSafe = false, repoKafkaBeanSafe = false, repoKafkaUnlimited = false, repoHasSkipLocked = false;
+        Set<String> emptyStrConsts = new HashSet<>();
+        for (Path jf : javaFiles) {
+            String rc = stripCommentsKeepLiterals(readUtf8(jf)), mc = maskJavaLiterals(rc);
+            String cName = jf.getFileName().toString().replaceFirst("\\.java$", "");
+            if (Pattern.compile("setDefaultRequeueRejected\\s*\\(\\s*false\\s*\\)|\\b(?:RejectAndDontRequeueRecoverer|RepublishMessageRecoverer|ImmediateRequeueAmqpException)\\b").matcher(mc).find()) repoRabbitBeanSafe = true;
+            if (Pattern.compile("\\b(?:DefaultErrorHandler|DeadLetterPublishingRecoverer|CommonContainerStoppingErrorHandler)\\b|setCommonErrorHandler\\s*\\(").matcher(mc).find()) repoKafkaBeanSafe = true;
+            if (Pattern.compile("\\bUNLIMITED_ATTEMPTS\\b|FixedBackOff\\s*\\([^)]*Long\\.MAX_VALUE").matcher(mc).find()) repoKafkaUnlimited = true;
+            if (Pattern.compile("(?i)\\bFOR\\s+UPDATE\\s+SKIP\\s+LOCKED\\b|\\bpg_try_advisory(?:_xact)?_lock\\b").matcher(rc).find()) repoHasSkipLocked = true;
+            Matcher esm = Pattern.compile("\\bfinal\\s+String\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\s*=\\s*\"\\s*\"\\s*;").matcher(rc);
+            while (esm.find()) { emptyStrConsts.add(esm.group(1)); emptyStrConsts.add(cName + "." + esm.group(1)); }
+        }
+        for (Path jf : javaFiles) {
+            String disp = relPath(base, jf), raw = readUtf8(jf), code = stripCommentsKeepLiterals(raw);
+            String fallbackCls = jf.getFileName().toString().replaceFirst("\\.java$", "");
+            BitSet lit = javaLitMask(code);
+            for (StdTypeUnit tu : scanStdTypeUnits(code, lit, fallbackCls)) {
+                String cls = tu.name(), tHdrMask = maskJavaLiterals(tu.hdrRaw());
+                String tBodyMask = maskJavaLiterals(code.substring(tu.bodyStart(), tu.bodyEnd()));
+                boolean clsRetryTopic = Pattern.compile("@(?:org\\.springframework\\.kafka\\.annotation\\.)?RetryableTopic\\b").matcher(tHdrMask).find();
+                boolean clsLockProvider = Pattern.compile("\\b(?:LockProvider|LockingTaskExecutor|JdbcLockRegistry|RedisLockRegistry|ZookeeperLockRegistry|RedissonClient)\\b").matcher(tBodyMask).find();
+                boolean clsQuartzJob = quartzClustered && Pattern.compile("\\b(?:extends\\s+QuartzJobBean|implements\\s+[^{]*\\bJob\\b)").matcher(tHdrMask).find();
+                for (StdMethodDecl d : scanStdDirectMethods(code, lit, tu.bodyStart(), tu.bodyEnd(), false)) {
+                    if (d.isAbstract()) continue;
+                    int hs = d.hdrStart();
+                    String hdrRaw = code.substring(hs, d.nameStart()), hdrMask = maskJavaLiterals(hdrRaw);
+                    String bodyRaw = code.substring(d.bodyStart(), d.bodyEnd()), mName = d.name();
+                    if (brokerOn && !isMemberAllowed(cls, mName, brokerAllow)) {
+                        if (Pattern.compile("@(?:org\\.springframework\\.amqp\\.rabbit\\.annotation\\.)?RabbitListener\\b").matcher(hdrMask).find()) {
+                            boolean localOk = Pattern.compile("ackMode\\s*=\\s*\"MANUAL\"|errorHandler\\s*=\\s*\"[^\"]+\"").matcher(hdrRaw).find();
+                            if (!rabbitCfgSafe && !repoRabbitBeanSafe && !localOk) {
+                                findings.add("resilience [RES_BROKER_INFINITE_RETRY] " + disp + ":" + lineAt(code, hs)
+                                        + " - @RabbitListener '" + cls + "." + mName + "' lacks default-requeue-rejected=false or DLQ recoverer/errorHandler (poison-message infinite requeue)");
+                            }
+                        }
+                        if (Pattern.compile("@(?:org\\.springframework\\.kafka\\.annotation\\.)?KafkaListener\\b").matcher(hdrMask).find()) {
+                            boolean localOk = clsRetryTopic || Pattern.compile("@(?:org\\.springframework\\.kafka\\.annotation\\.)?RetryableTopic\\b").matcher(hdrMask).find()
+                                    || Pattern.compile("errorHandler\\s*=\\s*\"[^\"]+\"").matcher(hdrRaw).find();
+                            if (repoKafkaUnlimited || (!localOk && !repoKafkaBeanSafe)) {
+                                findings.add("resilience [RES_BROKER_INFINITE_RETRY] " + disp + ":" + lineAt(code, hs)
+                                        + " - @KafkaListener '" + cls + "." + mName + "' lacks bounded @RetryableTopic / DefaultErrorHandler / DLQ recoverer");
+                            }
+                        }
+                    }
+                    if (schedOn && !isMemberAllowed(cls, mName, schedAllow)
+                            && Pattern.compile("@(?:org\\.springframework\\.scheduling\\.annotation\\.)?(?:Scheduled|Schedules)\\b").matcher(hdrMask).find()) {
+                        boolean shedLock = hasValidSchedulerLockHeader(hdrRaw, cls, emptyStrConsts);
+                        boolean dbClaim = clsLockProvider || clsQuartzJob
+                                || Pattern.compile("(?i)\\bFOR\\s+UPDATE\\s+SKIP\\s+LOCKED\\b|\\bpg_try_advisory(?:_xact)?_lock\\b").matcher(bodyRaw).find()
+                                || (repoHasSkipLocked && Pattern.compile("\\b(?:claim|lock|poll|acquire)[A-Za-z0-9_]*\\s*\\(").matcher(maskJavaLiterals(bodyRaw)).find());
+                        if (!shedLock && !dbClaim) {
+                            findings.add("resilience [RES_SCHEDULED_NO_LOCK] " + disp + ":" + lineAt(code, hs)
+                                    + " - @Scheduled method '" + cls + "." + mName + "' lacks @SchedulerLock / LockProvider / SKIP LOCKED coordination across K8s replicas");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean hasValidSchedulerLockHeader(String hdrRaw, String cls, Set<String> emptyStrConsts) {
+        BitSet lit = javaLitMask(hdrRaw);
+        Matcher sm = Pattern.compile("@(?:net\\.javacrumbs\\.shedlock\\.spring\\.annotation\\.)?SchedulerLock\\b\\s*\\(").matcher(hdrRaw);
+        while (sm.find()) {
+            if (lit.get(sm.start())) continue;
+            String args = balancedParens(hdrRaw, lit, sm.end()).trim();
+            if (args.isEmpty()) continue;
+            String target = null;
+            for (String a : splitTopArgs(args)) {
+                String ta = a.trim();
+                int eq = firstStdTopEquals(ta, javaLitMask(ta), 0, ta.length());
+                if (eq > 0) {
+                    String k = ta.substring(0, eq).trim();
+                    if ("name".equals(k) || "value".equals(k)) target = ta.substring(eq + 1).trim();
+                } else if (target == null) {
+                    target = ta;
+                }
+            }
+            if (target == null || target.isEmpty() || "null".equals(target)) continue;
+            if (target.startsWith("\"") && target.endsWith("\"") && target.length() >= 2) {
+                if (!target.substring(1, target.length() - 1).trim().isEmpty()) return true;
+            } else if (!emptyStrConsts.contains(target) && !emptyStrConsts.contains(cls + "." + target)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isRabbitConfigNoInfiniteRequeue(List<CfgDoc> cfgs, List<String> findings) {
+        boolean baseFalse = false, badOverride = false;
+        for (CfgDoc d : cfgs) {
+            for (String k : List.of("spring.rabbitmq.listener.simple.defaultrequeuerejected", "spring.rabbitmq.listener.direct.defaultrequeuerejected")) {
+                String v = d.entries().get(k);
+                if (v != null) {
+                    if ("false".equalsIgnoreCase(resolvePlaceholder(v))) { if (d.baseDefault()) baseFalse = true; }
+                    else badOverride = true;
+                }
+            }
+            for (String rk : List.of("spring.rabbitmq.listener.simple.retry.maxattempts", "spring.rabbitmq.listener.direct.retry.maxattempts")) {
+                String ma = d.entries().get(rk);
+                if (ma != null) {
+                    String rv = resolvePlaceholder(ma);
+                    if (!rv.matches("^[1-9][0-9]*$") || Integer.parseInt(rv) > 50) {
+                        findings.add("resilience [RES_BROKER_INFINITE_RETRY] " + d.path() + " - " + rk + "='" + ma + "' must be a bounded positive integer (1..50)");
+                        badOverride = true;
+                    }
+                }
+            }
+        }
+        return baseFalse && !badOverride;
+    }
+
+    static void checkHttpContract(
+            Path root, Path repo, Properties archProps, List<Path> mainRoots, List<Path> mainResRoots, List<String> findings) {
+        if ("off".equals(prop(archProps, "httpContract.checks", ""))) return;
+        Path base = repo != null ? repo : root;
+        boolean pdOn = !"off".equals(prop(archProps, "httpContract.problemDetail", ""));
+        boolean valOn = !"off".equals(prop(archProps, "httpContract.validation", ""));
+        boolean pageOn = !"off".equals(prop(archProps, "httpContract.pagination", ""));
+        Set<String> pdAllow = csv(prop(archProps, "httpContract.problemDetail.allow", ""));
+        Set<String> valAllow = csv(prop(archProps, "httpContract.validation.allow", ""));
+        Set<String> pageAllow = csv(prop(archProps, "httpContract.unboundedList.allow", ""));
+        List<Path> javaFiles = collectJavaFiles(mainRoots, "httpContract", findings);
+        List<CfgDoc> cfgs = loadNonTestAppConfigs(root, base, mainResRoots, "httpContract", findings);
+        if (pdOn) {
+            for (CfgDoc d : cfgs) {
+                for (String k : List.of("spring.mvc.problemdetails.enabled", "spring.webflux.problemdetails.enabled")) {
+                    String v = d.entries().get(k);
+                    if (v != null && !"true".equalsIgnoreCase(resolvePlaceholder(v))) {
+                        findings.add("httpContract [HTTP_PROBLEM_DETAIL] " + d.path() + " - " + k + "='" + v + "' must not disable RFC 9457 ProblemDetail");
+                    }
+                }
+            }
+        }
+        Set<String> knownTypes = new HashSet<>(), enumFqcns = new HashSet<>();
+        Set<String> problemTypes = new HashSet<>(PROBLEM_TYPES);
+        Set<String> ctrlAnns = new HashSet<>(Set.of("RestController", "Controller"));
+        Map<String, Set<String>> ifacesOf = new HashMap<>();
+        Map<String, List<IfaceMethodSig>> ifSigs = new HashMap<>();
+        boolean usesPageable = false, hasPageCustomizer = false;
+        for (Path jf : javaFiles) {
+            String code = stripCommentsKeepLiterals(readUtf8(jf));
+            String cls = jf.getFileName().toString().replaceFirst("\\.java$", "");
+            for (StdTypeUnit tu : scanStdTypeUnits(code, javaLitMask(code), cls)) {
+                knownTypes.add(tu.fqcn());
+                if ("enum".equals(tu.kind())) enumFqcns.add(tu.fqcn());
+            }
+        }
+        for (Path jf : javaFiles) {
+            String code = stripCommentsKeepLiterals(readUtf8(jf)), mc = maskJavaLiterals(code);
+            String cls = jf.getFileName().toString().replaceFirst("\\.java$", "");
+            Matcher ma = Pattern.compile("@(?:org\\.springframework\\.(?:web\\.bind\\.annotation|stereotype)\\.)?(?:Rest)?Controller\\b[\\s\\S]{0,240}?@interface\\s+([A-Za-z_][A-Za-z0-9_]*)").matcher(code);
+            while (ma.find()) ctrlAnns.add(ma.group(1));
+            Matcher pt = Pattern.compile("\\bclass\\s+([A-Z][A-Za-z0-9_$]*)\\b[^{;]*?\\b(?:extends|implements)\\s+[^{;]*\\b(?:ProblemDetail|ErrorResponse|ErrorResponseException)\\b").matcher(mc);
+            while (pt.find()) problemTypes.add(pt.group(1));
+            if (Pattern.compile("\\b(?:Pageable|PageRequest)\\b|\\b(?:Page|Slice)\\s*<").matcher(mc).find()) usesPageable = true;
+            if (Pattern.compile("setMaxPageSize\\s*\\(\\s*(?:[1-9][0-9]{0,2}|1000)\\s*\\)").matcher(mc).find()) hasPageCustomizer = true;
+            indexHttpInterfaces(cls, code, mc, knownTypes, ifacesOf, ifSigs);
+        }
+        if (pageOn && usesPageable && !hasPageCustomizer) checkPageableMaxSizeConfig(cfgs, findings);
+        for (Path jf : javaFiles) {
+            inspectHttpContractFile(relPath(base, jf), jf.getFileName().toString().replaceFirst("\\.java$", ""),
+                    readUtf8(jf), pdOn, valOn, pageOn, pdAllow, valAllow, pageAllow,
+                    knownTypes, enumFqcns, problemTypes, ctrlAnns, ifacesOf, ifSigs, findings);
+        }
+    }
+
+    private static void checkPageableMaxSizeConfig(List<CfgDoc> cfgs, List<String> findings) {
+        boolean baseBounded = false;
+        for (CfgDoc d : cfgs) {
+            for (String k : List.of("spring.data.web.pageable.maxpagesize", "spring.data.rest.maxpagesize")) {
+                String v = d.entries().get(k);
+                if (v == null) continue;
+                String rv = resolvePlaceholder(v);
+                if (rv.matches("^[1-9][0-9]*$") && Long.parseLong(rv) <= 1000L) {
+                    if (d.baseDefault()) baseBounded = true;
+                } else {
+                    findings.add("httpContract [HTTP_UNBOUNDED_LIST] " + d.path() + " - " + k + "='" + v + "' must be an explicit integer in 1..1000");
+                }
+            }
+        }
+        if (!baseBounded) {
+            findings.add("httpContract [HTTP_UNBOUNDED_LIST] src/main/resources/application.yml"
+                    + " - Pageable/Page is used without spring.data.web.pageable.max-page-size (1..1000) in base config");
+        }
+    }
+
+    private static void indexHttpInterfaces(
+            String fallbackCls, String code, String mc, Set<String> knownTypes,
+            Map<String, Set<String>> ifacesOf, Map<String, List<IfaceMethodSig>> ifSigs) {
+        StdPkgImports imp = parseStdPkgImports(mc);
+        BitSet lit = javaLitMask(code);
+        for (StdTypeUnit tu : scanStdTypeUnits(code, lit, fallbackCls)) {
+            String hdrMask = maskJavaLiterals(tu.hdrRaw());
+            for (String ref : extractStdSuperInterfaceRefs(hdrMask, tu.kind())) {
+                String fq = resolveStdTypeRef(ref, tu.fqcn(), imp, knownTypes);
+                if (!fq.isEmpty()) ifacesOf.computeIfAbsent(tu.fqcn(), k -> new HashSet<>()).add(fq);
+            }
+            if ("class".equals(tu.kind())) {
+                for (String sRef : extractStdSuperInterfaceRefs(hdrMask.replaceFirst("\\bimplements\\b[\\s\\S]*$", ""), "interface")) {
+                    String sfq = resolveStdTypeRef(sRef, tu.fqcn(), imp, knownTypes);
+                    if (!sfq.isEmpty()) ifacesOf.computeIfAbsent(tu.fqcn(), k -> new HashSet<>()).add(sfq);
+                }
+                continue;
+            }
+            if (!"interface".equals(tu.kind())) continue;
+            Set<String> ifaceTps = extractStdIfaceTypeParams(hdrMask, tu.name());
+            for (StdMethodDecl sm : scanStdDirectMethods(code, lit, tu.bodyStart(), tu.bodyEnd(), true)) {
+                String hr = code.substring(sm.hdrStart(), sm.nameStart()), hm = maskJavaLiterals(hr);
+                boolean mapped = Pattern.compile("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?(?:Get|Post|Put|Patch|Delete|Request)Mapping\\b").matcher(hm).find();
+                boolean isGet = mapped && isGetMappingHeader(hr, hm);
+                List<String> rps = new ArrayList<>(), sts = new ArrayList<>();
+                for (String rp : splitTopArgs(sm.paramsRaw())) {
+                    String p = rp.trim();
+                    if (!p.isEmpty()) { rps.add(p); sts.add(stdParamSimpleSig(p)); }
+                }
+                ifSigs.computeIfAbsent(tu.fqcn(), k -> new ArrayList<>())
+                        .add(new IfaceMethodSig(sm.name(), extractStdMethodTypeParams(hm, ifaceTps), mapped, isGet, rps, sts));
+            }
+        }
+    }
+
+    private static void inspectHttpContractFile(
+            String disp, String fallbackCls, String raw, boolean pdOn, boolean valOn, boolean pageOn,
+            Set<String> pdAllow, Set<String> valAllow, Set<String> pageAllow,
+            Set<String> knownTypes, Set<String> enumFqcns, Set<String> problemTypes, Set<String> ctrlAnns,
+            Map<String, Set<String>> ifacesOf, Map<String, List<IfaceMethodSig>> ifSigs, List<String> findings) {
+        String code = stripCommentsKeepLiterals(raw);
+        StdPkgImports imp = parseStdPkgImports(maskJavaLiterals(code));
+        BitSet lit = javaLitMask(code);
+        for (StdTypeUnit tu : scanStdTypeUnits(code, lit, fallbackCls)) {
+            String cls = tu.name(), clsHdr = tu.hdrRaw(), clsHdrMask = maskJavaLiterals(clsHdr);
+            boolean isRestAdvice = Pattern.compile("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?RestControllerAdvice\\b").matcher(clsHdrMask).find()
+                    || (Pattern.compile("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?ControllerAdvice\\b").matcher(clsHdrMask).find()
+                            && Pattern.compile("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?ResponseBody\\b").matcher(clsHdrMask).find());
+            boolean isPlainAdvice = !isRestAdvice && Pattern.compile("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?ControllerAdvice\\b").matcher(clsHdrMask).find();
+            boolean isRestCtrl = hasCtrlAnn(clsHdrMask, ctrlAnns);
+            boolean extendsReeh = clsHdrMask.contains("extends ResponseEntityExceptionHandler");
+            Set<String> allIfaces = transitiveIfaces(tu.fqcn(), ifacesOf);
+
+            for (StdMethodDecl d : scanStdDirectMethods(code, lit, tu.bodyStart(), tu.bodyEnd(), false)) {
+                if (d.isAbstract()) continue;
+                String hdrRaw = code.substring(d.hdrStart(), d.nameStart()), hdrMask = maskJavaLiterals(hdrRaw);
+                String bodyMask = maskJavaLiterals(code.substring(d.bodyStart(), d.bodyEnd()));
+                String mName = d.name(), paramsRaw = d.paramsRaw();
+                int ln = lineAt(code, d.nameStart());
+                if (pdOn && (isRestAdvice || isPlainAdvice || isRestCtrl) && !isMemberAllowed(cls, mName, pdAllow)
+                        && Pattern.compile("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?ExceptionHandler\\b").matcher(hdrMask).find()) {
+                    String retType = extractReturnType(hdrMask);
+                    boolean delegatesInternal = extendsReeh && bodyMask.contains("handleExceptionInternal(");
+                    if (!delegatesInternal && !isProblemDetailReturn(retType, problemTypes)) {
+                        findings.add("httpContract [HTTP_PROBLEM_DETAIL] " + disp + ":" + ln
+                                + " - @ExceptionHandler '" + cls + "." + mName + "' returns '" + retType + "' instead of RFC 9457 ProblemDetail / ErrorResponse");
+                    }
+                }
+                List<String> ctrlParams = new ArrayList<>(), ctrlSimples = new ArrayList<>();
+                for (String rp : splitTopArgs(paramsRaw)) {
+                    String p = rp.trim();
+                    if (!p.isEmpty()) { ctrlParams.add(p); ctrlSimples.add(stdParamSimpleSig(p)); }
+                }
+                boolean privOrStatic = Pattern.compile("\\b(?:private|static)\\b").matcher(hdrMask).find();
+                List<IfaceMethodSig> matchedIfSigs = privOrStatic ? List.of() : matchingStdIfaceSigs(allIfaces, ifSigs, mName, ctrlSimples);
+                boolean directMap = Pattern.compile("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?(?:Get|Post|Put|Patch|Delete|Request)Mapping\\b").matcher(hdrMask).find();
+                boolean inheritedMap = !directMap && matchedIfSigs.stream().anyMatch(IfaceMethodSig::isMapped);
+                if (!isRestCtrl || (!directMap && !inheritedMap)) continue;
+                if (valOn && !isMemberAllowed(cls, mName, valAllow)) {
+                    checkMissingValidOnParams(disp, cls, tu.fqcn(), mName, ln, ctrlParams, matchedIfSigs, imp, knownTypes, enumFqcns, findings);
+                }
+                boolean isGet = directMap ? isGetMappingHeader(hdrRaw, hdrMask)
+                        : matchedIfSigs.stream().anyMatch(IfaceMethodSig::isGet);
+                if (pageOn && isGet && !isMemberAllowed(cls, mName, pageAllow)) {
+                    String retType = extractReturnType(hdrMask);
+                    if (isUnboundedCollectionReturn(retType) && !hasBoundingPaginationParam(ctrlParams, matchedIfSigs)) {
+                        findings.add("httpContract [HTTP_UNBOUNDED_LIST] " + disp + ":" + ln
+                                + " - GET endpoint '" + cls + "." + mName + "' returns unbounded '" + retType + "' without Pageable or @Max-bounded limit");
+                    }
+                }
+            }
+        }
+    }
+
+    private static void checkMissingValidOnParams(
+            String disp, String cls, String clsFqcn, String mName, int ln, List<String> ctrlParams,
+            List<IfaceMethodSig> ifSigs, StdPkgImports imp, Set<String> knownTypes, Set<String> enumFqcns, List<String> findings) {
+        for (int idx = 0; idx < ctrlParams.size(); idx++) {
+            final int pIdx = idx;
+            String p = ctrlParams.get(idx);
+            StringBuilder comb = new StringBuilder(p);
+            for (IfaceMethodSig sig : ifSigs) comb.append(' ').append(sig.rawParams().get(idx));
+            if (!Pattern.compile("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?(?:RequestBody|RequestPart|ModelAttribute)\\b").matcher(comb).find()) {
+                continue;
+            }
+            if (hasEffectiveParamValid(p) || ifSigs.stream().anyMatch(sig -> hasEffectiveParamValid(sig.rawParams().get(pIdx)))) {
+                continue;
+            }
+            String[] tp = typeAndName(stripParamAnnotations(p));
+            if (tp == null) continue;
+            String rawType = stripAllTypeAnnotations(tp[0]);
+            if ("byte[]".equals(rawType) || "char[]".equals(rawType)) continue;
+            String innerRef = unwrapPayloadTypeRef(rawType), innerSimple = simpleType(innerRef);
+            String innerFqcn = resolveStdTypeRef(innerRef, clsFqcn, imp, knownTypes);
+            if (!NON_DTO_TYPES.contains(innerSimple) && !enumFqcns.contains(innerFqcn)) {
+                findings.add("httpContract [HTTP_MISSING_VALID] " + disp + ":" + ln
+                        + " - endpoint '" + cls + "." + mName + "' binds structured payload '" + rawType + "' without @Valid / @Validated");
+            }
+        }
+    }
+
+    private static String unwrapPayloadTypeRef(String rawType) {
+        String t = stripAllTypeAnnotations(rawType);
+        for (int d = 0; d < 4; d++) {
+            while (t.endsWith("[]") && !"byte[]".equals(t) && !"char[]".equals(t)) t = t.substring(0, t.length() - 2).trim();
+            int lt = t.indexOf('<'), gt = t.lastIndexOf('>');
+            String outer = simpleType(lt >= 0 ? t.substring(0, lt) : t);
+            if (lt >= 0 && gt > lt && (Set.of("Optional", "HttpEntity", "RequestEntity", "Mono", "Flux").contains(outer) || UNBOUNDED_SEQ_TYPES.contains(outer))) {
+                t = t.substring(lt + 1, gt).trim();
+            } else {
+                return lt >= 0 ? t.substring(0, lt).trim() : t;
+            }
+        }
+        return t;
+    }
+
+    private static boolean isProblemDetailReturn(String retType, Set<String> problemTypes) {
+        String t = stripAllTypeAnnotations(retType).replaceFirst("^\\?\\s+extends\\s+", "").trim();
+        for (int d = 0; d < 3; d++) {
+            int lt = t.indexOf('<'), gt = t.lastIndexOf('>');
+            String outer = simpleType(lt >= 0 ? t.substring(0, lt) : t);
+            if (problemTypes.contains(outer)) return true;
+            if (lt >= 0 && gt > lt && HTTP_WRAPPERS.contains(outer)) {
+                t = t.substring(lt + 1, gt).replaceFirst("^\\?\\s+extends\\s+", "").trim();
+            } else {
+                break;
+            }
+        }
+        return problemTypes.contains(simpleType(t));
+    }
+
+    private static boolean isUnboundedCollectionReturn(String retType) {
+        String t = stripAllTypeAnnotations(retType);
+        for (int d = 0; d < 3; d++) {
+            int lt = t.indexOf('<'), gt = t.lastIndexOf('>');
+            String outer = simpleType(lt >= 0 ? t.substring(0, lt) : t);
+            if (HTTP_WRAPPERS.contains(outer) && lt >= 0 && gt > lt) {
+                t = t.substring(lt + 1, gt).replaceFirst("^\\?\\s+extends\\s+", "").trim();
+            } else {
+                break;
+            }
+        }
+        if (t.endsWith("[]") && !"byte[]".equals(t) && !"char[]".equals(t)) return true;
+        int lt = t.indexOf('<');
+        return UNBOUNDED_SEQ_TYPES.contains(simpleType(lt >= 0 ? t.substring(0, lt) : t));
+    }
+
+    private static final Set<String> INT_LIMIT_TYPES = Set.of(
+            "int", "Integer", "long", "Long", "short", "Short", "byte", "Byte");
+
+    private static boolean hasBoundingPaginationParam(List<String> ctrlParams, List<IfaceMethodSig> ifSigs) {
+        for (int idx = 0; idx < ctrlParams.size(); idx++) {
+            String p = ctrlParams.get(idx);
+            String[] tp = typeAndName(stripParamAnnotations(p));
+            if (tp == null) continue;
+            String st = simpleType(tp[0]);
+            if (Set.of("Pageable", "Limit", "ScrollPosition").contains(st)) return true;
+            StringBuilder comb = new StringBuilder(p);
+            for (IfaceMethodSig sig : ifSigs) comb.append(' ').append(sig.rawParams().get(idx));
+            if (INT_LIMIT_TYPES.contains(st)
+                    && Pattern.compile("@(?:jakarta\\.validation\\.constraints\\.|javax\\.validation\\.constraints\\.|org\\.hibernate\\.validator\\.constraints\\.)?(?:Max|Range)\\b").matcher(comb).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isGetMappingHeader(String hdrRaw, String hdrMask) {
+        if (Pattern.compile("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?GetMapping\\b").matcher(hdrMask).find()) return true;
+        BitSet lit = javaLitMask(hdrRaw);
+        Matcher rm = Pattern.compile("@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?RequestMapping\\b").matcher(hdrRaw);
+        while (rm.find()) {
+            if (lit.get(rm.start())) continue;
+            int p = rm.end();
+            while (p < hdrRaw.length() && Character.isWhitespace(hdrRaw.charAt(p))) p++;
+            String args = (p < hdrRaw.length() && hdrRaw.charAt(p) == '(') ? balancedParens(hdrRaw, lit, p + 1) : "";
+            if (!args.contains("method") || Pattern.compile("\\bGET\\b").matcher(args).find()) return true;
+        }
+        return false;
+    }
+
+    private static String extractReturnType(String hdrMask) {
+        String s = hdrMask.trim();
+        BitSet lit = javaLitMask(s);
+        int i = 0, n = s.length();
+        while (i < n) {
+            while (i < n && Character.isWhitespace(s.charAt(i))) i++;
+            if (i < n && s.charAt(i) == '@') {
+                i = skipStdAnnotation(s, lit, i, n);
+            } else if (i < n && s.charAt(i) == '<') {
+                i = skipStdAngles(s, lit, i);
+            } else {
+                Matcher mm = Pattern.compile("^(?:public|protected|private|static|final|synchronized|default|abstract|native|strictfp)\\b").matcher(s.substring(i));
+                if (!mm.find()) break;
+                i += mm.end();
+            }
+        }
+        String res = stripAllTypeAnnotations(s.substring(i).trim());
+        return res.isEmpty() ? "void" : res;
+    }
+
+    private static boolean hasCtrlAnn(String clsHdr, Set<String> ctrlAnns) {
+        for (String a : ctrlAnns) {
+            if (Pattern.compile("@(?:[a-z0-9_]+\\.)*" + Pattern.quote(a) + "\\b").matcher(clsHdr).find()) return true;
+        }
+        return false;
+    }
+
+    private static Set<String> transitiveIfaces(String cls, Map<String, Set<String>> ifacesOf) {
+        Set<String> out = new LinkedHashSet<>();
+        ArrayDeque<String> q = new ArrayDeque<>(ifacesOf.getOrDefault(cls, Set.of()));
+        while (!q.isEmpty()) {
+            String cur = q.poll();
+            if (out.add(cur)) q.addAll(ifacesOf.getOrDefault(cur, Set.of()));
+        }
+        return out;
+    }
+
+    private static boolean isMemberAllowed(String cls, String mName, Set<String> allow) {
+        return allow.contains(cls) || allow.contains(cls + "#" + mName);
+    }
+
+    private static boolean isOffsetInAllowedMethod(List<StdMethodDecl> methods, String cls, int off, Set<String> allow) {
+        if (allow.isEmpty()) return false;
+        for (StdMethodDecl d : methods) {
+            if (!d.isAbstract() && off >= d.hdrStart() && off <= d.bodyEnd() && allow.contains(cls + "#" + d.name())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static List<String> splitTopArgs(String s) {
+        List<String> out = new ArrayList<>();
+        BitSet lit = javaLitMask(s);
+        int d = 0, last = 0;
+        for (int i = 0; i < s.length(); i++) {
+            if (lit.get(i)) continue;
+            char c = s.charAt(i);
+            if (c == '(' || c == '<' || c == '[' || c == '{') d++;
+            else if (c == ')' || c == '>' || c == ']' || c == '}') d = Math.max(0, d - 1);
+            else if (c == ',' && d == 0) { out.add(s.substring(last, i)); last = i + 1; }
+        }
+        if (last < s.length()) out.add(s.substring(last));
+        return out;
+    }
+
+    static List<String> splitPlusTop(String s) {
+        List<String> out = new ArrayList<>();
+        BitSet lit = javaLitMask(s);
+        int d = 0, last = 0;
+        for (int i = 0; i < s.length(); i++) {
+            if (lit.get(i)) continue;
+            char c = s.charAt(i);
+            if (c == '(' || c == '[' || c == '{') d++;
+            else if (c == ')' || c == ']' || c == '}') d = Math.max(0, d - 1);
+            else if (c == '+' && d == 0) { out.add(s.substring(last, i)); last = i + 1; }
+        }
+        out.add(s.substring(last));
+        return out;
+    }
+
+    static String stripParamAnnotations(String s) {
+        String tr = s.trim();
+        BitSet lit = javaLitMask(tr);
+        int i = 0, n = tr.length();
+        while (i < n) {
+            while (i < n && Character.isWhitespace(tr.charAt(i))) i++;
+            if (i < n && tr.charAt(i) == '@') {
+                i++;
+                while (i < n && (Character.isJavaIdentifierPart(tr.charAt(i)) || tr.charAt(i) == '.')) i++;
+                while (i < n && Character.isWhitespace(tr.charAt(i))) i++;
+                if (i < n && tr.charAt(i) == '(') {
+                    int d = 1; i++;
+                    while (i < n && d > 0) {
+                        if (!lit.get(i)) { if (tr.charAt(i) == '(') d++; else if (tr.charAt(i) == ')') d--; }
+                        i++;
+                    }
+                }
+            } else if (tr.startsWith("final ", i) || tr.startsWith("final\t", i)) i += 6;
+            else break;
+        }
+        return tr.substring(i).trim();
+    }
+
+    static String[] typeAndName(String clean) {
+        String s = clean.replace("...", "[]").trim();
+        if (s.isEmpty()) return null;
+        int end = s.length() - 1;
+        while (end >= 0 && (s.charAt(end) == ']' || s.charAt(end) == '[' || Character.isWhitespace(s.charAt(end)))) end--;
+        int nameEnd = end + 1;
+        while (end >= 0 && Character.isJavaIdentifierPart(s.charAt(end))) end--;
+        String name = s.substring(end + 1, nameEnd).trim();
+        String type = (s.substring(0, end + 1).trim() + s.substring(nameEnd).trim()).trim();
+        return (name.isEmpty() || type.isEmpty()) ? null : new String[]{type, name};
+    }
+
+    static String simpleType(String raw) {
+        String t = stripAllTypeAnnotations(raw);
+        int lt = t.indexOf('<');
+        if (lt >= 0) t = t.substring(0, lt).trim();
+        while (t.endsWith("[]")) t = t.substring(0, t.length() - 2).trim();
+        int dot = t.lastIndexOf('.');
+        return dot >= 0 ? t.substring(dot + 1).trim() : t;
+    }
+
+    static int prevStmtStart(String code, BitSet lit, int pos) {
+        int i = pos - 1;
+        while (i >= 0 && (lit.get(i) || ";{}".indexOf(code.charAt(i)) < 0)) i--;
+        return i + 1;
+    }
+
+    static int prevMemberStart(String code, BitSet lit, int pos) {
+        int d = 0;
+        for (int i = pos - 1; i >= 0; i--) {
+            if (lit.get(i)) continue;
+            char c = code.charAt(i);
+            if (c == ')' || c == ']') d++;
+            else if (c == '(' || c == '[') d = Math.max(0, d - 1);
+            else if (d == 0 && (c == ';' || c == '{' || c == '}')) return i + 1;
+        }
+        return 0;
+    }
+
+    static int lineAt(String src, int off) {
+        int ln = 1, max = Math.min(off, src.length());
+        for (int i = 0; i < max; i++) if (src.charAt(i) == '\n') ln++;
+        return ln;
+    }
+}
+
+===== END FILE gauntlet/tools/standards/StandardsRuntime.java =====
 
 ===== BEGIN FILE gauntlet/tools/standards/StandardsSqlGraph.java =====
 package gauntlet.tools.standards;

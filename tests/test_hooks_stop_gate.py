@@ -4874,6 +4874,33 @@ class NestedDeliveryWatchedPaths(HookCase):
         finally:
             sg.MODULES = before
 
+    def test_5_8_0_stop_gate_supervises_openapi_and_contract_schemas_for_compatibility(self):
+        sg = kit.stop_gate()
+        orig_modules = list(sg.MODULES)
+        orig_props, orig_mod_props = sg.properties, sg.module_properties
+        try:
+            sg.MODULES = ["payments", "billing"]
+            sg.properties = lambda: {"standards.compatibility": "on"}
+            sg.module_properties = lambda m: {"standards.compatibility": "on" if m == "payments" else "off"}
+            self.assertTrue(sg._keep_watched_path("docs/openapi.json"))
+            self.assertTrue(sg._keep_watched_path("schemas/order.schema.json"))
+            self.assertTrue(sg.is_nested_delivery_path("docs/openapi.json"))
+            self.assertTrue(sg.is_nested_delivery_path("schemas/order.schema.json"))
+            self.assertEqual(sg.affected_modules({"docs/openapi.json"}), ["payments", "billing"])
+            self.assertEqual(sg.affected_modules({"asyncapi.yaml"}), ["payments", "billing"])
+            self.assertEqual(sg.affected_modules({"payments/src/main/resources/asyncapi.yaml"}), ["payments"])
+            self.assertEqual(sg.affected_modules({"payments/schemas/order.schema.json"}), ["payments"])
+            self.assertTrue(sg._keep_watched_path("asyncapi.yaml"))
+            self.assertTrue(sg._keep_watched_path("payments/src/main/resources/asyncapi.yaml", module="payments"))
+            self.assertFalse(sg._is_contract_spec("billing/schemas/order.schema.json"))
+            self.assertFalse(sg._is_contract_spec("package.json"))
+            self.assertFalse(sg._is_contract_spec("payments/src/test/resources/schemas/order.schema.json"))
+            self.assertFalse(sg._is_contract_spec("src/main/resources/application.yml"))
+        finally:
+            sg.MODULES = orig_modules
+            sg.properties, sg.module_properties = orig_props, orig_mod_props
+
 
 if __name__ == "__main__":
     unittest.main()
+

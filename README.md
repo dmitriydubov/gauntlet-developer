@@ -16,14 +16,14 @@
 | [`gauntlet-method-universal.md`](gauntlet-method-universal.md) | Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS и Node, другие). Метод, правила, роли, протоколы `start` / `scan` / `coordinate` / `contract`. Рассчитана на двух читателей: человека (разделы 1–7) и агента (раздел 8). |
 | [`gauntlet-kit-bundle.md`](gauntlet-kit-bundle.md) | Бандл эталонного набора: файлы `gauntlet/` (включая адаптеры `gauntlet/adapters/antigravity/` и `gauntlet/adapters/grok/`), `.claude/`, `CLAUDE.md` и CI-workflow эталона (Java 21, Gradle, Spring Boot 4), очищенные от имён и предметной области эталонного проекта, как текст между маркерами `===== BEGIN FILE … =====` со скриптом распаковки в заголовке. Нужен только для протокола `start`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | История ревизий: что изменилось и что было до правок. |
-| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–5.7.0: почему каждая мера и каждый фикс сделаны именно так. |
+| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–5.8.0: почему каждая мера и каждый фикс сделаны именно так. |
 | [`docs/review-audit.md`](docs/review-audit.md) | Аудит ревью ревизии 4.3: 131 замечание ревьюеров воспроизведено на своём коммите и на голове PR — что подтвердилось, что завышено, что исполнители закрыли не полностью; что нашло независимое ревью правок этой ветки |
 | [`docs/vendors/`](docs/vendors/README.md) | Пошаговые руководства и скрипты настройки вендоров: матрица ролей и моделей, облако Antigravity ([`cloud.md`](docs/vendors/antigravity/cloud.md), [`setup-cloud-vm.sh`](docs/vendors/antigravity/setup-cloud-vm.sh)) и локальный CLI ([`antigravity/cli.md`](docs/vendors/antigravity/cli.md)), резервная платформа Grok Build ([`grok-build/cloud.md`](docs/vendors/grok-build/cloud.md), [`grok-build/desktop.md`](docs/vendors/grok-build/desktop.md), [`grok-build/cli.md`](docs/vendors/grok-build/cli.md), [`mac-reviewer.md`](docs/vendors/grok-build/mac-reviewer.md)) и миграция с Claude Code. В бандл не входят. |
 | [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, черновики адаптеров вендоров (активный черновик сессий Grok Build и замороженные с 4.18.0 Codex, Kimi Code и Qwen Code; адаптер Antigravity в 4.17.0 перенесён в бандл `gauntlet/adapters/antigravity/`, а `gemini.md` оставлен историческим справочником) и пакет теневого пилота. В бандл не входят. `tests/run.py` по умолчанию гоняет хуки Grok (`test_grok_draft.py`, `test_reviewer_verdict_parity.py`); тесты замороженных черновиков (`test_codex_hooks.py` и ветка Codex в `test_reviewer_verdict_parity.py`) включаются переменной `GAUNTLET_VENDORS=all`. |
 | [`.github/workflows/kit-tests.yml`](.github/workflows/kit-tests.yml) | CI этого репозитория: регрессионный набор `tests/` двумя параллельными заданиями на каждый pull request и push в `main` — `tests` без сценариев Gradle и `gradle-scenarios` с `--gradle-only`; на pull request при правке `IntegrityCheck.java` в бандле — переборы `tests/diff/` (задание `integrity-diffs`) |
 | [`tests/`](tests/README.md) | Регрессионный набор самого дистрибутива: `python3 tests/run.py` распаковывает бандл скриптом из его шапки и проверяет манифест, побайтную пересборку, хуки, Java-инструменты набора, установщик, shell-шаги CI и механическую сверку отчётов сабагентов и документации контура. В бандл не входит. |
 
-Текущая ревизия обоих документов — **5.7.0 (2026-12-31)**. Эталонный набор в бандле — Java-референс; при
+Текущая ревизия обоих документов — **5.8.0 (2027-01-01)**. Эталонный набор в бандле — Java-референс; при
 `start` агент переписывает всё стек-зависимое под целевой проект, сохраняя смысл ролей, права и формат итога.
 
 ## Как это работает
@@ -189,6 +189,18 @@
 `GAUNTLET_VENDORS=codex,kimi,qwen` (или `GAUNTLET_VENDORS=all`).
 
 ## Ревизии
+
+- **5.8.0 (2027-01-01)** — пакет эксплуатационных стандартов на байткод-первой архитектуре (`docs/drafts/kit-5.4.0/contract.md`,
+  редакция 12; `docs/drafts/antigravity/plan.md`, `### 4.8.`; `compileJava` → ArchUnit 1.5.1 +
+  ASM 9 в `archTest` как единый источник истины для всех семантических правил Java, `StandardsGate`/`standards.gradle` —
+  конфиги, флаги `NullAway` и `@NullMarked`; в манифесте `141` файл: `+3` новых файла `StandardsConfigChecks.java`,
+  `RuntimeStandardsRules.java`, `RuntimeBytecodeFlow.java`): стандарты `standards.observability` (`OBS_GRACEFUL_SHUTDOWN`,
+  `OBS_K8S_PROBES`, `OBS_TRACE_CORRELATION`, `OBS_SLF4J_CONCAT`, `OBS_LOST_STACKTRACE`, `OBS_PII_TOSTRING`),
+  `standards.resilience` (`RES_BROKER_INFINITE_RETRY`, `RES_SCHEDULED_NO_LOCK`), `standards.httpContract`
+  (`HTTP_PROBLEM_DETAIL` RFC 9457, `HTTP_MISSING_VALID` с `ACC_BRIDGE` и `TypePath`, `HTTP_UNBOUNDED_LIST`) и усиленный
+  `standards.nullSafety` (last-wins `-XepOpt:NullAway:AnnotatedPackages=`, защита от JLS §7.5.2/§7.5.3 подмены `@NullMarked`
+  в исходнике и байткоде `package-info.class`); `archTest` расширен до `23/23` правил, `standardsGate` fail-closed требует
+  активную задачу `archTest` при включении новых стандартов.
 
 - **5.7.0 (2026-12-31)** — стандарты данных, zero-downtime миграций БД, гигиены JPA/транзакций, детекции SQL `N+1` и строгих
   идиом Java 21–25 (`docs/drafts/kit-5.4.0/contract.md`, редакция 12; модульное разбиение `StandardsGate.java` →

@@ -1965,6 +1965,280 @@ class StandardsGateTest(unittest.TestCase):
         self.assertEqual(r_c3.code, 1, f"C3: {r_c3}")
         self.assertIn("DB_LOCKING_DDL", r_c3.out)
 
+    def test_5_8_0_observability_config_checks(self):
+        # Non-web module skips Spring Boot/Web config checks
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/Lib.java"), "package com.example;\nclass Lib {}\n")
+        self.assertEqual(self.run_gate("--override", "standards.observability=on").code, 0)
+        # Spring Web service triggers OBS_GRACEFUL_SHUTDOWN, OBS_K8S_PROBES, OBS_TRACE_CORRELATION
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/App.java"),
+                  "package com.example;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n@SpringBootApplication class App {}\n")
+        r_miss = self.run_gate("--override", "standards.observability=on")
+        self.assertEqual(r_miss.code, 1, r_miss)
+        for rid in ("OBS_GRACEFUL_SHUTDOWN", "OBS_K8S_PROBES", "OBS_TRACE_CORRELATION"):
+            self.assertIn(rid, r_miss.out)
+        yml = os.path.join(self.repo, "src/main/resources/application.yml")
+        kit.write(yml,
+                  "server:\n  shutdown: graceful\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: ${T:20s}\n"
+                  "management:\n  endpoint:\n    health:\n      probes:\n        enabled: true\n"
+                  "  endpoints:\n    web:\n      exposure:\n        include: health,info\n"
+                  "logging:\n  structured:\n    format:\n      console: ecs\n")
+        self.assertEqual(self.run_gate("--override", "standards.observability=on").code, 0)
+        # Test profile & !test override ignored, non-test prod profile override caught
+        kit.write(os.path.join(self.repo, "src/main/resources/application-test.yml"), "server:\n  shutdown: immediate\n")
+        self.assertEqual(self.run_gate("--override", "standards.observability=on").code, 0)
+        kit.write(os.path.join(self.repo, "src/main/resources/application-prod.yml"), "server:\n  shutdown: immediate\n")
+        r_prod = self.run_gate("--override", "standards.observability=on")
+        self.assertEqual(r_prod.code, 1, r_prod)
+        self.assertIn("OBS_GRACEFUL_SHUTDOWN", r_prod.out)
+
+    def test_5_8_0_resilience_http_contract_configs_and_toggles(self):
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/App.java"),
+                  "package com.example;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n@SpringBootApplication class App {}\n")
+        yml = os.path.join(self.repo, "src/main/resources/application.yml")
+        # Flow YAML valid broker retry + valid max-page-size + problemdetails enabled
+        kit.write(yml,
+                  "spring: {rabbitmq: {listener: {simple: {default-requeue-rejected: false, retry: {enabled: true, max-attempts: 5}}}}, "
+                  "mvc: {problemdetails: {enabled: true}}, data: {web: {pageable: {max-page-size: 200}}}}\n")
+        self.assertEqual(self.run_gate("--override", "standards.resilience=on", "--override", "standards.httpContract=on").code, 0)
+        # Overflow >9 digits, 0, >50, requeue true, problemdetails false, >1000 page size
+        for bad_yml, expected in (
+            ("spring:\n  rabbitmq:\n    listener:\n      simple:\n        default-requeue-rejected: true\n", "RES_BROKER_INFINITE_RETRY"),
+            ("spring:\n  rabbitmq:\n    listener:\n      simple:\n        retry:\n          max-attempts: 999999999999999\n", "RES_BROKER_INFINITE_RETRY"),
+            ("spring:\n  mvc:\n    problemdetails:\n      enabled: false\n", "HTTP_PROBLEM_DETAIL"),
+            ("spring:\n  data:\n    web:\n      pageable:\n        max-page-size: 999999999999999\n", "HTTP_UNBOUNDED_LIST"),
+            ("spring:\n  data:\n    web:\n      pageable:\n        max-page-size: 5000\n", "HTTP_UNBOUNDED_LIST"),
+        ):
+            kit.write(yml, bad_yml)
+            r = self.run_gate("--override", "standards.resilience=on", "--override", "standards.httpContract=on")
+            self.assertEqual(r.code, 1, f"{bad_yml}: {r}")
+            self.assertIn(expected, r.out)
+        # Toggle validation fail-closed
+        for bad_arg in ("standards.observability=true", "observability.checks=bogus",
+                        "resilience.checks=bogus", "httpContract.checks=bogus"):
+            r_t = self.run_gate("--override", bad_arg)
+            self.assertEqual(r_t.code, 1, f"{bad_arg}: {r_t}")
+
+    def test_5_8_0_observability_probes_and_correlation_edge_cases(self):
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/App.java"),
+                  "package com.example;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n@SpringBootApplication class App {}\n")
+        yml = os.path.join(self.repo, "src/main/resources/application.yml")
+        lb = os.path.join(self.repo, "src/main/resources/logback-spring.xml")
+        base_ok = (
+            "server:\n  shutdown: graceful\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: 20s\n"
+            "management:\n  endpoint:\n    health:\n      probes:\n        enabled: true\n"
+        )
+        # Commented-out LogstashEncoder does not satisfy correlation
+        kit.write(yml, base_ok)
+        kit.write(lb, "<configuration><!-- <encoder class=\"net.logstash.logback.encoder.LogstashEncoder\"/> --></configuration>\n")
+        r_cmt = self.run_gate("--override", "standards.observability=on")
+        self.assertEqual(r_cmt.code, 1, r_cmt)
+        self.assertIn("OBS_TRACE_CORRELATION", r_cmt.out)
+        # Active LogstashEncoder passes
+        kit.write(lb, "<configuration><encoder class=\"net.logstash.logback.encoder.LogstashEncoder\"/></configuration>\n")
+        self.assertEqual(self.run_gate("--override", "standards.observability=on").code, 0)
+        # Bare placeholder timeout, 0s, exposure excluding health
+        for bad_extra, expected in (
+            ("spring:\n  lifecycle:\n    timeout-per-shutdown-phase: ${SHUTDOWN_TO}\n", "OBS_GRACEFUL_SHUTDOWN"),
+            ("spring:\n  lifecycle:\n    timeout-per-shutdown-phase: 0s\n", "OBS_GRACEFUL_SHUTDOWN"),
+            ("management:\n  endpoints:\n    web:\n      exposure:\n        include: info,metrics\n", "OBS_K8S_PROBES"),
+            ("management:\n  endpoints:\n    web:\n      exposure:\n        exclude: health\n", "OBS_K8S_PROBES"),
+            ("management:\n  health:\n    livenessstate:\n      enabled: false\n", "OBS_K8S_PROBES"),
+        ):
+            kit.write(yml, base_ok + "---\n" + bad_extra)
+            r = self.run_gate("--override", "standards.observability=on")
+            self.assertEqual(r.code, 1, f"{bad_extra}: {r}")
+            self.assertIn(expected, r.out)
+
+    def test_5_8_0_null_marked_package_info_and_jls_shadowing(self):
+        pkg_dir = os.path.join(self.repo, "src/main/java/com/example/svc")
+        kit.write(os.path.join(pkg_dir, "Svc.java"), "package com.example.svc;\npublic class Svc {}\n")
+        # Generated source under build/ is excluded when --build-dir is given
+        kit.write(os.path.join(self.repo, "build/generated/com/example/gen/Gen.java"), "package com.example.gen;\nclass Gen {}\n")
+        r_miss = self.run_gate("--base-package", "com.example.svc", "--check-null-marked",
+                               "--build-dir", os.path.join(self.repo, "build"))
+        self.assertEqual(r_miss.code, 1, r_miss)
+        self.assertIn("package-info.java", r_miss.out)
+        # AnnotatedPackages covers package without package-info unless --null-marked-only-marked is set
+        self.assertEqual(self.run_gate("--base-package", "com.example.svc", "--check-null-marked",
+                                       "--null-marked-annotated-packages", "com.example.svc").code, 0)
+        self.assertEqual(self.run_gate("--base-package", "com.example.svc", "--check-null-marked",
+                                       "--null-marked-annotated-packages", "com.example.svc", "--null-marked-only-marked").code, 1)
+        # Valid @org.jspecify.annotations.NullMarked passes
+        pi = os.path.join(pkg_dir, "package-info.java")
+        kit.write(pi, "@org.jspecify.annotations.NullMarked\npackage com.example.svc;\n")
+        self.assertEqual(self.run_gate("--base-package", "com.example.svc", "--check-null-marked",
+                                       "--null-marked-only-marked", "--build-dir", os.path.join(self.repo, "build")).code, 0)
+        # JLS 7.5.2 same-package @interface NullMarked shadows wildcard import
+        kit.write(pi, "import org.jspecify.annotations.*;\n@NullMarked\npackage com.example.svc;\n")
+        kit.write(os.path.join(pkg_dir, "NullMarked.java"), "package com.example.svc;\npublic @interface NullMarked {}\n")
+        self.assertEqual(self.run_gate("--base-package", "com.example.svc", "--check-null-marked",
+                                       "--null-marked-only-marked").code, 1)
+        os.remove(os.path.join(pkg_dir, "NullMarked.java"))
+        # JLS 7.5.3 import static Holder.NullMarked shadows wildcard import
+        kit.write(pi, "import org.jspecify.annotations.*;\nimport static com.fake.Holder.NullMarked;\n@NullMarked\npackage com.example.svc;\n")
+        self.assertEqual(self.run_gate("--base-package", "com.example.svc", "--check-null-marked",
+                                       "--null-marked-only-marked").code, 1)
+
+    def test_5_8_0_r1_config_regression_matrix(self):
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/App.java"),
+                  "package com.example;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n@SpringBootApplication class App {}\n")
+        yml = os.path.join(self.repo, "src/main/resources/application.yml")
+        # M2: ISO-8601 PT0.5S, P1D, leading-zero 020s pass
+        for dur in ("PT0.5S", "P1D", "020s"):
+            kit.write(yml, f"server:\n  shutdown: graceful\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: {dur}\n"
+                           "management:\n  endpoint:\n    health:\n      probes:\n        enabled: true\n"
+                           "logging:\n  structured:\n    format:\n      console: ecs\n")
+            self.assertEqual(self.run_gate("--override", "standards.observability=on").code, 0, dur)
+        # B5 & P1: empty include/[], health disabled/access:none, structured console:false/none override, multiline flow, YAML anchor
+        base_ok = ("server:\n  shutdown: graceful\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: 20s\n"
+                   "management:\n  endpoint:\n    health:\n      probes:\n        enabled: true\n"
+                   "logging:\n  structured:\n    format:\n      console: ecs\n")
+        for extra, exp in (
+            ("management:\n  endpoints:\n    web:\n      exposure:\n        include: \"\"\n", "OBS_K8S_PROBES"),
+            ("management:\n  endpoints:\n    web:\n      exposure:\n        include: []\n", "OBS_K8S_PROBES"),
+            ("management:\n  endpoint:\n    health:\n      enabled: false\n", "OBS_K8S_PROBES"),
+            ("management:\n  endpoint:\n    health:\n      access: none\n", "OBS_K8S_PROBES"),
+            ("logging:\n  structured:\n    format:\n      console: none\n", "OBS_TRACE_CORRELATION"),
+            ("logging:\n  structured:\n    format:\n      console: false\n", "OBS_TRACE_CORRELATION"),
+            ("server: {\n  shutdown: immediate\n}\n", "OBS_GRACEFUL_SHUTDOWN"),
+            ("defaults: &d\n  x: 1\n", "unsupported YAML anchor"),
+        ):
+            kit.write(yml, base_ok + "---\n" + extra)
+            r = self.run_gate("--override", "standards.observability=on")
+            self.assertEqual(r.code, 1, f"{extra}: {r}")
+            self.assertIn(exp, r.out)
+        # B5 XML: logback-unused.xml, <springProfile name="test">, <logger name="...traceId.spanId"/> rejected
+        kit.write(yml, base_ok.replace("console: ecs", "console: none"))
+        kit.write(os.path.join(self.repo, "src/main/resources/logback-unused.xml"), "<configuration><pattern>%X{traceId} %X{spanId}</pattern></configuration>\n")
+        kit.write(os.path.join(self.repo, "src/main/resources/logback-spring.xml"),
+                  "<configuration><springProfile name=\"test\"><pattern>%X{traceId} %X{spanId}</pattern></springProfile><logger name=\"com.traceId.spanId\"/></configuration>\n")
+        r_xml = self.run_gate("--override", "standards.observability=on")
+        self.assertEqual(r_xml.code, 1, r_xml)
+        self.assertIn("OBS_TRACE_CORRELATION", r_xml.out)
+
+    def test_5_8_0_r2_yaml12_xml_dom_and_probe_defaults(self):
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/App.java"),
+                  "package com.example;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n@SpringBootApplication class App {}\n")
+        yml = os.path.join(self.repo, "src/main/resources/application.yml")
+        base_ok = ("server:\n  shutdown: graceful\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: 20s\n"
+                   "management:\n  endpoint:\n    health:\n      probes:\n        enabled: true\n"
+                   "logging:\n  structured:\n    format:\n      console: ecs\n")
+        for extra, exp, flag in (
+            ("# server: {\nserver:\n  shutdown: immediate\n", "OBS_GRACEFUL_SHUTDOWN", "standards.observability=on"),
+            ("spring:\n  mvc:\n    problemdetails: { # comment\n      enabled: false\n    }\n", "HTTP_PROBLEM_DETAIL", "standards.httpContract=on"),
+            ("server:\n  {\n    shutdown: immediate\n  }\n", "OBS_GRACEFUL_SHUTDOWN", "standards.observability=on"),
+            ("management:\n  endpoints:\n    web:\n      exposure:\n        include:\n          [ info, metrics ]\n", "OBS_K8S_PROBES", "standards.observability=on"),
+            ('server: {"shutdown":"immediate"}\n', "OBS_GRACEFUL_SHUTDOWN", "standards.observability=on"),
+            ("server:\n  shutdown: |-\n    immediate\n", "OBS_GRACEFUL_SHUTDOWN", "standards.observability=on"),
+            ("_bad: &_b\n  shutdown: immediate\nserver: *_b\n", "unsupported YAML anchor", "standards.observability=on"),
+            ("management:\n  endpoints:\n    access:\n      default: none\n", "OBS_K8S_PROBES", "standards.observability=on"),
+            ("management:\n  endpoints:\n    enabled-by-default: false\n", "OBS_K8S_PROBES", "standards.observability=on"),
+        ):
+            kit.write(yml, base_ok + "---\n" + extra)
+            r = self.run_gate("--override", flag)
+            self.assertEqual(r.code, 1, f"{extra}: {r}")
+            self.assertIn(exp, r.out)
+        # Positive: access.default=none + health.access=read-only AND enabled-by-default=false + health.enabled=true pass
+        kit.write(yml, base_ok + "management:\n  endpoints:\n    access:\n      default: none\n    enabled-by-default: false\n  endpoint:\n    health:\n      access: read-only\n      enabled: true\n      probes:\n        enabled: true\n")
+        self.assertEqual(self.run_gate("--override", "standards.observability=on").code, 0)
+        # R2-B2: application-prod.yml wiping logging.pattern.level + XML <springProfile name="!prod"> & nested test
+        kit.write(yml, base_ok.replace("structured:\n    format:\n      console: ecs", "pattern:\n    level: \"%5p [%X{traceId},%X{spanId}]\""))
+        prod_yml = os.path.join(self.repo, "src/main/resources/application-prod.yml")
+        kit.write(prod_yml, "logging:\n  pattern:\n    level: \"%5p\"\n")
+        r_pw = self.run_gate("--override", "standards.observability=on")
+        self.assertEqual(r_pw.code, 1, r_pw)
+        self.assertIn("OBS_TRACE_CORRELATION", r_pw.out)
+        os.remove(prod_yml)
+        kit.write(yml, base_ok.replace("console: ecs", "console: none"))
+        lb = os.path.join(self.repo, "src/main/resources/logback-spring.xml")
+        for xml_body, expect_rc in (
+            ("<configuration><springProfile name=\"!prod\"><pattern>%X{traceId} %X{spanId}</pattern></springProfile></configuration>\n", 1),
+            ("<configuration><springProfile name=\"test\"><springProfile name=\"a\">x</springProfile><pattern>%X{traceId} %X{spanId}</pattern></springProfile></configuration>\n", 1),
+            ("<configuration><springProfile name=\"prod | staging\"><pattern>%X{traceId} %X{spanId}</pattern></springProfile></configuration>\n", 0),
+        ):
+            kit.write(lb, xml_body)
+            r_x = self.run_gate("--override", "standards.observability=on")
+            self.assertEqual(r_x.code, expect_rc, f"{xml_body}: {r_x}")
+
+    def test_5_8_0_r3_probes_layouts_and_yaml_edges(self):
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/App.java"),
+                  "package com.example;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n@SpringBootApplication class App {}\n")
+        yml = os.path.join(self.repo, "src/main/resources/application.yml")
+        props = os.path.join(self.repo, "src/main/resources/application.properties")
+        prod_yml = os.path.join(self.repo, "src/main/resources/application-prod.yml")
+        l4j = os.path.join(self.repo, "src/main/resources/log4j2-spring.xml")
+        base_ok = ("server:\n  shutdown: graceful\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: 20s\n"
+                   "management:\n  endpoint:\n    health:\n      probes:\n        enabled: true\n"
+                   "logging:\n  structured:\n    format:\n      console: ecs\n")
+        for extra, exp in (
+            ("management.endpoints.access.max-permitted: none\nmanagement.endpoint.health.access: unrestricted\n", "max-permitted"),
+            ("management.endpoints.web.exposure.exclude[0]: health\n", "exclude"),
+            ("management.endpoints.web.exposure.exclude.0: health\n", "exclude"),
+            ("server:\n  shutdown: \"\\U00110000\"\n", "cannot parse YAML"),
+        ):
+            kit.write(yml, base_ok + "---\n" + extra)
+            r = self.run_gate("--override", "standards.observability=on")
+            self.assertEqual(r.code, 1, f"{extra}: {r}")
+            self.assertIn(exp, r.out)
+        # Positive: READ_ONLY, next-line block scalar with smaller body indent, Log4j2 <JsonTemplateLayout/>
+        kit.write(yml, "server:\n  shutdown:\n    |-\n   graceful\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: 20s\n"
+                  "management:\n  endpoints:\n    access:\n      default: none\n      max-permitted: READ_ONLY\n"
+                  "  endpoint:\n    health:\n      access: READ_ONLY\n      probes:\n        enabled: true\n")
+        kit.write(l4j, '<Configuration><Appenders><Console name="C"><JsonTemplateLayout eventTemplateUri="classpath:EcsLayout.json"/></Console></Appenders></Configuration>\n')
+        self.assertEqual(self.run_gate("--override", "standards.observability=on").code, 0)
+        # Negative: split XML PatternLayout, split logging.pattern.*, prod reset of health.access / health.enabled, indexed .properties
+        kit.write(l4j, '<Configuration><Appenders><Console name="C"><PatternLayout pattern="%X{traceId}"/></Console><File name="F"><PatternLayout pattern="%X{spanId}"/></File></Appenders></Configuration>\n')
+        self.assertEqual(self.run_gate("--override", "standards.observability=on").code, 1)
+        os.remove(l4j)
+        kit.write(yml, base_ok.replace("structured:\n    format:\n      console: ecs", 'pattern:\n    console: "%X{traceId}"\n    file: "%X{spanId}"'))
+        self.assertEqual(self.run_gate("--override", "standards.observability=on").code, 1)
+        kit.write(yml, base_ok + "management.endpoints.access.default: none\nmanagement.endpoint.health.access: read-only\nmanagement.endpoints.enabled-by-default: false\nmanagement.endpoint.health.enabled: true\n")
+        for prod_body, exp in (
+            ('management:\n  endpoint:\n    health:\n      access: "${HEALTH_ACCESS}"\n', "health.access"),
+            ('management:\n  endpoint:\n    health:\n      enabled: "${HEALTH_EN}"\n', "health.enabled"),
+            ("management:\n  endpoints:\n    access:\n      max-permitted: none\n", "max-permitted"),
+        ):
+            kit.write(prod_yml, prod_body)
+            r = self.run_gate("--override", "standards.observability=on")
+            self.assertEqual(r.code, 1, f"{prod_body}: {r}")
+            self.assertIn(exp, r.out)
+        os.remove(prod_yml); os.remove(yml)
+        kit.write(props, "server.shutdown=graceful\nspring.lifecycle.timeout-per-shutdown-phase=20s\nmanagement.endpoint.health.probes.enabled=true\nlogging.structured.format.console=ecs\nmanagement.endpoints.web.exposure.include=health\nmanagement.endpoints.web.exposure.include[0]=info\n")
+        r_idx = self.run_gate("--override", "standards.observability=on")
+        self.assertEqual(r_idx.code, 1, r_idx)
+        self.assertIn("OBS_K8S_PROBES", r_idx.out)
+
+    def test_5_8_0_r4_trace_pattern_precedence_and_xml_props(self):
+        kit.write(os.path.join(self.repo, "src/main/java/com/example/App.java"),
+                  "package com.example;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n@SpringBootApplication class App {}\n")
+        yml = os.path.join(self.repo, "src/main/resources/application.yml")
+        prod = os.path.join(self.repo, "src/main/resources/application-prod.yml")
+        lb = os.path.join(self.repo, "src/main/resources/logback-spring.xml")
+        base = "server:\n  shutdown: graceful\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: +20s\nmanagement:\n  endpoint:\n    health:\n      probes:\n        enabled: true\n"
+        # Non-log-line logging.pattern.* keys must not satisfy correlation
+        for bad_pat in ('logging.pattern.rolling-file-name: "a-traceId-spanId.log"\n', 'logging.pattern.dateformat: "traceId spanId"\n'):
+            kit.write(yml, base + bad_pat)
+            r = self.run_gate("--override", "standards.observability=on")
+            self.assertEqual(r.code, 1, f"{bad_pat}: {r}")
+            self.assertIn("OBS_TRACE_CORRELATION", r.out)
+        # logging.pattern.console in prod overrides base logging.pattern.level unless ${LOG_LEVEL_PATTERN} is embedded
+        kit.write(yml, base + 'logging.pattern.level: "%5p [%X{traceId},%X{spanId}]"\n')
+        kit.write(prod, 'logging.pattern.console: "%d %p %m%n"\n')
+        self.assertEqual(self.run_gate("--override", "standards.observability=on").code, 1)
+        kit.write(prod, 'logging.pattern.console: "%d ${LOG_LEVEL_PATTERN} %m%n"\n')
+        self.assertEqual(self.run_gate("--override", "standards.observability=on").code, 0)
+        # effStruct: file: none in prod preserves base console: ecs (+PT20S duration also valid)
+        kit.write(yml, base.replace("+20s", "+PT20S") + "logging.structured.format.console: ecs\n")
+        kit.write(prod, "logging.structured.format.file: none\n")
+        self.assertEqual(self.run_gate("--override", "standards.observability=on").code, 0)
+        os.remove(prod)
+        # Same-document XML <property> ref accepted only when referenced by active <pattern>
+        kit.write(yml, base)
+        kit.write(lb, '<configuration><property name="LP" value="%d %X{traceId} %X{spanId} %m%n"/><appender name="C"><encoder><pattern>${LP}</pattern></encoder></appender></configuration>\n')
+        self.assertEqual(self.run_gate("--override", "standards.observability=on").code, 0)
+        kit.write(lb, '<configuration><property name="LP" value="%d %X{traceId} %X{spanId} %m%n"/><appender name="C"><encoder><pattern>%d %m%n</pattern></encoder></appender></configuration>\n')
+        self.assertEqual(self.run_gate("--override", "standards.observability=on").code, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

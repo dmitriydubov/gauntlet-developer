@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.7.0 от 2026-12-31)
+# Бандл эталонного набора gauntlet (ревизия 5.8.0 от 2027-01-01)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли `gauntlet/roles/*.md`, настройки, `CLAUDE.md`, `RULES.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая проверку стандартов `tools/StandardsGate.java`, контур безопасности кода и артефактов `tools/SecurityGate.java` и SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, выбор проб `tools/probe_scope.py` и статус CI `tools/ci_status.py` — Python 3), каталог 15 классов риска `risks.md` с движком проб `risk/probe/`, адаптеры Google Antigravity (`gauntlet/adapters/antigravity/`) и Grok Build (`gauntlet/adapters/grok/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.7.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.8.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -64,8 +64,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet.yml` (30796 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (16758 байт)
-- `gauntlet/README.md` (25655 байт)
-- `gauntlet/REFERENCE.md` (88144 байт)
+- `gauntlet/README.md` (25483 байт)
+- `gauntlet/REFERENCE.md` (91054 байт)
 - `gauntlet/RULES.md` (9212 байт)
 - `gauntlet/SOURCES.md` (16917 байт)
 - `gauntlet/adapters/antigravity/README.md` (10743 байт)
@@ -95,20 +95,22 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/grok/project/.grok/config.toml` (712 байт)
 - `gauntlet/adapters/grok/project/.grok/hooks/gauntlet.json` (2265 байт)
 - `gauntlet/adapters/grok/project/AGENTS.md` (7339 байт)
-- `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (72106 байт)
+- `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (72962 байт)
+- `gauntlet/archtest/gauntlet/architecture/RuntimeBytecodeFlow.java` (79955 байт)
+- `gauntlet/archtest/gauntlet/architecture/RuntimeStandardsRules.java` (74790 байт)
 - `gauntlet/census/GauntletCensusListener.java` (6431 байт)
-- `gauntlet/config/architecture.properties` (3337 байт)
+- `gauntlet/config/architecture.properties` (3967 байт)
 - `gauntlet/config/checkstyle.xml` (6506 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
 - `gauntlet/config/db-migrations-allowlist.txt` (886 байт)
-- `gauntlet/config/gauntlet.properties` (15041 байт)
+- `gauntlet/config/gauntlet.properties` (15626 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1182 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11534 байт)
 - `gauntlet/config/prose.properties` (1643 байт)
 - `gauntlet/config/risks.properties` (1215 байт)
 - `gauntlet/config/security-allowlist.txt` (528 байт)
-- `gauntlet/gauntlet.gradle` (28534 байт)
+- `gauntlet/gauntlet.gradle` (28574 байт)
 - `gauntlet/gradle/checks.gradle` (19012 байт)
 - `gauntlet/gradle/journal.gradle` (14577 байт)
 - `gauntlet/gradle/jvm.gradle` (12960 байт)
@@ -119,7 +121,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/risks.gradle` (17419 байт)
 - `gauntlet/gradle/scope.gradle` (23900 байт)
 - `gauntlet/gradle/security.gradle` (9318 байт)
-- `gauntlet/gradle/standards.gradle` (28128 байт)
+- `gauntlet/gradle/standards.gradle` (29755 байт)
 - `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/diff_digest.py` (9285 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -129,7 +131,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (7957 байт)
 - `gauntlet/hooks/stop_gate.py` (83754 байт)
 - `gauntlet/hooks/stop_journal.py` (43961 байт)
-- `gauntlet/install.sh` (46136 байт)
+- `gauntlet/install.sh` (46374 байт)
 - `gauntlet/prose-documents.md` (13503 байт)
 - `gauntlet/prose-rules.md` (29835 байт)
 - `gauntlet/risk/probe/Endpoints.java` (13618 байт)
@@ -166,7 +168,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (10830 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/SecurityGate.java` (10678 байт)
-- `gauntlet/tools/StandardsGate.java` (10657 байт)
+- `gauntlet/tools/StandardsGate.java` (10776 байт)
 - `gauntlet/tools/TestCensus.java` (78873 байт)
 - `gauntlet/tools/ci_status.py` (54445 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
@@ -190,7 +192,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/security/SecurityArtifacts.java` (34470 байт)
 - `gauntlet/tools/security/SecurityCli.java` (14712 байт)
 - `gauntlet/tools/security/SecurityJavaSast.java` (37474 байт)
-- `gauntlet/tools/standards/StandardsCli.java` (84003 байт)
+- `gauntlet/tools/standards/StandardsCli.java` (79713 байт)
+- `gauntlet/tools/standards/StandardsConfigChecks.java` (70807 байт)
 - `gauntlet/tools/standards/StandardsDbMigrations.java` (84146 байт)
 - `gauntlet/tools/standards/StandardsPersistence.java` (81071 байт)
 - `gauntlet/tools/standards/StandardsRedOnBase.java` (53907 байт)
@@ -1462,7 +1465,7 @@ gauntlet/
                           GherkinMutator (no-skipped) + tools/gherkin/*, tools/pit/*, tools/security/*, tools/integrity/* и tools/standards/* (Java);
                           report_check.py, prose_check.py, symbol_map.py, docs_registry.py, probe_scope.py,
                           kit_update.py, ci_status.py (Python 3 stdlib)
-  archtest/               ArchUnit-тест, читающий config/architecture.properties
+  archtest/               ArchUnit-тест (ArchitectureTest + RuntimeStandardsRules/RuntimeBytecodeFlow), читающий config/architecture.properties
   risk/probe/             движок riskProbes (граничные входы через MockMvc и проба обработчика ошибок БД)
   sql/                    GauntletSqlInspector.java (слушатель JUnit Platform + Hibernate StatementInspector для детекции SQL N+1)
   census/                 GauntletCensusListener.java (слушатель JUnit Platform для testCensus)
@@ -1487,11 +1490,11 @@ gauntlet/
 | Gradle-задача | Инструмент | Порог по умолчанию | Где менять |
 |---|---|---|---|
 | `integrityCheck` | `IntegrityCheck.java` | 0 находок ослабления тестов/гейтов (`T1`–`T5`, `M1`–`M3`, `F1`, `B1`–`B5`, `P1`) | `config/integrity-allowlist.txt` |
-| `standardsGate` | `StandardsGate.java`, `gradle/standards.gradle` | 0 находок: fail-closed проверка ключей `standards.*` и `architecture.preset`, `format`, `nullSafety` (`NullAway`/`CheckerFramework` + `@NullMarked`), `compilerChecks`, `dependencyLocking`, `secretScan`, `gitConventions`, `docStructure`, `packageStructure` (глубина, размер, сингулярный нейминг пакетов, `navigation.md`), `dbMigrations` (неизменяемость миграций, zero-downtime SQL/Liquibase/Flyway, индексы FK, `ddl-auto`), `persistence` (`open-in-view=false`, межсрезовая изоляция SQL-таблиц, блокирующий I/O в `synchronized`), `apiLint`, `sast`, `supplyChain`, `releaseTags`, `tests.redOnBase`, `prose_check.py` | `config/gauntlet.properties`, `config/architecture.properties`, `config/db-migrations-allowlist.txt`, `config/prose.properties` |
+| `standardsGate` | `StandardsGate.java`, `gradle/standards.gradle` | 0 находок: fail-closed проверка ключей `standards.*` и `architecture.preset`, `format`, `nullSafety` (`NullAway` last-wins + `@NullMarked`), `compilerChecks`, `dependencyLocking`, `secretScan`, `gitConventions`, `docStructure`, `packageStructure`, `dbMigrations`, `persistence`, `observability` (конфиги), `resilience` (конфиги), `httpContract` (конфиги), `apiLint`, `sast`, `supplyChain`, `releaseTags`, `tests.redOnBase`, `prose_check.py` | `config/gauntlet.properties`, `config/architecture.properties`, `config/db-migrations-allowlist.txt`, `config/prose.properties` |
 | `securityGate` | `SecurityGate.java`, `gradle/security.gradle` | 0 находок (безусловно, без `later`/`off`): полный скан `Dockerfile`/`.dockerignore` (`SEC_DOCKER_*`), K8s/Helm (`SEC_K8S_*`), конфигов `src/main/resources` и OpenAPI `maxItems`/`maxLength` (`SEC_ASM_*`), а также SAST по `src/main/java` в `scope=changed\|all` (`SEC_JAVA_*`) | `config/security-allowlist.txt` (`<RULE_ID> <путь-или-glob> # <причина>`) |
 | `checkstyleGate` + `checkstyleBlackbox` | Checkstyle 12.3.1 | метод ≤ 25 строк, ≤ 4 параметров, CC ≤ 3, NPath ≤ 20, файл ≤ 300 строк, fan-out ≤ 20, вложенность `if` ≤ 2, JLS-имена пакетов, типов, методов, полей и констант | `config/checkstyle.xml` |
 | `pmdGate` + `pmdBlackbox` | PMD 7.27 | 0 антипаттернов (включая `src/test/**/blackbox/**/*.java` в `blackboxStyleGate` и `gauntletQuick`) | `config/pmd-ruleset.xml` |
-| `test` + `archTest` | JUnit + ArchUnit 1.5.1 | все тесты зелёные, пресет `architecture.preset` (`modular-ddd`), инкапсуляция срезов, `only.in.*`, отсутствие циклов компонентов и подпакетов, запрет `*Util`/`*Helper`/`*Manager`/`*ServiceImpl`, стереотипы, `package-private` видимость, границы `@Transactional`/JPA, идиомы Java 21–25 (`Clock`, деньги, `Optional`, Virtual Threads) и детектор SQL `N+1` `GauntletSqlInspector` | `config/architecture.properties` |
+| `test` + `archTest` | JUnit + ArchUnit 1.5.1 | все тесты зелёные, пресет `architecture.preset` (`modular-ddd`), инкапсуляция срезов, `only.in.*`, отсутствие циклов, запрет `*Util`/`*Helper`/`*Manager`/`*ServiceImpl`, стереотипы, `package-private` видимость, границы `@Transactional`/JPA, идиомы Java 21–25, байткод-правила `observability`/`resilience`/`httpContract`/`nullSafety` (`RuntimeStandardsRules` + ASM) и детектор SQL `N+1` `GauntletSqlInspector` | `config/architecture.properties` |
 | `testCensus` | `TestCensus.java`, `GauntletCensusListener.java` | выполнен каждый скомпилированный тестовый метод `test` и `archTest`, ни один не пропущен и не прерван (`T6`–`T9`) | `config/integrity-allowlist.txt` |
 | `crapGate` | `CrapGate.java` (JaCoCo XML) | CRAP ≤ **8** | `crap.threshold`, `config/crap-allowlist.txt` |
 | `dryGate` | PMD CPD 7.27 | 0 дублей ≥ 60 токенов | `dry.*` |
@@ -1978,6 +1981,12 @@ judge …`.
     `java.util.Date`/`Calendar`/`SimpleDateFormat`, `double`/`float`/`new BigDecimal(double)` для денег, `Optional.get()` и `Optional`
     в полях/параметрах, `Executors.newCachedThreadPool`, а в задачах `test` при наличии Hibernate автоматически включает
     потокобезопасный детектор SQL `N+1` (`GauntletSqlInspector`, порог `persistence.maxSameSelect=10`, допуски `persistence.nPlusOne.allow`).
+- **Наблюдаемость, устойчивость, HTTP-контракт (RFC 9457) и `null`-безопасность (`standards.observability`, `standards.resilience`, `standards.httpContract`, `standards.nullSafety`, 5.8.0, bytecode-first)**:
+  - единый источник истины для всех семантических правил Java — байткод после `compileJava` в `archTest` (`ArchitectureTest.java`, `RuntimeStandardsRules.java`, `RuntimeBytecodeFlow.java` на ArchUnit 1.5.1 + ASM 9), а `StandardsGate` (`StandardsConfigChecks.java`) и `standards.gradle` проверяют конфиги, `NullAway`-флаги (last-wins) и `@NullMarked` `package-info.java`; при включении любого из `observability`/`resilience`/`httpContract`/`nullSafety` `standardsGate` fail-closed требует активную задачу `archTest`;
+  - `standards.observability=on`: `OBS_GRACEFUL_SHUTDOWN`, `OBS_K8S_PROBES`, `OBS_TRACE_CORRELATION` (конфиги без `!test`/тестовых профилей), `OBS_SLF4J_CONCAT`, `OBS_LOST_STACKTRACE` (включая `lambda$*` и пользовательские `Throwable`) и `OBS_PII_TOSTRING` (`record` `ObjectMethods.bootstrap`, Lombok, рукописный `toString()` и `new String(char[])`);
+  - `standards.resilience=on`: `RES_BROKER_INFINITE_RETRY` (конечные ретраи/DLQ для `@RabbitListener`/`@KafkaListener`, включая унаследованные и мета-аннотированные методы, `FixedBackOff` и YAML block/flow) и `RES_SCHEDULED_NO_LOCK` (распределённая блокировка `@SchedulerLock` с непустым `javac`-свёрнутым именем, `LockProvider`/`*LockRegistry`/`RedissonClient`/`InterProcessLock` или `FOR UPDATE SKIP LOCKED` / `pg_*advisory*_lock`);
+  - `standards.httpContract=on`: `HTTP_PROBLEM_DETAIL` (RFC 9457 `ProblemDetail`/`ErrorResponse` в `@ExceptionHandler` без `problemdetails.enabled=false`), `HTTP_MISSING_VALID` (`@Valid`/`@Validated` по всем шагам контейнеров до листового DTO, включая `ACC_BRIDGE` generic-varargs, `HttpEntity`/`RequestEntity` и `? super DTO`) и `HTTP_UNBOUNDED_LIST` (`Pageable` с `max-page-size` или `@Max` на `GET`-списках, включая унаследованные/default-методы);
+  - `standards.nullSafety=on`: last-wins семантика `-XepOpt:NullAway:AnnotatedPackages=`, запрет обхода `NullAway:OFF/WARN`, `CustomGeneratedCodeAnnotations`, `Excluded*`, `ep.enabled=false` и проверка подлинного `@org.jspecify.annotations.NullMarked` (как в исходнике `package-info.java` с защитой от JLS §7.5.2/§7.5.3 подмены, так и по скомпилированному байткоду `package-info.class`/`module-info.class`).
 - **Бюджет действующего модуля**: прежние 24 000 байт держатся, пока не закрыта серия задач деления его документов.
   Серия закрыта, когда инструкция модуля укладывается в 10 000 байт.
 - **Деление проектной документации (`docs/design.md`)**: когда файл дизайна модуля превышает 40 КБ, он делится по темам
@@ -6483,6 +6492,11 @@ class ArchitectureTest {
         failIfAny(violations);
     }
 
+    @Test
+    void observabilityResilienceHttpAndNullSafetyHold() {
+        failIfAny(RuntimeStandardsRules.checkAll(POLICY, BASE, CLASSES, handwrittenAllClasses()));
+    }
+
     private static boolean toggleActive(String key, boolean fallback) {
         String v = prop(key);
         return "on".equals(v) || (v.isEmpty() && fallback);
@@ -7047,6 +7061,20 @@ class ArchitectureTest {
                 .collect(Collectors.toList());
     }
 
+    private static List<JavaClass> handwrittenAllClasses() {
+        Set<String> handwrittenTops = new HashSet<>();
+        for (JavaClass top : handwrittenTopLevelClasses()) {
+            handwrittenTops.add(top.getName());
+        }
+        return CLASSES.stream()
+                .filter(c -> !c.getModifiers().contains(JavaModifier.SYNTHETIC)
+                        && !"package-info".equals(c.getSimpleName())
+                        && !"module-info".equals(c.getSimpleName())
+                        && handwrittenTops.contains(topLevelOf(c).getName()))
+                .sorted(Comparator.comparing(JavaClass::getName))
+                .collect(Collectors.toList());
+    }
+
     private static boolean isGeneratedClass(JavaClass c, List<Path> roots) {
         for (JavaAnnotation<?> ann : c.getAnnotations()) {
             if ("Generated".equals(ann.getRawType().getSimpleName())) {
@@ -7110,6 +7138,2803 @@ class ArchitectureTest {
 }
 
 ===== END FILE gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java =====
+
+===== BEGIN FILE gauntlet/archtest/gauntlet/architecture/RuntimeBytecodeFlow.java =====
+package gauntlet.architecture;
+
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.Source;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.AnnotationVisitor;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.ClassReader;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.ClassVisitor;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.Handle;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.Label;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.MethodVisitor;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.Opcodes;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.Type;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.TypePath;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.TypeReference;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * ASM 9 bytecode inspector and monotone bitmask intraprocedural flow analyzer
+ * for Gauntlet 5.8.0 (SLF4J concat/stacktrace, PII toString, FixedBackOff, ACC_BRIDGE, TypePath).
+ * Java 8 compatible.
+ */
+final class RuntimeBytecodeFlow {
+
+    private RuntimeBytecodeFlow() {}
+
+    static final int B_DYN_STR = 1;
+    static final int B_ERR_MSG = 1 << 1;
+    static final int B_SENSITIVE = 1 << 2;
+    static final int B_THROWABLE = 1 << 3;
+    static final int B_NON_CONST = 1 << 4;
+    static final int B_BUILDER_CAUSE = 1 << 5;
+    static final int B_BUILDER_ERR = 1 << 6;
+    static final int B_THIS = 1 << 7;
+    static final int B_LONG_UNLIM = 1 << 8;
+    static final int B_BUILDER_WARN = 1 << 9;
+    static final int B_BO_UNLIM = 1 << 10;
+    static final int B_SKIP_LOCKED = 1 << 11;
+
+    static final Pattern SKIP_LOCKED_SQL = Pattern.compile(
+            "(?i)\\bFOR\\s+UPDATE\\s+SKIP\\s+LOCKED\\b|\\bpg_(?:try_)?advisory(?:_xact)?_lock\\b");
+    private static final Pattern MASK_METHOD_RX = Pattern.compile(
+            "(?i).*(?:mask|redact|obfuscate|sanitize|anonymize|hash|digest|sha256|sha512|hmac|fingerprint|hide).*");
+    private static final Set<String> SLF4J_LEVELS = new HashSet<>(Arrays.asList("trace", "debug", "info", "warn", "error"));
+    private static final Set<String> SQL_EXECUTION_SINKS = new HashSet<>(Arrays.asList(
+            "java/sql/Connection", "java/sql/Statement", "java/sql/PreparedStatement", "java/sql/CallableStatement",
+            "jakarta/persistence/EntityManager", "javax/persistence/EntityManager",
+            "org/hibernate/Session", "org/hibernate/SharedSessionContract",
+            "org/springframework/jdbc/core/JdbcTemplate", "org/springframework/jdbc/core/JdbcOperations",
+            "org/springframework/jdbc/core/namedparam/NamedParameterJdbcTemplate",
+            "org/springframework/jdbc/core/namedparam/NamedParameterJdbcOperations",
+            "org/springframework/jdbc/core/simple/JdbcClient", "org/springframework/r2dbc/core/DatabaseClient",
+            "org/jooq/DSLContext", "org/apache/ibatis/session/SqlSession"));
+    private static final Set<String> TEXT_BUILDERS = new HashSet<>(Arrays.asList(
+            "java/lang/StringBuilder", "java/lang/StringBuffer", "java/util/StringJoiner",
+            "java/io/StringWriter", "java/io/CharArrayWriter", "java/io/ByteArrayOutputStream"));
+    private static final Set<String> TEXT_MUTATORS = new HashSet<>(Arrays.asList(
+            "<init>", "append", "appendCodePoint", "insert", "replace", "add", "merge",
+            "write", "writeBytes", "setCharAt", "reverse", "delete", "deleteCharAt", "setEmptyValue"));
+    private static final Set<String> TEXT_READERS = new HashSet<>(Arrays.asList(
+            "toString", "substring", "subSequence", "toCharArray", "toByteArray"));
+
+    private static final class TryBlock {
+        final Label start, end, handler;
+        final String type;
+        TryBlock(Label start, Label end, Label handler, String type) {
+            this.start = start; this.end = end; this.handler = handler; this.type = type;
+        }
+    }
+
+    private static final class Insn {
+        final int op;
+        final int intArg;
+        final String owner, name, desc, bsmOwner;
+        final Object ldcVal;
+        final Label target;
+        final Label[] switchTargets;
+
+        Insn(int op, int intArg, String owner, String name, String desc, String bsmOwner, Object ldcVal, Label target, Label[] switchTargets) {
+            this.op = op; this.intArg = intArg; this.owner = owner; this.name = name; this.desc = desc;
+            this.bsmOwner = bsmOwner; this.ldcVal = ldcVal; this.target = target; this.switchTargets = switchTargets;
+        }
+    }
+
+    static final class MethodAsm {
+        final String name, desc;
+        final boolean isStatic, isAbstract, isBridge, isSynthetic;
+        final List<Insn> insns = new ArrayList<>();
+        final Map<Label, Integer> labels = new HashMap<>();
+        final List<TryBlock> tryBlocks = new ArrayList<>();
+        final Set<String> printStackTraceOwners = new HashSet<>();
+        boolean mayUseSlf4j;
+        boolean recordDefaultToString;
+        boolean mayUseBackOff;
+        boolean mayHaveSkipLockedSql;
+
+        MethodAsm(int access, String name, String desc) {
+            this.name = name; this.desc = desc;
+            this.isStatic = (access & Opcodes.ACC_STATIC) != 0;
+            this.isAbstract = (access & Opcodes.ACC_ABSTRACT) != 0;
+            this.isBridge = (access & Opcodes.ACC_BRIDGE) != 0;
+            this.isSynthetic = (access & Opcodes.ACC_SYNTHETIC) != 0;
+        }
+    }
+
+    static final class ClassAsmFacts {
+        final Map<String, Map<Integer, List<TypePath>>> typeValidPaths = new HashMap<>();
+        final Map<String, Map<Integer, Long>> typeMaxParamValues = new HashMap<>();
+        final Map<String, Set<String>> bridgeTargetsToErased = new HashMap<>();
+        final List<String> classAnnotationDescs = new ArrayList<>();
+        final List<MethodAsm> methods = new ArrayList<>();
+        boolean rabbitSetRequeueFalse;
+        boolean callsSetCommonErrorHandler;
+    }
+
+    static ClassAsmFacts asmFor(JavaClass cls, Map<String, ClassAsmFacts> cache, List<String> violations) {
+        ClassAsmFacts existing = cache.get(cls.getName());
+        if (existing != null) return existing;
+        ClassAsmFacts facts = inspectClassAsm(cls, violations);
+        cache.put(cls.getName(), facts);
+        return facts;
+    }
+
+    private static ClassAsmFacts inspectClassAsm(JavaClass c, List<String> violations) {
+        final ClassAsmFacts facts = new ClassAsmFacts();
+        Source src = c.getSource().orElse(null);
+        if (src == null) return facts;
+        try (InputStream in = src.getUri().toURL().openStream()) {
+            new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
+                @Override
+                public AnnotationVisitor visitAnnotation(String desc, boolean visible) {
+                    facts.classAnnotationDescs.add(desc);
+                    return null;
+                }
+
+                @Override
+                public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] ex) {
+                    final String key = asmMethodSigKey(name, desc);
+                    final MethodAsm ma = new MethodAsm(access, name, desc);
+                    facts.methods.add(ma);
+                    final int paramCount = Type.getArgumentTypes(desc).length;
+                    return buildMethodVisitor(facts, ma, key, paramCount);
+                }
+            }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        } catch (IOException e) {
+            violations.add("Cannot read bytecode of " + c.getName() + ": " + e.getMessage());
+        }
+        return facts;
+    }
+
+    private static MethodVisitor buildMethodVisitor(
+            final ClassAsmFacts facts, final MethodAsm ma, final String key, final int paramCount) {
+        final int[] prevOp = {-1};
+        return new MethodVisitor(Opcodes.ASM9) {
+            @Override public void visitLabel(Label label) { ma.labels.put(label, ma.insns.size()); }
+            @Override public void visitTryCatchBlock(Label s, Label e, Label h, String t) { ma.tryBlocks.add(new TryBlock(s, e, h, t)); }
+            @Override public void visitInsn(int op) { ma.insns.add(new Insn(op, 0, null, null, null, null, null, null, null)); prevOp[0] = op; }
+            @Override public void visitIntInsn(int op, int arg) { ma.insns.add(new Insn(op, arg, null, null, null, null, null, null, null)); prevOp[0] = op; }
+            @Override public void visitVarInsn(int op, int var) { ma.insns.add(new Insn(op, var, null, null, null, null, null, null, null)); prevOp[0] = op; }
+            @Override public void visitTypeInsn(int op, String type) { ma.insns.add(new Insn(op, 0, type, null, null, null, null, null, null)); prevOp[0] = op; }
+            @Override public void visitFieldInsn(int op, String owner, String n, String d) { ma.insns.add(new Insn(op, 0, owner, n, d, null, null, null, null)); prevOp[0] = op; }
+            @Override public void visitIincInsn(int var, int inc) { ma.insns.add(new Insn(Opcodes.IINC, var, null, null, null, null, null, null, null)); prevOp[0] = Opcodes.IINC; }
+            @Override public void visitJumpInsn(int op, Label lbl) { ma.insns.add(new Insn(op, 0, null, null, null, null, null, lbl, null)); prevOp[0] = op; }
+            @Override public void visitMultiANewArrayInsn(String d, int dims) { ma.insns.add(new Insn(Opcodes.MULTIANEWARRAY, dims, null, null, d, null, null, null, null)); prevOp[0] = Opcodes.MULTIANEWARRAY; }
+            @Override public void visitTableSwitchInsn(int min, int max, Label dflt, Label... lbls) {
+                ma.insns.add(new Insn(Opcodes.TABLESWITCH, 0, null, null, null, null, null, dflt, lbls)); prevOp[0] = Opcodes.TABLESWITCH;
+            }
+            @Override public void visitLookupSwitchInsn(Label dflt, int[] keys, Label[] lbls) {
+                ma.insns.add(new Insn(Opcodes.LOOKUPSWITCH, 0, null, null, null, null, null, dflt, lbls)); prevOp[0] = Opcodes.LOOKUPSWITCH;
+            }
+            @Override public void visitLdcInsn(Object val) {
+                if (val instanceof String && SKIP_LOCKED_SQL.matcher((String) val).find()) ma.mayHaveSkipLockedSql = true;
+                ma.insns.add(new Insn(Opcodes.LDC, 0, null, null, null, null, val, null, null)); prevOp[0] = Opcodes.LDC;
+            }
+            @Override public void visitInvokeDynamicInsn(String n, String d, Handle bsm, Object... args) {
+                String bo = bsm != null ? bsm.getOwner() : "";
+                if ("toString".equals(ma.name) && "()Ljava/lang/String;".equals(ma.desc)
+                        && "java/lang/runtime/ObjectMethods".equals(bo) && "toString".equals(n)) {
+                    ma.recordDefaultToString = true;
+                }
+                ma.insns.add(new Insn(Opcodes.INVOKEDYNAMIC, 0, null, n, d, bo, null, null, null)); prevOp[0] = Opcodes.INVOKEDYNAMIC;
+            }
+            @Override public void visitMethodInsn(int op, String owner, String mName, String mDesc, boolean isIf) {
+                if (ma.isBridge && ma.name.equals(mName) && Type.getArgumentTypes(mDesc).length == paramCount) {
+                    facts.bridgeTargetsToErased.computeIfAbsent(asmMethodSigKey(mName, mDesc), k -> new HashSet<String>()).add(key);
+                }
+                if ("printStackTrace".equals(mName)) ma.printStackTraceOwners.add(owner);
+                if ("org/slf4j/Logger".equals(owner) || "org/slf4j/spi/LoggingEventBuilder".equals(owner)) ma.mayUseSlf4j = true;
+                if ("setDefaultRequeueRejected".equals(mName) && "(Z)V".equals(mDesc) && prevOp[0] == Opcodes.ICONST_0) {
+                    facts.rabbitSetRequeueFalse = true;
+                }
+                if ("setCommonErrorHandler".equals(mName)) facts.callsSetCommonErrorHandler = true;
+                if ("org/springframework/util/backoff/FixedBackOff".equals(owner)
+                        || "org/springframework/util/backoff/ExponentialBackOff".equals(owner)) {
+                    ma.mayUseBackOff = true;
+                }
+                ma.insns.add(new Insn(op, 0, owner, mName, mDesc, null, null, null, null));
+                prevOp[0] = op;
+            }
+
+            @Override public AnnotationVisitor visitTypeAnnotation(int typeRef, TypePath typePath, String aDesc, boolean vis) {
+                TypeReference tr = new TypeReference(typeRef);
+                if (tr.getSort() == TypeReference.METHOD_FORMAL_PARAMETER) {
+                    final int pIdx = tr.getFormalParameterIndex();
+                    if ("Ljakarta/validation/Valid;".equals(aDesc) || "Ljavax/validation/Valid;".equals(aDesc)) {
+                        facts.typeValidPaths.computeIfAbsent(key, k -> new HashMap<Integer, List<TypePath>>())
+                                .computeIfAbsent(pIdx, k -> new ArrayList<TypePath>()).add(typePath);
+                    }
+                    final boolean isMax = "Ljakarta/validation/constraints/Max;".equals(aDesc)
+                            || "Ljavax/validation/constraints/Max;".equals(aDesc);
+                    final boolean isRange = "Lorg/hibernate/validator/constraints/Range;".equals(aDesc);
+                    if (typePath == null && (isMax || isRange)) {
+                        return new AnnotationVisitor(Opcodes.ASM9) {
+                            @Override public void visit(String name, Object value) {
+                                if (((isMax && "value".equals(name)) || (isRange && "max".equals(name))) && value instanceof Number) {
+                                    facts.typeMaxParamValues.computeIfAbsent(key, k -> new HashMap<Integer, Long>())
+                                            .put(pIdx, Long.valueOf(((Number) value).longValue()));
+                                }
+                            }
+                        };
+                    }
+                }
+                return null;
+            }
+        };
+    }
+
+    static final class FlowResult {
+        boolean slf4jConcat;
+        boolean lostStacktrace;
+        boolean toStringLeaksSensitive;
+        boolean kafkaUnlimitedBackOff;
+        boolean hasSqlSkipLocked;
+    }
+
+    private static final class FlowFrame {
+        final int[] locals;
+        final int[] localArr;
+        int[] stack;
+        int[] stackArr;
+        int[] stackLocal;
+        int top;
+
+        FlowFrame(int maxLocals) {
+            this.locals = new int[maxLocals];
+            this.localArr = new int[maxLocals];
+            Arrays.fill(this.localArr, -1);
+            this.stack = new int[32];
+            this.stackArr = new int[32];
+            this.stackLocal = new int[32];
+            Arrays.fill(this.stackArr, -1);
+            Arrays.fill(this.stackLocal, -1);
+        }
+
+        FlowFrame copy() {
+            FlowFrame f = new FlowFrame(locals.length);
+            System.arraycopy(locals, 0, f.locals, 0, locals.length);
+            System.arraycopy(localArr, 0, f.localArr, 0, localArr.length);
+            f.stack = Arrays.copyOf(stack, stack.length);
+            f.stackArr = Arrays.copyOf(stackArr, stackArr.length);
+            f.stackLocal = Arrays.copyOf(stackLocal, stackLocal.length);
+            f.top = top;
+            return f;
+        }
+
+        void push(int bits, int arrId) { push(bits, arrId, -1); }
+
+        void push(int bits, int arrId, int localIdx) {
+            if (top >= stack.length) {
+                int old = stack.length;
+                stack = Arrays.copyOf(stack, old * 2);
+                stackArr = Arrays.copyOf(stackArr, old * 2);
+                stackLocal = Arrays.copyOf(stackLocal, old * 2);
+                Arrays.fill(stackArr, old, stackArr.length, -1);
+                Arrays.fill(stackLocal, old, stackLocal.length, -1);
+            }
+            stack[top] = bits; stackArr[top] = arrId; stackLocal[top] = localIdx; top++;
+        }
+
+        int popBits() { return top > 0 ? stack[--top] : B_NON_CONST; }
+        int popArr() { return top >= 0 && top < stackArr.length ? stackArr[top] : -1; }
+        int popLocal() { return top >= 0 && top < stackLocal.length ? stackLocal[top] : -1; }
+
+        void markArrBit(int arrId, int bit) {
+            for (int i = 0; i < locals.length; i++) if (localArr[i] == arrId) locals[i] |= bit;
+            for (int i = 0; i < top; i++) if (stackArr[i] == arrId) stack[i] |= bit;
+        }
+
+        void clearBackOffUnlim(int localIdx, int arrId) {
+            if (localIdx >= 0 && localIdx < locals.length) locals[localIdx] &= ~B_BO_UNLIM;
+            if (arrId >= 0) {
+                for (int i = 0; i < locals.length; i++) if (localArr[i] == arrId) locals[i] &= ~B_BO_UNLIM;
+                for (int i = 0; i < top; i++) if (stackArr[i] == arrId) stack[i] &= ~B_BO_UNLIM;
+            }
+        }
+
+        boolean anyLocalUnlim() {
+            for (int b : locals) if ((b & B_BO_UNLIM) != 0) return true;
+            return false;
+        }
+    }
+
+    private static final int ARR_TAINT_MASK = B_DYN_STR | B_ERR_MSG | B_SENSITIVE | B_THROWABLE | B_SKIP_LOCKED;
+
+    private static final class ArrTable {
+        int[] bits;
+        int nextId;
+        boolean changed;
+        final Map<Long, Integer> mergeIds = new HashMap<>();
+
+        ArrTable(int n) { this.bits = new int[Math.max(n + 16, 32)]; this.nextId = n; }
+        int get(int id) { return id >= 0 && id < bits.length ? bits[id] : 0; }
+        void or(int id, int add) {
+            if (id < 0 || add == 0) return;
+            if (id >= bits.length) bits = Arrays.copyOf(bits, Math.max(id + 16, bits.length * 2));
+            int nb = bits[id] | add;
+            if (nb != bits[id]) { bits[id] = nb; changed = true; }
+        }
+        int mergeBucket(int targetPc, int isStack, int slot) {
+            long k = (((long) targetPc) << 17) | (((long) isStack) << 16) | (slot & 0xFFFFL);
+            Integer ex = mergeIds.get(k);
+            if (ex != null) return ex.intValue();
+            int id = nextId++;
+            if (id >= bits.length) bits = Arrays.copyOf(bits, Math.max(id + 16, bits.length * 2));
+            mergeIds.put(k, Integer.valueOf(id));
+            return id;
+        }
+    }
+
+    private static int foldArr(int bits, int arrId, ArrTable arr) {
+        return arrId >= 0 ? (bits | (arr.get(arrId) & ARR_TAINT_MASK)) : bits;
+    }
+
+    private static boolean mergeFrame(FlowFrame[] frames, int targetPc, FlowFrame src, ArrTable arr) {
+        if (targetPc < 0 || targetPc >= frames.length) return false;
+        FlowFrame dst = frames[targetPc];
+        if (dst == null) { frames[targetPc] = src.copy(); return true; }
+        boolean changed = false;
+        for (int i = 0; i < dst.locals.length; i++) {
+            int nb = dst.locals[i] | src.locals[i];
+            if (dst.localArr[i] != src.localArr[i]) {
+                nb = foldArr(foldArr(nb, dst.localArr[i], arr), src.localArr[i], arr);
+                int tgt = ((nb & B_BO_UNLIM) != 0) ? -1 : arr.mergeBucket(targetPc, 0, i);
+                if (tgt >= 0) arr.or(tgt, nb & ARR_TAINT_MASK);
+                if (dst.localArr[i] != tgt) { dst.localArr[i] = tgt; changed = true; }
+            }
+            if (nb != dst.locals[i]) { dst.locals[i] = nb; changed = true; }
+        }
+        int lim = Math.min(dst.top, src.top);
+        for (int i = 0; i < lim; i++) {
+            int nb = dst.stack[i] | src.stack[i];
+            if (dst.stackArr[i] != src.stackArr[i]) {
+                nb = foldArr(foldArr(nb, dst.stackArr[i], arr), src.stackArr[i], arr);
+                int tgt = ((nb & B_BO_UNLIM) != 0) ? -1 : arr.mergeBucket(targetPc, 1, i);
+                if (tgt >= 0) arr.or(tgt, nb & ARR_TAINT_MASK);
+                if (dst.stackArr[i] != tgt) { dst.stackArr[i] = tgt; changed = true; }
+            }
+            if (nb != dst.stack[i]) { dst.stack[i] = nb; changed = true; }
+            if (dst.stackLocal[i] >= 0 && dst.stackLocal[i] != src.stackLocal[i]) { dst.stackLocal[i] = -1; changed = true; }
+        }
+        return changed;
+    }
+
+    static FlowResult runBytecodeFlow(MethodAsm ma, Set<String> sensitiveFields, JavaClasses allClasses) {
+        FlowResult res = new FlowResult();
+        int n = ma.insns.size();
+        if (n == 0) return res;
+        boolean inToString = !sensitiveFields.isEmpty();
+        Set<String> sensitiveGetters = new HashSet<>();
+        for (String sf : sensitiveFields) {
+            sensitiveGetters.add(sf);
+            if (!sf.isEmpty()) sensitiveGetters.add("get" + Character.toUpperCase(sf.charAt(0)) + sf.substring(1));
+        }
+        Type[] paramTypes = Type.getArgumentTypes(ma.desc);
+        int maxLocals = ma.isStatic ? 0 : 1;
+        for (Type pt : paramTypes) maxLocals += pt.getSize();
+        for (Insn ins : ma.insns) {
+            if ((ins.op >= Opcodes.ILOAD && ins.op <= Opcodes.ALOAD)
+                    || (ins.op >= Opcodes.ISTORE && ins.op <= Opcodes.ASTORE) || ins.op == Opcodes.IINC) {
+                int need = ins.intArg + ((ins.op == Opcodes.LLOAD || ins.op == Opcodes.DLOAD
+                        || ins.op == Opcodes.LSTORE || ins.op == Opcodes.DSTORE) ? 2 : 1);
+                if (need > maxLocals) maxLocals = need;
+            }
+        }
+        maxLocals = Math.max(maxLocals, 4);
+        FlowFrame entry = new FlowFrame(maxLocals);
+        int slot = 0;
+        if (!ma.isStatic) entry.locals[slot++] = B_THIS | B_NON_CONST;
+        for (Type pt : paramTypes) {
+            int pb = B_NON_CONST;
+            if (pt.getSort() == Type.OBJECT && isThrowableOwner(pt.getInternalName(), allClasses)) pb |= B_THROWABLE;
+            entry.locals[slot] = pb;
+            slot += pt.getSize();
+        }
+        FlowFrame[] frames = new FlowFrame[n];
+        ArrTable arr = new ArrTable(n);
+        frames[0] = entry;
+        ArrayDeque<Integer> work = new ArrayDeque<>();
+        work.add(0);
+        int steps = 0, maxSteps = n * 48 + 512;
+        while (!work.isEmpty() && steps++ < maxSteps) {
+            int pc = work.poll();
+            FlowFrame st = frames[pc].copy();
+            for (TryBlock tb : ma.tryBlocks) {
+                Integer s = ma.labels.get(tb.start), e = ma.labels.get(tb.end), h = ma.labels.get(tb.handler);
+                if (s != null && e != null && h != null && pc >= s && pc < e) {
+                    FlowFrame hf = new FlowFrame(maxLocals);
+                    System.arraycopy(st.locals, 0, hf.locals, 0, maxLocals);
+                    System.arraycopy(st.localArr, 0, hf.localArr, 0, maxLocals);
+                    hf.push(B_THROWABLE | B_NON_CONST, -1);
+                    if (mergeFrame(frames, h, hf, arr)) work.add(h);
+                }
+            }
+            Insn ins = ma.insns.get(pc);
+            arr.changed = false;
+            boolean fallsThrough = stepInsn(ma, pc, ins, st, arr, inToString, sensitiveFields, sensitiveGetters, allClasses, res);
+            if (arr.changed) {
+                for (int k = 0; k < n; k++) if (frames[k] != null && !work.contains(k)) work.add(k);
+            }
+            if (fallsThrough && pc + 1 < n && mergeFrame(frames, pc + 1, st, arr)) work.add(pc + 1);
+            if (ins.target != null) {
+                Integer tgt = ma.labels.get(ins.target);
+                if (tgt != null && mergeFrame(frames, tgt, st, arr)) work.add(tgt);
+            }
+            if (ins.switchTargets != null) {
+                for (Label sl : ins.switchTargets) {
+                    Integer tgt = ma.labels.get(sl);
+                    if (tgt != null && mergeFrame(frames, tgt, st, arr)) work.add(tgt);
+                }
+            }
+        }
+        return res;
+    }
+
+    private static boolean stepInsn(
+            MethodAsm ma, int pc, Insn ins, FlowFrame st, ArrTable arr,
+            boolean inToString, Set<String> sensitiveFields, Set<String> sensitiveGetters,
+            JavaClasses allClasses, FlowResult res) {
+        int op = ins.op;
+        if (op == Opcodes.NOP) return true;
+        if (op == Opcodes.ICONST_M1) { st.push(B_LONG_UNLIM, -1); return true; }
+        if (op == Opcodes.BIPUSH || op == Opcodes.SIPUSH) {
+            st.push(ins.intArg < 0 ? B_LONG_UNLIM : 0, -1); return true;
+        }
+        if (op == Opcodes.ACONST_NULL || (op >= Opcodes.ICONST_0 && op <= Opcodes.ICONST_5)
+                || (op >= Opcodes.FCONST_0 && op <= Opcodes.FCONST_2)) {
+            st.push(0, -1); return true;
+        }
+        if (op == Opcodes.LCONST_0 || op == Opcodes.LCONST_1 || op == Opcodes.DCONST_0 || op == Opcodes.DCONST_1) {
+            st.push(0, -1); st.push(0, -1); return true;
+        }
+        if (op == Opcodes.LDC) {
+            if (ins.ldcVal instanceof Long) {
+                long lv = ((Long) ins.ldcVal).longValue();
+                int lb = (lv == Long.MAX_VALUE || lv < 0L) ? B_LONG_UNLIM : 0;
+                st.push(lb, -1); st.push(0, -1);
+            } else if (ins.ldcVal instanceof Integer) {
+                st.push(((Integer) ins.ldcVal).intValue() < 0 ? B_LONG_UNLIM : 0, -1);
+            } else if (ins.ldcVal instanceof Double) { st.push(0, -1); st.push(0, -1); }
+            else if (ins.ldcVal instanceof String) {
+                int sb = SKIP_LOCKED_SQL.matcher((String) ins.ldcVal).find() ? B_SKIP_LOCKED : 0;
+                st.push(sb, -1);
+            } else st.push(B_NON_CONST, -1);
+            return true;
+        }
+        if (op == Opcodes.ILOAD || op == Opcodes.FLOAD) { st.push(st.locals[ins.intArg], st.localArr[ins.intArg]); return true; }
+        if (op == Opcodes.ALOAD) { st.push(st.locals[ins.intArg], st.localArr[ins.intArg], ins.intArg); return true; }
+        if (op == Opcodes.LLOAD || op == Opcodes.DLOAD) {
+            st.push(st.locals[ins.intArg], -1); st.push(0, -1); return true;
+        }
+        if (op == Opcodes.ISTORE || op == Opcodes.FSTORE || op == Opcodes.ASTORE) {
+            int b = st.popBits(), a = st.popArr();
+            st.locals[ins.intArg] = b; st.localArr[ins.intArg] = a; return true;
+        }
+        if (op == Opcodes.LSTORE || op == Opcodes.DSTORE) {
+            st.popBits(); int b = st.popBits();
+            st.locals[ins.intArg] = b; st.localArr[ins.intArg] = -1; return true;
+        }
+        return stepInsnRest(ma, pc, ins, st, arr, inToString, sensitiveFields, sensitiveGetters, allClasses, res);
+    }
+
+    private static boolean stepInsnRest(
+            MethodAsm ma, int pc, Insn ins, FlowFrame st, ArrTable arr,
+            boolean inToString, Set<String> sensitiveFields, Set<String> sensitiveGetters,
+            JavaClasses allClasses, FlowResult res) {
+        int op = ins.op;
+        if (op == Opcodes.IALOAD || op == Opcodes.FALOAD || op == Opcodes.AALOAD || op == Opcodes.BALOAD || op == Opcodes.CALOAD || op == Opcodes.SALOAD) {
+            st.popBits(); int ab = st.popBits(), ai = st.popArr();
+            int elem = B_NON_CONST | (ab & (B_DYN_STR | B_ERR_MSG | B_SENSITIVE | B_THROWABLE)) | arr.get(ai);
+            st.push(elem, -1); return true;
+        }
+        if (op == Opcodes.LALOAD || op == Opcodes.DALOAD) { st.popBits(); st.popBits(); st.push(B_NON_CONST, -1); st.push(0, -1); return true; }
+        if (op == Opcodes.IASTORE || op == Opcodes.FASTORE || op == Opcodes.AASTORE || op == Opcodes.BASTORE || op == Opcodes.CASTORE || op == Opcodes.SASTORE) {
+            int vb = st.popBits(), va = st.popArr();
+            vb = foldArr(vb, va, arr);
+            st.popBits(); st.popBits(); int ai = st.popArr();
+            if ((vb & B_BO_UNLIM) != 0) res.kafkaUnlimitedBackOff = true;
+            arr.or(ai, vb & ~B_BO_UNLIM);
+            return true;
+        }
+        if (op == Opcodes.LASTORE || op == Opcodes.DASTORE) { st.popBits(); st.popBits(); st.popBits(); st.popBits(); return true; }
+        if (op == Opcodes.POP) { if ((st.popBits() & B_BO_UNLIM) != 0) res.kafkaUnlimitedBackOff = true; return true; }
+        if (op == Opcodes.POP2) { if (((st.popBits() | st.popBits()) & B_BO_UNLIM) != 0) res.kafkaUnlimitedBackOff = true; return true; }
+        if (op == Opcodes.DUP) { int b = st.popBits(), a = st.popArr(), l = st.popLocal(); st.push(b, a, l); st.push(b, a, l); return true; }
+        if (op == Opcodes.DUP_X1) {
+            int b1 = st.popBits(), a1 = st.popArr(), l1 = st.popLocal(), b2 = st.popBits(), a2 = st.popArr(), l2 = st.popLocal();
+            st.push(b1, a1, l1); st.push(b2, a2, l2); st.push(b1, a1, l1); return true;
+        }
+        if (op == Opcodes.DUP_X2) {
+            int b1 = st.popBits(), a1 = st.popArr(), l1 = st.popLocal(), b2 = st.popBits(), a2 = st.popArr(), l2 = st.popLocal(), b3 = st.popBits(), a3 = st.popArr(), l3 = st.popLocal();
+            st.push(b1, a1, l1); st.push(b3, a3, l3); st.push(b2, a2, l2); st.push(b1, a1, l1); return true;
+        }
+        if (op == Opcodes.DUP2) {
+            int b1 = st.popBits(), a1 = st.popArr(), l1 = st.popLocal(), b2 = st.popBits(), a2 = st.popArr(), l2 = st.popLocal();
+            st.push(b2, a2, l2); st.push(b1, a1, l1); st.push(b2, a2, l2); st.push(b1, a1, l1); return true;
+        }
+        if (op == Opcodes.DUP2_X1) {
+            int b1 = st.popBits(), a1 = st.popArr(), l1 = st.popLocal(), b2 = st.popBits(), a2 = st.popArr(), l2 = st.popLocal(), b3 = st.popBits(), a3 = st.popArr(), l3 = st.popLocal();
+            st.push(b2, a2, l2); st.push(b1, a1, l1); st.push(b3, a3, l3); st.push(b2, a2, l2); st.push(b1, a1, l1); return true;
+        }
+        if (op == Opcodes.DUP2_X2) {
+            int b1 = st.popBits(), a1 = st.popArr(), l1 = st.popLocal(), b2 = st.popBits(), a2 = st.popArr(), l2 = st.popLocal(), b3 = st.popBits(), a3 = st.popArr(), l3 = st.popLocal(), b4 = st.popBits(), a4 = st.popArr(), l4 = st.popLocal();
+            st.push(b2, a2, l2); st.push(b1, a1, l1); st.push(b4, a4, l4); st.push(b3, a3, l3); st.push(b2, a2, l2); st.push(b1, a1, l1); return true;
+        }
+        if (op == Opcodes.SWAP) {
+            int b1 = st.popBits(), a1 = st.popArr(), l1 = st.popLocal(), b2 = st.popBits(), a2 = st.popArr(), l2 = st.popLocal();
+            st.push(b1, a1, l1); st.push(b2, a2, l2); return true;
+        }
+        return stepInsnOpsAndCalls(ma, pc, ins, st, arr, inToString, sensitiveFields, sensitiveGetters, allClasses, res);
+    }
+
+    private static boolean stepInsnOpsAndCalls(
+            MethodAsm ma, int pc, Insn ins, FlowFrame st, ArrTable arr,
+            boolean inToString, Set<String> sensitiveFields, Set<String> sensitiveGetters,
+            JavaClasses allClasses, FlowResult res) {
+        int op = ins.op;
+        if (op == Opcodes.IINC) { st.locals[ins.intArg] = B_NON_CONST; st.localArr[ins.intArg] = -1; return true; }
+        if (op == Opcodes.INEG || op == Opcodes.FNEG || op == Opcodes.I2F || op == Opcodes.F2I
+                || op == Opcodes.I2B || op == Opcodes.I2C || op == Opcodes.I2S || op == Opcodes.ARRAYLENGTH || op == Opcodes.INSTANCEOF) {
+            st.popBits(); st.push(B_NON_CONST, -1); return true;
+        }
+        if (op == Opcodes.LNEG || op == Opcodes.DNEG || op == Opcodes.L2D || op == Opcodes.D2L) {
+            st.popBits(); st.popBits(); st.push(B_NON_CONST, -1); st.push(0, -1); return true;
+        }
+        if (op == Opcodes.I2L || op == Opcodes.I2D || op == Opcodes.F2L || op == Opcodes.F2D) {
+            int b = st.popBits(); st.push(B_NON_CONST | (b & B_LONG_UNLIM), -1); st.push(0, -1); return true;
+        }
+        if (op == Opcodes.L2I || op == Opcodes.L2F || op == Opcodes.D2I || op == Opcodes.D2F) {
+            st.popBits(); st.popBits(); st.push(B_NON_CONST, -1); return true;
+        }
+        if ((op >= Opcodes.IADD && op <= Opcodes.IUSHR && (op % 4 == 0 || op % 4 == 2))
+                || op == Opcodes.IAND || op == Opcodes.IOR || op == Opcodes.IXOR || op == Opcodes.FCMPL || op == Opcodes.FCMPG) {
+            st.popBits(); st.popBits(); st.push(B_NON_CONST, -1); return true;
+        }
+        if (op == Opcodes.LSHL || op == Opcodes.LSHR || op == Opcodes.LUSHR) {
+            st.popBits(); st.popBits(); st.popBits(); st.push(B_NON_CONST, -1); st.push(0, -1); return true;
+        }
+        if (op == Opcodes.LCMP || op == Opcodes.DCMPL || op == Opcodes.DCMPG) {
+            st.popBits(); st.popBits(); st.popBits(); st.popBits(); st.push(B_NON_CONST, -1); return true;
+        }
+        if ((op >= Opcodes.LADD && op <= Opcodes.DREM && (op % 2 == 1))
+                || op == Opcodes.LAND || op == Opcodes.LOR || op == Opcodes.LXOR) {
+            st.popBits(); st.popBits(); st.popBits(); st.popBits(); st.push(B_NON_CONST, -1); st.push(0, -1); return true;
+        }
+        return stepControlFieldsAndCalls(ma, pc, ins, st, arr, inToString, sensitiveFields, sensitiveGetters, allClasses, res);
+    }
+
+    private static boolean stepControlFieldsAndCalls(
+            MethodAsm ma, int pc, Insn ins, FlowFrame st, ArrTable arr,
+            boolean inToString, Set<String> sensitiveFields, Set<String> sensitiveGetters,
+            JavaClasses allClasses, FlowResult res) {
+        int op = ins.op;
+        if ((op >= Opcodes.IFEQ && op <= Opcodes.IFLE) || op == Opcodes.IFNULL || op == Opcodes.IFNONNULL) { st.popBits(); return true; }
+        if (op >= Opcodes.IF_ICMPEQ && op <= Opcodes.IF_ACMPNE) { st.popBits(); st.popBits(); return true; }
+        if (op == Opcodes.GOTO) return false;
+        if (op == Opcodes.TABLESWITCH || op == Opcodes.LOOKUPSWITCH) { st.popBits(); return false; }
+        if (op == Opcodes.ARETURN) {
+            int top = st.popBits(), ta = st.popArr();
+            if (inToString && (((top | arr.get(ta)) & B_SENSITIVE) != 0)) res.toStringLeaksSensitive = true;
+            if ((top & B_BO_UNLIM) != 0 || st.anyLocalUnlim()) res.kafkaUnlimitedBackOff = true;
+            return false;
+        }
+        if (op >= Opcodes.IRETURN && op <= Opcodes.RETURN) {
+            if (st.anyLocalUnlim()) res.kafkaUnlimitedBackOff = true;
+            return false;
+        }
+        if (op == Opcodes.ATHROW) return false;
+        if (op == Opcodes.MONITORENTER || op == Opcodes.MONITOREXIT) { st.popBits(); return true; }
+        if (op == Opcodes.GETSTATIC) {
+            Type ft = Type.getType(ins.desc);
+            int fb = B_NON_CONST | (ft.getSort() == Type.OBJECT && isThrowableOwner(ft.getInternalName(), allClasses) ? B_THROWABLE : 0);
+            if ("org/slf4j/event/Level".equals(ins.owner)) {
+                if ("ERROR".equals(ins.name)) fb |= B_BUILDER_ERR;
+                else if ("WARN".equals(ins.name)) fb |= B_BUILDER_WARN;
+            }
+            st.push(fb, -1); if (ft.getSize() == 2) st.push(0, -1);
+            return true;
+        }
+        if (op == Opcodes.PUTSTATIC) {
+            int sz = Type.getType(ins.desc).getSize(), vb = st.popBits();
+            if (sz == 2) st.popBits();
+            if ((vb & B_BO_UNLIM) != 0) res.kafkaUnlimitedBackOff = true;
+            return true;
+        }
+        if (op == Opcodes.GETFIELD) {
+            int recv = st.popBits();
+            Type ft = Type.getType(ins.desc);
+            int fb = B_NON_CONST | (ft.getSort() == Type.OBJECT && isThrowableOwner(ft.getInternalName(), allClasses) ? B_THROWABLE : 0);
+            if (inToString && (recv & B_THIS) != 0 && sensitiveFields.contains(ins.name)) fb |= B_SENSITIVE;
+            st.push(fb, -1); if (ft.getSize() == 2) st.push(0, -1);
+            return true;
+        }
+        if (op == Opcodes.PUTFIELD) {
+            int sz = Type.getType(ins.desc).getSize(), vb = st.popBits();
+            if (sz == 2) st.popBits();
+            st.popBits();
+            if ((vb & B_BO_UNLIM) != 0) res.kafkaUnlimitedBackOff = true;
+            return true;
+        }
+        return stepAllocAndInvoke(ma, pc, ins, st, arr, inToString, sensitiveGetters, allClasses, res);
+    }
+
+    private static boolean stepAllocAndInvoke(
+            MethodAsm ma, int pc, Insn ins, FlowFrame st, ArrTable arr,
+            boolean inToString, Set<String> sensitiveGetters, JavaClasses allClasses, FlowResult res) {
+        int op = ins.op;
+        if (op == Opcodes.NEW) {
+            int aid = (TEXT_BUILDERS.contains(ins.owner)
+                    || "java/lang/String".equals(ins.owner)
+                    || "org/springframework/util/backoff/FixedBackOff".equals(ins.owner)
+                    || "org/springframework/util/backoff/ExponentialBackOff".equals(ins.owner)) ? pc : -1;
+            int nb = B_NON_CONST | (isThrowableOwner(ins.owner, allClasses) ? B_THROWABLE : 0);
+            st.push(nb, aid); return true;
+        }
+        if (op == Opcodes.NEWARRAY) { st.popBits(); st.push(B_NON_CONST, pc); return true; }
+        if (op == Opcodes.ANEWARRAY) { st.popBits(); st.push(B_NON_CONST, pc); return true; }
+        if (op == Opcodes.MULTIANEWARRAY) { for (int i = 0; i < ins.intArg; i++) st.popBits(); st.push(B_NON_CONST, pc); return true; }
+        if (op == Opcodes.CHECKCAST) {
+            int b = st.popBits(), a = st.popArr(), l = st.popLocal();
+            if (ins.owner != null && isThrowableOwner(ins.owner, allClasses)) b |= B_THROWABLE;
+            st.push(b, a, l); return true;
+        }
+        if (op == Opcodes.INVOKEDYNAMIC) {
+            Type[] at = Type.getArgumentTypes(ins.desc);
+            int u = 0;
+            for (int i = at.length - 1; i >= 0; i--) {
+                if (at[i].getSize() == 2) st.popBits();
+                int b = st.popBits(), a = st.popArr();
+                u |= b | arr.get(a);
+            }
+            Type rt = Type.getReturnType(ins.desc);
+            if ("java/lang/invoke/StringConcatFactory".equals(ins.bsmOwner)) {
+                st.push(B_DYN_STR | B_NON_CONST | (u & (B_ERR_MSG | B_SENSITIVE | B_SKIP_LOCKED)), -1);
+            } else if (rt.getSort() != Type.VOID) {
+                st.push(B_NON_CONST, -1); if (rt.getSize() == 2) st.push(0, -1);
+            }
+            return true;
+        }
+        if (op == Opcodes.INVOKEVIRTUAL || op == Opcodes.INVOKESPECIAL || op == Opcodes.INVOKESTATIC || op == Opcodes.INVOKEINTERFACE) {
+            stepInvoke(ma, pc, ins, st, arr, inToString, sensitiveGetters, allClasses, res);
+            return true;
+        }
+        return true;
+    }
+
+    private static void stepInvoke(
+            MethodAsm ma, int pc, Insn ins, FlowFrame st, ArrTable arr,
+            boolean inToString, Set<String> sensitiveGetters, JavaClasses allClasses, FlowResult res) {
+        Type[] at = Type.getArgumentTypes(ins.desc);
+        int[] argBits = new int[at.length];
+        int[] argArr = new int[at.length];
+        int argsUnion = 0;
+        for (int i = at.length - 1; i >= 0; i--) {
+            if (at[i].getSize() == 2) st.popBits();
+            argBits[i] = st.popBits();
+            argArr[i] = st.popArr();
+            argBits[i] = foldArr(argBits[i], argArr[i], arr);
+            argsUnion |= argBits[i];
+        }
+        int recvBits = 0, recvArr = -1, recvLocal = -1;
+        if (ins.op != Opcodes.INVOKESTATIC) {
+            recvBits = st.popBits(); recvArr = st.popArr(); recvLocal = st.popLocal();
+            recvBits = foldArr(recvBits, recvArr, arr);
+        }
+        Type rt = Type.getReturnType(ins.desc);
+        String ow = ins.owner != null ? ins.owner : "", nm = ins.name != null ? ins.name : "";
+
+        if ("org/springframework/util/backoff/FixedBackOff".equals(ow)) {
+            if ("<init>".equals(nm)) {
+                if (at.length <= 1 || (at.length == 2 && (argBits[1] & B_LONG_UNLIM) != 0)) {
+                    if (recvArr >= 0) st.markArrBit(recvArr, B_BO_UNLIM); else res.kafkaUnlimitedBackOff = true;
+                }
+                return;
+            }
+            if ("setMaxAttempts".equals(nm) && at.length == 1) {
+                if ((argBits[0] & B_LONG_UNLIM) != 0) res.kafkaUnlimitedBackOff = true;
+                else st.clearBackOffUnlim(recvLocal, recvArr);
+                return;
+            }
+            if ("start".equals(nm) && (recvBits & B_BO_UNLIM) != 0) res.kafkaUnlimitedBackOff = true;
+            if (rt.getSort() != Type.VOID) { st.push(B_NON_CONST, -1); if (rt.getSize() == 2) st.push(0, -1); }
+            return;
+        }
+        if ("org/springframework/util/backoff/ExponentialBackOff".equals(ow)) {
+            if ("<init>".equals(nm)) {
+                if (recvArr >= 0) st.markArrBit(recvArr, B_BO_UNLIM); else res.kafkaUnlimitedBackOff = true;
+                return;
+            }
+            if (("setMaxAttempts".equals(nm) || "setMaxElapsedTime".equals(nm)) && at.length == 1) {
+                if ((argBits[0] & B_LONG_UNLIM) != 0) res.kafkaUnlimitedBackOff = true;
+                else st.clearBackOffUnlim(recvLocal, recvArr);
+                return;
+            }
+            if ("start".equals(nm) && (recvBits & B_BO_UNLIM) != 0) res.kafkaUnlimitedBackOff = true;
+            if (rt.getSort() != Type.VOID) { st.push(B_NON_CONST, -1); if (rt.getSize() == 2) st.push(0, -1); }
+            return;
+        }
+        if ((argsUnion & B_BO_UNLIM) != 0) res.kafkaUnlimitedBackOff = true;
+        if ("org/slf4j/Logger".equals(ow)) {
+            handleSlf4jLoggerCall(ma, pc, nm, at, argBits, argArr, arr, rt, st, allClasses, res);
+            return;
+        }
+        if ("org/slf4j/spi/LoggingEventBuilder".equals(ow)) {
+            handleSlf4jBuilderCall(ma, pc, nm, recvBits, at, argBits, argArr, arr, rt, st, allClasses, res);
+            return;
+        }
+        stepInvokeStdlib(ow, nm, recvBits, recvArr, recvLocal, at, argBits, argArr, argsUnion, rt, st, arr, inToString, sensitiveGetters, allClasses, res);
+    }
+
+    private static void handleSlf4jLoggerCall(
+            MethodAsm ma, int pc, String nm, Type[] at, int[] argBits, int[] argArr,
+            ArrTable arr, Type rt, FlowFrame st, JavaClasses allClasses, FlowResult res) {
+        if (SLF4J_LEVELS.contains(nm)) {
+            int msgIdx = (at.length > 0 && "org/slf4j/Marker".equals(at[0].getInternalName())) ? 1 : 0;
+            if (msgIdx < at.length && "java/lang/String".equals(at[msgIdx].getInternalName()) && (argBits[msgIdx] & B_DYN_STR) != 0) {
+                res.slf4jConcat = true;
+            }
+            if ("error".equals(nm) || "warn".equals(nm)) {
+                boolean anyErrMsg = false, hasTh = false;
+                for (int i = msgIdx; i < at.length; i++) {
+                    int b = argBits[i] | arr.get(argArr[i]);
+                    if ((b & B_ERR_MSG) != 0) anyErrMsg = true;
+                    if ((b & B_THROWABLE) != 0 || (at[i].getSort() == Type.OBJECT && isThrowableOwner(at[i].getInternalName(), allClasses))) hasTh = true;
+                }
+                if (anyErrMsg && !hasTh && !("warn".equals(nm) && reachesAthrow(ma, pc + 1))) res.lostStacktrace = true;
+            }
+        }
+        if (rt.getSort() != Type.VOID) {
+            int lvl = "atError".equals(nm) ? B_BUILDER_ERR
+                    : ("atWarn".equals(nm) ? B_BUILDER_WARN
+                    : ("atLevel".equals(nm) && at.length >= 1 ? (argBits[0] & (B_BUILDER_ERR | B_BUILDER_WARN)) : 0));
+            st.push(B_NON_CONST | lvl, -1); if (rt.getSize() == 2) st.push(0, -1);
+        }
+    }
+
+    private static void handleSlf4jBuilderCall(
+            MethodAsm ma, int pc, String nm, int recvBits, Type[] at, int[] argBits, int[] argArr,
+            ArrTable arr, Type rt, FlowFrame st, JavaClasses allClasses, FlowResult res) {
+        int out = recvBits | B_NON_CONST;
+        if ("setCause".equals(nm)) out |= B_BUILDER_CAUSE;
+        else if ("setMessage".equals(nm) && at.length == 1 && "java/lang/String".equals(at[0].getInternalName())) {
+            if ((argBits[0] & B_DYN_STR) != 0) res.slf4jConcat = true;
+            out |= (argBits[0] & B_ERR_MSG);
+        } else if ("addArgument".equals(nm) || "addKeyValue".equals(nm)) {
+            for (int b : argBits) out |= (b & B_ERR_MSG);
+        } else if ("log".equals(nm)) {
+            if (at.length > 0 && "java/lang/String".equals(at[0].getInternalName()) && (argBits[0] & B_DYN_STR) != 0) res.slf4jConcat = true;
+            boolean isErr = (recvBits & B_BUILDER_ERR) != 0, isWarn = (recvBits & B_BUILDER_WARN) != 0;
+            if (isErr || isWarn) {
+                boolean anyErrMsg = (recvBits & B_ERR_MSG) != 0, hasTh = (recvBits & B_BUILDER_CAUSE) != 0;
+                for (int i = 0; i < at.length; i++) {
+                    int b = argBits[i] | arr.get(argArr[i]);
+                    if ((b & B_ERR_MSG) != 0) anyErrMsg = true;
+                    if ((b & B_THROWABLE) != 0 || (at[i].getSort() == Type.OBJECT && isThrowableOwner(at[i].getInternalName(), allClasses))) hasTh = true;
+                }
+                if (anyErrMsg && !hasTh && !(isWarn && !isErr && reachesAthrow(ma, pc + 1))) res.lostStacktrace = true;
+            }
+        }
+        if (rt.getSort() != Type.VOID) { st.push(out, -1); if (rt.getSize() == 2) st.push(0, -1); }
+    }
+
+    private static void stepInvokeStdlib(
+            String ow, String nm, int recvBits, int recvArr, int recvLocal, Type[] at, int[] argBits, int[] argArr,
+            int argsUnion, Type rt, FlowFrame st, ArrTable arr, boolean inToString,
+            Set<String> sensitiveGetters, JavaClasses allClasses, FlowResult res) {
+        if ("java/lang/String".equals(ow) && "<init>".equals(nm)) {
+            int add = argsUnion & (B_ERR_MSG | B_SENSITIVE | B_DYN_STR | B_SKIP_LOCKED);
+            if (recvArr >= 0 && add != 0) { st.markArrBit(recvArr, add); arr.or(recvArr, add); }
+            return;
+        }
+        if ("java/lang/String".equals(ow) && "getChars".equals(nm) && at.length >= 3) {
+            arr.or(argArr[2], recvBits & ARR_TAINT_MASK);
+            return;
+        }
+        if ("java/lang/System".equals(ow) && "arraycopy".equals(nm) && at.length == 5) {
+            arr.or(argArr[2], argBits[0] & ARR_TAINT_MASK);
+            return;
+        }
+        if (TEXT_BUILDERS.contains(ow)) {
+            if ("getChars".equals(nm) && at.length >= 3) {
+                arr.or(argArr[2], (recvBits | arr.get(recvArr)) & ARR_TAINT_MASK);
+                return;
+            }
+            if (TEXT_MUTATORS.contains(nm)) {
+                int add = B_DYN_STR | (argsUnion & (B_ERR_MSG | B_SENSITIVE | B_SKIP_LOCKED));
+                arr.or(recvArr, add);
+                if (recvLocal >= 0 && recvLocal < st.locals.length) st.locals[recvLocal] |= add;
+                if (rt.getSort() != Type.VOID) st.push(recvBits | add | B_NON_CONST, recvArr, recvLocal);
+                return;
+            }
+            if (TEXT_READERS.contains(nm)) {
+                int sb = recvBits | arr.get(recvArr);
+                st.push(B_DYN_STR | B_NON_CONST | (sb & (B_ERR_MSG | B_SENSITIVE | B_SKIP_LOCKED)), -1);
+                return;
+            }
+        }
+        int outBits = B_NON_CONST;
+        if ((argsUnion & B_SKIP_LOCKED) != 0 && isSqlExecutionSink(ow, allClasses)) res.hasSqlSkipLocked = true;
+        String rDesc = rt.getDescriptor();
+        if (("java/lang/String".equals(ow) && ("format".equals(nm) || "formatted".equals(nm) || "join".equals(nm)))
+                || ("java/text/MessageFormat".equals(ow) && "format".equals(nm))) {
+            outBits = B_DYN_STR | B_NON_CONST | ((recvBits | argsUnion) & (B_ERR_MSG | B_SENSITIVE | B_SKIP_LOCKED));
+        } else if ("java/lang/String".equals(ow) && "concat".equals(nm) && at.length == 1) {
+            int u = recvBits | argBits[0];
+            outBits = ((u & (B_NON_CONST | B_DYN_STR)) != 0)
+                    ? (B_DYN_STR | B_NON_CONST | (u & (B_ERR_MSG | B_SENSITIVE | B_SKIP_LOCKED))) : (u & B_SKIP_LOCKED);
+        } else if ((("java/lang/String".equals(ow) && "valueOf".equals(nm)) || ("java/util/Objects".equals(ow) && "toString".equals(nm)))
+                && at.length >= 1) {
+            int ab = argBits[0];
+            boolean thArg = (ab & B_THROWABLE) != 0 || (at[0].getSort() == Type.OBJECT && isThrowableOwner(at[0].getInternalName(), allClasses));
+            outBits = B_NON_CONST | (thArg ? B_ERR_MSG : 0) | (argsUnion & (B_ERR_MSG | B_DYN_STR | B_SKIP_LOCKED)) | (inToString ? (argsUnion & B_SENSITIVE) : 0);
+        } else if (("java/lang/String".equals(ow) || "java/lang/CharSequence".equals(ow))
+                && ("Ljava/lang/String;".equals(rDesc) || "Ljava/lang/CharSequence;".equals(rDesc) || "[C".equals(rDesc) || "[B".equals(rDesc))) {
+            outBits = B_NON_CONST | ((recvBits | argsUnion) & (B_DYN_STR | B_ERR_MSG | B_SENSITIVE | B_SKIP_LOCKED));
+        } else if ("java/util/Arrays".equals(ow) && ("toString".equals(nm) || "deepToString".equals(nm) || "copyOf".equals(nm) || "copyOfRange".equals(nm))) {
+            outBits = B_NON_CONST | (argsUnion & ARR_TAINT_MASK);
+        } else if ("java/util/Objects".equals(ow) && nm.startsWith("requireNonNull")) {
+            outBits = B_NON_CONST | (argsUnion & (ARR_TAINT_MASK | B_BO_UNLIM));
+        } else if (("java/lang/Long".equals(ow) || "java/lang/Integer".equals(ow)) && "valueOf".equals(nm)) {
+            outBits = B_NON_CONST | (argsUnion & B_LONG_UNLIM);
+        } else if (("java/lang/Long".equals(ow) || "java/lang/Integer".equals(ow)) && ("longValue".equals(nm) || "intValue".equals(nm))) {
+            outBits = B_NON_CONST | (recvBits & B_LONG_UNLIM);
+        } else if (("getMessage".equals(nm) || "getLocalizedMessage".equals(nm) || "toString".equals(nm))
+                && at.length == 0 && ((recvBits & B_THROWABLE) != 0 || isThrowableOwner(ow, allClasses))) {
+            outBits = B_NON_CONST | B_ERR_MSG;
+        } else if (rt.getSort() == Type.OBJECT && isThrowableOwner(rt.getInternalName(), allClasses)) {
+            outBits = B_NON_CONST | B_THROWABLE;
+        } else if (inToString) {
+            if ((recvBits & B_THIS) != 0 && at.length == 0 && sensitiveGetters.contains(nm) && rt.getSort() != Type.BOOLEAN) {
+                outBits = B_NON_CONST | B_SENSITIVE;
+            } else if (!MASK_METHOD_RX.matcher(nm).matches()
+                    && (rt.getSort() == Type.OBJECT || rt.getSort() == Type.ARRAY)
+                    && ((recvBits | argsUnion) & B_SENSITIVE) != 0) {
+                outBits = B_NON_CONST | B_SENSITIVE;
+            }
+        }
+        if (rt.getSort() != Type.VOID) { st.push(outBits, -1); if (rt.getSize() == 2) st.push(0, -1); }
+    }
+
+    private static boolean isSqlExecutionSink(String ow, JavaClasses allClasses) {
+        if (SQL_EXECUTION_SINKS.contains(ow)) return true;
+        String fqn = ow.replace('/', '.');
+        if (allClasses != null && allClasses.contain(fqn)) {
+            JavaClass jc = allClasses.get(fqn);
+            for (JavaClass sup : jc.getAllRawSuperclasses()) {
+                if (SQL_EXECUTION_SINKS.contains(sup.getName().replace('.', '/'))) return true;
+            }
+            for (JavaClass iface : jc.getAllRawInterfaces()) {
+                if (SQL_EXECUTION_SINKS.contains(iface.getName().replace('.', '/'))) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean reachesAthrow(MethodAsm ma, int startPc) {
+        int n = ma.insns.size();
+        if (startPc < 0 || startPc >= n) return false;
+        boolean[] seen = new boolean[n];
+        boolean sawAthrow = false;
+        ArrayDeque<Integer> q = new ArrayDeque<>();
+        q.add(startPc);
+        seen[startPc] = true;
+        while (!q.isEmpty()) {
+            int pc = q.poll();
+            Insn ins = ma.insns.get(pc);
+            int op = ins.op;
+            if (op == Opcodes.ATHROW) {
+                boolean anyHandler = false;
+                for (TryBlock tb : ma.tryBlocks) {
+                    Integer s = ma.labels.get(tb.start), e = ma.labels.get(tb.end), h = ma.labels.get(tb.handler);
+                    if (s != null && e != null && h != null && pc >= s && pc < e && h != pc) {
+                        anyHandler = true;
+                        if (h >= 0 && h < n && !seen[h]) { seen[h] = true; q.add(h); }
+                    }
+                }
+                if (!anyHandler) sawAthrow = true;
+                continue;
+            }
+            if (op >= Opcodes.IRETURN && op <= Opcodes.RETURN) return false;
+            if (op != Opcodes.GOTO && op != Opcodes.TABLESWITCH && op != Opcodes.LOOKUPSWITCH
+                    && pc + 1 < n && !seen[pc + 1]) { seen[pc + 1] = true; q.add(pc + 1); }
+            if (ins.target != null) {
+                Integer t = ma.labels.get(ins.target);
+                if (t != null && t >= 0 && t < n && !seen[t]) { seen[t] = true; q.add(t); }
+            }
+            if (ins.switchTargets != null) {
+                for (Label l : ins.switchTargets) {
+                    Integer t = ma.labels.get(l);
+                    if (t != null && t >= 0 && t < n && !seen[t]) { seen[t] = true; q.add(t); }
+                }
+            }
+        }
+        return sawAthrow;
+    }
+
+    static String asmMethodSigKey(String name, String desc) {
+        StringBuilder sb = new StringBuilder(name).append('(');
+        for (Type t : Type.getArgumentTypes(desc)) {
+            sb.append(t.getSort() == Type.ARRAY ? t.getDescriptor().replace('/', '.') : t.getClassName()).append(',');
+        }
+        return sb.append(')').toString();
+    }
+
+    static boolean isThrowableOwner(String internalName, JavaClasses allClasses) {
+        if (internalName == null || internalName.isEmpty()) return false;
+        if (isThrowableInternalName(internalName)) return true;
+        String fqn = internalName.replace('/', '.');
+        return allClasses != null && allClasses.contain(fqn) && allClasses.get(fqn).isAssignableTo(Throwable.class);
+    }
+
+    private static boolean isThrowableInternalName(String internalName) {
+        if (internalName == null) return false;
+        return "java/lang/Throwable".equals(internalName) || "java/lang/Exception".equals(internalName)
+                || "java/lang/RuntimeException".equals(internalName) || "java/lang/Error".equals(internalName)
+                || internalName.endsWith("Exception") || internalName.endsWith("Error") || internalName.endsWith("Throwable");
+    }
+
+    private static final Set<String> STD_YAML_TAGS = new HashSet<>(Arrays.asList(
+            "!", "!!str", "!!bool", "!!int", "!!float", "!!null", "!!map", "!!seq"));
+
+    static String canonYamlKey(String k) {
+        return k.trim().toLowerCase(Locale.ROOT).replace("-", "").replace("_", "");
+    }
+
+    static List<Map<String, String>> parseYamlFlatDocs(String raw, boolean[] flags) {
+        Yaml12 p = new Yaml12(raw);
+        List<Map<String, String>> docs = p.parseDocs();
+        flags[0] = p.unsupportedAnchor;
+        flags[1] = p.parseError;
+        return docs;
+    }
+
+    private static void flattenYaml(String prefix, Object node, Map<String, String> out) {
+        if (node instanceof Map<?, ?>) {
+            Map<?, ?> m = (Map<?, ?>) node;
+            if (m.isEmpty() && !prefix.isEmpty()) { out.put(prefix, ""); return; }
+            for (Map.Entry<?, ?> e : m.entrySet()) {
+                String ck = canonYamlKey(String.valueOf(e.getKey()));
+                String key = prefix.isEmpty() ? ck : prefix + "." + ck;
+                flattenYaml(key, e.getValue(), out);
+            }
+        } else if (node instanceof List<?>) {
+            flattenYamlList(prefix, (List<?>) node, out);
+        } else if (!prefix.isEmpty()) {
+            out.put(prefix, node == null ? "" : String.valueOf(node));
+        }
+    }
+
+    private static void flattenYamlList(String key, List<?> list, Map<String, String> out) {
+        if (key.isEmpty()) return;
+        if (list.isEmpty()) { out.put(key, ""); return; }
+        StringBuilder scalars = new StringBuilder();
+        boolean allScalar = true;
+        for (int i = 0; i < list.size(); i++) {
+            Object el = list.get(i);
+            if (el instanceof Map<?, ?> || el instanceof List<?>) {
+                allScalar = false;
+                flattenYaml(key + "[" + i + "]", el, out);
+            } else {
+                String sv = el == null ? "" : String.valueOf(el).trim();
+                if (!sv.isEmpty()) { if (scalars.length() > 0) scalars.append(','); scalars.append(sv); }
+            }
+        }
+        if (allScalar) out.put(key, scalars.toString());
+    }
+
+    private static final class Yaml12 {
+        final String s; final int len; int pos; boolean unsupportedAnchor; boolean parseError;
+        Yaml12(String raw) {
+            String norm = raw.replace("\r\n", "\n").replace('\r', '\n');
+            if (!norm.isEmpty() && norm.charAt(0) == '\uFEFF') norm = norm.substring(1);
+            this.s = norm; this.len = norm.length();
+        }
+
+        List<Map<String, String>> parseDocs() {
+            List<Map<String, String>> docs = new ArrayList<>();
+            while (pos < len) {
+                skipBlankAndComments();
+                while (pos < len && atLineStart() && s.charAt(pos) == '%') { skipToEol(); skipBlankAndComments(); }
+                if (pos >= len) break;
+                if (isDocEnd(pos)) { skipToEol(); continue; }
+                if (isDocStart(pos)) { pos += 3; skipInlineWs(); skipCommentToEol(); if (pos < len && s.charAt(pos) == '\n') pos++; }
+                skipBlankAndComments();
+                if (pos >= len || isDocStart(pos) || isDocEnd(pos)) continue;
+                int before = pos;
+                Object root = parseBlockNode(0, -1);
+                if (pos == before) { parseError = true; skipToEol(); continue; }
+                Map<String, String> flat = new LinkedHashMap<>();
+                if (root instanceof Map<?, ?>) flattenYaml("", root, flat);
+                if (!flat.isEmpty()) docs.add(flat);
+            }
+            return docs;
+        }
+
+        private static boolean isInlineWs(char c) { return c == ' ' || c == '\t'; }
+        private static boolean isWsOrNl(char c) { return c == ' ' || c == '\t' || c == '\n'; }
+        private static boolean isAnchorChar(char c) { return !isWsOrNl(c) && ",[]{}".indexOf(c) < 0; }
+        private boolean atLineStart() { return pos == 0 || s.charAt(pos - 1) == '\n'; }
+        private boolean isDocStart(int p) { return (p == 0 || s.charAt(p - 1) == '\n') && s.startsWith("---", p) && (p + 3 == len || isWsOrNl(s.charAt(p + 3))); }
+        private boolean isDocEnd(int p) { return (p == 0 || s.charAt(p - 1) == '\n') && s.startsWith("...", p) && (p + 3 == len || isWsOrNl(s.charAt(p + 3))); }
+
+        private int lineStartOf(int p) { int i = p; while (i > 0 && s.charAt(i - 1) != '\n') i--; return i; }
+        private int indentOfLine(int ls) { int i = ls, c = 0; while (i < len && isInlineWs(s.charAt(i))) { c += s.charAt(i) == '\t' ? 2 : 1; i++; } return c; }
+        private int currentCol() { int ls = lineStartOf(pos), c = 0; for (int i = ls; i < pos; i++) c += s.charAt(i) == '\t' ? 2 : 1; return c; }
+        private void skipInlineWs() { while (pos < len && isInlineWs(s.charAt(pos))) pos++; }
+        private void skipToEol() { while (pos < len && s.charAt(pos) != '\n') pos++; if (pos < len) pos++; }
+        private void skipCommentToEol() {
+            if (pos < len && s.charAt(pos) == '#' && (pos == 0 || isWsOrNl(s.charAt(pos - 1)))) {
+                while (pos < len && s.charAt(pos) != '\n') pos++;
+            }
+        }
+
+        private void skipBlankAndComments() {
+            while (pos < len) {
+                int ls = pos;
+                while (pos < len && isInlineWs(s.charAt(pos))) pos++;
+                if (pos < len && s.charAt(pos) == '#') while (pos < len && s.charAt(pos) != '\n') pos++;
+                if (pos < len && s.charAt(pos) == '\n') { pos++; continue; }
+                if (pos >= len) return;
+                pos = ls;
+                return;
+            }
+        }
+
+        private void skipFlowWs() {
+            while (pos < len) {
+                char c = s.charAt(pos);
+                if (c == ' ' || c == '\t' || c == '\n') { pos++; continue; }
+                if (c == '#' && (pos == 0 || isWsOrNl(s.charAt(pos - 1)))) { while (pos < len && s.charAt(pos) != '\n') pos++; continue; }
+                break;
+            }
+        }
+
+        private boolean consumeNodeProps(boolean inFlow) {
+            boolean any = false;
+            while (pos < len) {
+                char c = s.charAt(pos);
+                if ((c == '&' || c == '*') && pos + 1 < len && isAnchorChar(s.charAt(pos + 1))) {
+                    unsupportedAnchor = true; pos++;
+                    while (pos < len && isAnchorChar(s.charAt(pos))) pos++;
+                    any = true;
+                    if (inFlow) skipFlowWs(); else { skipInlineWs(); skipCommentToEol(); }
+                    continue;
+                }
+                if (c == '!') {
+                    int st = pos++;
+                    while (pos < len && !isWsOrNl(s.charAt(pos)) && (!inFlow || ",[]{}".indexOf(s.charAt(pos)) < 0)) pos++;
+                    if (!STD_YAML_TAGS.contains(s.substring(st, pos))) unsupportedAnchor = true;
+                    any = true;
+                    if (inFlow) skipFlowWs(); else { skipInlineWs(); skipCommentToEol(); }
+                    continue;
+                }
+                break;
+            }
+            return any;
+        }
+
+        private boolean isSeqDash(int p) { return p < len && s.charAt(p) == '-' && (p + 1 == len || isWsOrNl(s.charAt(p + 1))); }
+        private boolean isSeqDashAtLine(int ls) { int p = ls; while (p < len && isInlineWs(s.charAt(p))) p++; return isSeqDash(p); }
+
+        private void finishFlowTrailing() {
+            skipInlineWs(); skipCommentToEol();
+            if (pos < len && s.charAt(pos) == '\n') pos++;
+            else if (pos < len && !isDocStart(pos) && !isDocEnd(pos)) { parseError = true; skipToEol(); }
+        }
+
+        private Object parseBlockNode(int minIndent, int parentIndent) {
+            skipBlankAndComments();
+            if (pos >= len || isDocStart(pos) || isDocEnd(pos)) return "";
+            int ind = atLineStart() ? indentOfLine(pos) : currentCol();
+            if (ind < minIndent) return "";
+            if (atLineStart()) skipInlineWs();
+            if (consumeNodeProps(false) && (pos >= len || s.charAt(pos) == '\n' || s.charAt(pos) == '#')) {
+                skipCommentToEol(); if (pos < len && s.charAt(pos) == '\n') pos++;
+                return parseBlockNode(minIndent, parentIndent);
+            }
+            if (pos >= len || isDocStart(pos) || isDocEnd(pos)) return "";
+            char c = s.charAt(pos);
+            if (c == '{') { Object m = parseFlowMap(); finishFlowTrailing(); return m; }
+            if (c == '[') { Object l = parseFlowSeq(); finishFlowTrailing(); return l; }
+            if (isSeqDash(pos)) return parseBlockSeq(ind, true);
+            if (isBlockScalarHeader(pos)) return parseBlockScalar(parentIndent);
+            if (c == '?' && (pos + 1 == len || isWsOrNl(s.charAt(pos + 1)))) { parseError = true; skipToEol(); return ""; }
+            if (lineHasBlockMappingColon(pos)) return parseBlockMap(ind, true);
+            if (c == '"') { String q = parseDoubleQuoted(); finishFlowTrailing(); return q; }
+            if (c == '\'') { String q = parseSingleQuoted(); finishFlowTrailing(); return q; }
+            return parseBlockPlainScalar(Math.max(ind, minIndent));
+        }
+
+        private Map<String, Object> parseBlockMap(int mapIndent, boolean atKeyPos) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            boolean first = atKeyPos;
+            while (pos < len) {
+                if (!first) {
+                    skipBlankAndComments();
+                    if (pos >= len || isDocStart(pos) || isDocEnd(pos)) break;
+                    int ind = indentOfLine(pos);
+                    if (ind < mapIndent) break;
+                    if (ind > mapIndent) { parseError = true; skipToEol(); break; }
+                    skipInlineWs();
+                }
+                first = false;
+                if (pos >= len || isDocStart(pos) || isDocEnd(pos)) break;
+                consumeNodeProps(false);
+                if (!lineHasBlockMappingColon(pos)) { parseError = true; skipToEol(); break; }
+                boolean keyQuoted = false; String key; char kc = s.charAt(pos);
+                if (kc == '"') { key = parseDoubleQuoted(); keyQuoted = true; skipInlineWs(); }
+                else if (kc == '\'') { key = parseSingleQuoted(); keyQuoted = true; skipInlineWs(); }
+                else key = readBlockPlainKey();
+                if (!keyQuoted && "<<".equals(key)) unsupportedAnchor = true;
+                if (pos >= len || s.charAt(pos) != ':') { parseError = true; skipToEol(); break; }
+                pos++;
+                map.put(key, parseBlockMapValue(mapIndent));
+            }
+            return map;
+        }
+
+        private String readBlockPlainKey() {
+            int st = pos;
+            while (pos < len && s.charAt(pos) != '\n') {
+                if (s.charAt(pos) == ':' && (pos + 1 == len || isWsOrNl(s.charAt(pos + 1)))) break;
+                pos++;
+            }
+            return s.substring(st, pos).trim();
+        }
+
+        private Object parseBlockMapValue(int mapIndent) {
+            skipInlineWs(); skipCommentToEol();
+            consumeNodeProps(false);
+            if (pos >= len || s.charAt(pos) == '\n' || s.charAt(pos) == '#') {
+                skipCommentToEol(); if (pos < len && s.charAt(pos) == '\n') pos++;
+                skipBlankAndComments();
+                if (pos >= len || isDocStart(pos) || isDocEnd(pos)) return "";
+                int nextInd = indentOfLine(pos);
+                if (nextInd == mapIndent && isSeqDashAtLine(pos)) return parseBlockSeq(nextInd, false);
+                return nextInd > mapIndent ? parseBlockNode(nextInd, mapIndent) : "";
+            }
+            char c = s.charAt(pos);
+            if (c == '{') { Object m = parseFlowMap(); finishFlowTrailing(); return m; }
+            if (c == '[') { Object l = parseFlowSeq(); finishFlowTrailing(); return l; }
+            if (isBlockScalarHeader(pos)) return parseBlockScalar(mapIndent);
+            if (c == '"') { String q = parseDoubleQuoted(); finishFlowTrailing(); return q; }
+            if (c == '\'') { String q = parseSingleQuoted(); finishFlowTrailing(); return q; }
+            if (isSeqDash(pos)) return parseBlockSeq(currentCol(), true);
+            return parseBlockPlainScalar(mapIndent + 1);
+        }
+
+        private List<Object> parseBlockSeq(int seqIndent, boolean atDashPos) {
+            List<Object> list = new ArrayList<>();
+            boolean first = atDashPos;
+            while (pos < len) {
+                if (!first) {
+                    skipBlankAndComments();
+                    if (pos >= len || isDocStart(pos) || isDocEnd(pos)) break;
+                    if (indentOfLine(pos) != seqIndent || !isSeqDashAtLine(pos)) break;
+                    skipInlineWs();
+                }
+                first = false;
+                pos++; skipInlineWs(); skipCommentToEol();
+                if (pos >= len || s.charAt(pos) == '\n') {
+                    if (pos < len) pos++;
+                    list.add(parseBlockNode(seqIndent + 1, seqIndent));
+                } else {
+                    int itemCol = currentCol();
+                    if (consumeNodeProps(false) && (pos >= len || s.charAt(pos) == '\n')) {
+                        if (pos < len) pos++; list.add(parseBlockNode(seqIndent + 1, seqIndent));
+                    } else list.add(parseInlineSeqItem(seqIndent, itemCol));
+                }
+            }
+            return list;
+        }
+
+        private Object parseInlineSeqItem(int seqIndent, int itemCol) {
+            if (pos >= len || isDocStart(pos) || isDocEnd(pos)) return "";
+            char c = s.charAt(pos);
+            if (c == '{') { Object m = parseFlowMap(); finishFlowTrailing(); return m; }
+            if (c == '[') { Object l = parseFlowSeq(); finishFlowTrailing(); return l; }
+            if (isSeqDash(pos)) return parseBlockSeq(itemCol, true);
+            if (isBlockScalarHeader(pos)) return parseBlockScalar(seqIndent);
+            if (lineHasBlockMappingColon(pos)) return parseBlockMap(itemCol, true);
+            if (c == '"') { String q = parseDoubleQuoted(); finishFlowTrailing(); return q; }
+            if (c == '\'') { String q = parseSingleQuoted(); finishFlowTrailing(); return q; }
+            return parseBlockPlainScalar(seqIndent + 1);
+        }
+
+        private Map<String, Object> parseFlowMap() {
+            Map<String, Object> map = new LinkedHashMap<>();
+            pos++;
+            while (pos < len) {
+                skipFlowWs();
+                if (pos >= len) { parseError = true; break; }
+                if (s.charAt(pos) == '}') { pos++; break; }
+                consumeNodeProps(true);
+                if (pos >= len || s.charAt(pos) == '}') { if (pos < len) pos++; break; }
+                if (s.charAt(pos) == '?') { parseError = true; pos++; continue; }
+                boolean keyQuoted = false; String key; char kc = s.charAt(pos);
+                if (kc == '"') { key = parseDoubleQuoted(); keyQuoted = true; }
+                else if (kc == '\'') { key = parseSingleQuoted(); keyQuoted = true; }
+                else if (kc == '{' || kc == '[') { parseError = true; break; }
+                else key = parseFlowPlainScalar(true);
+                if (!keyQuoted && "<<".equals(key)) unsupportedAnchor = true;
+                skipFlowWs();
+                Object val = "";
+                if (pos < len && s.charAt(pos) == ':'
+                        && (keyQuoted || pos + 1 == len || isWsOrNl(s.charAt(pos + 1)) || ",[]{}".indexOf(s.charAt(pos + 1)) >= 0)) {
+                    pos++; val = parseFlowValue();
+                }
+                map.put(key, val);
+                skipFlowWs();
+                if (pos < len && s.charAt(pos) == ',') { pos++; continue; }
+                if (pos < len && s.charAt(pos) == '}') { pos++; break; }
+                parseError = true; break;
+            }
+            return map;
+        }
+
+        private List<Object> parseFlowSeq() {
+            List<Object> list = new ArrayList<>();
+            pos++;
+            while (pos < len) {
+                skipFlowWs();
+                if (pos >= len) { parseError = true; break; }
+                if (s.charAt(pos) == ']') { pos++; break; }
+                list.add(parseFlowValue());
+                skipFlowWs();
+                if (pos < len && s.charAt(pos) == ',') { pos++; continue; }
+                if (pos < len && s.charAt(pos) == ']') { pos++; break; }
+                parseError = true; break;
+            }
+            return list;
+        }
+
+        private Object parseFlowValue() {
+            skipFlowWs(); consumeNodeProps(true);
+            if (pos >= len) return "";
+            char c = s.charAt(pos);
+            if (c == ',' || c == '}' || c == ']') return "";
+            if (c == '{') return parseFlowMap();
+            if (c == '[') return parseFlowSeq();
+            if (c == '"') return parseDoubleQuoted();
+            if (c == '\'') return parseSingleQuoted();
+            return parseFlowPlainScalar(false);
+        }
+
+        private String parseDoubleQuoted() {
+            pos++;
+            StringBuilder sb = new StringBuilder();
+            while (pos < len) {
+                char c = s.charAt(pos++);
+                if (c == '"') return sb.toString();
+                if (c == '\\' && pos < len) {
+                    char e = s.charAt(pos++);
+                    if (e == '\n') { skipInlineWs(); continue; }
+                    if (e == 'n') sb.append('\n'); else if (e == 'r') sb.append('\r');
+                    else if (e == 't') sb.append('\t'); else if (e == 'b') sb.append('\b');
+                    else if (e == 'f') sb.append('\f'); else if (e == '0') sb.append('\0');
+                    else if (e == 'x' && pos + 2 <= len) { sb.append((char) parseHex(pos, 2)); pos += 2; }
+                    else if (e == 'u' && pos + 4 <= len) { sb.append((char) parseHex(pos, 4)); pos += 4; }
+                    else if (e == 'U' && pos + 8 <= len) {
+                        int cp = parseHex(pos, 8); pos += 8;
+                        if (Character.isValidCodePoint(cp)) sb.appendCodePoint(cp); else parseError = true;
+                    } else if (e == 'x' || e == 'u' || e == 'U') { parseError = true; }
+                    else sb.append(e);
+                } else if (c == '\n') appendFoldedNl(sb);
+                else sb.append(c);
+            }
+            parseError = true;
+            return sb.toString();
+        }
+
+        private int parseHex(int st, int cnt) {
+            try { return Integer.parseInt(s.substring(st, st + cnt), 16); }
+            catch (NumberFormatException e) { parseError = true; return '?'; }
+        }
+
+        private void appendFoldedNl(StringBuilder sb) {
+            while (sb.length() > 0 && isInlineWs(sb.charAt(sb.length() - 1))) sb.setLength(sb.length() - 1);
+            int nl = 1;
+            while (pos < len) { skipInlineWs(); if (pos < len && s.charAt(pos) == '\n') { nl++; pos++; continue; } break; }
+            if (nl == 1) sb.append(' '); else for (int i = 1; i < nl; i++) sb.append('\n');
+        }
+
+        private String parseSingleQuoted() {
+            pos++;
+            StringBuilder sb = new StringBuilder();
+            while (pos < len) {
+                char c = s.charAt(pos++);
+                if (c == '\'') { if (pos < len && s.charAt(pos) == '\'') { sb.append('\''); pos++; continue; } return sb.toString(); }
+                if (c == '\n') appendFoldedNl(sb); else sb.append(c);
+            }
+            parseError = true;
+            return sb.toString();
+        }
+
+        private boolean isBlockScalarHeader(int p) {
+            if (p >= len || (s.charAt(p) != '|' && s.charAt(p) != '>')) return false;
+            int i = p + 1;
+            if (i < len && (s.charAt(i) == '+' || s.charAt(i) == '-')) i++;
+            if (i < len && s.charAt(i) >= '1' && s.charAt(i) <= '9') i++;
+            if (i < len && (s.charAt(i) == '+' || s.charAt(i) == '-')) i++;
+            while (i < len && isInlineWs(s.charAt(i))) i++;
+            return i == len || s.charAt(i) == '\n' || (s.charAt(i) == '#' && isInlineWs(s.charAt(i - 1)));
+        }
+
+        private String parseBlockScalar(int parentIndent) {
+            boolean folded = s.charAt(pos++) == '>';
+            char chomp = 0; int expInd = 0;
+            for (int k = 0; k < 2 && pos < len; k++) {
+                char c = s.charAt(pos);
+                if ((c == '+' || c == '-') && chomp == 0) { chomp = c; pos++; }
+                else if (c >= '1' && c <= '9' && expInd == 0) { expInd = c - '0'; pos++; }
+            }
+            skipToEol();
+            List<String> lines = new ArrayList<>();
+            int contentInd = expInd > 0 ? Math.max(0, parentIndent) + expInd : -1;
+            while (pos < len && !isDocStart(pos) && !isDocEnd(pos)) {
+                int ls = pos, ind = indentOfLine(ls), i = ls;
+                while (i < len && isInlineWs(s.charAt(i))) i++;
+                boolean blank = i >= len || s.charAt(i) == '\n';
+                if (!blank) {
+                    if (contentInd < 0) { if (ind <= parentIndent) break; contentInd = ind; }
+                    else if (ind < contentInd) break;
+                }
+                int eol = i; while (eol < len && s.charAt(eol) != '\n') eol++;
+                int cut = ls, col = 0;
+                while (cut < eol && col < (contentInd < 0 ? ind : contentInd)) { col += s.charAt(cut) == '\t' ? 2 : 1; cut++; }
+                lines.add(blank ? "" : s.substring(cut, eol));
+                pos = eol < len ? eol + 1 : len;
+            }
+            return joinBlockLines(lines, folded, chomp);
+        }
+
+        private static String joinBlockLines(List<String> lines, boolean folded, char chomp) {
+            int end = lines.size();
+            while (end > 0 && lines.get(end - 1).isEmpty()) end--;
+            StringBuilder sb = new StringBuilder();
+            if (end == 0) {
+                if (chomp == '+') for (int i = 0; i < lines.size(); i++) sb.append('\n');
+                return sb.toString();
+            }
+            for (int i = 0; i < end; i++) {
+                String ln = lines.get(i);
+                if (i > 0) {
+                    boolean prevEmpty = lines.get(i - 1).isEmpty();
+                    if (!folded || prevEmpty || ln.isEmpty() || ln.startsWith(" ") || lines.get(i - 1).startsWith(" ")) sb.append('\n');
+                    else sb.append(' ');
+                }
+                sb.append(ln);
+            }
+            if (chomp == '+') { for (int i = end; i < lines.size(); i++) sb.append('\n'); sb.append('\n'); }
+            else if (chomp != '-') sb.append('\n');
+            return sb.toString();
+        }
+
+        private boolean lineHasBlockMappingColon(int p) {
+            if (p >= len) return false;
+            char c = s.charAt(p);
+            if (c == '{' || c == '[' || isSeqDash(p)) return false;
+            if (c == '"' || c == '\'') {
+                int i = p + 1;
+                while (i < len && s.charAt(i) != '\n') {
+                    if (c == '"' && s.charAt(i) == '\\') { i += 2; continue; }
+                    if (c == '\'' && s.charAt(i) == '\'' && i + 1 < len && s.charAt(i + 1) == '\'') { i += 2; continue; }
+                    if (s.charAt(i) == c) { i++; while (i < len && isInlineWs(s.charAt(i))) i++; return i < len && s.charAt(i) == ':'; }
+                    i++;
+                }
+                return false;
+            }
+            for (int i = p; i < len && s.charAt(i) != '\n'; i++) {
+                char ch = s.charAt(i);
+                if (ch == '#' && i > p && isInlineWs(s.charAt(i - 1))) return false;
+                if (ch == ':' && (i + 1 == len || isWsOrNl(s.charAt(i + 1)))) return true;
+            }
+            return false;
+        }
+
+        private String parseBlockPlainScalar(int minContIndent) {
+            StringBuilder sb = new StringBuilder();
+            appendPlainLine(sb);
+            while (pos < len) {
+                int save = pos, nl = 0;
+                while (pos < len && !isDocStart(pos) && !isDocEnd(pos)) {
+                    int ls = pos; skipInlineWs();
+                    if (pos < len && s.charAt(pos) == '\n') { nl++; pos++; continue; }
+                    if (pos >= len || s.charAt(pos) == '#' || indentOfLine(ls) < minContIndent
+                            || lineHasBlockMappingColon(pos) || isSeqDash(pos)) { pos = save; return unnullPlain(sb.toString()); }
+                    if (nl == 0) sb.append(' '); else for (int k = 0; k < nl; k++) sb.append('\n');
+                    appendPlainLine(sb); nl = -1; break;
+                }
+                if (nl >= 0) { pos = save; break; }
+            }
+            return unnullPlain(sb.toString());
+        }
+
+        private void appendPlainLine(StringBuilder sb) {
+            int st = pos;
+            while (pos < len && s.charAt(pos) != '\n') {
+                if (s.charAt(pos) == '#' && pos > st && isInlineWs(s.charAt(pos - 1))) break;
+                pos++;
+            }
+            sb.append(s.substring(st, pos).trim());
+            skipCommentToEol();
+            if (pos < len && s.charAt(pos) == '\n') pos++;
+        }
+
+        private String parseFlowPlainScalar(boolean isKey) {
+            StringBuilder sb = new StringBuilder();
+            while (pos < len) {
+                char c = s.charAt(pos);
+                if (c == ',' || c == ']' || c == '}' || c == '[' || c == '{') break;
+                if (c == '#' && (pos == 0 || isWsOrNl(s.charAt(pos - 1)))) break;
+                if (c == ':' && (pos + 1 == len || isWsOrNl(s.charAt(pos + 1)) || ",[]{}".indexOf(s.charAt(pos + 1)) >= 0)) break;
+                if (c == '\n') { if (isKey) break; pos++; appendFoldedNl(sb); continue; }
+                sb.append(c); pos++;
+            }
+            return unnullPlain(sb.toString().trim());
+        }
+
+        private static String unnullPlain(String v) {
+            return ("null".equals(v) || "Null".equals(v) || "NULL".equals(v) || "~".equals(v)) ? "" : v;
+        }
+    }
+}
+
+===== END FILE gauntlet/archtest/gauntlet/architecture/RuntimeBytecodeFlow.java =====
+
+===== BEGIN FILE gauntlet/archtest/gauntlet/architecture/RuntimeStandardsRules.java =====
+package gauntlet.architecture;
+
+import com.tngtech.archunit.core.domain.Dependency;
+import com.tngtech.archunit.core.domain.JavaAnnotation;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaField;
+import com.tngtech.archunit.core.domain.JavaGenericArrayType;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
+import com.tngtech.archunit.core.domain.JavaModifier;
+import com.tngtech.archunit.core.domain.JavaParameterizedType;
+import com.tngtech.archunit.core.domain.JavaParameter;
+import com.tngtech.archunit.core.domain.JavaType;
+import com.tngtech.archunit.core.domain.JavaTypeVariable;
+import com.tngtech.archunit.core.domain.JavaWildcardType;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.AnnotationVisitor;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.ClassReader;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.ClassVisitor;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.Opcodes;
+import com.tngtech.archunit.thirdparty.org.objectweb.asm.TypePath;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Properties;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import static gauntlet.architecture.RuntimeBytecodeFlow.*;
+
+/**
+ * Bytecode-first enforcement for Gauntlet 5.8.0 standards (observability, resilience,
+ * HTTP API contracts RFC 9457, and compiled @NullMarked verification). Java 8 compatible.
+ */
+final class RuntimeStandardsRules {
+
+    private RuntimeStandardsRules() {}
+
+    private static final Pattern SENSITIVE_PII_SUBSTR = Pattern.compile(
+            "(?i).*(?:password|passwd|secret(?!ariat)|api_?key|private_?key|signing_?key|master_?key"
+                    + "|access_?token|refresh_?token|id_?token|auth_?token|bearer_?token|pin_?code"
+                    + "|card_?number|passport|phone_?number|email_?address|snils|iban).*");
+    private static final Set<String> SENSITIVE_PII_WORDS = new HashSet<>(Arrays.asList(
+            "password", "passwd", "pwd", "secret", "token", "jwt", "pin", "cvv", "cvc",
+            "pan", "iban", "inn", "snils", "ssn", "passport", "phone", "email", "credential", "credentials", "otp"));
+    private static final Pattern SAFE_PII_SUFFIX = Pattern.compile(
+            "(?i).*(?:Count|Length|Len|Size|Flag|Enabled|Disabled|Verified|Confirmed|Expired|Valid|Present"
+                    + "|Required|Allowed|Status|State|Type|Kind|Mode|Format|Pattern|Policy|At|Time|Date|Millis|Seconds|Ttl)$");
+    private static final Set<String> NON_PII_FIELD_TYPES = new HashSet<>(Arrays.asList(
+            "boolean", "java.lang.Boolean", "java.time.Instant", "java.time.LocalDate", "java.time.LocalTime",
+            "java.time.LocalDateTime", "java.time.OffsetDateTime", "java.time.OffsetTime", "java.time.ZonedDateTime",
+            "java.time.Duration", "java.time.Period"));
+    private static final Set<String> SINGLE_ARG_VALID_CONTAINERS = new HashSet<>(Arrays.asList(
+            "java.util.List", "java.util.ArrayList", "java.util.LinkedList", "java.util.concurrent.CopyOnWriteArrayList",
+            "java.util.Set", "java.util.HashSet", "java.util.LinkedHashSet", "java.util.TreeSet",
+            "java.util.concurrent.CopyOnWriteArraySet", "java.util.SortedSet", "java.util.NavigableSet", "java.util.SequencedSet",
+            "java.util.Queue", "java.util.Deque", "java.util.ArrayDeque", "java.util.Collection",
+            "java.util.SequencedCollection", "java.lang.Iterable", "java.util.Optional",
+            "reactor.core.publisher.Mono", "reactor.core.publisher.Flux", "org.reactivestreams.Publisher"));
+    private static final Set<String> SPRING_LIST_VALID_CONTAINERS = new HashSet<>(Arrays.asList(
+            "java.util.List", "java.util.ArrayList", "java.util.LinkedList", "java.util.concurrent.CopyOnWriteArrayList"));
+    private static final Set<String> SPRING_OPT_VALID_CONTAINERS = new HashSet<>(Arrays.asList(
+            "java.util.Optional", "reactor.core.publisher.Mono", "reactor.core.publisher.Flux", "org.reactivestreams.Publisher"));
+    private static final Set<String> MAP_VALID_CONTAINERS = new HashSet<>(Arrays.asList(
+            "java.util.Map", "java.util.HashMap", "java.util.LinkedHashMap", "java.util.TreeMap",
+            "java.util.SortedMap", "java.util.NavigableMap", "java.util.SequencedMap",
+            "java.util.concurrent.ConcurrentMap", "java.util.concurrent.ConcurrentHashMap"));
+    private static final Set<String> HTTP_WRAPPER_TYPES = new HashSet<>(Arrays.asList(
+            "org.springframework.http.ResponseEntity", "org.springframework.http.HttpEntity",
+            "java.util.concurrent.Callable", "java.util.concurrent.CompletableFuture",
+            "java.util.concurrent.CompletionStage", "reactor.core.publisher.Mono"));
+    private static final Set<String> UNBOUNDED_RETURN_TYPES = new HashSet<>(Arrays.asList(
+            "java.util.List", "java.util.ArrayList", "java.util.LinkedList", "java.util.concurrent.CopyOnWriteArrayList",
+            "java.util.Set", "java.util.HashSet", "java.util.LinkedHashSet", "java.util.TreeSet",
+            "java.util.concurrent.CopyOnWriteArraySet", "java.util.SortedSet", "java.util.NavigableSet", "java.util.SequencedSet",
+            "java.util.Collection", "java.util.SequencedCollection", "java.lang.Iterable",
+            "java.util.stream.Stream", "reactor.core.publisher.Flux"));
+    private static final Set<String> INT_PAGE_LIMIT_TYPES = new HashSet<>(Arrays.asList(
+            "int", "java.lang.Integer", "long", "java.lang.Long", "short", "java.lang.Short", "byte", "java.lang.Byte"));
+    private static final Pattern PLACEHOLDER_RX = Pattern.compile("\\$\\{([^}:]+)(?::([^}]*))?\\}");
+
+    static List<String> checkAll(Properties policy, String base, JavaClasses allClasses, List<JavaClass> handwritten) {
+        List<String> violations = new ArrayList<>();
+        for (String tk : Arrays.asList(
+                "observability.checks", "observability.shutdown", "observability.probes", "observability.tracing",
+                "observability.logging", "observability.pii",
+                "resilience.checks", "resilience.broker", "resilience.scheduled",
+                "httpContract.checks", "httpContract.problemDetail", "httpContract.validation", "httpContract.pagination")) {
+            String tv = prop(policy, tk);
+            if (!tv.isEmpty() && !"on".equals(tv) && !"off".equals(tv)) {
+                violations.add("Invalid " + tk + "='" + tv + "' (allowed: empty, on, off)");
+            }
+        }
+        boolean obsBase = masterActive(policy, "observability.checks", "gauntlet.standards.observability");
+        boolean logOn = toggleActive(policy, "observability.logging", obsBase);
+        boolean piiOn = toggleActive(policy, "observability.pii", obsBase);
+        boolean resBase = masterActive(policy, "resilience.checks", "gauntlet.standards.resilience");
+        boolean brokerOn = toggleActive(policy, "resilience.broker", resBase);
+        boolean schedOn = toggleActive(policy, "resilience.scheduled", resBase);
+        boolean httpBase = masterActive(policy, "httpContract.checks", "gauntlet.standards.httpContract");
+        boolean pdOn = toggleActive(policy, "httpContract.problemDetail", httpBase);
+        boolean valOn = toggleActive(policy, "httpContract.validation", httpBase);
+        boolean pageOn = toggleActive(policy, "httpContract.pagination", httpBase);
+        boolean nullSafetyOn = "on".equals(System.getProperty("gauntlet.standards.nullSafety", "").trim());
+        if (!logOn && !piiOn && !brokerOn && !schedOn && !pdOn && !valOn && !pageOn && !nullSafetyOn) {
+            return violations;
+        }
+        Set<String> logAllow = csv(prop(policy, "observability.logging.allow"));
+        Set<String> piiAllow = csv(prop(policy, "observability.pii.allow"));
+        Set<String> brokerAllow = csv(prop(policy, "resilience.broker.allow"));
+        Set<String> schedAllow = csv(prop(policy, "resilience.scheduled.allow"));
+        Set<String> pdAllow = csv(prop(policy, "httpContract.problemDetail.allow"));
+        Set<String> valAllow = csv(prop(policy, "httpContract.validation.allow"));
+        Set<String> pageAllow = csv(prop(policy, "httpContract.unboundedList.allow"));
+
+        Map<String, ClassAsmFacts> asmCache = new HashMap<>();
+        List<AppCfgDoc> cfgs = (brokerOn || schedOn || pageOn) ? loadNonTestAppConfigs(violations) : Collections.<AppCfgDoc>emptyList();
+        RepoResilienceFacts resFacts = (brokerOn || schedOn) ? scanRepoResilienceFacts(allClasses, handwritten, cfgs, asmCache, violations) : null;
+        boolean hasPageCustomizer = pageOn && hasPageableCustomizerBean(allClasses);
+        boolean[] usesPageable = {false};
+
+        for (JavaClass c : handwritten) {
+            if (logOn || piiOn) {
+                checkObservabilityClass(c, logOn, piiOn, logAllow, piiAllow, allClasses, asmCache, violations);
+            }
+            if (brokerOn || schedOn) {
+                checkResilienceClass(c, brokerOn, schedOn, brokerAllow, schedAllow, resFacts, allClasses, asmCache, violations);
+            }
+            if (pdOn || valOn || pageOn) {
+                checkHttpContractClass(c, pdOn, valOn, pageOn, pdAllow, valAllow, pageAllow, usesPageable, asmCache, violations);
+            }
+        }
+        if (pageOn && usesPageable[0] && !hasPageCustomizer) {
+            checkPageableMaxSizeConfig(cfgs, violations);
+        }
+        if (nullSafetyOn) {
+            checkNullMarkedBytecode(base, allClasses, asmCache, violations);
+        }
+        return violations;
+    }
+
+    private static void checkObservabilityClass(
+            JavaClass c, boolean logOn, boolean piiOn, Set<String> logAllow, Set<String> piiAllow,
+            JavaClasses allClasses, Map<String, ClassAsmFacts> asmCache, List<String> violations) {
+        ClassAsmFacts asm = asmFor(c, asmCache, violations);
+        if (logOn && !isTypeAllowed(c, logAllow)) {
+            for (MethodAsm ma : asm.methods) {
+                if (ma.isBridge || (ma.isSynthetic && !ma.name.startsWith("lambda$"))) continue;
+                String logicalName = ma.name;
+                if (ma.name.startsWith("lambda$")) {
+                    int idx = ma.name.indexOf('$', 7);
+                    if (idx > 7) logicalName = ma.name.substring(7, idx);
+                }
+                if (isMemberAllowed(c, ma.name, logAllow) || isMemberAllowed(c, logicalName, logAllow)) continue;
+                boolean pst = false;
+                for (String ow : ma.printStackTraceOwners) if (isThrowableOwner(ow, allClasses)) { pst = true; break; }
+                if (pst) {
+                    violations.add("observability [OBS_LOST_STACKTRACE] " + c.getName() + "#" + ma.name
+                            + " calls Throwable#printStackTrace (pass Throwable to SLF4J logger)");
+                }
+                if (ma.mayUseSlf4j) {
+                    FlowResult fr = runBytecodeFlow(ma, Collections.<String>emptySet(), allClasses);
+                    if (fr.slf4jConcat) {
+                        violations.add("observability [OBS_SLF4J_CONCAT] " + c.getName() + "#" + ma.name
+                                + " builds SLF4J log message dynamically (use '{}' placeholders or addKeyValue)");
+                    }
+                    if (fr.lostStacktrace) {
+                        violations.add("observability [OBS_LOST_STACKTRACE] " + c.getName() + "#" + ma.name
+                                + " logs Throwable message without passing Throwable / setCause");
+                    }
+                }
+            }
+        }
+        if (piiOn && !c.isInterface() && !c.isEnum() && !isTypeAllowed(c, piiAllow)) {
+            checkPiiToStringClass(c, piiAllow, allClasses, asm, violations);
+        }
+    }
+
+    private static void checkPiiToStringClass(
+            JavaClass c, Set<String> piiAllow, JavaClasses allClasses, ClassAsmFacts asm, List<String> violations) {
+        Set<String> sensitiveFields = new LinkedHashSet<>();
+        List<JavaClass> chain = new ArrayList<>();
+        chain.add(c);
+        for (JavaClass sup : c.getAllRawSuperclasses()) {
+            if (!isExternalFrameworkType(sup)) chain.add(sup);
+        }
+        for (JavaClass sc : chain) {
+            for (JavaField f : sc.getFields()) {
+                if (f.getModifiers().contains(JavaModifier.STATIC) || f.getModifiers().contains(JavaModifier.TRANSIENT)
+                        || f.getModifiers().contains(JavaModifier.SYNTHETIC)) continue;
+                String fn = f.getName();
+                if (!isSensitivePiiField(f.getRawType(), fn)) continue;
+                if (isFieldPiiAllowed(c, sc, fn, piiAllow)) continue;
+                sensitiveFields.add(fn);
+            }
+        }
+        if (sensitiveFields.isEmpty()) return;
+        MethodAsm ts = null;
+        for (MethodAsm ma : asm.methods) {
+            if ("toString".equals(ma.name) && "()Ljava/lang/String;".equals(ma.desc) && !ma.isAbstract) { ts = ma; break; }
+        }
+        if (ts == null) return;
+        if (ts.recordDefaultToString) {
+            violations.add("observability [OBS_PII_TOSTRING] " + c.getName()
+                    + " exposes sensitive record component(s) " + sensitiveFields + " in default toString(); override with masking");
+            return;
+        }
+        FlowResult fr = runBytecodeFlow(ts, sensitiveFields, allClasses);
+        if (fr.toStringLeaksSensitive) {
+            violations.add("observability [OBS_PII_TOSTRING] " + c.getName()
+                    + "#toString includes unmasked sensitive field(s) " + sensitiveFields);
+        }
+    }
+
+    private static boolean isSensitivePiiField(JavaClass fieldType, String fieldName) {
+        if (fieldType.isEnum() || NON_PII_FIELD_TYPES.contains(fieldType.getName())) return false;
+        if (SAFE_PII_SUFFIX.matcher(fieldName).matches()) return false;
+        if (SENSITIVE_PII_SUBSTR.matcher(fieldName).matches()) return true;
+        String split = fieldName.replace('$', '_')
+                .replaceAll("([A-Z]+)([A-Z][a-z])", "$1_$2")
+                .replaceAll("([a-z0-9])([A-Z])", "$1_$2");
+        for (String rawTok : split.split("_+")) {
+            String tok = rawTok.replaceAll("[0-9]+$", "").toLowerCase(Locale.ROOT);
+            if (!tok.isEmpty() && SENSITIVE_PII_WORDS.contains(tok)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isFieldPiiAllowed(JavaClass leaf, JavaClass owner, String field, Set<String> allow) {
+        return allow.contains(field) || allow.contains(leaf.getSimpleName() + "." + field)
+                || allow.contains(leaf.getName() + "." + field)
+                || allow.contains(owner.getSimpleName() + "." + field)
+                || allow.contains(owner.getName() + "." + field);
+    }
+
+    private static final class RepoResilienceFacts {
+        boolean rabbitCfgSafe;
+        boolean rabbitBeanSafe;
+        boolean kafkaBeanSafe;
+        boolean kafkaUnlimitedBackOff;
+        boolean quartzClustered;
+    }
+
+    private static RepoResilienceFacts scanRepoResilienceFacts(
+            JavaClasses allClasses, List<JavaClass> handwritten, List<AppCfgDoc> cfgs,
+            Map<String, ClassAsmFacts> asmCache, List<String> violations) {
+        RepoResilienceFacts f = new RepoResilienceFacts();
+        f.rabbitCfgSafe = isRabbitConfigSafe(cfgs);
+        for (AppCfgDoc d : cfgs) {
+            if (d.baseDefault && "true".equalsIgnoreCase(resolvePlaceholder(
+                    d.entries.getOrDefault("spring.quartz.properties.org.quartz.jobstore.isclustered", "")))) {
+                f.quartzClustered = true;
+            }
+        }
+        for (JavaClass c : allClasses) {
+            for (Dependency d : c.getDirectDependenciesFromSelf()) {
+                String fn = d.getTargetClass().getName();
+                if ("org.springframework.amqp.rabbit.retry.RejectAndDontRequeueRecoverer".equals(fn)
+                        || "org.springframework.amqp.rabbit.retry.RepublishMessageRecoverer".equals(fn)
+                        || "org.springframework.amqp.AmqpRejectAndDontRequeueException".equals(fn)) f.rabbitBeanSafe = true;
+                if ("org.springframework.kafka.listener.DefaultErrorHandler".equals(fn)
+                        || "org.springframework.kafka.listener.DeadLetterPublishingRecoverer".equals(fn)
+                        || "org.springframework.kafka.listener.CommonContainerStoppingErrorHandler".equals(fn)
+                        || "org.springframework.kafka.retrytopic.RetryTopicConfiguration".equals(fn)) f.kafkaBeanSafe = true;
+            }
+        }
+        for (JavaClass c : handwritten) {
+            ClassAsmFacts asm = asmFor(c, asmCache, violations);
+            if (asm.rabbitSetRequeueFalse) f.rabbitBeanSafe = true;
+            if (asm.callsSetCommonErrorHandler) f.kafkaBeanSafe = true;
+            for (MethodAsm ma : asm.methods) {
+                if (ma.mayUseBackOff && runBytecodeFlow(ma, Collections.<String>emptySet(), allClasses).kafkaUnlimitedBackOff) {
+                    f.kafkaUnlimitedBackOff = true;
+                }
+            }
+        }
+        return f;
+    }
+
+    private static void checkResilienceClass(
+            JavaClass c, boolean brokerOn, boolean schedOn, Set<String> brokerAllow, Set<String> schedAllow,
+            RepoResilienceFacts resFacts, JavaClasses allClasses, Map<String, ClassAsmFacts> asmCache, List<String> violations) {
+        if (c.isInterface() || c.getModifiers().contains(JavaModifier.ABSTRACT) || c.isEnum()) return;
+        Set<JavaAnnotation<?>> clsAnns = new LinkedHashSet<>(c.getAnnotations());
+        for (JavaClass sup : c.getAllRawSuperclasses()) {
+            if (!isExternalFrameworkType(sup)) clsAnns.addAll(sup.getAnnotations());
+        }
+        int clsRetryState = retryTopicState(clsAnns);
+        boolean quartzClust = resFacts != null && resFacts.quartzClustered;
+        if (brokerOn && !isTypeAllowed(c, brokerAllow)) {
+            checkBrokerAnns(c.getName(), clsAnns, clsRetryState, resFacts, violations);
+        }
+        for (JavaMethod m : effectiveConcreteMethods(c, asmCache, violations)) {
+            List<JavaMethod> ancMethods = overriddenSuperMethods(c, m, asmCache, violations);
+            if (brokerOn && !isMemberAllowed(c, m.getName(), brokerAllow) && !isMemberAllowed(m.getOwner(), m.getName(), brokerAllow)) {
+                Set<JavaAnnotation<?>> merged = new LinkedHashSet<>(m.getAnnotations());
+                for (JavaMethod am : ancMethods) merged.addAll(am.getAnnotations());
+                checkBrokerAnns(c.getName() + "#" + m.getName(), merged, clsRetryState, resFacts, violations);
+            }
+            if (schedOn && !isMemberAllowed(c, m.getName(), schedAllow) && !isMemberAllowed(m.getOwner(), m.getName(), schedAllow)
+                    && hasScheduledAnn(m, ancMethods)) {
+                if (!hasValidSchedulerLock(c, m, ancMethods, quartzClust, allClasses, asmCache, violations)) {
+                    violations.add("resilience [RES_SCHEDULED_NO_LOCK] @Scheduled method " + c.getName() + "#" + m.getName()
+                            + " lacks non-blank @SchedulerLock / LockProvider / SKIP LOCKED");
+                }
+            }
+        }
+    }
+
+    private static void checkBrokerAnns(
+            String label, Set<? extends JavaAnnotation<?>> anns, int clsRetryState,
+            RepoResilienceFacts resFacts, List<String> violations) {
+        int mRetryState = retryTopicState(anns);
+        int retryState = mRetryState != 0 ? mRetryState : clsRetryState;
+        Set<String> seen = new HashSet<>();
+        ArrayDeque<JavaAnnotation<?>> q = new ArrayDeque<>(anns);
+        while (!q.isEmpty()) {
+            JavaAnnotation<?> a = q.poll();
+            String fqn = a.getRawType().getName();
+            if ("org.springframework.amqp.rabbit.annotation.RabbitListeners".equals(fqn)
+                    || "org.springframework.kafka.annotation.KafkaListeners".equals(fqn)) {
+                Object val = a.tryGetExplicitlyDeclaredProperty("value").orElse(null);
+                if (val instanceof JavaAnnotation<?>[]) {
+                    for (JavaAnnotation<?> sub : (JavaAnnotation<?>[]) val) q.add(sub);
+                }
+                continue;
+            }
+            if ("org.springframework.amqp.rabbit.annotation.RabbitListener".equals(fqn)) {
+                String ack = strAnnProp(a, "ackMode"), eh = strAnnProp(a, "errorHandler");
+                boolean localOk = "MANUAL".equalsIgnoreCase(ack) || !eh.isEmpty();
+                if (!localOk && !(resFacts != null && (resFacts.rabbitCfgSafe || resFacts.rabbitBeanSafe))) {
+                    violations.add("resilience [RES_BROKER_INFINITE_RETRY] @RabbitListener " + label
+                            + " lacks default-requeue-rejected=false or DLQ recoverer/errorHandler");
+                }
+            } else if ("org.springframework.kafka.annotation.KafkaListener".equals(fqn)) {
+                String eh = strAnnProp(a, "errorHandler");
+                boolean invalidRetry = retryState < 0;
+                boolean localOk = retryState > 0 || !eh.isEmpty();
+                if (invalidRetry || (resFacts != null && resFacts.kafkaUnlimitedBackOff)
+                        || (!localOk && !(resFacts != null && resFacts.kafkaBeanSafe))) {
+                    violations.add("resilience [RES_BROKER_INFINITE_RETRY] @KafkaListener " + label
+                            + " lacks bounded @RetryableTopic / DefaultErrorHandler / DLQ recoverer");
+                }
+            }
+            if (seen.add(fqn) && !fqn.startsWith("java.lang.annotation.")) q.addAll(a.getRawType().getAnnotations());
+        }
+    }
+
+    private static int retryTopicState(Set<? extends JavaAnnotation<?>> anns) {
+        int state = 0;
+        Set<String> seen = new HashSet<>();
+        ArrayDeque<JavaAnnotation<?>> q = new ArrayDeque<>(anns);
+        while (!q.isEmpty()) {
+            JavaAnnotation<?> a = q.poll();
+            String fqn = a.getRawType().getName();
+            if ("org.springframework.kafka.annotation.RetryableTopic".equals(fqn)) {
+                Optional<Object> rawAtt = a.tryGetExplicitlyDeclaredProperty("attempts");
+                if (!rawAtt.isPresent()) {
+                    if (state == 0) state = 1;
+                } else {
+                    String att = resolvePlaceholder(rawAtt.get() == null ? "" : rawAtt.get().toString());
+                    if (att.matches("^[1-9][0-9]{0,8}$") && Integer.parseInt(att) <= 50) {
+                        if (state == 0) state = 1;
+                    } else {
+                        return -1;
+                    }
+                }
+            }
+            if (seen.add(fqn) && !fqn.startsWith("java.lang.annotation.")) q.addAll(a.getRawType().getAnnotations());
+        }
+        return state;
+    }
+
+    private static boolean isDistributedLockApi(String fqn) {
+        return "net.javacrumbs.shedlock.core.LockProvider".equals(fqn)
+                || "net.javacrumbs.shedlock.core.LockingTaskExecutor".equals(fqn)
+                || "org.springframework.integration.support.locks.LockRegistry".equals(fqn)
+                || "org.redisson.api.RedissonClient".equals(fqn) || "org.redisson.api.RLock".equals(fqn)
+                || "org.apache.curator.framework.recipes.locks.InterProcessLock".equals(fqn)
+                || "org.apache.curator.framework.recipes.locks.InterProcessMutex".equals(fqn);
+    }
+
+    private static boolean hasSqlSkipLockedFlow(
+            JavaClass owner, JavaMethod m, JavaClasses allClasses, Map<String, ClassAsmFacts> asmCache, List<String> violations) {
+        String target = archMethodSigKey(m);
+        for (MethodAsm ma : asmFor(owner, asmCache, violations).methods) {
+            if (ma.mayHaveSkipLockedSql && target.equals(asmMethodSigKey(ma.name, ma.desc))
+                    && runBytecodeFlow(ma, Collections.<String>emptySet(), allClasses).hasSqlSkipLocked) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasScheduledAnn(JavaMethod m, List<JavaMethod> ancMethods) {
+        if (hasAnnOrMetaInSet(m.getAnnotations(), "org.springframework.scheduling.annotation.Scheduled")
+                || hasAnnOrMetaInSet(m.getAnnotations(), "org.springframework.scheduling.annotation.Schedules")) return true;
+        for (JavaMethod am : ancMethods) {
+            if (hasAnnOrMetaInSet(am.getAnnotations(), "org.springframework.scheduling.annotation.Scheduled")
+                    || hasAnnOrMetaInSet(am.getAnnotations(), "org.springframework.scheduling.annotation.Schedules")) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasValidSchedulerLock(
+            JavaClass leaf, JavaMethod m, List<JavaMethod> ancMethods, boolean quartzClustered,
+            JavaClasses allClasses, Map<String, ClassAsmFacts> asmCache, List<String> violations) {
+        if (quartzClustered && (leaf.isAssignableTo("org.springframework.scheduling.quartz.QuartzJobBean")
+                || leaf.isAssignableTo("org.quartz.Job"))) return true;
+        if (hasNonBlankSchedulerLockAnn(m.getAnnotations())) return true;
+        for (JavaMethod am : ancMethods) if (hasNonBlankSchedulerLockAnn(am.getAnnotations())) return true;
+        if (hasSqlSkipLockedFlow(m.getOwner(), m, allClasses, asmCache, violations)) return true;
+        Set<JavaMethodCall> calls = new HashSet<>(collectIntraClassCalls(m.getOwner(), m));
+        calls.addAll(m.getMethodCallsFromSelf());
+        for (JavaMethodCall mc : calls) {
+            JavaClass targetOwner = mc.getTargetOwner();
+            if (isDistributedLockApi(targetOwner.getName())) return true;
+            for (JavaClass iface : targetOwner.getAllRawInterfaces()) if (isDistributedLockApi(iface.getName())) return true;
+            JavaMethod tm = mc.getTarget().resolveMember().orElse(null);
+            if (tm == null) continue;
+            if (hasSqlSkipLockedFlow(tm.getOwner(), tm, allClasses, asmCache, violations)) return true;
+            for (JavaAnnotation<?> ta : tm.getAnnotations()) {
+                String aFqn = ta.getRawType().getName();
+                if ("org.springframework.data.jpa.repository.Query".equals(aFqn)
+                        || "org.springframework.data.jdbc.repository.query.Query".equals(aFqn)
+                        || "org.springframework.data.r2dbc.repository.Query".equals(aFqn)) {
+                    String q = strAnnProp(ta, "value");
+                    if (!q.isEmpty() && SKIP_LOCKED_SQL.matcher(q).find()) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasNonBlankSchedulerLockAnn(Set<? extends JavaAnnotation<?>> anns) {
+        Set<String> seen = new HashSet<>();
+        ArrayDeque<JavaAnnotation<?>> q = new ArrayDeque<>(anns);
+        while (!q.isEmpty()) {
+            JavaAnnotation<?> a = q.poll();
+            String fqn = a.getRawType().getName();
+            if ("net.javacrumbs.shedlock.spring.annotation.SchedulerLock".equals(fqn)) {
+                String nm = strAnnProp(a, "name");
+                if (nm.isEmpty()) nm = strAnnProp(a, "value");
+                if (!nm.isEmpty()) return true;
+            }
+            if (seen.add(fqn) && !isExternalFrameworkType(a.getRawType())) {
+                q.addAll(a.getRawType().getAnnotations());
+            }
+        }
+        return false;
+    }
+
+    private static void checkHttpContractClass(
+            JavaClass c, boolean pdOn, boolean valOn, boolean pageOn,
+            Set<String> pdAllow, Set<String> valAllow, Set<String> pageAllow,
+            boolean[] usesPageable, Map<String, ClassAsmFacts> asmCache, List<String> violations) {
+        if (c.isInterface() || c.getModifiers().contains(JavaModifier.ABSTRACT) || c.isEnum()) return;
+        boolean isAdvice = hasHierarchyAnnOrMeta(c, "org.springframework.web.bind.annotation.RestControllerAdvice")
+                || hasHierarchyAnnOrMeta(c, "org.springframework.web.bind.annotation.ControllerAdvice");
+        boolean isCtrl = hasHierarchyAnnOrMeta(c, "org.springframework.web.bind.annotation.RestController")
+                || hasHierarchyAnnOrMeta(c, "org.springframework.stereotype.Controller");
+        if (!isAdvice && !isCtrl) return;
+        boolean extendsReeh = c.isAssignableTo("org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler")
+                || c.isAssignableTo("org.springframework.web.reactive.result.method.annotation.ResponseEntityExceptionHandler");
+        boolean ctrlValidated = hasHierarchyAnnOrMeta(c, "org.springframework.validation.annotation.Validated");
+        for (JavaMethod m : effectiveConcreteMethods(c, asmCache, violations)) {
+            ClassAsmFacts mAsm = asmFor(m.getOwner(), asmCache, violations);
+            Map<String, ArchTypeNode> tvMap = resolveTypeVariableBindings(c, m.getOwner());
+            List<JavaMethod> ancMethods = overriddenSuperMethods(c, m, asmCache, violations);
+            boolean isExHandler = hasAnnOrMetaInSet(m.getAnnotations(), "org.springframework.web.bind.annotation.ExceptionHandler")
+                    || ancMethods.stream().anyMatch(am -> hasAnnOrMetaInSet(am.getAnnotations(), "org.springframework.web.bind.annotation.ExceptionHandler"));
+            if (pdOn && isExHandler && !isMemberAllowed(c, m.getName(), pdAllow) && !isMemberAllowed(m.getOwner(), m.getName(), pdAllow)) {
+                boolean delegates = extendsReeh && m.getMethodCallsFromSelf().stream().anyMatch(mc -> "handleExceptionInternal".equals(mc.getName()));
+                if (!delegates && !isProblemDetailJavaType(m.getReturnType(), tvMap)) {
+                    violations.add("httpContract [HTTP_PROBLEM_DETAIL] @ExceptionHandler " + c.getName() + "#" + m.getName()
+                            + " must return RFC 9457 ProblemDetail / ErrorResponse");
+                }
+            }
+            if (isCtrl && isHttpEndpointMethod(m, ancMethods)) {
+                for (JavaParameter p : m.getParameters()) {
+                    ArchTypeNode pn = toArchTypeNode(p.getType(), tvMap, 0);
+                    if (pn.arrayDims == 0 && "org.springframework.data.domain.Pageable".equals(pn.raw.getName())) usesPageable[0] = true;
+                }
+                if (valOn && !isMemberAllowed(c, m.getName(), valAllow) && !isMemberAllowed(m.getOwner(), m.getName(), valAllow)) {
+                    checkMethodParamValidBytecode(c, m, mAsm, ancMethods, ctrlValidated, tvMap, violations);
+                }
+                if (pageOn && !isMemberAllowed(c, m.getName(), pageAllow) && !isMemberAllowed(m.getOwner(), m.getName(), pageAllow)
+                        && isGetEndpointMethod(m, ancMethods) && isUnboundedReturnJavaType(m.getReturnType(), tvMap)
+                        && !hasBoundedPageParamBytecode(m, mAsm, ancMethods, tvMap, asmCache, violations)) {
+                    violations.add("httpContract [HTTP_UNBOUNDED_LIST] GET endpoint " + c.getName() + "#" + m.getName()
+                            + " returns unbounded collection without Pageable or @Max-bounded limit");
+                }
+            }
+        }
+    }
+
+    private static boolean hasPageableCustomizerBean(JavaClasses allClasses) {
+        for (JavaClass c : allClasses) {
+            if (c.isAssignableTo("org.springframework.data.web.config.PageableHandlerMethodArgumentResolverCustomizer")) return true;
+            for (JavaMethod m : c.getMethods()) {
+                if ("org.springframework.data.web.config.PageableHandlerMethodArgumentResolverCustomizer"
+                        .equals(m.getRawReturnType().getName())) return true;
+            }
+        }
+        return false;
+    }
+
+    private static void checkPageableMaxSizeConfig(List<AppCfgDoc> cfgs, List<String> violations) {
+        boolean baseOk = false;
+        for (AppCfgDoc d : cfgs) {
+            String mp = d.entries.get("spring.data.web.pageable.maxpagesize");
+            if (mp == null) continue;
+            String rv = resolvePlaceholder(mp);
+            if (rv.matches("^[1-9][0-9]{0,8}$") && Integer.parseInt(rv) <= 1000) {
+                if (d.baseDefault) baseOk = true;
+            } else {
+                violations.add("httpContract [HTTP_UNBOUNDED_LIST] " + d.path
+                        + " - spring.data.web.pageable.max-page-size='" + mp + "' must be in 1..1000");
+            }
+        }
+        if (!baseOk) {
+            violations.add("httpContract [HTTP_UNBOUNDED_LIST] src/main/resources/application.yml"
+                    + " - configure spring.data.web.pageable.max-page-size (1..1000) when using Pageable");
+        }
+    }
+
+    private static void checkNullMarkedBytecode(
+            String base, JavaClasses allClasses, Map<String, ClassAsmFacts> asmCache, List<String> violations) {
+        for (JavaClass c : allClasses) {
+            if (!"package-info".equals(c.getSimpleName())) continue;
+            if (!base.isEmpty() && !c.getPackageName().equals(base) && !c.getPackageName().startsWith(base + ".")) continue;
+            ClassAsmFacts asm = asmFor(c, asmCache, violations);
+            checkNullMarkedDescs(c.getName(), asm.classAnnotationDescs, violations);
+        }
+        String clsDirs = System.getProperty("gauntlet.main.classes.dirs", "").trim();
+        if (clsDirs.isEmpty()) return;
+        for (String seg : clsDirs.split(Pattern.quote(File.pathSeparator))) {
+            Path modCls = Paths.get(seg.trim()).resolve("module-info.class");
+            if (!Files.isRegularFile(modCls)) continue;
+            final List<String> descs = new ArrayList<>();
+            try (InputStream in = Files.newInputStream(modCls)) {
+                new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
+                    @Override public AnnotationVisitor visitAnnotation(String d, boolean vis) { descs.add(d); return null; }
+                }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            } catch (IOException e) {
+                violations.add("Cannot read bytecode of " + modCls + ": " + e.getMessage());
+            }
+            checkNullMarkedDescs("module-info", descs, violations);
+        }
+    }
+
+    private static void checkNullMarkedDescs(String owner, List<String> descs, List<String> violations) {
+        for (String desc : descs) {
+            if ((desc.endsWith("/NullMarked;") || desc.endsWith("$NullMarked;"))
+                    && !"Lorg/jspecify/annotations/NullMarked;".equals(desc)) {
+                violations.add("standards.nullSafety=on: " + owner
+                        + " uses non-JSpecify @NullMarked annotation (" + desc + "); must be org.jspecify.annotations.NullMarked");
+            }
+        }
+    }
+
+    private static boolean hasHierarchyAnnOrMeta(JavaClass c, String annName) {
+        if (hasAnnOrMetaInSet(c.getAnnotations(), annName)) return true;
+        for (JavaClass sup : c.getAllRawSuperclasses()) {
+            if (!isExternalFrameworkType(sup) && hasAnnOrMetaInSet(sup.getAnnotations(), annName)) return true;
+        }
+        for (JavaClass iface : c.getAllRawInterfaces()) {
+            if (!isExternalFrameworkType(iface) && hasAnnOrMetaInSet(iface.getAnnotations(), annName)) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasAnnOrMetaInSet(Set<? extends JavaAnnotation<?>> anns, String targetFqn) {
+        Set<String> seen = new HashSet<>();
+        ArrayDeque<JavaAnnotation<?>> q = new ArrayDeque<>(anns);
+        while (!q.isEmpty()) {
+            JavaAnnotation<?> a = q.poll();
+            String fqn = a.getRawType().getName();
+            if (targetFqn.equals(fqn)) return true;
+            if (seen.add(fqn) && !fqn.startsWith("java.lang.annotation.")) {
+                q.addAll(a.getRawType().getAnnotations());
+            }
+        }
+        return false;
+    }
+
+    private static boolean isExternalFrameworkType(JavaClass cls) {
+        String n = cls.getName();
+        return n.startsWith("java.") || n.startsWith("javax.") || n.startsWith("jakarta.") || n.startsWith("org.springframework.");
+    }
+
+    private static Set<String> erasedMethodKeysFor(JavaClass leaf, JavaMethod m, Map<String, ClassAsmFacts> asmCache, List<String> violations) {
+        Set<String> keys = new HashSet<>();
+        keys.add(archMethodSigKey(m));
+        Set<JavaClass> searchChain = new LinkedHashSet<>();
+        searchChain.add(leaf);
+        searchChain.addAll(leaf.getAllRawSuperclasses());
+        searchChain.addAll(leaf.getAllRawInterfaces());
+        searchChain.add(m.getOwner());
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            List<String> cur = new ArrayList<>(keys);
+            for (JavaClass sc : searchChain) {
+                if (isExternalFrameworkType(sc)) continue;
+                Map<String, Set<String>> bm = asmFor(sc, asmCache, violations).bridgeTargetsToErased;
+                for (String k : cur) {
+                    Set<String> bridged = bm.get(k);
+                    if (bridged != null && keys.addAll(bridged)) grew = true;
+                }
+            }
+        }
+        return keys;
+    }
+
+    private static List<JavaMethod> effectiveConcreteMethods(JavaClass c, Map<String, ClassAsmFacts> asmCache, List<String> violations) {
+        List<JavaMethod> out = new ArrayList<>();
+        Set<String> pubOrProtOv = new HashSet<>(), pubOv = new HashSet<>();
+        Map<String, Set<String>> pkgOv = new HashMap<>();
+        List<JavaClass> chain = new ArrayList<>();
+        chain.add(c);
+        for (JavaClass sup : c.getAllRawSuperclasses()) if (!isExternalFrameworkType(sup)) chain.add(sup);
+        for (JavaClass cls : chain) {
+            String clsPkg = cls.getPackageName();
+            for (JavaMethod m : cls.getMethods()) {
+                if (m.getModifiers().contains(JavaModifier.SYNTHETIC) || m.getModifiers().contains(JavaModifier.BRIDGE)) continue;
+                boolean isAbs = m.getModifiers().contains(JavaModifier.ABSTRACT);
+                boolean isPriv = m.getModifiers().contains(JavaModifier.PRIVATE);
+                boolean isStat = m.getModifiers().contains(JavaModifier.STATIC);
+                if (!cls.equals(c) && isStat) continue;
+                boolean isPub = m.getModifiers().contains(JavaModifier.PUBLIC);
+                boolean isProt = m.getModifiers().contains(JavaModifier.PROTECTED);
+                String k = archMethodSigKey(m);
+                boolean overridden = !cls.equals(c) && !isPriv
+                        && ((isPub || isProt) ? pubOrProtOv.contains(k) : pkgOv.getOrDefault(k, Collections.<String>emptySet()).contains(clsPkg));
+                if (!isAbs && !overridden) out.add(m);
+                if (!isPriv && !isStat && (!isAbs || overridden)) {
+                    for (String ek : erasedMethodKeysFor(c, m, asmCache, violations)) {
+                        pubOrProtOv.add(ek);
+                        if (isPub) pubOv.add(ek);
+                        pkgOv.computeIfAbsent(ek, x -> new HashSet<String>()).add(clsPkg);
+                    }
+                }
+            }
+        }
+        List<JavaClass> ifaces = new ArrayList<>(c.getAllRawInterfaces());
+        Collections.sort(ifaces, (a, b) -> {
+            int cmp = Integer.compare(b.getAllRawInterfaces().size(), a.getAllRawInterfaces().size());
+            return cmp != 0 ? cmp : a.getName().compareTo(b.getName());
+        });
+        for (JavaClass iface : ifaces) {
+            if (isExternalFrameworkType(iface)) continue;
+            for (JavaMethod m : iface.getMethods()) {
+                if (m.getModifiers().contains(JavaModifier.SYNTHETIC) || m.getModifiers().contains(JavaModifier.BRIDGE)
+                        || m.getModifiers().contains(JavaModifier.ABSTRACT)
+                        || m.getModifiers().contains(JavaModifier.PRIVATE) || m.getModifiers().contains(JavaModifier.STATIC)) continue;
+                if (pubOv.contains(archMethodSigKey(m))) continue;
+                out.add(m);
+                pubOv.addAll(erasedMethodKeysFor(c, m, asmCache, violations));
+            }
+        }
+        return out;
+    }
+
+    private static List<JavaMethod> overriddenSuperMethods(
+            JavaClass c, JavaMethod m, Map<String, ClassAsmFacts> asmCache, List<String> violations) {
+        if (m.getModifiers().contains(JavaModifier.PRIVATE) || m.getModifiers().contains(JavaModifier.STATIC)) return Collections.emptyList();
+        Set<String> erasedKeys = new HashSet<>(erasedMethodKeysFor(c, m, asmCache, violations));
+        Set<String> reachablePkgs = new HashSet<>();
+        reachablePkgs.add(m.getOwner().getPackageName());
+        List<JavaMethod> out = new ArrayList<>();
+        boolean pastOwner = false;
+        List<JavaClass> chain = new ArrayList<>();
+        chain.add(c);
+        chain.addAll(c.getAllRawSuperclasses());
+        for (JavaClass sc : chain) {
+            if (sc.equals(m.getOwner())) { pastOwner = true; continue; }
+            if (!pastOwner || isExternalFrameworkType(sc)) continue;
+            for (JavaMethod sm : sc.getMethods()) {
+                if (sm.getModifiers().contains(JavaModifier.PRIVATE) || sm.getModifiers().contains(JavaModifier.STATIC)
+                        || sm.getModifiers().contains(JavaModifier.SYNTHETIC) || sm.getModifiers().contains(JavaModifier.BRIDGE)) continue;
+                boolean pubOrProt = sm.getModifiers().contains(JavaModifier.PUBLIC) || sm.getModifiers().contains(JavaModifier.PROTECTED);
+                if (erasedKeys.contains(archMethodSigKey(sm)) && (pubOrProt || reachablePkgs.contains(sm.getOwner().getPackageName()))) {
+                    out.add(sm);
+                    reachablePkgs.add(sm.getOwner().getPackageName());
+                    erasedKeys.addAll(erasedMethodKeysFor(c, sm, asmCache, violations));
+                }
+            }
+        }
+        if (m.getModifiers().contains(JavaModifier.PUBLIC)) {
+            for (JavaClass iface : c.getAllRawInterfaces()) {
+                if (iface.equals(m.getOwner()) || isExternalFrameworkType(iface)) continue;
+                for (JavaMethod im : iface.getMethods()) {
+                    if (im.getModifiers().contains(JavaModifier.PRIVATE) || im.getModifiers().contains(JavaModifier.STATIC)
+                            || im.getModifiers().contains(JavaModifier.SYNTHETIC) || im.getModifiers().contains(JavaModifier.BRIDGE)) continue;
+                    if (erasedKeys.contains(archMethodSigKey(im))) out.add(im);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static final class ArchTypeNode {
+        final JavaClass raw;
+        final List<ArchTypeNode> typeArgs;
+        final int arrayDims;
+        final boolean isLowerWildcard;
+
+        ArchTypeNode(JavaClass raw, List<ArchTypeNode> typeArgs, int arrayDims) {
+            this(raw, typeArgs, arrayDims, false);
+        }
+
+        ArchTypeNode(JavaClass raw, List<ArchTypeNode> typeArgs, int arrayDims, boolean isLowerWildcard) {
+            this.raw = raw;
+            this.typeArgs = typeArgs;
+            this.arrayDims = arrayDims;
+            this.isLowerWildcard = isLowerWildcard;
+        }
+
+        ArchTypeNode withZeroArrayDims() {
+            return arrayDims == 0 ? this : new ArchTypeNode(raw, typeArgs, 0, isLowerWildcard);
+        }
+    }
+
+    private static Map<String, ArchTypeNode> resolveTypeVariableBindings(JavaClass leaf, JavaClass targetOwner) {
+        if (leaf.equals(targetOwner)) return Collections.emptyMap();
+        Map<String, Map<String, ArchTypeNode>> byCls = new HashMap<>();
+        byCls.put(leaf.getName(), Collections.<String, ArchTypeNode>emptyMap());
+        List<JavaClass> queue = new ArrayList<>();
+        queue.add(leaf);
+        for (int qi = 0; qi < queue.size(); qi++) {
+            JavaClass cur = queue.get(qi);
+            Map<String, ArchTypeNode> curBind = byCls.getOrDefault(cur.getName(), Collections.<String, ArchTypeNode>emptyMap());
+            List<JavaType> parents = new ArrayList<>();
+            if (cur.getSuperclass().isPresent()) parents.add(cur.getSuperclass().get());
+            parents.addAll(cur.getInterfaces());
+            for (JavaType pt : parents) {
+                JavaClass rawParent = pt.toErasure();
+                if (isExternalFrameworkType(rawParent)) continue;
+                Map<String, ArchTypeNode> nextBind = new HashMap<>();
+                if (pt instanceof JavaParameterizedType) {
+                    List<JavaTypeVariable<JavaClass>> tps = rawParent.getTypeParameters();
+                    List<JavaType> args = ((JavaParameterizedType) pt).getActualTypeArguments();
+                    int n = Math.min(tps.size(), args.size());
+                    for (int i = 0; i < n; i++) nextBind.put(tps.get(i).getName(), toArchTypeNode(args.get(i), curBind, 0));
+                }
+                Map<String, ArchTypeNode> prev = byCls.get(rawParent.getName());
+                if (prev == null || (prev.isEmpty() && !nextBind.isEmpty())) { byCls.put(rawParent.getName(), nextBind); queue.add(rawParent); }
+            }
+        }
+        return byCls.getOrDefault(targetOwner.getName(), Collections.<String, ArchTypeNode>emptyMap());
+    }
+
+    private static ArchTypeNode fromRawClass(JavaClass er) {
+        int dims = 0;
+        JavaClass cur = er;
+        while (cur.isArray() && dims < 8) {
+            JavaClass comp = cur.tryGetComponentType().orElse(null);
+            if (comp == null || comp.equals(cur)) break;
+            cur = comp;
+            dims++;
+        }
+        return new ArchTypeNode(cur, Collections.<ArchTypeNode>emptyList(), dims);
+    }
+
+    private static ArchTypeNode toArchTypeNode(JavaType t, Map<String, ArchTypeNode> tvMap, int depth) {
+        if (depth > 8) return fromRawClass(t.toErasure());
+        if (t instanceof JavaTypeVariable) {
+            ArchTypeNode rep = tvMap.get(((JavaTypeVariable<?>) t).getName());
+            if (rep != null) return rep;
+            List<JavaType> ub = ((JavaTypeVariable<?>) t).getUpperBounds();
+            return ub.isEmpty() ? fromRawClass(t.toErasure()) : toArchTypeNode(ub.get(0), tvMap, depth + 1);
+        }
+        if (t instanceof JavaWildcardType) {
+            JavaWildcardType wt = (JavaWildcardType) t;
+            if (!wt.getLowerBounds().isEmpty()) {
+                ArchTypeNode lb = toArchTypeNode(wt.getLowerBounds().get(0), tvMap, depth + 1);
+                return new ArchTypeNode(lb.raw, lb.typeArgs, lb.arrayDims, true);
+            }
+            List<JavaType> ub = wt.getUpperBounds();
+            return ub.isEmpty() ? fromRawClass(t.toErasure()) : toArchTypeNode(ub.get(0), tvMap, depth + 1);
+        }
+        if (t instanceof JavaGenericArrayType) {
+            ArchTypeNode comp = toArchTypeNode(((JavaGenericArrayType) t).getComponentType(), tvMap, depth + 1);
+            return new ArchTypeNode(comp.raw, comp.typeArgs, comp.arrayDims + 1);
+        }
+        if (t instanceof JavaParameterizedType) {
+            List<JavaType> rawArgs = ((JavaParameterizedType) t).getActualTypeArguments();
+            List<ArchTypeNode> args = new ArrayList<>(rawArgs.size());
+            for (JavaType a : rawArgs) args.add(toArchTypeNode(a, tvMap, depth + 1));
+            return new ArchTypeNode(t.toErasure(), args, 0);
+        }
+        return fromRawClass(t.toErasure());
+    }
+
+    private static boolean isProblemDetailJavaType(JavaType retType, Map<String, ArchTypeNode> tvMap) {
+        ArchTypeNode t = unwrapHttpWrapperType(toArchTypeNode(retType, tvMap, 0));
+        if (t.arrayDims > 0 || t.isLowerWildcard) return false;
+        JavaClass er = t.raw;
+        return er.isAssignableTo("org.springframework.http.ProblemDetail")
+                || er.isAssignableTo("org.springframework.web.ErrorResponse");
+    }
+
+    private static boolean isHttpEndpointMethod(JavaMethod m, List<JavaMethod> ancMethods) {
+        return hasSpringMappingAnn(m.getAnnotations())
+                || ancMethods.stream().anyMatch(im -> hasSpringMappingAnn(im.getAnnotations()));
+    }
+
+    private static boolean isGetEndpointMethod(JavaMethod m, List<JavaMethod> ancMethods) {
+        if (hasGetMappingAnn(m.getAnnotations())) return true;
+        if (hasSpringMappingAnn(m.getAnnotations())) return false;
+        return ancMethods.stream().anyMatch(im -> hasGetMappingAnn(im.getAnnotations()));
+    }
+
+    private static boolean hasSpringMappingAnn(Set<? extends JavaAnnotation<?>> anns) {
+        return hasAnnOrMetaInSet(anns, "org.springframework.web.bind.annotation.RequestMapping")
+                || hasAnnOrMetaInSet(anns, "org.springframework.web.bind.annotation.GetMapping")
+                || hasAnnOrMetaInSet(anns, "org.springframework.web.bind.annotation.PostMapping")
+                || hasAnnOrMetaInSet(anns, "org.springframework.web.bind.annotation.PutMapping")
+                || hasAnnOrMetaInSet(anns, "org.springframework.web.bind.annotation.PatchMapping")
+                || hasAnnOrMetaInSet(anns, "org.springframework.web.bind.annotation.DeleteMapping");
+    }
+
+    private static boolean hasGetMappingAnn(Set<? extends JavaAnnotation<?>> anns) {
+        Set<String> seen = new HashSet<>();
+        ArrayDeque<JavaAnnotation<?>> q = new ArrayDeque<>(anns);
+        while (!q.isEmpty()) {
+            JavaAnnotation<?> a = q.poll();
+            String fqn = a.getRawType().getName();
+            if ("org.springframework.web.bind.annotation.GetMapping".equals(fqn)) return true;
+            if ("org.springframework.web.bind.annotation.RequestMapping".equals(fqn)) {
+                Set<String> methods = enumNamesOf(a.tryGetExplicitlyDeclaredProperty("method").orElse(null));
+                if (methods.isEmpty() || methods.contains("GET")) return true;
+            }
+            if (seen.add(fqn) && !fqn.startsWith("java.lang.annotation.")) {
+                q.addAll(a.getRawType().getAnnotations());
+            }
+        }
+        return false;
+    }
+
+    private static void checkMethodParamValidBytecode(
+            JavaClass c, JavaMethod m, ClassAsmFacts mAsm, List<JavaMethod> ancMethods, boolean ctrlValidated,
+            Map<String, ArchTypeNode> tvMap, List<String> violations) {
+        Map<Integer, List<TypePath>> mPaths = mAsm.typeValidPaths.getOrDefault(archMethodSigKey(m), Collections.<Integer, List<TypePath>>emptyMap());
+        for (JavaParameter p : m.getParameters()) {
+            int idx = p.getIndex();
+            ArchTypeNode pNode = toArchTypeNode(p.getType(), tvMap, 0);
+            boolean bound = hasPayloadBindAnn(p.getAnnotations()) || (pNode.arrayDims == 0 && isHttpEntityRaw(pNode.raw));
+            for (JavaMethod im : ancMethods) bound |= hasPayloadBindAnn(im.getParameters().get(idx).getAnnotations());
+            if (!bound || !needsArchDtoValidation(pNode, 0)) continue;
+            boolean valid = isArchParamValidated(
+                    pNode, hasValidOnlyAnn(p.getAnnotations()), hasValidatedOnlyAnn(p.getAnnotations()), mPaths.get(idx), ctrlValidated);
+            if (!valid) {
+                String mSig = archMethodSigKey(m);
+                for (JavaMethod im : ancMethods) {
+                    if (pNode.arrayDims > 0 && !mSig.equals(archMethodSigKey(im))) continue;
+                    if (isArchParamValidated(pNode, hasValidOnlyAnn(im.getParameters().get(idx).getAnnotations()),
+                            hasValidatedOnlyAnn(im.getParameters().get(idx).getAnnotations()), mPaths.get(idx), ctrlValidated)) {
+                        valid = true;
+                        break;
+                    }
+                }
+            }
+            if (!valid) {
+                violations.add("httpContract [HTTP_MISSING_VALID] Endpoint " + c.getName() + "#" + m.getName() + " parameter #" + idx
+                        + " (" + firstDtoSimpleName(pNode, 0) + ") lacks @Valid / @Validated");
+            }
+        }
+    }
+
+    private static boolean isHttpEntityRaw(JavaClass er) {
+        String fqn = er.getName();
+        return "org.springframework.http.HttpEntity".equals(fqn) || "org.springframework.http.RequestEntity".equals(fqn);
+    }
+
+    private static boolean hasPayloadBindAnn(Set<? extends JavaAnnotation<?>> anns) {
+        return anns.stream().anyMatch(a -> {
+            String fqn = a.getRawType().getName();
+            return "org.springframework.web.bind.annotation.RequestBody".equals(fqn)
+                    || "org.springframework.web.bind.annotation.RequestPart".equals(fqn)
+                    || "org.springframework.web.bind.annotation.ModelAttribute".equals(fqn);
+        });
+    }
+
+    private static boolean hasValidOnlyAnn(Set<? extends JavaAnnotation<?>> anns) {
+        return anns.stream().anyMatch(a -> {
+            String fqn = a.getRawType().getName();
+            return "jakarta.validation.Valid".equals(fqn) || "javax.validation.Valid".equals(fqn);
+        });
+    }
+
+    private static boolean hasValidatedOnlyAnn(Set<? extends JavaAnnotation<?>> anns) {
+        return anns.stream().anyMatch(a -> "org.springframework.validation.annotation.Validated".equals(a.getRawType().getName()));
+    }
+
+    private static boolean isBinaryArrayNode(ArchTypeNode n) {
+        String nm = n.raw.getName();
+        return n.arrayDims == 1 && ("byte".equals(nm) || "char".equals(nm));
+    }
+
+    private static boolean isArchLeafDto(ArchTypeNode n) {
+        if (n.arrayDims > 0 || isHttpEntityRaw(n.raw)) return false;
+        String fn = n.raw.getName();
+        return !SINGLE_ARG_VALID_CONTAINERS.contains(fn) && !MAP_VALID_CONTAINERS.contains(fn);
+    }
+
+    private static boolean needsArchDtoValidation(ArchTypeNode n, int depth) {
+        if (depth > 6 || isBinaryArrayNode(n)) return false;
+        if (n.arrayDims > 0) return needsArchDtoValidation(n.withZeroArrayDims(), depth + 1);
+        if (isHttpEntityRaw(n.raw)) return !n.typeArgs.isEmpty() && needsArchDtoValidation(n.typeArgs.get(0), depth + 1);
+        String fn = n.raw.getName();
+        if (SINGLE_ARG_VALID_CONTAINERS.contains(fn)) return !n.typeArgs.isEmpty() && needsArchDtoValidation(n.typeArgs.get(0), depth + 1);
+        if (MAP_VALID_CONTAINERS.contains(fn)) {
+            return n.typeArgs.size() >= 2
+                    && (needsArchDtoValidation(n.typeArgs.get(0), depth + 1) || needsArchDtoValidation(n.typeArgs.get(1), depth + 1));
+        }
+        return !isScalarOrBinaryPayload(n.raw);
+    }
+
+    private static List<Integer> appendStep(List<Integer> steps, int argIdx) {
+        List<Integer> out = new ArrayList<>(steps.size() + 1);
+        out.addAll(steps);
+        out.add(argIdx);
+        return out;
+    }
+
+    private static boolean hasTypeArgPath(List<TypePath> paths, List<Integer> targetSteps) {
+        if (paths == null || paths.isEmpty()) return false;
+        for (TypePath tp : paths) if (matchesTypeArgPath(tp, targetSteps)) return true;
+        return false;
+    }
+
+    private static boolean matchesTypeArgPath(TypePath tp, List<Integer> targetSteps) {
+        int matched = 0;
+        if (tp != null) {
+            for (int s = 0, len = tp.getLength(); s < len; s++) {
+                int step = tp.getStep(s);
+                if (step == TypePath.INNER_TYPE) continue;
+                if (step != TypePath.TYPE_ARGUMENT) return false;
+                if (matched >= targetSteps.size() || tp.getStepArgument(s) != targetSteps.get(matched)) return false;
+                matched++;
+            }
+        }
+        return matched == targetSteps.size();
+    }
+
+    private static boolean isArchParamValidated(
+            ArchTypeNode node, boolean paramHasValid, boolean paramHasValidated, List<TypePath> paths, boolean ctrlValidated) {
+        return springTriggersValidationArch(ctrlValidated, node, paramHasValid, paramHasValidated, paths)
+                && isArchTypeNodeValidated(node, paramHasValid, paramHasValidated, paths, Collections.<Integer>emptyList(), 0);
+    }
+
+    private static boolean springTriggersValidationArch(
+            boolean ctrlValidated, ArchTypeNode node, boolean paramHasValid, boolean paramHasValidated, List<TypePath> paths) {
+        if (ctrlValidated) return true;
+        if (node.arrayDims == 0 && isHttpEntityRaw(node.raw)) return false;
+        if (node.arrayDims > 0) return node.arrayDims == 1 && paramHasValid;
+        String fn = node.raw.getName();
+        if (SINGLE_ARG_VALID_CONTAINERS.contains(fn)) {
+            if (hasTypeArgPath(paths, Collections.singletonList(0))) return true;
+            if (SPRING_LIST_VALID_CONTAINERS.contains(fn)) return paramHasValid;
+            return SPRING_OPT_VALID_CONTAINERS.contains(fn) && (paramHasValid || paramHasValidated)
+                    && !node.typeArgs.isEmpty() && isArchLeafDto(node.typeArgs.get(0));
+        }
+        if (MAP_VALID_CONTAINERS.contains(fn)) {
+            return paramHasValid || hasTypeArgPath(paths, Collections.singletonList(0))
+                    || hasTypeArgPath(paths, Collections.singletonList(1));
+        }
+        return paramHasValid || paramHasValidated;
+    }
+
+    private static boolean isArchTypeNodeValidated(
+            ArchTypeNode node, boolean paramValidAtDepth0, boolean paramValidatedAtDepth0,
+            List<TypePath> paths, List<Integer> curSteps, int depth) {
+        if (depth > 6 || !needsArchDtoValidation(node, depth)) return true;
+        if (node.arrayDims == 0 && isHttpEntityRaw(node.raw)) return false;
+        if (node.arrayDims > 0) return depth == 0 && node.arrayDims == 1 && paramValidAtDepth0 && isArchLeafDto(node.withZeroArrayDims());
+        String fn = node.raw.getName();
+        if (SINGLE_ARG_VALID_CONTAINERS.contains(fn)) {
+            if (node.typeArgs.isEmpty()) return true;
+            ArchTypeNode elem = node.typeArgs.get(0);
+            if (!needsArchDtoValidation(elem, depth + 1)) return true;
+            List<Integer> next = appendStep(curSteps, 0);
+            if (isArchLeafDto(elem)) {
+                return hasTypeArgPath(paths, next)
+                        || (depth == 0 && (paramValidAtDepth0 || (paramValidatedAtDepth0 && SPRING_OPT_VALID_CONTAINERS.contains(fn))));
+            }
+            return isArchTypeNodeValidated(elem, false, false, paths, next, depth + 1);
+        }
+        if (MAP_VALID_CONTAINERS.contains(fn)) {
+            if (node.typeArgs.size() < 2) return true;
+            ArchTypeNode kNode = node.typeArgs.get(0), vNode = node.typeArgs.get(1);
+            List<Integer> ks = appendStep(curSteps, 0), vs = appendStep(curSteps, 1);
+            boolean kOk = !needsArchDtoValidation(kNode, depth + 1) || (isArchLeafDto(kNode)
+                    ? hasTypeArgPath(paths, ks) : isArchTypeNodeValidated(kNode, false, false, paths, ks, depth + 1));
+            boolean vOk = !needsArchDtoValidation(vNode, depth + 1) || (isArchLeafDto(vNode)
+                    ? (hasTypeArgPath(paths, vs) || (depth == 0 && paramValidAtDepth0))
+                    : isArchTypeNodeValidated(vNode, false, false, paths, vs, depth + 1));
+            return kOk && vOk;
+        }
+        return depth == 0 ? (paramValidAtDepth0 || paramValidatedAtDepth0 || hasTypeArgPath(paths, curSteps)) : hasTypeArgPath(paths, curSteps);
+    }
+
+    private static String firstDtoSimpleName(ArchTypeNode n, int depth) {
+        if (depth > 6) return n.raw.getSimpleName();
+        if (n.arrayDims > 0) return firstDtoSimpleName(n.withZeroArrayDims(), depth + 1);
+        String fn = n.raw.getName();
+        if ((isHttpEntityRaw(n.raw) || SINGLE_ARG_VALID_CONTAINERS.contains(fn)) && !n.typeArgs.isEmpty()) {
+            return firstDtoSimpleName(n.typeArgs.get(0), depth + 1);
+        }
+        if (MAP_VALID_CONTAINERS.contains(fn) && n.typeArgs.size() >= 2) {
+            return needsArchDtoValidation(n.typeArgs.get(0), depth + 1)
+                    ? firstDtoSimpleName(n.typeArgs.get(0), depth + 1)
+                    : firstDtoSimpleName(n.typeArgs.get(1), depth + 1);
+        }
+        return n.raw.getSimpleName();
+    }
+
+    private static boolean isScalarOrBinaryPayload(JavaClass er) {
+        if (er.isPrimitive() || er.isEnum()) return true;
+        String n = er.getName();
+        if ("[B".equals(n) || "[C".equals(n)) return true;
+        return (n.startsWith("java.lang.") && !"java.lang.Object".equals(n)) || n.startsWith("java.math.") || n.startsWith("java.time.")
+                || "java.util.UUID".equals(n) || "java.net.URI".equals(n) || "java.net.URL".equals(n)
+                || "org.springframework.web.multipart.MultipartFile".equals(n)
+                || "org.springframework.http.codec.multipart.FilePart".equals(n)
+                || "org.springframework.core.io.Resource".equals(n)
+                || "java.io.InputStream".equals(n);
+    }
+
+    private static ArchTypeNode unwrapHttpWrapperType(ArchTypeNode node) {
+        ArchTypeNode cur = node;
+        for (int d = 0; d < 4 && cur.arrayDims == 0 && !cur.typeArgs.isEmpty(); d++) {
+            if (HTTP_WRAPPER_TYPES.contains(cur.raw.getName())) cur = cur.typeArgs.get(0);
+            else break;
+        }
+        return cur;
+    }
+
+    private static boolean isUnboundedReturnJavaType(JavaType retType, Map<String, ArchTypeNode> tvMap) {
+        ArchTypeNode unwrapped = unwrapHttpWrapperType(toArchTypeNode(retType, tvMap, 0));
+        if (unwrapped.arrayDims > 0) return !isBinaryArrayNode(unwrapped);
+        return UNBOUNDED_RETURN_TYPES.contains(unwrapped.raw.getName());
+    }
+
+    private static boolean hasBoundedPageParamBytecode(
+            JavaMethod m, ClassAsmFacts mAsm, List<JavaMethod> ancMethods,
+            Map<String, ArchTypeNode> tvMap, Map<String, ClassAsmFacts> asmCache, List<String> violations) {
+        Map<Integer, Long> typeMax = mAsm.typeMaxParamValues.getOrDefault(archMethodSigKey(m), Collections.<Integer, Long>emptyMap());
+        for (JavaParameter p : m.getParameters()) {
+            int idx = p.getIndex();
+            ArchTypeNode pn = toArchTypeNode(p.getType(), tvMap, 0);
+            String pf = pn.arrayDims > 0 ? "" : pn.raw.getName();
+            if ("org.springframework.data.domain.Pageable".equals(pf)
+                    || "org.springframework.data.domain.Limit".equals(pf)
+                    || "org.springframework.data.domain.ScrollPosition".equals(pf)) return true;
+            if (!INT_PAGE_LIMIT_TYPES.contains(pf)) continue;
+            if (isBoundedMaxValue(typeMax.get(idx)) || hasMaxOrRangeAnn(p.getAnnotations())) return true;
+            for (JavaMethod im : ancMethods) {
+                Map<Integer, Long> iMax = asmFor(im.getOwner(), asmCache, violations).typeMaxParamValues
+                        .getOrDefault(archMethodSigKey(im), Collections.<Integer, Long>emptyMap());
+                if (hasMaxOrRangeAnn(im.getParameters().get(idx).getAnnotations()) || isBoundedMaxValue(iMax.get(idx))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isBoundedMaxValue(Long v) {
+        return v != null && v.longValue() >= 1L && v.longValue() <= 1000L;
+    }
+
+    private static boolean hasMaxOrRangeAnn(Set<? extends JavaAnnotation<?>> anns) {
+        for (JavaAnnotation<?> a : anns) {
+            String fqn = a.getRawType().getName();
+            boolean isMax = "jakarta.validation.constraints.Max".equals(fqn) || "javax.validation.constraints.Max".equals(fqn);
+            boolean isRange = "org.hibernate.validator.constraints.Range".equals(fqn);
+            if (!isMax && !isRange) continue;
+            Object raw = a.tryGetExplicitlyDeclaredProperty(isMax ? "value" : "max").orElse(null);
+            if (raw instanceof Number && isBoundedMaxValue(Long.valueOf(((Number) raw).longValue()))) return true;
+        }
+        return false;
+    }
+
+
+    private static final class AppCfgDoc {
+        final String path;
+        final boolean baseDefault;
+        final Map<String, String> entries;
+        AppCfgDoc(String path, boolean baseDefault, Map<String, String> entries) {
+            this.path = path; this.baseDefault = baseDefault; this.entries = entries;
+        }
+    }
+
+    private static List<AppCfgDoc> loadNonTestAppConfigs(List<String> violations) {
+        String rawRoots = System.getProperty("gauntlet.main.resource.roots", "").trim();
+        if (rawRoots.isEmpty()) return Collections.emptyList();
+        Set<Path> files = new LinkedHashSet<>();
+        for (String seg : rawRoots.split(Pattern.quote(File.pathSeparator))) {
+            String t = seg.trim();
+            if (t.isEmpty()) continue;
+            Path d = Paths.get(t);
+            if (!Files.isDirectory(d)) continue;
+            try (Stream<Path> walk = Files.walk(d)) {
+                walk.filter(Files::isRegularFile).sorted().forEach(p -> {
+                    String fn = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                    if (fn.startsWith("application") && (fn.endsWith(".yml") || fn.endsWith(".yaml") || fn.endsWith(".properties"))
+                            && !fn.matches("^application-(?:test|tests|it|local)\\.(?:yml|yaml|properties)$")) files.add(p);
+                });
+            } catch (IOException e) {
+                violations.add("Cannot walk resource root '" + d + "': " + e.getMessage());
+            }
+        }
+        List<AppCfgDoc> out = new ArrayList<>();
+        for (Path f : files) {
+            String fn = f.getFileName().toString().toLowerCase(Locale.ROOT);
+            boolean baseFile = "application.yml".equals(fn) || "application.yaml".equals(fn) || "application.properties".equals(fn);
+            String raw;
+            try { raw = new String(Files.readAllBytes(f), StandardCharsets.UTF_8); }
+            catch (IOException e) { violations.add("Cannot read '" + f + "': " + e.getMessage()); continue; }
+            if (fn.endsWith(".properties")) parsePropertiesDocs(f.toString(), baseFile, raw, out, violations);
+            else parseYamlDocs(f.toString(), baseFile, raw, out, violations);
+        }
+        return out;
+    }
+
+    private static String resolveCfgList(Map<String, String> entries, String baseKey) {
+        List<String> parts = new ArrayList<>();
+        boolean found = false;
+        if (entries.containsKey(baseKey)) { found = true; parts.add(entries.get(baseKey)); }
+        String bPref = baseKey + "[", dPref = baseKey + ".";
+        for (Map.Entry<String, String> e : entries.entrySet()) {
+            String k = e.getKey();
+            String idx = null;
+            if (k.startsWith(bPref) && k.endsWith("]")) idx = k.substring(bPref.length(), k.length() - 1);
+            else if (k.startsWith(dPref)) idx = k.substring(dPref.length());
+            if (idx != null && !idx.isEmpty() && idx.matches("[0-9]+")) { found = true; parts.add(e.getValue()); }
+        }
+        return found ? String.join(",", parts) : null;
+    }
+
+    private static String extractProfileExpr(Map<String, String> m) {
+        String prof = resolveCfgList(m, "spring.config.activate.onprofile");
+        if (prof == null) prof = resolveCfgList(m, "spring.profiles");
+        return prof == null ? "" : prof;
+    }
+
+    private static void parsePropertiesDocs(
+            String disp, boolean baseFile, String raw, List<AppCfgDoc> out, List<String> violations) {
+        for (String doc : raw.split("(?m)^\\s*[#!]---\\s*$")) {
+            Properties p = new Properties();
+            try { p.load(new StringReader(doc)); }
+            catch (IOException | IllegalArgumentException e) { violations.add("Cannot parse '" + disp + "': " + e.getMessage()); continue; }
+            Map<String, String> m = new LinkedHashMap<>();
+            for (String k : p.stringPropertyNames()) m.put(canonCfgKey(k), p.getProperty(k, "").trim());
+            String prof = extractProfileExpr(m);
+            if (!isPureTestOrLocalProfile(prof)) out.add(new AppCfgDoc(disp, baseFile && prof.isEmpty(), m));
+        }
+    }
+
+    private static void parseYamlDocs(
+            String disp, boolean baseFile, String raw, List<AppCfgDoc> out, List<String> violations) {
+        boolean[] flags = new boolean[2];
+        List<Map<String, String>> docs = parseYamlFlatDocs(raw, flags);
+        if (flags[0]) violations.add("Unsupported YAML anchor/alias/merge in '" + disp + "' (use explicit keys)");
+        if (flags[1]) violations.add("Cannot parse YAML in '" + disp + "'");
+        for (Map<String, String> m : docs) {
+            if (m.isEmpty()) continue;
+            String prof = extractProfileExpr(m);
+            if (!isPureTestOrLocalProfile(prof)) out.add(new AppCfgDoc(disp, baseFile && prof.isEmpty(), m));
+        }
+    }
+
+    private static boolean isRabbitConfigSafe(List<AppCfgDoc> cfgs) {
+        boolean baseFalse = false, badOverride = false;
+        for (AppCfgDoc d : cfgs) {
+            for (String k : Arrays.asList("spring.rabbitmq.listener.simple.defaultrequeuerejected",
+                    "spring.rabbitmq.listener.direct.defaultrequeuerejected")) {
+                String v = d.entries.get(k);
+                if (v != null) {
+                    if ("false".equalsIgnoreCase(resolvePlaceholder(v))) { if (d.baseDefault) baseFalse = true; }
+                    else badOverride = true;
+                }
+            }
+            for (String rk : Arrays.asList("spring.rabbitmq.listener.simple.retry.maxattempts",
+                    "spring.rabbitmq.listener.direct.retry.maxattempts")) {
+                String ma = d.entries.get(rk);
+                if (ma != null) {
+                    String rv = resolvePlaceholder(ma);
+                    if (!rv.matches("^[1-9][0-9]{0,8}$") || Integer.parseInt(rv) > 50) badOverride = true;
+                }
+            }
+        }
+        return baseFalse && !badOverride;
+    }
+
+    private static String resolvePlaceholder(String raw) {
+        String s = unquote(raw == null ? "" : raw).trim();
+        Matcher m = PLACEHOLDER_RX.matcher(s);
+        if (m.matches()) return m.group(2) != null ? m.group(2).trim() : s;
+        return s;
+    }
+
+    private static boolean isPureTestOrLocalProfile(String prof) {
+        String p = unquote(prof).trim().toLowerCase(Locale.ROOT);
+        if (p.isEmpty() || p.contains("!")) return false;
+        boolean any = false;
+        for (String item : p.split("[,|&()\\s]+")) {
+            String t = item.trim();
+            if (t.isEmpty() || "and".equals(t) || "or".equals(t)) continue;
+            if (!("test".equals(t) || "tests".equals(t) || "it".equals(t) || "local".equals(t))) return false;
+            any = true;
+        }
+        return any;
+    }
+
+    private static String canonCfgKey(String k) {
+        return canonYamlKey(k);
+    }
+
+    private static String unquote(String val) {
+        if (val == null) return "";
+        if (val.length() >= 2 && ((val.startsWith("\"") && val.endsWith("\"")) || (val.startsWith("'") && val.endsWith("'")))) {
+            return val.substring(1, val.length() - 1).trim();
+        }
+        return val;
+    }
+
+    private static String prop(Properties policy, String key) {
+        return policy.getProperty(key, "").trim();
+    }
+
+    private static Set<String> csv(String raw) {
+        Set<String> out = new LinkedHashSet<>();
+        if (raw == null || raw.trim().isEmpty()) return out;
+        for (String p : raw.split(",")) {
+            String t = p.trim();
+            if (!t.isEmpty()) out.add(t);
+        }
+        return out;
+    }
+
+    private static boolean masterActive(Properties policy, String propKey, String sysKey) {
+        String raw = prop(policy, propKey);
+        return "on".equals(raw) || (raw.isEmpty() && "on".equals(System.getProperty(sysKey, "").trim()));
+    }
+
+    private static boolean toggleActive(Properties policy, String key, boolean fallback) {
+        String v = prop(policy, key);
+        return "on".equals(v) || (v.isEmpty() && fallback);
+    }
+
+    private static String strAnnProp(JavaAnnotation<?> a, String key) {
+        Object v = a.tryGetExplicitlyDeclaredProperty(key).orElse(null);
+        return v == null ? "" : v.toString().trim();
+    }
+
+    private static Set<String> enumNamesOf(Object val) {
+        Set<String> out = new HashSet<>();
+        if (val == null) return out;
+        if (val.getClass().isArray()) {
+            int len = java.lang.reflect.Array.getLength(val);
+            for (int i = 0; i < len; i++) {
+                Object el = java.lang.reflect.Array.get(val, i);
+                if (el != null) out.add(enumConstantSimple(el));
+            }
+        } else {
+            out.add(enumConstantSimple(val));
+        }
+        return out;
+    }
+
+    private static String enumConstantSimple(Object el) {
+        if (el instanceof com.tngtech.archunit.core.domain.JavaEnumConstant) {
+            return ((com.tngtech.archunit.core.domain.JavaEnumConstant) el).name();
+        }
+        String s = el.toString();
+        int dot = s.lastIndexOf('.');
+        return dot >= 0 ? s.substring(dot + 1) : s;
+    }
+
+    private static Set<JavaMethodCall> collectIntraClassCalls(JavaClass owner, JavaMethod root) {
+        Set<JavaMethodCall> out = new HashSet<>();
+        Set<JavaMethod> seen = new HashSet<>();
+        ArrayDeque<JavaMethod> q = new ArrayDeque<>();
+        seen.add(root);
+        q.add(root);
+        while (!q.isEmpty()) {
+            JavaMethod cur = q.poll();
+            for (JavaMethodCall mc : cur.getMethodCallsFromSelf()) {
+                out.add(mc);
+                if (mc.getTargetOwner().equals(owner)) {
+                    JavaMethod next = mc.getTarget().resolveMember().orElse(null);
+                    if (next != null && seen.add(next)) q.add(next);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String archMethodSigKey(JavaMethod m) {
+        StringBuilder sb = new StringBuilder(m.getName()).append('(');
+        for (JavaClass p : m.getRawParameterTypes()) sb.append(p.getName()).append(',');
+        return sb.append(')').toString();
+    }
+
+    private static boolean isTypeAllowed(JavaClass c, Set<String> allow) {
+        return allow.contains(c.getName()) || allow.contains(c.getSimpleName());
+    }
+
+    private static boolean isMemberAllowed(JavaClass c, String methodName, Set<String> allow) {
+        return isTypeAllowed(c, allow) || allow.contains(c.getName() + "#" + methodName) || allow.contains(c.getSimpleName() + "#" + methodName);
+    }
+}
+
+===== END FILE gauntlet/archtest/gauntlet/architecture/RuntimeStandardsRules.java =====
 
 ===== BEGIN FILE gauntlet/census/GauntletCensusListener.java =====
 package gauntlet.census;
@@ -7343,6 +10168,28 @@ max.distance=
 # idioms.virtualThreads=on
 # idioms.virtualThreads.allow=
 
+# Observability, resilience and HTTP contracts RFC 9457 (5.8.0):
+# observability.checks=on
+# observability.shutdown=on
+# observability.probes=on
+# observability.tracing=on
+# observability.logging=on
+# observability.logging.allow=
+# observability.pii=on
+# observability.pii.allow=
+# resilience.checks=on
+# resilience.broker=on
+# resilience.broker.allow=
+# resilience.scheduled=on
+# resilience.scheduled.allow=
+# httpContract.checks=on
+# httpContract.problemDetail=on
+# httpContract.problemDetail.allow=
+# httpContract.validation=on
+# httpContract.validation.allow=
+# httpContract.pagination=on
+# httpContract.unboundedList.allow=
+
 ===== END FILE gauntlet/config/architecture.properties =====
 
 ===== BEGIN FILE gauntlet/config/checkstyle.xml =====
@@ -7555,6 +10402,9 @@ registry.dir=
 #   standards.packageStructure   package limits, naming, stereotypes, visibility and navigation.md (default on)
 #   standards.dbMigrations       database migrations - immutability against baseRef, zero-downtime Liquibase/Flyway SQL and ddl-auto (default on)
 #   standards.persistence        JPA/JDBC, transaction boundaries, slice table isolation, N+1 counter, Clock/money/virtual-threads hygiene (default on)
+#   standards.observability      graceful shutdown, K8s liveness/readiness probes, W3C/OTel traceId/spanId correlation, SLF4J hygiene and PII masking in toString() (default on)
+#   standards.resilience         broker poison-message DLQ/finite retries (@RabbitListener/@KafkaListener) and distributed @Scheduled locking across replicas (default on)
+#   standards.httpContract       RFC 9457 ProblemDetail error responses, mandatory @Valid/@Validated on DTO bindings and bounded pagination/list returns (default on)
 #   standards.supplyChain        vulnerabilities, licenses, bill of materials - the nightly run and release (the
 #                                human's choice)
 #   standards.sast               static application security testing - CI (the human's choice)
@@ -7571,6 +10421,9 @@ standards.architecture=
 standards.packageStructure=
 standards.dbMigrations=
 standards.persistence=
+standards.observability=
+standards.resilience=
+standards.httpContract=
 standards.supplyChain=
 standards.sast=
 standards.apiLint=
@@ -8388,9 +11241,9 @@ def compiledGauntletTools = { String javaExecPath ->
                        'integrity/IntegrityCli.java', 'integrity/IntegrityLexer.java', 'integrity/IntegritySource.java',
                        'pit/PitImpact.java',
                        'security/SecurityArtifacts.java', 'security/SecurityCli.java', 'security/SecurityJavaSast.java',
-                       'standards/StandardsCli.java', 'standards/StandardsDbMigrations.java',
-                       'standards/StandardsPersistence.java', 'standards/StandardsRedOnBase.java',
-                       'standards/StandardsSqlGraph.java'] as Set
+                       'standards/StandardsCli.java', 'standards/StandardsConfigChecks.java',
+                       'standards/StandardsDbMigrations.java', 'standards/StandardsPersistence.java',
+                       'standards/StandardsRedOnBase.java', 'standards/StandardsSqlGraph.java'] as Set
     def toolSources = []
     Files.walk(toolsRootPath).withCloseable { stream ->
         stream.filter {
@@ -11920,95 +14773,53 @@ tasks.register('recordMutationProbe') {
 
 ===== BEGIN FILE gauntlet/gradle/standards.gradle =====
 import java.nio.file.Files
+import org.codehaus.groovy.runtime.InvokerHelper
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.ClasspathNormalizer
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.process.CommandLineArgumentProvider
 
 def g = project.ext.__gauntlet
-def gauntletDir = g.gauntletDir
-def gauntletFile = g.gauntletFile
-def moduleName = g.moduleName
-def configFile = g.configFile
-def setting = g.setting
-def scope = g.scope
-def baseRef = g.baseRef
-def basePackage = g.basePackage
-def tools = g.tools
-def sourceUtf8 = g.sourceUtf8
-def javaBin = g.javaBin
-def pathList = g.pathList
-def mainSourceRoots = g.mainSourceRoots
-def testSourceRoots = g.testSourceRoots
+def (gauntletDir, gauntletFile, moduleName, configFile, setting, scope, baseRef, basePackage, tools, sourceUtf8, javaBin, pathList, mainSourceRoots, testSourceRoots) =
+    [g.gauntletDir, g.gauntletFile, g.moduleName, g.configFile, g.setting, g.scope, g.baseRef, g.basePackage, g.tools, g.sourceUtf8, g.javaBin, g.pathList, g.mainSourceRoots, g.testSourceRoots]
 
 def effectiveStd = { String key, String fallback = '' ->
     def propKey = "gauntlet.${key}".toString()
-    if (project.hasProperty(propKey)) {
-        return (project.property(propKey) ?: '').toString().trim()
-    }
-    return setting(key, fallback)
+    project.hasProperty(propKey) ? (project.property(propKey) ?: '').toString().trim() : setting(key, fallback)
 }
 
 def collectOverrides = { ->
     def out = new LinkedHashMap<String, String>()
-    def prefixes = ['gauntlet.standards.', 'gauntlet.tests.', 'gauntlet.git.',
-                    'gauntlet.package.', 'gauntlet.navigation.', 'gauntlet.architecture.',
-                    'gauntlet.slice.', 'gauntlet.persistence.', 'gauntlet.idioms.']
+    def prefixes = ['standards.', 'tests.', 'git.', 'package.', 'navigation.', 'architecture.', 'slice.',
+                    'persistence.', 'idioms.', 'observability.', 'resilience.', 'httpContract.'].collect { "gauntlet.${it}" }
     def exactKeys = ['gauntlet.slices', 'gauntlet.shared', 'gauntlet.technical'] as Set
     project.properties.each { k, v ->
         String ks = k.toString()
-        if (exactKeys.contains(ks) || prefixes.any { ks.startsWith(it) }) {
-            out[ks.substring('gauntlet.'.length())] = (v ?: '').toString().trim()
-        }
+        if (exactKeys.contains(ks) || prefixes.any { ks.startsWith(it) }) out[ks.substring(9)] = (v ?: '').toString().trim()
     }
     return out
 }
 
-def resolveFormatTask = { ->
-    def custom = effectiveStd('standards.format.task', '')
-    if (custom) {
-        return [name: custom, task: tasks.findByName(custom)]
-    }
+def resolveStdTask = { String key, List<String> cands ->
+    def custom = effectiveStd(key, '')
+    if (custom) return [name: custom, custom: true, task: tasks.findByName(custom)]
     def firstDisabled = null
-    for (String cand : ['spotlessCheck', 'checkFormat', 'formatCheck']) {
+    for (String cand : cands) {
         def t = tasks.findByName(cand)
         if (t != null) {
-            if (t.enabled) {
-                return [name: cand, task: t]
-            }
-            if (firstDisabled == null) {
-                firstDisabled = [name: cand, task: t]
-            }
+            if (t.enabled) return [name: cand, custom: false, task: t]
+            if (firstDisabled == null) firstDisabled = [name: cand, custom: false, task: t]
         }
     }
-    return firstDisabled ?: [name: 'spotlessCheck/checkFormat/formatCheck', task: null]
+    return firstDisabled ?: [name: cands.join('/'), custom: false, task: null]
 }
-
-def resolveApiLintTask = { ->
-    def custom = effectiveStd('standards.apiLint.task', '')
-    if (custom) {
-        return [name: custom, custom: true, task: tasks.findByName(custom)]
-    }
-    def firstDisabled = null
-    for (String cand : ['openApiValidate', 'spectralLint', 'apiLint', 'lintOpenApi', 'swaggerValidate']) {
-        def t = tasks.findByName(cand)
-        if (t != null) {
-            if (t.enabled) {
-                return [name: cand, custom: false, task: t]
-            }
-            if (firstDisabled == null) {
-                firstDisabled = [name: cand, custom: false, task: t]
-            }
-        }
-    }
-    return firstDisabled ?: [name: 'openApiValidate/spectralLint/apiLint/lintOpenApi/swaggerValidate', custom: false, task: null]
-}
+def resolveFormatTask = { -> resolveStdTask('standards.format.task', ['spotlessCheck', 'checkFormat', 'formatCheck']) }
+def resolveApiLintTask = { -> resolveStdTask('standards.apiLint.task', ['openApiValidate', 'spectralLint', 'apiLint', 'lintOpenApi', 'swaggerValidate']) }
 
 def collectCompilerArgs = { JavaCompile compile ->
-    def all = new ArrayList<String>(compile.options.compilerArgs.collect { it.toString() })
+    def all = new ArrayList<String>(compile.options.compilerArgs*.toString())
     compile.options.compilerArgumentProviders.each { prov ->
-        try {
-            all.addAll(prov.asArguments().collect { it.toString() })
-        } catch (Exception e) {
+        try { all.addAll(prov.asArguments()*.toString()) } catch (Exception e) {
             logger.warn("standardsGate: cannot read compilerArgumentProvider ${prov.class.name}: ${e.message}")
         }
     }
@@ -12017,129 +14828,117 @@ def collectCompilerArgs = { JavaCompile compile ->
 
 def checkCompilerChecks = { List<String> errors ->
     def compile = tasks.findByName('compileJava')
-    if (!(compile instanceof JavaCompile)) {
-        errors << 'standards.compilerChecks=on: compileJava task not found'
-        return
-    }
+    if (!(compile instanceof JavaCompile)) { errors << 'standards.compilerChecks=on: compileJava task not found'; return }
     def cArgs = collectCompilerArgs(compile)
-    if (!cArgs.contains('-Werror')) {
-        errors << 'standards.compilerChecks=on: compileJava.options.compilerArgs must include -Werror'
-    }
-    if (cArgs.contains('-nowarn')) {
-        errors << 'standards.compilerChecks=on: compileJava.options.compilerArgs must not include -nowarn'
-    }
-    if (cArgs.any { it == '-Xlint:none' || it == '-Xlint:-all' }) {
-        errors << 'standards.compilerChecks=on: compileJava.options.compilerArgs must not disable -Xlint'
-    }
-    if (!compile.options.warnings) {
-        errors << 'standards.compilerChecks=on: compileJava.options.warnings must not be false'
-    }
+    if (!cArgs.contains('-Werror')) errors << 'standards.compilerChecks=on: compileJava.options.compilerArgs must include -Werror'
+    if (cArgs.contains('-nowarn')) errors << 'standards.compilerChecks=on: compileJava.options.compilerArgs must not include -nowarn'
+    if (cArgs.any { it == '-Xlint:none' || it == '-Xlint:-all' }) errors << 'standards.compilerChecks=on: compileJava.options.compilerArgs must not disable -Xlint'
+    if (!compile.options.warnings) errors << 'standards.compilerChecks=on: compileJava.options.warnings must not be false'
     boolean hasDepArg = cArgs.any {
         it == '-deprecation' || it == '-Xlint:all' || it == '-Xlint:deprecation' ||
                 (it.startsWith('-Xlint:') && it.substring(7).split(',').any { seg -> seg == 'all' || seg == 'deprecation' })
     }
-    boolean depSuppressed = cArgs.any {
-        it.startsWith('-Xlint:') && it.substring(7).split(',').any { seg -> seg == '-deprecation' }
-    }
+    boolean depSuppressed = cArgs.any { it.startsWith('-Xlint:') && it.substring(7).split(',').any { seg -> seg == '-deprecation' } }
     if (depSuppressed || (!compile.options.deprecation && !hasDepArg)) {
         errors << 'standards.compilerChecks=on: deprecation warnings are disabled (set options.deprecation=true or -Xlint:all/-Xlint:deprecation)'
     }
 }
 
-def hasNullMarkedAnnotation = { File f ->
-    def raw = f.getText('UTF-8')
-    def cleaned = raw.replaceAll(/(?s)\/\*.*?\*\//, ' ').replaceAll(/(?m)\/\/.*$/, '')
-    return cleaned ==~ /(?s).*@(?:org\.jspecify\.annotations\.)?NullMarked\b.*/
+def resolveEffBasePkg = { ->
+    if (basePackage) return basePackage
+    def af = configFile('architecture.properties')
+    if (!af.isFile()) return ''
+    def ap = new Properties()
+    af.withReader('UTF-8') { ap.load(it) }
+    return (ap.getProperty('base.package', '') ?: '').trim()
 }
 
-def scanNullMarkedPackages = { ->
-    def pkgPrefix = basePackage ? basePackage.replace('.', '/') : ''
-    boolean moduleMarked = false
-    boolean anyNullMarked = false
-    def nonEmptyPkgs = new TreeSet<String>()
-    def markedPkgs = new HashSet<String>()
-    for (File root : mainSourceRoots()) {
-        if (!root.isDirectory()) {
-            continue
-        }
-        def modInfo = new File(root, 'module-info.java')
-        if (modInfo.isFile() && hasNullMarkedAnnotation(modInfo)) {
-            moduleMarked = true
-            anyNullMarked = true
-        }
-        def scanRoot = pkgPrefix ? new File(root, pkgPrefix) : root
-        if (!scanRoot.isDirectory()) {
-            continue
-        }
-        Files.walk(scanRoot.toPath()).withCloseable { stream ->
-            stream.filter { p -> Files.isRegularFile(p) && p.fileName.toString().endsWith('.java') }.forEach { p ->
-                def fn = p.fileName.toString()
-                def relDir = root.toPath().relativize(p.parent).toString().replace('\\', '/')
-                def pkg = relDir ? relDir.replace('/', '.') : '(default)'
-                if (fn == 'package-info.java') {
-                    if (hasNullMarkedAnnotation(p.toFile())) {
-                        markedPkgs.add(pkg)
-                        anyNullMarked = true
-                    }
-                } else if (fn != 'module-info.java') {
-                    nonEmptyPkgs.add(pkg)
-                    if (!anyNullMarked && hasNullMarkedAnnotation(p.toFile())) {
-                        anyNullMarked = true
-                    }
-                }
-            }
-        }
+def epVal = { obj, String p ->
+    if (obj == null) return null
+    def v = (obj instanceof Map) ? obj[p] : {
+        def cap = p.capitalize(), gm = "get${cap}", im = "is${cap}", noA = [] as Class[], mc = InvokerHelper.getMetaClass(obj)
+        mc.respondsTo(obj, gm, noA) ? obj."$gm"() : (mc.respondsTo(obj, im, noA) ? obj."$im"()
+                : (mc.hasProperty(obj, p) ? obj."$p" : (mc.hasProperty(obj, im) ? obj."$im" : null)))
+    }()
+    if (v == null) return null
+    if (v instanceof Provider) return v.getOrNull()
+    if (v instanceof Map || v instanceof Collection || v instanceof CharSequence || v instanceof Boolean) return v
+    def vmc = InvokerHelper.getMetaClass(v)
+    return vmc.respondsTo(v, 'getOrNull', [] as Class[]) ? v.getOrNull() : v
+}
+
+def collectEpExtTokens = { epExt, List extTokens, Closure addTok ->
+    if (epExt == null) return
+    ['disableAllChecks': '-XepDisableAllChecks', 'disableAllWarnings': '-XepDisableAllWarnings',
+     'allErrorsAsWarnings': '-XepAllErrorsAsWarnings', 'compilingTestOnlyCode': '-XepCompilingTestOnlyCode'].each { k, fl -> if (epVal(epExt, k) == true) extTokens << fl }
+    def exP = epVal(epExt, 'excludedPaths'); if (exP) extTokens << "-XepExcludedPaths:${exP}".toString()
+    def chks = epVal(epExt, 'checks'); if (chks instanceof Map) chks.each { k, v -> extTokens << (v != null ? "-Xep:${k}:${v}" : "-Xep:${k}").toString() }
+    def cOpts = epVal(epExt, 'checkOptions'); if (cOpts instanceof Map) cOpts.each { k, v -> extTokens << "-XepOpt:${k}=${v != null ? v : ''}".toString() }
+    def eArgs = epVal(epExt, 'errorproneArgs'); if (eArgs instanceof Iterable) eArgs.each { it?.toString()?.trim()?.split(/\s+/)?.each { t -> addTok(extTokens, t) } }
+    def naExt = InvokerHelper.getMetaClass(epExt).respondsTo(epExt, 'getExtensions', [] as Class[]) ? epExt.extensions?.findByName('nullaway') : null
+    if (naExt != null) {
+        def sev = epVal(naExt, 'severity'), naAnn = epVal(naExt, 'annotatedPackages')
+        if (sev != null) extTokens << "-Xep:NullAway:${sev}".toString()
+        if (naAnn instanceof Iterable && naAnn) extTokens << "-XepOpt:NullAway:AnnotatedPackages=${naAnn.join(',')}".toString()
+        ['unannotatedSubPackages', 'unannotatedClasses', 'excludedClassAnnotations', 'excludedFieldAnnotations', 'excludedClasses', 'customGeneratedCodeAnnotations']
+                .each { k -> if (epVal(naExt, k)) extTokens << "-XepOpt:NullAway:${k.capitalize()}=x".toString() }
+        def om = epVal(naExt, 'onlyNullMarked')
+        if (om instanceof Boolean) extTokens << "-XepOpt:NullAway:OnlyNullMarked=${om}".toString()
     }
-    def missing = nonEmptyPkgs.findAll { !markedPkgs.contains(it) }
-    return [moduleMarked: moduleMarked, anyNullMarked: anyNullMarked, missing: missing]
+    def epProvs = epVal(epExt, 'errorproneArgumentProviders')
+    if (epProvs instanceof Iterable) epProvs.each { p ->
+        try { p?.asArguments()?.each { addTok(extTokens, it) } } catch (Exception e) { logger.warn("standardsGate: cannot read errorproneArgumentProvider ${p?.class?.name}: ${e.message}") }
+    }
 }
 
-def checkNullSafety = { List<String> errors ->
+def checkNullSafety = { List<String> errors, Map flags ->
     def compile = tasks.findByName('compileJava')
-    boolean hasNullAway = false
-    boolean hasChecker = false
-    def cArgsRaw = []
+    boolean hasNullAway = false, hasChecker = false
+    def epTokens = [], cArgs = []
+    def addTok = { List dst, def raw ->
+        def tr = (raw ?: '').toString().trim()
+        if (!tr) return
+        if (tr.toLowerCase(Locale.ROOT) ==~ /-xplugin:errorprone(?:\s+[\s\S]*)?/) dst.addAll(tr.split(/\s+/))
+        else dst << tr
+    }
+    def badExact = ['-proc:none', '-proc:only', '-xepcompilingtestonlycode', '-xepdisableallchecks',
+                    '-xepdisableallwarnings', '-xepallerrorsaswarnings', '-xepallsuggestionsaswarnings', '-xep:nullaway'] as Set
+    def badPfx = ['-xepexcludedpaths:'] + ['unannotatedsubpackages', 'unannotatedclasses', 'excludedclassannotations',
+                  'excludedfieldannotations', 'excludedclasses', 'customgeneratedcodeannotations'].collect { "-xepopt:nullaway:${it}=".toString() }
+    def forbidden = { String it -> badExact.contains(it) || (it.startsWith('-xep:nullaway:') && it != '-xep:nullaway:error') || badPfx.any { p -> it.startsWith(p) } }
     if (compile instanceof JavaCompile) {
-        cArgsRaw = collectCompilerArgs(compile)
-        def cArgs = cArgsRaw.collect { it.toLowerCase(Locale.ROOT) }
-        if (cArgs.any { it.contains('nullaway') }) {
-            hasNullAway = true
+        if (!compile.enabled) errors << 'standards.nullSafety=on: compileJava task is disabled (enabled=false)'
+        def epExt = compile.options.extensions?.findByName('errorprone')
+        boolean epOff = epVal(epExt, 'enabled') == false
+        def provTokens = [], extTokens = []
+        compile.options.compilerArgs.each { addTok(epTokens, it) }
+        compile.options.compilerArgumentProviders.each { prov ->
+            try { prov.asArguments().each { addTok(provTokens, it) } } catch (Exception e) { logger.warn("standardsGate: cannot read compilerArgumentProvider ${prov.class.name}: ${e.message}") }
         }
-        if (cArgs.any { it.contains('checkerframework') || it.contains('org.checkerframework') }) {
-            hasChecker = true
+        collectEpExtTokens(epExt, extTokens, addTok)
+        epTokens.addAll(extTokens)
+        epTokens.addAll(provTokens)
+        cArgs = epTokens.collect { it.toLowerCase(Locale.ROOT) }
+        if (epOff || cArgs.any { forbidden(it) }) {
+            errors << 'standards.nullSafety=on: NullAway must not be disabled, downgraded or excluded (-proc:none, -Xep:NullAway:OFF/WARN/SUGGESTION/DEFAULT, -XepDisableAllChecks/Warnings, -XepExcludedPaths, Unannotated/Excluded*)'
         }
+        if (cArgs.any { it.contains('nullaway') }) hasNullAway = true
+        if (cArgs.any { it.contains('checkerframework') || it.contains('org.checkerframework') }) hasChecker = true
         def apFiles = []
-        try {
-            if (compile.options.annotationProcessorPath != null) {
-                apFiles.addAll(compile.options.annotationProcessorPath.files)
-            }
-        } catch (Exception e) {
+        try { if (compile.options.annotationProcessorPath != null) apFiles.addAll(compile.options.annotationProcessorPath.files) } catch (Exception e) {
             logger.warn("standardsGate: cannot resolve compileJava.options.annotationProcessorPath: ${e.message}")
         }
         for (String cfgName : ['annotationProcessor', 'errorprone', 'checkerFramework']) {
-            def cfg = configurations.findByName(cfgName)
-            if (cfg != null) {
-                cfg.allDependencies.each { d ->
-                    def grp = (d.group ?: '').toLowerCase(Locale.ROOT)
-                    def nm = (d.name ?: '').toLowerCase(Locale.ROOT)
-                    def coord = "${grp}:${nm}"
-                    if (coord.contains('nullaway')) {
-                        hasNullAway = true
-                    }
-                    if ((coord.contains('checkerframework') || grp.contains('checkerframework')) && nm != 'checker-qual') {
-                        hasChecker = true
-                    }
-                }
+            configurations.findByName(cfgName)?.allDependencies?.each { d ->
+                def grp = (d.group ?: '').toLowerCase(Locale.ROOT), nm = (d.name ?: '').toLowerCase(Locale.ROOT)
+                if ("${grp}:${nm}".contains('nullaway')) hasNullAway = true
+                if (("${grp}:${nm}".contains('checkerframework') || grp.contains('checkerframework')) && nm != 'checker-qual') hasChecker = true
             }
         }
         apFiles.each { File f ->
             def n = f.name.toLowerCase(Locale.ROOT)
-            if (n.contains('nullaway')) {
-                hasNullAway = true
-            }
-            if ((n.contains('checker') && n.contains('framework')) || (n.startsWith('checker-') && !n.startsWith('checker-qual'))) {
-                hasChecker = true
-            }
+            if (n.contains('nullaway')) hasNullAway = true
+            if ((n.contains('checker') && n.contains('framework')) || (n.startsWith('checker-') && !n.startsWith('checker-qual'))) hasChecker = true
         }
     }
     if (!hasNullAway && !hasChecker) {
@@ -12147,116 +14946,79 @@ def checkNullSafety = { List<String> errors ->
         return
     }
     if (hasNullAway && !hasChecker) {
-        def pkgScan = scanNullMarkedPackages()
-        boolean hasAnnotatedPackages = cArgsRaw.any {
-            it.startsWith('-XepOpt:NullAway:AnnotatedPackages=') &&
-                    it.substring('-XepOpt:NullAway:AnnotatedPackages='.length()).trim().length() > 0
+        def effBase = resolveEffBasePkg(), annPkgs = new LinkedHashSet<String>()
+        boolean sawAnnOpt = false, onlyMarked = false
+        epTokens.each { tok ->
+            if (tok.equalsIgnoreCase('-XepOpt:NullAway:AnnotatedPackages')
+                    || tok.regionMatches(true, 0, '-XepOpt:NullAway:AnnotatedPackages=', 0, 35)) {
+                sawAnnOpt = true; annPkgs.clear()
+                if (tok.length() > 35) annPkgs.addAll(tok.substring(35).split(',')*.trim().findAll { p -> p })
+            } else if (tok.equalsIgnoreCase('-XepOpt:NullAway:OnlyNullMarked')) {
+                onlyMarked = true
+            } else if (tok.regionMatches(true, 0, '-XepOpt:NullAway:OnlyNullMarked=', 0, 32)) {
+                onlyMarked = tok.substring(32).trim().equalsIgnoreCase('true')
+            }
         }
-        if (!pkgScan.moduleMarked && !(hasAnnotatedPackages && !pkgScan.anyNullMarked) && !pkgScan.missing.isEmpty()) {
-            errors << "standards.nullSafety=on: missing @NullMarked package-info.java in package(s): ${pkgScan.missing.join(', ')}"
+        if (sawAnnOpt && annPkgs.isEmpty()) errors << 'standards.nullSafety=on: -XepOpt:NullAway:AnnotatedPackages= must not be empty'
+        else if (sawAnnOpt && !onlyMarked && effBase && !annPkgs.any { p -> effBase == p || effBase.startsWith(p + '.') }) {
+            errors << "standards.nullSafety=on: -XepOpt:NullAway:AnnotatedPackages=${annPkgs.join(',')} does not cover basePackage '${effBase}'"
         }
+        flags.checkNullMarked = true
+        flags.nullMarkedAnnPkgs = annPkgs as List
+        flags.nullMarkedOnlyMarked = onlyMarked
     }
+}
+
+def verifyExtTask = { List<String> errors, String key, String missLbl, String lbl, String nm, def t ->
+    if (t == null) { errors << "${key}=on: ${missLbl} '${nm}' is not registered"; return false }
+    if (!t.enabled) { errors << "${key}=on: ${lbl} '${t.name}' is disabled (enabled=false)"; return false }
+    if (!gradle.taskGraph.hasTask(t)) { errors << "${key}=on: ${lbl} '${t.name}' was excluded from the task graph"; return false }
+    if (t.state.skipped && !(t.state.skipMessage in ['UP-TO-DATE', 'FROM-CACHE'])) {
+        errors << "${key}=on: ${lbl} '${t.name}' was skipped (${t.state.skipMessage})"; return false
+    }
+    return true
 }
 
 def checkGradleStandards = { List<String> errors, Map flags ->
     if (effectiveStd('standards.format') == 'on') {
         def fmt = resolveFormatTask()
-        if (fmt.task == null) {
-            errors << "standards.format=on: formatter check task '${fmt.name}' is not registered"
-        } else if (!fmt.task.enabled) {
-            errors << "standards.format=on: formatter task '${fmt.task.name}' is disabled (enabled=false)"
-        } else if (!gradle.taskGraph.hasTask(fmt.task)) {
-            errors << "standards.format=on: formatter task '${fmt.task.name}' was excluded from the task graph"
-        } else if (fmt.task.state.skipped && !(fmt.task.state.skipMessage in ['UP-TO-DATE', 'FROM-CACHE'])) {
-            errors << "standards.format=on: formatter task '${fmt.task.name}' was skipped (${fmt.task.state.skipMessage})"
-        }
+        verifyExtTask(errors, 'standards.format', 'formatter check task', 'formatter task', fmt.name, fmt.task)
     }
     if (effectiveStd('standards.apiLint') == 'on') {
         def api = resolveApiLintTask()
-        if (api.custom) {
-            if (api.task == null) {
-                errors << "standards.apiLint=on: API lint task '${api.name}' is not registered"
-            } else if (!api.task.enabled) {
-                errors << "standards.apiLint=on: API lint task '${api.task.name}' is disabled (enabled=false)"
-            } else if (!gradle.taskGraph.hasTask(api.task)) {
-                errors << "standards.apiLint=on: API lint task '${api.task.name}' was excluded from the task graph"
-            } else if (api.task.state.skipped && !(api.task.state.skipMessage in ['UP-TO-DATE', 'FROM-CACHE'])) {
-                errors << "standards.apiLint=on: API lint task '${api.task.name}' was skipped (${api.task.state.skipMessage})"
-            } else {
-                flags.apiLintTaskOk = true
-            }
-        } else if (api.task != null && api.task.enabled) {
-            if (!gradle.taskGraph.hasTask(api.task)) {
-                errors << "standards.apiLint=on: API lint task '${api.task.name}' was excluded from the task graph"
-            } else if (api.task.state.skipped && !(api.task.state.skipMessage in ['UP-TO-DATE', 'FROM-CACHE'])) {
-                errors << "standards.apiLint=on: API lint task '${api.task.name}' was skipped (${api.task.state.skipMessage})"
-            } else {
-                flags.apiLintTaskOk = true
-            }
+        if (api.custom || (api.task != null && api.task.enabled)) {
+            if (verifyExtTask(errors, 'standards.apiLint', 'API lint task', 'API lint task', api.name, api.task)) flags.apiLintTaskOk = true
         }
     }
     if (effectiveStd('standards.sast') == 'on') {
-        def sastTaskName = effectiveStd('standards.sast.task', '')
-        if (sastTaskName) {
-            def st = tasks.findByName(sastTaskName)
-            if (st == null) {
-                errors << "standards.sast=on: SAST task '${sastTaskName}' is not registered"
-            } else if (!st.enabled) {
-                errors << "standards.sast=on: SAST task '${sastTaskName}' is disabled (enabled=false)"
-            } else if (!gradle.taskGraph.hasTask(st)) {
-                errors << "standards.sast=on: SAST task '${st.name}' was excluded from the task graph"
-            } else if (st.state.skipped && !(st.state.skipMessage in ['UP-TO-DATE', 'FROM-CACHE'])) {
-                errors << "standards.sast=on: SAST task '${st.name}' was skipped (${st.state.skipMessage})"
-            }
-        }
+        def sn = effectiveStd('standards.sast.task', '')
+        if (sn) verifyExtTask(errors, 'standards.sast', 'SAST task', 'SAST task', sn, tasks.findByName(sn))
     }
-    if (effectiveStd('standards.nullSafety') == 'on') {
-        checkNullSafety(errors)
-    }
-    if (effectiveStd('standards.compilerChecks') == 'on') {
-        checkCompilerChecks(errors)
-    }
+    if (effectiveStd('standards.nullSafety') == 'on') checkNullSafety(errors, flags)
+    if (effectiveStd('standards.compilerChecks') == 'on') checkCompilerChecks(errors)
     if (effectiveStd('standards.dependencyLocking') == 'on') {
-        def mode = project.dependencyLocking?.lockMode?.getOrNull()?.toString()
-        if (mode == 'LENIENT') {
-            errors << 'standards.dependencyLocking=on: dependencyLocking.lockMode is LENIENT'
-        }
+        if (project.dependencyLocking?.lockMode?.getOrNull()?.toString() == 'LENIENT') errors << 'standards.dependencyLocking=on: dependencyLocking.lockMode is LENIENT'
         def cpCfgs = ['compileClasspath', 'runtimeClasspath'].collect { configurations.findByName(it) }.findAll { it != null }
-        boolean lockingActive = cpCfgs
-                ? cpCfgs.every { it.resolutionStrategy.dependencyLockingEnabled == true }
+        boolean lockingActive = cpCfgs ? cpCfgs.every { it.resolutionStrategy.dependencyLockingEnabled == true }
                 : configurations.findAll { it.canBeResolved }.any { it.resolutionStrategy.dependencyLockingEnabled == true }
-        if (!lockingActive) {
-            errors << 'standards.dependencyLocking=on: dependency locking is not activated on compileClasspath/runtimeClasspath (call dependencyLocking { lockAllConfigurations() } or activateDependencyLocking())'
-        }
+        if (!lockingActive) errors << 'standards.dependencyLocking=on: dependency locking is not activated on compileClasspath/runtimeClasspath (call dependencyLocking { lockAllConfigurations() } or activateDependencyLocking())'
     }
 }
 
 def checkBuiltinStandards = { List<String> errors ->
-    if (effectiveStd('standards.style') == 'on') {
-        def cs = tasks.findByName('checkstyleGate')
-        def cfg = configFile('checkstyle.xml')
-        if (cs == null || !cs.enabled) {
-            errors << 'standards.style=on: checkstyleGate is disabled or missing'
-        } else if (!cfg.isFile() || cfg.length() == 0) {
-            errors << 'standards.style=on: checkstyle.xml is missing or empty'
+    [['style', 'checkstyleGate', 'checkstyle.xml'],
+     ['staticAnalysis', 'pmdGate', 'pmd-ruleset.xml'],
+     ['architecture', 'archTest', 'architecture.properties']].each { s, tn, cf ->
+        if (effectiveStd("standards.${s}") == 'on') {
+            def t = tasks.findByName(tn), cfg = configFile(cf)
+            if (t == null || !t.enabled) errors << "standards.${s}=on: ${tn} is disabled or missing".toString()
+            else if (!cfg.isFile() || cfg.length() == 0) errors << "standards.${s}=on: ${cf} is missing or empty".toString()
         }
     }
-    if (effectiveStd('standards.staticAnalysis') == 'on') {
-        def pmd = tasks.findByName('pmdGate')
-        def cfg = configFile('pmd-ruleset.xml')
-        if (pmd == null || !pmd.enabled) {
-            errors << 'standards.staticAnalysis=on: pmdGate is disabled or missing'
-        } else if (!cfg.isFile() || cfg.length() == 0) {
-            errors << 'standards.staticAnalysis=on: pmd-ruleset.xml is missing or empty'
-        }
-    }
-    if (effectiveStd('standards.architecture') == 'on') {
-        def arch = tasks.findByName('archTest')
-        def cfg = configFile('architecture.properties')
-        if (arch == null || !arch.enabled) {
-            errors << 'standards.architecture=on: archTest is disabled or missing'
-        } else if (!cfg.isFile() || cfg.length() == 0) {
-            errors << 'standards.architecture=on: architecture.properties is missing or empty'
+    ['observability', 'resilience', 'httpContract', 'nullSafety'].each { s ->
+        if (effectiveStd("standards.${s}") == 'on') {
+            def arch = tasks.findByName('archTest')
+            if (arch == null || !arch.enabled) errors << "standards.${s}=on: archTest is disabled or missing".toString()
         }
     }
 }
@@ -12326,27 +15088,37 @@ def runProseStandards = { ->
 }
 
 tasks.named('archTest', Test) { Test t ->
-    def archStd = effectiveStd('standards.architecture', '')
-    def pkgStd = effectiveStd('standards.packageStructure', '')
-    def persStd = effectiveStd('standards.persistence', '')
-    t.systemProperty 'gauntlet.standards.architecture', archStd
-    t.systemProperty 'gauntlet.standards.packageStructure', pkgStd
-    t.systemProperty 'gauntlet.standards.persistence', persStd
-    t.inputs.property('standardsArchitecture', archStd)
-    t.inputs.property('standardsPackageStructure', pkgStd)
-    t.inputs.property('standardsPersistence', persStd)
+    ['architecture', 'packageStructure', 'persistence', 'observability', 'resilience', 'httpContract', 'nullSafety'].each { s ->
+        def val = effectiveStd("standards.${s}", '')
+        t.systemProperty "gauntlet.standards.${s}", val
+        t.inputs.property("standards${s.capitalize()}", val)
+    }
     def buildRoot = layout.buildDirectory.get().asFile.toPath().toAbsolutePath().normalize()
     def handwrittenRoots = {
         mainSourceRoots().findAll { File d ->
             !d.toPath().toAbsolutePath().normalize().startsWith(buildRoot)
         }*.absolutePath.join(File.pathSeparator)
     }
-    t.jvmArgumentProviders.add({ ["-Dgauntlet.main.roots=${handwrittenRoots()}".toString()] } as CommandLineArgumentProvider)
+    def resRoots = {
+        def dirs = new ArrayList<File>(sourceSets.main.resources.srcDirs as List)
+        def rootCfg = new File(projectDir, 'config')
+        if (rootCfg.isDirectory() && !dirs.contains(rootCfg)) dirs.add(rootCfg)
+        dirs*.absolutePath.join(File.pathSeparator)
+    }
+    t.inputs.files(((sourceSets.main.resources.srcDirs as List) + [new File(projectDir, 'config')]).unique()
+            .collect { fileTree(it) { include '**/application*.yml', '**/application*.yaml', '**/application*.properties' } })
+            .withPropertyName('gauntletMainAppConfigs').withPathSensitivity(PathSensitivity.RELATIVE).optional()
+    def clsDirs = { sourceSets.main.output.classesDirs.files*.absolutePath.join(File.pathSeparator) }
+    t.jvmArgumentProviders.add({ [
+            "-Dgauntlet.main.roots=${handwrittenRoots()}".toString(),
+            "-Dgauntlet.main.resource.roots=${resRoots()}".toString(),
+            "-Dgauntlet.main.classes.dirs=${clsDirs()}".toString()
+    ] } as CommandLineArgumentProvider)
 }
 
 tasks.register('standardsGate', Exec) {
     group = 'gauntlet'
-    description = 'Validates standards.* keys and enforces enabled project standards (format, nullSafety, compilerChecks, dependencyLocking, secretScan, gitConventions, docStructure, packageStructure, dbMigrations, persistence, apiLint, sast, supplyChain, tests.redOnBase).'
+    description = 'Validates standards.* keys and enforces enabled project standards (format, nullSafety, compilerChecks, dependencyLocking, secretScan, gitConventions, docStructure, packageStructure, dbMigrations, persistence, observability, resilience, httpContract, apiLint, sast, supplyChain, tests.redOnBase).'
     dependsOn 'gauntletScope'
     mustRunAfter 'integrityCheck'
     executable javaBin
@@ -12363,27 +15135,28 @@ tasks.register('standardsGate', Exec) {
             args '--base-package', basePackage
         }
         def mainResRoots = (sourceSets.main.resources.srcDirs as List).collect { it.absolutePath }
+        def buildRoot = layout.buildDirectory.get().asFile.toPath().toAbsolutePath().normalize()
         args '--arch-properties', configFile('architecture.properties').absolutePath,
                 '--main-roots-file', pathList('standards-main-roots', mainSourceRoots()*.absolutePath),
                 '--main-resource-roots-file', pathList('standards-main-res-roots', mainResRoots),
-                '--test-roots-file', pathList('standards-test-roots', testSourceRoots()*.absolutePath)
+                '--test-roots-file', pathList('standards-test-roots', testSourceRoots()*.absolutePath),
+                '--build-dir', buildRoot.toString()
         def greenOnBase = effectiveStd('greenOnBase', '')
-        if (greenOnBase) {
-            args '--green-on-base', greenOnBase
-        }
-        collectOverrides().each { k, v ->
-            args '--override', "${k}=${v}".toString()
-        }
+        if (greenOnBase) args '--green-on-base', greenOnBase
+        collectOverrides().each { k, v -> args '--override', "${k}=${v}".toString() }
         def errors = []
-        def flags = [apiLintTaskOk: false]
+        def flags = [apiLintTaskOk: false, checkNullMarked: false, nullMarkedAnnPkgs: [], nullMarkedOnlyMarked: false]
         checkGradleStandards(errors, flags)
         checkBuiltinStandards(errors)
         if (errors) {
             errors.each { println "standardsGate: FAIL: ${it}" }
             throw new GradleException("standardsGate: ${errors.size()} Gradle standard violation(s):\n" + errors.join('\n'))
         }
-        if (flags.apiLintTaskOk) {
-            args '--api-lint-task-ok'
+        if (flags.apiLintTaskOk) args '--api-lint-task-ok'
+        if (flags.checkNullMarked) {
+            args '--check-null-marked'
+            if (flags.nullMarkedAnnPkgs) args '--null-marked-annotated-packages', flags.nullMarkedAnnPkgs.join(',')
+            if (flags.nullMarkedOnlyMarked) args '--null-marked-only-marked'
         }
     }
     doLast {
@@ -27133,6 +29906,9 @@ for required in gauntlet/claude/settings.json gauntlet/claude/agents/reviewer.md
                 gauntlet/roles/reviewer-checklist.md gauntlet/roles/tester.md gauntlet/hooks/diff_digest.py \
                 gauntlet/hooks/stop_journal.py gauntlet/tools/security/SecurityCli.java \
                 gauntlet/tools/integrity/IntegrityCli.java gauntlet/tools/standards/StandardsCli.java \
+                gauntlet/tools/standards/StandardsConfigChecks.java \
+                gauntlet/archtest/gauntlet/architecture/RuntimeStandardsRules.java \
+                gauntlet/archtest/gauntlet/architecture/RuntimeBytecodeFlow.java \
                 gauntlet/sql/GauntletSqlInspector.java gauntlet/config/db-migrations-allowlist.txt \
                 gauntlet/templates/task-card.md gauntlet/templates/pr-body.md gauntlet/templates/test-report.md \
                 gauntlet/templates/tester-report.md gauntlet/templates/CODEOWNERS \
@@ -34762,10 +37538,11 @@ import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 
 /**
- * Project standards gate (revision 5.7.0, contract section 17).
+ * Project standards gate (revision 5.8.0, contract section 17).
  *
  * <p>Delegates fail-closed validation of standards.* keys, architecture preset,
  * zero-downtime DB migrations (Liquibase/Flyway), JPA/JDBC & virtual-thread hygiene,
+ * observability/resilience/httpContract config checks, @NullMarked package-info checks,
  * dependency locking, secret scan, git conventions, package structure, bidirectional
  * docs/navigation.md check and tests.redOnBase to gauntlet.tools.standards.*.
  */
@@ -34847,8 +37624,8 @@ public final class StandardsGate {
                 throw new IOException("JavaCompiler unavailable for source launch");
             }
             List<String> activeStandards = List.of(
-                    "StandardsCli.java", "StandardsDbMigrations.java", "StandardsPersistence.java",
-                    "StandardsRedOnBase.java", "StandardsSqlGraph.java");
+                    "StandardsCli.java", "StandardsConfigChecks.java", "StandardsDbMigrations.java",
+                    "StandardsPersistence.java", "StandardsRedOnBase.java", "StandardsSqlGraph.java");
             List<Path> sources = activeStandards.stream().map(pkgDir::resolve).filter(Files::isRegularFile).toList();
             if (sources.size() != activeStandards.size()) {
                 throw new IOException("missing required standards helper source in " + pkgDir);
@@ -52954,10 +55731,10 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Project standards gate (revision 5.4.1, contract section 17).
+ * Project standards gate (revision 5.8.0, contract section 17).
  * Fail-closed validation of standards.* keys, dependency locking, secret scan,
  * git conventions, package structure, bidirectional docs/navigation.md check,
- * and tests.redOnBase verification on merge-base in an isolated git worktree.
+ * observability/resilience/httpContract/@NullMarked config checks, and tests.redOnBase.
  */
 public final class StandardsCli {
 
@@ -52967,6 +55744,7 @@ public final class StandardsCli {
             "format", "style", "staticAnalysis", "nullSafety", "compilerChecks",
             "architecture", "releaseTags", "gitConventions", "dependencyLocking",
             "secretScan", "docStructure", "packageStructure", "dbMigrations", "persistence",
+            "observability", "resilience", "httpContract",
             "supplyChain", "sast", "apiLint");
     static final Set<String> ALLOWED_VALUES = Set.of("", "on", "off", "later");
     static final Set<String> ALLOWED_TOGGLES = Set.of("", "on", "off");
@@ -53029,6 +55807,10 @@ public final class StandardsCli {
         Map<String, String> overrides = new LinkedHashMap<>();
         boolean forceRedOnBase = false;
         boolean apiLintTaskOk = false;
+        boolean checkNullMarked = false;
+        boolean nullMarkedOnlyMarked = false;
+        Path buildDirOpt = null;
+        Set<String> nullMarkedAnnPkgs = new LinkedHashSet<>();
 
         try {
             for (int i = 0; i < args.length; i++) {
@@ -53052,6 +55834,15 @@ public final class StandardsCli {
                     case "--gradle-arg" -> gradleArgs.add(nextArg(args, ++i, a));
                     case "--red-on-base" -> forceRedOnBase = true;
                     case "--api-lint-task-ok" -> apiLintTaskOk = true;
+                    case "--check-null-marked" -> checkNullMarked = true;
+                    case "--null-marked-only-marked" -> nullMarkedOnlyMarked = true;
+                    case "--build-dir" -> buildDirOpt = Paths.get(nextArg(args, ++i, a)).toAbsolutePath().normalize();
+                    case "--null-marked-annotated-packages" -> {
+                        for (String p : nextArg(args, ++i, a).split(",")) {
+                            String pt = p.trim();
+                            if (!pt.isEmpty()) nullMarkedAnnPkgs.add(pt);
+                        }
+                    }
                     case "--override" -> {
                         String kv = nextArg(args, ++i, a);
                         int eq = kv.indexOf('=');
@@ -53098,6 +55889,7 @@ public final class StandardsCli {
             if (k.startsWith("package.") || k.startsWith("navigation.") || k.startsWith("architecture.")
                     || k.startsWith("slice.") || k.startsWith("allowed.") || k.startsWith("forbidden.")
                     || k.startsWith("only.in.") || k.startsWith("persistence.") || k.startsWith("idioms.")
+                    || k.startsWith("observability.") || k.startsWith("resilience.") || k.startsWith("httpContract.")
                     || k.equals("slices") || k.equals("shared") || k.equals("technical")) {
                 archProps.setProperty(k, ov.getValue());
             }
@@ -53116,30 +55908,18 @@ public final class StandardsCli {
         validateStandardsKeys(props, findings);
         checkArchitecturePolicy(props, archProps, findings);
 
-        if ("on".equals(prop(props, "standards.dependencyLocking", ""))) {
-            checkDependencyLocking(root, findings);
-        }
-        if ("on".equals(prop(props, "standards.secretScan", ""))) {
-            checkSecretScan(repo, root, gauntletDir, module, scope, baseRef, findings);
-        }
-        if ("on".equals(prop(props, "standards.gitConventions", ""))) {
-            checkGitConventions(repo, root, props, baseRef, findings);
-        }
-        if ("on".equals(prop(props, "standards.apiLint", ""))) {
-            checkApiLint(root, repo, testRoots, apiLintTaskOk, findings);
-        }
-        if ("on".equals(prop(props, "standards.sast", ""))) {
-            checkSast(root, repo, props, findings);
-        }
-        if ("on".equals(prop(props, "standards.supplyChain", ""))) {
-            checkSupplyChain(root, repo, props, findings);
-        }
-        if ("on".equals(prop(props, "standards.dbMigrations", ""))) {
-            StandardsDbMigrations.check(repo, root, gauntletDir, module, scope, baseRef, mainResRoots, findings);
-        }
-        if ("on".equals(prop(props, "standards.persistence", ""))) {
-            StandardsPersistence.check(root, repo, archProps, mainRoots, mainResRoots, basePkg, findings);
-        }
+        if ("on".equals(prop(props, "standards.dependencyLocking", ""))) checkDependencyLocking(root, findings);
+        if ("on".equals(prop(props, "standards.secretScan", ""))) checkSecretScan(repo, root, gauntletDir, module, scope, baseRef, findings);
+        if ("on".equals(prop(props, "standards.gitConventions", ""))) checkGitConventions(repo, root, props, baseRef, findings);
+        if ("on".equals(prop(props, "standards.apiLint", ""))) StandardsConfigChecks.checkApiLint(root, repo, testRoots, apiLintTaskOk, findings);
+        if ("on".equals(prop(props, "standards.sast", ""))) StandardsConfigChecks.checkSast(root, repo, props, findings);
+        if ("on".equals(prop(props, "standards.supplyChain", ""))) StandardsConfigChecks.checkSupplyChain(root, repo, props, findings);
+        if ("on".equals(prop(props, "standards.dbMigrations", ""))) StandardsDbMigrations.check(repo, root, gauntletDir, module, scope, baseRef, mainResRoots, findings);
+        if ("on".equals(prop(props, "standards.persistence", ""))) StandardsPersistence.check(root, repo, archProps, mainRoots, mainResRoots, basePkg, findings);
+        if ("on".equals(prop(props, "standards.observability", ""))) StandardsConfigChecks.checkObservabilityConfig(root, repo, archProps, mainRoots, mainResRoots, findings);
+        if ("on".equals(prop(props, "standards.resilience", ""))) StandardsConfigChecks.checkResilienceConfig(root, repo, archProps, mainResRoots, findings);
+        if ("on".equals(prop(props, "standards.httpContract", ""))) StandardsConfigChecks.checkHttpContractConfig(root, repo, archProps, mainResRoots, findings);
+        if (checkNullMarked) StandardsConfigChecks.checkNullMarkedPackages(mainRoots, buildDirOpt, basePkg, nullMarkedAnnPkgs, nullMarkedOnlyMarked, findings);
         checkPackageStructure(root, repo, props, archProps, mainRoots, testRoots, basePkg, findings);
         if (forceRedOnBase || "on".equals(prop(props, "tests.redOnBase", ""))) {
             StandardsRedOnBase.checkRedOnBase(repo, root, gauntletDir, module, props, scope, baseRef,
@@ -53451,119 +56231,6 @@ public final class StandardsCli {
                 ? p.matcher(value).find() : p.matcher(value).matches();
     }
 
-    static void checkApiLint(
-            Path root, Path repo, List<Path> testRoots, boolean apiLintTaskOk, List<String> findings) {
-        if (apiLintTaskOk) {
-            return;
-        }
-        List<Path> specDirs = new ArrayList<>(List.of(root.resolve("docs"), root.resolve("src")));
-        if (repo != null && !repo.equals(root)) {
-            specDirs.add(repo.resolve("docs"));
-            specDirs.add(repo.resolve("src"));
-        }
-        boolean hasSpec = hasMatchingFile(specDirs, fn -> {
-            String low = fn.toLowerCase(Locale.ROOT);
-            return low.equals("openapi.yaml") || low.equals("openapi.yml") || low.equals("openapi.json");
-        }, "standards.apiLint=on", findings);
-        List<Path> contractDirs = new ArrayList<>(testRoots);
-        Path defaultTestDir = root.resolve("src/test").toAbsolutePath().normalize();
-        if (!contractDirs.contains(defaultTestDir)) {
-            contractDirs.add(defaultTestDir);
-        }
-        boolean hasContractTest = hasMatchingFile(contractDirs, fn ->
-                fn.endsWith("Test.java") && (fn.contains("OpenApi") || fn.endsWith("ApiContractTest.java")),
-                "standards.apiLint=on", findings);
-        if (!hasSpec || !hasContractTest) {
-            findings.add("standards.apiLint=on: register an enabled API lint Gradle task (or set standards.apiLint.task) "
-                    + "or keep both a non-empty OpenAPI spec (openapi.yaml/yml/json under docs/ or src/) and a contract test "
-                    + "(*OpenApi*Test.java or *ApiContractTest.java under src/test)"
-                    + " [spec=" + (hasSpec ? "ok" : "missing") + ", contractTest=" + (hasContractTest ? "ok" : "missing") + "]");
-        }
-    }
-
-    static boolean hasMatchingFile(
-            List<Path> dirs, java.util.function.Predicate<String> namePred, String label, List<String> findings) {
-        for (Path dir : dirs) {
-            if (dir == null || !Files.isDirectory(dir)) {
-                continue;
-            }
-            try (Stream<Path> walk = Files.walk(dir)) {
-                boolean found = walk.filter(Files::isRegularFile)
-                        .filter(p -> namePred.test(p.getFileName().toString()))
-                        .anyMatch(p -> {
-                            try {
-                                String raw = Files.readString(p, StandardCharsets.UTF_8);
-                                String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
-                                String body = (low.endsWith(".yaml") || low.endsWith(".yml"))
-                                        ? stripYamlComments(raw) : raw;
-                                return !body.trim().isEmpty();
-                            } catch (IOException e) {
-                                throw new UncheckedIOException(e);
-                            }
-                        });
-                if (found) {
-                    return true;
-                }
-            } catch (IOException | UncheckedIOException e) {
-                Throwable cause = e instanceof UncheckedIOException && e.getCause() != null ? e.getCause() : e;
-                findings.add(label + ": cannot walk " + dir + ": " + cause);
-            }
-        }
-        return false;
-    }
-
-    static void checkSast(Path root, Path repo, Properties props, List<String> findings) {
-        if (!prop(props, "standards.sast.task", "").isEmpty()) {
-            return;
-        }
-        String customWf = prop(props, "standards.sast.workflow", "");
-        List<String> tools = List.of(
-                "codeql", "semgrep", "sonarqube", "sonar-scanner", "spotbugs", "snyk code", "snyk/code", "qodana");
-        if (hasWorkflowMatching(root, repo, customWf, "standards.sast=on", findings,
-                body -> tools.stream().anyMatch(body::contains) || SNYK_CODE_TOKEN.matcher(body).find())) {
-            return;
-        }
-        findings.add("standards.sast=on: configure standards.sast.task or add a non-empty SAST workflow "
-                + "(codeql, semgrep, sonarqube, sonar-scanner, spotbugs, snyk code, snyk/code, qodana) in "
-                + (customWf.isEmpty() ? ".github/workflows/" : customWf));
-    }
-
-    static void checkSupplyChain(Path root, Path repo, Properties props, List<String> findings) {
-        String customWf = prop(props, "standards.supplyChain.workflow", "");
-        List<Path> bases = uniqueBases(root, repo);
-        List<String> cfgRelPaths = List.of(
-                ".github/dependabot.yml", ".github/dependabot.yaml",
-                "renovate.json", ".renovaterc", ".renovaterc.json", ".github/renovate.json");
-        for (Path base : bases) {
-            for (String rel : cfgRelPaths) {
-                Path p = base.resolve(rel);
-                if (Files.isRegularFile(p)) {
-                    String raw;
-                    try {
-                        raw = Files.readString(p, StandardCharsets.UTF_8);
-                    } catch (IOException e) {
-                        findings.add("standards.supplyChain=on: cannot read " + p + ": " + e.getMessage());
-                        continue;
-                    }
-                    String body = rel.endsWith(".yml") || rel.endsWith(".yaml") ? stripYamlComments(raw) : raw;
-                    if (!body.trim().isEmpty()) {
-                        return;
-                    }
-                }
-            }
-        }
-        List<String> tools = List.of(
-                "dependency-review", "trivy", "grype", "cyclonedx", "dependency-check", "osv-scanner");
-        if (hasWorkflowMatching(root, repo, customWf, "standards.supplyChain=on", findings,
-                body -> tools.stream().anyMatch(body::contains)
-                        || SNYK_WORD.matcher(SNYK_CODE_TOKEN.matcher(body).replaceAll(" ")).find())) {
-            return;
-        }
-        findings.add("standards.supplyChain=on: missing non-empty dependabot/renovate config or supply-chain workflow "
-                + "(dependency-review, trivy, grype, cyclonedx, dependency-check, osv-scanner, snyk)"
-                + (customWf.isEmpty() ? "" : " in " + customWf));
-    }
-
     static List<Path> uniqueBases(Path root, Path repo) {
         List<Path> bases = new ArrayList<>();
         if (repo != null) {
@@ -53681,7 +56348,7 @@ public final class StandardsCli {
         return sb.toString();
     }
 
-    private static int leadingIndent(String line) {
+    static int leadingIndent(String line) {
         int n = 0;
         while (n < line.length() && (line.charAt(n) == ' ' || line.charAt(n) == '\t')) {
             n += line.charAt(n) == '\t' ? 2 : 1;
@@ -53689,7 +56356,7 @@ public final class StandardsCli {
         return n;
     }
 
-    private static String stripInlineYamlComment(String line) {
+    static String stripInlineYamlComment(String line) {
         boolean singleQ = false;
         boolean doubleQ = false;
         for (int i = 0; i < line.length(); i++) {
@@ -53705,7 +56372,7 @@ public final class StandardsCli {
         return line;
     }
 
-    private static String unquoteYamlScalar(String val) {
+    static String unquoteYamlScalar(String val) {
         if (val.length() >= 2 && ((val.startsWith("\"") && val.endsWith("\""))
                 || (val.startsWith("'") && val.endsWith("'")))) {
             return val.substring(1, val.length() - 1).trim();
@@ -53809,7 +56476,10 @@ public final class StandardsCli {
         if (!ALLOWED_TOGGLES.contains(rawVis) && !"all".equals(rawVis)) {
             findings.add("invalid package.strictVisibility='" + rawVis + "' (allowed: empty, on, off, all)");
         }
-        for (String tk : new String[]{"persistence.checks", "idioms.checks", "idioms.clock", "idioms.money", "idioms.optional", "idioms.virtualThreads"}) {
+        for (String tk : new String[]{"persistence.checks", "idioms.checks", "idioms.clock", "idioms.money", "idioms.optional", "idioms.virtualThreads",
+                "observability.checks", "observability.shutdown", "observability.probes", "observability.tracing", "observability.logging", "observability.pii",
+                "resilience.checks", "resilience.broker", "resilience.scheduled",
+                "httpContract.checks", "httpContract.problemDetail", "httpContract.validation", "httpContract.pagination"}) {
             String tv = prop(archProps, tk, "");
             if (!ALLOWED_TOGGLES.contains(tv)) {
                 findings.add("invalid " + tk + "='" + tv + "' (allowed: empty, on, off)");
@@ -54786,6 +57456,1328 @@ public final class StandardsCli {
 }
 
 ===== END FILE gauntlet/tools/standards/StandardsCli.java =====
+
+===== BEGIN FILE gauntlet/tools/standards/StandardsConfigChecks.java =====
+package gauntlet.tools.standards;
+
+import java.io.IOException;
+import java.io.StringReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
+
+import static gauntlet.tools.standards.StandardsCli.*;
+import static gauntlet.tools.standards.StandardsDbMigrations.resolvePlaceholder;
+
+/**
+ * Config-only checks for 5.8.0 standards (observability, resilience, httpContract, nullSafety @NullMarked)
+ * plus apiLint/sast/supplyChain checks moved from StandardsCli to keep every file well below 85 KB.
+ */
+final class StandardsConfigChecks {
+
+    private StandardsConfigChecks() {}
+
+    private static final Pattern SPRING_BOOT_BUILD = Pattern.compile(
+            "(?i)spring-boot-starter-(?:web|webflux|actuator)|org\\.springframework\\.boot");
+    private static final Pattern SPRING_BOOT_CODE = Pattern.compile(
+            "@(?:org\\.springframework\\.boot\\.autoconfigure\\.)?SpringBootApplication\\b"
+                    + "|@(?:org\\.springframework\\.web\\.bind\\.annotation\\.)?RestController\\b");
+    private static final Pattern JAVA_CODE_STRIP = Pattern.compile(
+            "(?s)/\\*.*?\\*/|//[^\\r\\n]*|\"\"\"(?:\\\\.|(?!\"\"\")[\\s\\S])*\"\"\""
+                    + "|\"(?:\\\\.|[^\"\\\\\\r\\n])*\"|'(?:\\\\.|[^'\\\\\\r\\n])*'");
+    private static final Pattern TRACE_TOKEN = Pattern.compile("(?i)trace[_-]?id");
+    private static final Pattern SPAN_TOKEN = Pattern.compile("(?i)span[_-]?id");
+    private static final List<String> JSON_LOG_ENCODERS = List.of(
+            "LogstashEncoder", "LogstashLayout", "LoggingEventCompositeJsonEncoder",
+            "JsonTemplateLayout", "JsonLayout", "JsonEncoder", "EcsEncoder", "EcsLayout", "GelfLayout");
+    private static final Pattern SIMPLE_POS_DURATION = Pattern.compile(
+            "(?i)^\\+?0*[1-9][0-9]*(?:ns|us|ms|s|m|h|d)?$");
+    private static final Set<String> TRACE_PATTERN_KEYS = Set.of(
+            "logging.pattern.console", "logging.pattern.file", "logging.pattern.level", "logging.pattern.correlation");
+    private static final Pattern XML_PROP_REF = Pattern.compile("\\$\\{([^}:]+)(?::(?:-)?([^}]*))?\\}");
+    private static final Set<String> STD_LOG_XML = Set.of(
+            "logback-spring.xml", "logback.xml", "log4j2-spring.xml", "log4j2.xml");
+    private static final Pattern FQN_NULL_MARKED = Pattern.compile("@\\s*org\\.jspecify\\.annotations\\.NullMarked\\b");
+    private static final Pattern SIMPLE_NULL_MARKED = Pattern.compile("@\\s*NullMarked\\b");
+    private static final Pattern SHADOW_IMPORT_NM = Pattern.compile(
+            "\\bimport\\s+(?:static\\s+)?(?!org\\.jspecify\\.annotations\\.)[\\w.]+\\.NullMarked\\b");
+    private static final Pattern DIRECT_JSPECIFY_NM = Pattern.compile(
+            "\\bpackage\\s+org\\.jspecify\\.annotations\\b|\\bimport\\s+org\\.jspecify\\.annotations\\.NullMarked\\s*;");
+    private static final Pattern WILD_JSPECIFY_NM = Pattern.compile("\\bimport\\s+org\\.jspecify\\.annotations\\.\\*\\s*;");
+    private static final Pattern LOCAL_NM_DECL = Pattern.compile("@\\s*interface\\s+NullMarked\\b");
+
+    record CfgDoc(String path, boolean baseDefault, Map<String, String> entries) {}
+
+    static void checkApiLint(
+            Path root, Path repo, List<Path> testRoots, boolean apiLintTaskOk, List<String> findings) {
+        if (apiLintTaskOk) return;
+        List<Path> specDirs = new ArrayList<>(List.of(root.resolve("docs"), root.resolve("src")));
+        if (repo != null && !repo.equals(root)) {
+            specDirs.add(repo.resolve("docs"));
+            specDirs.add(repo.resolve("src"));
+        }
+        boolean hasSpec = hasMatchingFile(specDirs, fn -> {
+            String low = fn.toLowerCase(Locale.ROOT);
+            return low.equals("openapi.yaml") || low.equals("openapi.yml") || low.equals("openapi.json");
+        }, "standards.apiLint=on", findings);
+        List<Path> contractDirs = new ArrayList<>(testRoots);
+        Path defaultTestDir = root.resolve("src/test").toAbsolutePath().normalize();
+        if (!contractDirs.contains(defaultTestDir)) contractDirs.add(defaultTestDir);
+        boolean hasContractTest = hasMatchingFile(contractDirs, fn ->
+                fn.endsWith("Test.java") && (fn.contains("OpenApi") || fn.endsWith("ApiContractTest.java")),
+                "standards.apiLint=on", findings);
+        if (!hasSpec || !hasContractTest) {
+            findings.add("standards.apiLint=on: register an enabled API lint Gradle task (or set standards.apiLint.task) "
+                    + "or keep both a non-empty OpenAPI spec (openapi.yaml/yml/json under docs/ or src/) and a contract test "
+                    + "(*OpenApi*Test.java or *ApiContractTest.java under src/test)"
+                    + " [spec=" + (hasSpec ? "ok" : "missing") + ", contractTest=" + (hasContractTest ? "ok" : "missing") + "]");
+        }
+    }
+
+    static boolean hasMatchingFile(
+            List<Path> dirs, Predicate<String> namePred, String label, List<String> findings) {
+        for (Path dir : dirs) {
+            if (dir == null || !Files.isDirectory(dir)) continue;
+            try (Stream<Path> walk = Files.walk(dir)) {
+                boolean found = walk.filter(Files::isRegularFile)
+                        .filter(p -> namePred.test(p.getFileName().toString()))
+                        .anyMatch(p -> {
+                            try {
+                                String raw = Files.readString(p, StandardCharsets.UTF_8);
+                                String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                                String body = (low.endsWith(".yaml") || low.endsWith(".yml")) ? stripYamlComments(raw) : raw;
+                                return !body.trim().isEmpty();
+                            } catch (IOException e) {
+                                throw new UncheckedIOException(e);
+                            }
+                        });
+                if (found) return true;
+            } catch (IOException | UncheckedIOException e) {
+                Throwable cause = e instanceof UncheckedIOException && e.getCause() != null ? e.getCause() : e;
+                findings.add(label + ": cannot walk " + dir + ": " + cause);
+            }
+        }
+        return false;
+    }
+
+    static void checkSast(Path root, Path repo, Properties props, List<String> findings) {
+        if (!prop(props, "standards.sast.task", "").isEmpty()) return;
+        String customWf = prop(props, "standards.sast.workflow", "");
+        List<String> tools = List.of(
+                "codeql", "semgrep", "sonarqube", "sonar-scanner", "spotbugs", "snyk code", "snyk/code", "qodana");
+        if (hasWorkflowMatching(root, repo, customWf, "standards.sast=on", findings,
+                body -> tools.stream().anyMatch(body::contains) || SNYK_CODE_TOKEN.matcher(body).find())) return;
+        findings.add("standards.sast=on: configure standards.sast.task or add a non-empty SAST workflow "
+                + "(codeql, semgrep, sonarqube, sonar-scanner, spotbugs, snyk code, snyk/code, qodana) in "
+                + (customWf.isEmpty() ? ".github/workflows/" : customWf));
+    }
+
+    static void checkSupplyChain(Path root, Path repo, Properties props, List<String> findings) {
+        String customWf = prop(props, "standards.supplyChain.workflow", "");
+        List<String> cfgRelPaths = List.of(
+                ".github/dependabot.yml", ".github/dependabot.yaml",
+                "renovate.json", ".renovaterc", ".renovaterc.json", ".github/renovate.json");
+        for (Path base : uniqueBases(root, repo)) {
+            for (String rel : cfgRelPaths) {
+                Path p = base.resolve(rel);
+                if (!Files.isRegularFile(p)) continue;
+                try {
+                    String raw = Files.readString(p, StandardCharsets.UTF_8);
+                    String body = rel.endsWith(".yml") || rel.endsWith(".yaml") ? stripYamlComments(raw) : raw;
+                    if (!body.trim().isEmpty()) return;
+                } catch (IOException e) {
+                    findings.add("standards.supplyChain=on: cannot read " + p + ": " + e.getMessage());
+                }
+            }
+        }
+        List<String> tools = List.of(
+                "dependency-review", "trivy", "grype", "cyclonedx", "dependency-check", "osv-scanner");
+        if (hasWorkflowMatching(root, repo, customWf, "standards.supplyChain=on", findings,
+                body -> tools.stream().anyMatch(body::contains)
+                        || SNYK_WORD.matcher(SNYK_CODE_TOKEN.matcher(body).replaceAll(" ")).find())) return;
+        findings.add("standards.supplyChain=on: missing non-empty dependabot/renovate config or supply-chain workflow "
+                + "(dependency-review, trivy, grype, cyclonedx, dependency-check, osv-scanner, snyk)"
+                + (customWf.isEmpty() ? "" : " in " + customWf));
+    }
+
+    static String canonCfgKey(String k) {
+        return k.trim().toLowerCase(Locale.ROOT).replace("-", "").replace("_", "");
+    }
+
+    static List<CfgDoc> loadNonTestAppConfigs(
+            Path root, Path base, List<Path> mainResRoots, String label, List<String> findings) {
+        Set<Path> files = new LinkedHashSet<>();
+        List<Path> dirs = new ArrayList<>(mainResRoots);
+        Path rootCfg = root.resolve("config").toAbsolutePath().normalize();
+        if (Files.isDirectory(rootCfg) && !dirs.contains(rootCfg)) dirs.add(rootCfg);
+        for (Path d : dirs) {
+            if (!Files.isDirectory(d)) continue;
+            try (Stream<Path> walk = Files.walk(d)) {
+                walk.filter(Files::isRegularFile).sorted().forEach(p -> {
+                    String fn = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                    if (fn.startsWith("application") && (fn.endsWith(".yml") || fn.endsWith(".yaml") || fn.endsWith(".properties"))
+                            && !fn.matches("^application-(?:test|tests|it|local)\\.(?:yml|yaml|properties)$")) files.add(p);
+                });
+            } catch (IOException e) {
+                findings.add(label + ": cannot walk resources '" + d + "': " + e.getMessage());
+            }
+        }
+        List<CfgDoc> out = new ArrayList<>();
+        for (Path f : files) {
+            String fn = f.getFileName().toString().toLowerCase(Locale.ROOT);
+            boolean baseFile = fn.equals("application.yml") || fn.equals("application.yaml") || fn.equals("application.properties");
+            String disp = relPath(base, f);
+            String raw = readUtf8(f);
+            if (fn.endsWith(".properties")) {
+                String[] docs = raw.split("(?m)^\\s*[#!]---\\s*$");
+                for (String doc : docs) {
+                    Properties p = new Properties();
+                    try {
+                        p.load(new StringReader(doc));
+                    } catch (IOException | IllegalArgumentException e) {
+                        findings.add(label + ": cannot parse properties '" + disp + "': " + e.getMessage());
+                        continue;
+                    }
+                    Map<String, String> m = new LinkedHashMap<>();
+                    for (String k : p.stringPropertyNames()) m.put(canonCfgKey(k), p.getProperty(k, "").trim());
+                    String prof = resolveConfigList(m, "spring.config.activate.onprofile");
+                    if (prof == null) prof = resolveConfigList(m, "spring.profiles");
+                    if (prof == null) prof = "";
+                    if (!isPureTestOrLocalProfile(prof)) out.add(new CfgDoc(disp, baseFile && prof.isEmpty(), m));
+                }
+            } else {
+                out.addAll(parseYamlAppDocs(disp, baseFile, raw, label, findings));
+            }
+        }
+        return out;
+    }
+
+    private static boolean isPureTestOrLocalProfile(String prof) {
+        String p = unquoteYamlScalar(prof).trim().toLowerCase(Locale.ROOT);
+        if (p.isEmpty() || p.contains("!")) return false;
+        boolean any = false;
+        for (String item : p.split("[,|&()\\s]+")) {
+            String t = item.trim();
+            if (t.isEmpty() || "and".equals(t) || "or".equals(t)) continue;
+            if (!Set.of("test", "tests", "it", "local").contains(t)) return false;
+            any = true;
+        }
+        return any;
+    }
+
+    static List<CfgDoc> parseYamlAppDocs(String disp, boolean baseFile, String raw, String label, List<String> findings) {
+        List<CfgDoc> docs = new ArrayList<>();
+        Yaml12 parser = new Yaml12(raw);
+        List<Map<String, String>> rawDocs = parser.parseDocs();
+        if (parser.unsupportedAnchor) {
+            findings.add(label + ": unsupported YAML anchor/alias/merge in '" + disp + "' (use explicit keys)");
+        }
+        if (parser.parseError) {
+            findings.add(label + ": cannot parse YAML in '" + disp + "'");
+        }
+        for (Map<String, String> m : rawDocs) {
+            if (m.isEmpty()) continue;
+            String prof = resolveConfigList(m, "spring.config.activate.onprofile");
+            if (prof == null) prof = resolveConfigList(m, "spring.profiles");
+            if (prof == null) prof = "";
+            if (!isPureTestOrLocalProfile(prof)) docs.add(new CfgDoc(disp, baseFile && prof.isEmpty(), m));
+        }
+        return docs;
+    }
+
+    private static void flattenYaml(String prefix, Object node, Map<String, String> out) {
+        if (node instanceof Map<?, ?>) {
+            Map<?, ?> m = (Map<?, ?>) node;
+            if (m.isEmpty() && !prefix.isEmpty()) { out.put(prefix, ""); return; }
+            for (Map.Entry<?, ?> e : m.entrySet()) {
+                String ck = canonCfgKey(String.valueOf(e.getKey()));
+                String key = prefix.isEmpty() ? ck : prefix + "." + ck;
+                flattenYaml(key, e.getValue(), out);
+            }
+        } else if (node instanceof List<?>) {
+            flattenYamlList(prefix, (List<?>) node, out);
+        } else if (!prefix.isEmpty()) {
+            out.put(prefix, node == null ? "" : String.valueOf(node));
+        }
+    }
+
+    private static void flattenYamlList(String key, List<?> list, Map<String, String> out) {
+        if (key.isEmpty()) return;
+        if (list.isEmpty()) { out.put(key, ""); return; }
+        StringBuilder scalars = new StringBuilder();
+        boolean allScalar = true;
+        for (int i = 0; i < list.size(); i++) {
+            Object el = list.get(i);
+            if (el instanceof Map<?, ?> || el instanceof List<?>) {
+                allScalar = false;
+                flattenYaml(key + "[" + i + "]", el, out);
+            } else {
+                String sv = el == null ? "" : String.valueOf(el).trim();
+                if (!sv.isEmpty()) { if (scalars.length() > 0) scalars.append(','); scalars.append(sv); }
+            }
+        }
+        if (allScalar) out.put(key, scalars.toString());
+    }
+
+    private static final class Yaml12 {
+        final String s;
+        final int len;
+        int pos;
+        boolean unsupportedAnchor;
+        boolean parseError;
+
+        Yaml12(String raw) {
+            String norm = raw.replace("\r\n", "\n").replace('\r', '\n');
+            if (!norm.isEmpty() && norm.charAt(0) == '\uFEFF') norm = norm.substring(1);
+            this.s = norm;
+            this.len = norm.length();
+        }
+        List<Map<String, String>> parseDocs() {
+            List<Map<String, String>> docs = new ArrayList<>();
+            while (pos < len) {
+                skipBlankAndComments();
+                while (pos < len && atLineStart() && s.charAt(pos) == '%') { skipToEol(); skipBlankAndComments(); }
+                if (pos >= len) break;
+                if (isDocEnd(pos)) { skipToEol(); continue; }
+                if (isDocStart(pos)) {
+                    pos += 3; skipInlineWs(); skipCommentToEol();
+                    if (pos < len && s.charAt(pos) == '\n') pos++;
+                }
+                skipBlankAndComments();
+                if (pos >= len || isDocStart(pos) || isDocEnd(pos)) continue;
+                int before = pos;
+                Object root = parseBlockNode(0, -1);
+                if (pos == before) { parseError = true; skipToEol(); continue; }
+                Map<String, String> flat = new LinkedHashMap<>();
+                if (root instanceof Map<?, ?>) flattenYaml("", root, flat);
+                if (!flat.isEmpty()) docs.add(flat);
+            }
+            return docs;
+        }
+
+        private static boolean isInlineWs(char c) { return c == ' ' || c == '\t'; }
+        private static boolean isWsOrNl(char c) { return c == ' ' || c == '\t' || c == '\n'; }
+        private static boolean isAnchorChar(char c) { return !isWsOrNl(c) && ",[]{}".indexOf(c) < 0; }
+        private boolean atLineStart() { return pos == 0 || s.charAt(pos - 1) == '\n'; }
+        private boolean isDocStart(int p) { return (p == 0 || s.charAt(p - 1) == '\n') && s.startsWith("---", p) && (p + 3 == len || isWsOrNl(s.charAt(p + 3))); }
+        private boolean isDocEnd(int p) { return (p == 0 || s.charAt(p - 1) == '\n') && s.startsWith("...", p) && (p + 3 == len || isWsOrNl(s.charAt(p + 3))); }
+        private int lineStartOf(int p) {
+            int i = p;
+            while (i > 0 && s.charAt(i - 1) != '\n') i--;
+            return i;
+        }
+
+        private int indentOfLine(int ls) {
+            int i = ls, col = 0;
+            while (i < len && isInlineWs(s.charAt(i))) { col += s.charAt(i) == '\t' ? 2 : 1; i++; }
+            return col;
+        }
+
+        private int currentCol() {
+            int ls = lineStartOf(pos), col = 0;
+            for (int i = ls; i < pos; i++) col += s.charAt(i) == '\t' ? 2 : 1;
+            return col;
+        }
+
+        private void skipInlineWs() { while (pos < len && isInlineWs(s.charAt(pos))) pos++; }
+        private void skipCommentToEol() {
+            if (pos < len && s.charAt(pos) == '#' && (pos == 0 || isWsOrNl(s.charAt(pos - 1)))) {
+                while (pos < len && s.charAt(pos) != '\n') pos++;
+            }
+        }
+        private void skipToEol() { while (pos < len && s.charAt(pos) != '\n') pos++; if (pos < len) pos++; }
+
+        private void skipBlankAndComments() {
+            while (pos < len) {
+                int ls = pos;
+                while (pos < len && isInlineWs(s.charAt(pos))) pos++;
+                if (pos < len && s.charAt(pos) == '#') while (pos < len && s.charAt(pos) != '\n') pos++;
+                if (pos < len && s.charAt(pos) == '\n') { pos++; continue; }
+                if (pos >= len) return;
+                pos = ls;
+                return;
+            }
+        }
+
+        private void skipFlowWs() {
+            while (pos < len) {
+                char c = s.charAt(pos);
+                if (c == ' ' || c == '\t' || c == '\n') { pos++; continue; }
+                if (c == '#' && (pos == 0 || isWsOrNl(s.charAt(pos - 1)))) {
+                    while (pos < len && s.charAt(pos) != '\n') pos++;
+                    continue;
+                }
+                break;
+            }
+        }
+
+        private boolean consumeNodeProps(boolean inFlow) {
+            boolean any = false;
+            while (pos < len) {
+                char c = s.charAt(pos);
+                if ((c == '&' || c == '*') && pos + 1 < len && isAnchorChar(s.charAt(pos + 1))) {
+                    unsupportedAnchor = true;
+                    pos++;
+                    while (pos < len && isAnchorChar(s.charAt(pos))) pos++;
+                    any = true;
+                    if (inFlow) skipFlowWs(); else { skipInlineWs(); skipCommentToEol(); }
+                    continue;
+                }
+                if (c == '!') {
+                    int st = pos++;
+                    while (pos < len && !isWsOrNl(s.charAt(pos)) && (!inFlow || ",[]{}".indexOf(s.charAt(pos)) < 0)) pos++;
+                    String tag = s.substring(st, pos);
+                    if (!Set.of("!", "!!str", "!!bool", "!!int", "!!float", "!!null", "!!map", "!!seq").contains(tag)) unsupportedAnchor = true;
+                    any = true;
+                    if (inFlow) skipFlowWs(); else { skipInlineWs(); skipCommentToEol(); }
+                    continue;
+                }
+                break;
+            }
+            return any;
+        }
+
+        private boolean isSeqDash(int p) { return p < len && s.charAt(p) == '-' && (p + 1 == len || isWsOrNl(s.charAt(p + 1))); }
+        private boolean isSeqDashAtLine(int ls) { int p = ls; while (p < len && isInlineWs(s.charAt(p))) p++; return isSeqDash(p); }
+
+        private void finishFlowTrailing() {
+            skipInlineWs(); skipCommentToEol();
+            if (pos < len && s.charAt(pos) == '\n') pos++;
+            else if (pos < len && !isDocStart(pos) && !isDocEnd(pos)) { parseError = true; skipToEol(); }
+        }
+
+        private Object parseBlockNode(int minIndent, int parentIndent) {
+            skipBlankAndComments();
+            if (pos >= len || isDocStart(pos) || isDocEnd(pos)) return "";
+            int ind = atLineStart() ? indentOfLine(pos) : currentCol();
+            if (ind < minIndent) return "";
+            if (atLineStart()) skipInlineWs();
+            if (consumeNodeProps(false) && (pos >= len || s.charAt(pos) == '\n' || s.charAt(pos) == '#')) {
+                skipCommentToEol(); if (pos < len && s.charAt(pos) == '\n') pos++;
+                return parseBlockNode(minIndent, parentIndent);
+            }
+            if (pos >= len || isDocStart(pos) || isDocEnd(pos)) return "";
+            char c = s.charAt(pos);
+            if (c == '{') { Object m = parseFlowMap(); finishFlowTrailing(); return m; }
+            if (c == '[') { Object l = parseFlowSeq(); finishFlowTrailing(); return l; }
+            if (isSeqDash(pos)) return parseBlockSeq(ind, true);
+            if (isBlockScalarHeader(pos)) return parseBlockScalar(parentIndent);
+            if (c == '?' && (pos + 1 == len || isWsOrNl(s.charAt(pos + 1)))) { parseError = true; skipToEol(); return ""; }
+            if (lineHasBlockMappingColon(pos)) return parseBlockMap(ind, true);
+            if (c == '"') { String q = parseDoubleQuoted(); finishFlowTrailing(); return q; }
+            if (c == '\'') { String q = parseSingleQuoted(); finishFlowTrailing(); return q; }
+            return parseBlockPlainScalar(Math.max(ind, minIndent));
+        }
+
+        private Map<String, Object> parseBlockMap(int mapIndent, boolean atKeyPos) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            boolean first = atKeyPos;
+            while (pos < len) {
+                if (!first) {
+                    skipBlankAndComments();
+                    if (pos >= len || isDocStart(pos) || isDocEnd(pos)) break;
+                    int ind = indentOfLine(pos);
+                    if (ind < mapIndent) break;
+                    if (ind > mapIndent) { parseError = true; skipToEol(); break; }
+                    skipInlineWs();
+                }
+                first = false;
+                if (pos >= len || isDocStart(pos) || isDocEnd(pos)) break;
+                consumeNodeProps(false);
+                if (!lineHasBlockMappingColon(pos)) { parseError = true; skipToEol(); break; }
+                boolean keyQuoted = false;
+                String key;
+                char kc = s.charAt(pos);
+                if (kc == '"') { key = parseDoubleQuoted(); keyQuoted = true; skipInlineWs(); }
+                else if (kc == '\'') { key = parseSingleQuoted(); keyQuoted = true; skipInlineWs(); }
+                else key = readBlockPlainKey();
+                if (!keyQuoted && "<<".equals(key)) unsupportedAnchor = true;
+                if (pos >= len || s.charAt(pos) != ':') { parseError = true; skipToEol(); break; }
+                pos++;
+                map.put(key, parseBlockMapValue(mapIndent));
+            }
+            return map;
+        }
+
+        private String readBlockPlainKey() {
+            int st = pos;
+            while (pos < len && s.charAt(pos) != '\n') {
+                if (s.charAt(pos) == ':' && (pos + 1 == len || isWsOrNl(s.charAt(pos + 1)))) break;
+                pos++;
+            }
+            return s.substring(st, pos).trim();
+        }
+
+        private Object parseBlockMapValue(int mapIndent) {
+            skipInlineWs(); skipCommentToEol();
+            consumeNodeProps(false);
+            if (pos >= len || s.charAt(pos) == '\n' || s.charAt(pos) == '#') {
+                skipCommentToEol(); if (pos < len && s.charAt(pos) == '\n') pos++;
+                skipBlankAndComments();
+                if (pos >= len || isDocStart(pos) || isDocEnd(pos)) return "";
+                int nextInd = indentOfLine(pos);
+                if (nextInd == mapIndent && isSeqDashAtLine(pos)) return parseBlockSeq(nextInd, false);
+                return nextInd > mapIndent ? parseBlockNode(nextInd, mapIndent) : "";
+            }
+            char c = s.charAt(pos);
+            if (c == '{') { Object m = parseFlowMap(); finishFlowTrailing(); return m; }
+            if (c == '[') { Object l = parseFlowSeq(); finishFlowTrailing(); return l; }
+            if (isBlockScalarHeader(pos)) return parseBlockScalar(mapIndent);
+            if (c == '"') { String q = parseDoubleQuoted(); finishFlowTrailing(); return q; }
+            if (c == '\'') { String q = parseSingleQuoted(); finishFlowTrailing(); return q; }
+            if (isSeqDash(pos)) return parseBlockSeq(currentCol(), true);
+            return parseBlockPlainScalar(mapIndent + 1);
+        }
+
+        private List<Object> parseBlockSeq(int seqIndent, boolean atDashPos) {
+            List<Object> list = new ArrayList<>();
+            boolean first = atDashPos;
+            while (pos < len) {
+                if (!first) {
+                    skipBlankAndComments();
+                    if (pos >= len || isDocStart(pos) || isDocEnd(pos)) break;
+                    int ind = indentOfLine(pos);
+                    if (ind != seqIndent || !isSeqDashAtLine(pos)) break;
+                    skipInlineWs();
+                }
+                first = false;
+                pos++;
+                skipInlineWs();
+                skipCommentToEol();
+                if (pos >= len || s.charAt(pos) == '\n') {
+                    if (pos < len) pos++;
+                    list.add(parseBlockNode(seqIndent + 1, seqIndent));
+                } else {
+                    int itemCol = currentCol();
+                    if (consumeNodeProps(false) && (pos >= len || s.charAt(pos) == '\n')) {
+                        if (pos < len) pos++;
+                        list.add(parseBlockNode(seqIndent + 1, seqIndent));
+                    } else {
+                        list.add(parseInlineSeqItem(seqIndent, itemCol));
+                    }
+                }
+            }
+            return list;
+        }
+
+        private Object parseInlineSeqItem(int seqIndent, int itemCol) {
+            if (pos >= len || isDocStart(pos) || isDocEnd(pos)) return "";
+            char c = s.charAt(pos);
+            if (c == '{') { Object m = parseFlowMap(); finishFlowTrailing(); return m; }
+            if (c == '[') { Object l = parseFlowSeq(); finishFlowTrailing(); return l; }
+            if (isSeqDash(pos)) return parseBlockSeq(itemCol, true);
+            if (isBlockScalarHeader(pos)) return parseBlockScalar(seqIndent);
+            if (lineHasBlockMappingColon(pos)) return parseBlockMap(itemCol, true);
+            if (c == '"') { String q = parseDoubleQuoted(); finishFlowTrailing(); return q; }
+            if (c == '\'') { String q = parseSingleQuoted(); finishFlowTrailing(); return q; }
+            return parseBlockPlainScalar(seqIndent + 1);
+        }
+
+        private Map<String, Object> parseFlowMap() {
+            Map<String, Object> map = new LinkedHashMap<>();
+            pos++;
+            while (pos < len) {
+                skipFlowWs();
+                if (pos >= len) { parseError = true; break; }
+                if (s.charAt(pos) == '}') { pos++; break; }
+                consumeNodeProps(true);
+                if (pos >= len || s.charAt(pos) == '}') { if (pos < len) pos++; break; }
+                if (s.charAt(pos) == '?') { parseError = true; pos++; continue; }
+                boolean keyQuoted = false;
+                String key;
+                char kc = s.charAt(pos);
+                if (kc == '"') { key = parseDoubleQuoted(); keyQuoted = true; }
+                else if (kc == '\'') { key = parseSingleQuoted(); keyQuoted = true; }
+                else if (kc == '{' || kc == '[') { parseError = true; break; }
+                else key = parseFlowPlainScalar(true);
+                if (!keyQuoted && "<<".equals(key)) unsupportedAnchor = true;
+                skipFlowWs();
+                Object val = "";
+                if (pos < len && s.charAt(pos) == ':'
+                        && (keyQuoted || pos + 1 == len || isWsOrNl(s.charAt(pos + 1)) || ",[]{}".indexOf(s.charAt(pos + 1)) >= 0)) {
+                    pos++;
+                    val = parseFlowValue();
+                }
+                map.put(key, val);
+                skipFlowWs();
+                if (pos < len && s.charAt(pos) == ',') { pos++; continue; }
+                if (pos < len && s.charAt(pos) == '}') { pos++; break; }
+                parseError = true;
+                break;
+            }
+            return map;
+        }
+
+        private List<Object> parseFlowSeq() {
+            List<Object> list = new ArrayList<>();
+            pos++;
+            while (pos < len) {
+                skipFlowWs();
+                if (pos >= len) { parseError = true; break; }
+                if (s.charAt(pos) == ']') { pos++; break; }
+                list.add(parseFlowValue());
+                skipFlowWs();
+                if (pos < len && s.charAt(pos) == ',') { pos++; continue; }
+                if (pos < len && s.charAt(pos) == ']') { pos++; break; }
+                parseError = true;
+                break;
+            }
+            return list;
+        }
+
+        private Object parseFlowValue() {
+            skipFlowWs();
+            consumeNodeProps(true);
+            if (pos >= len) return "";
+            char c = s.charAt(pos);
+            if (c == ',' || c == '}' || c == ']') return "";
+            if (c == '{') return parseFlowMap();
+            if (c == '[') return parseFlowSeq();
+            if (c == '"') return parseDoubleQuoted();
+            if (c == '\'') return parseSingleQuoted();
+            return parseFlowPlainScalar(false);
+        }
+
+        private String parseDoubleQuoted() {
+            pos++;
+            StringBuilder sb = new StringBuilder();
+            while (pos < len) {
+                char c = s.charAt(pos++);
+                if (c == '"') return sb.toString();
+                if (c == '\\' && pos < len) {
+                    char e = s.charAt(pos++);
+                    if (e == '\n') { skipInlineWs(); continue; }
+                    if (e == 'n') sb.append('\n'); else if (e == 'r') sb.append('\r');
+                    else if (e == 't') sb.append('\t'); else if (e == 'b') sb.append('\b');
+                    else if (e == 'f') sb.append('\f'); else if (e == '0') sb.append('\0');
+                    else if (e == 'x' && pos + 2 <= len) { sb.append((char) parseHex(pos, 2)); pos += 2; }
+                    else if (e == 'u' && pos + 4 <= len) { sb.append((char) parseHex(pos, 4)); pos += 4; }
+                    else if (e == 'U' && pos + 8 <= len) {
+                        int cp = parseHex(pos, 8); pos += 8;
+                        if (Character.isValidCodePoint(cp)) sb.appendCodePoint(cp); else parseError = true;
+                    } else if (e == 'x' || e == 'u' || e == 'U') { parseError = true; }
+                    else sb.append(e);
+                } else if (c == '\n') {
+                    appendFoldedNl(sb);
+                } else sb.append(c);
+            }
+            parseError = true;
+            return sb.toString();
+        }
+
+        private int parseHex(int st, int cnt) {
+            try { return Integer.parseInt(s.substring(st, st + cnt), 16); }
+            catch (NumberFormatException e) { parseError = true; return '?'; }
+        }
+
+        private void appendFoldedNl(StringBuilder sb) {
+            while (sb.length() > 0 && isInlineWs(sb.charAt(sb.length() - 1))) sb.setLength(sb.length() - 1);
+            int nl = 1;
+            while (pos < len) {
+                skipInlineWs();
+                if (pos < len && s.charAt(pos) == '\n') { nl++; pos++; continue; }
+                break;
+            }
+            if (nl == 1) sb.append(' ');
+            else for (int i = 1; i < nl; i++) sb.append('\n');
+        }
+
+        private String parseSingleQuoted() {
+            pos++;
+            StringBuilder sb = new StringBuilder();
+            while (pos < len) {
+                char c = s.charAt(pos++);
+                if (c == '\'') {
+                    if (pos < len && s.charAt(pos) == '\'') { sb.append('\''); pos++; continue; }
+                    return sb.toString();
+                }
+                if (c == '\n') appendFoldedNl(sb); else sb.append(c);
+            }
+            parseError = true;
+            return sb.toString();
+        }
+
+        private boolean isBlockScalarHeader(int p) {
+            if (p >= len || (s.charAt(p) != '|' && s.charAt(p) != '>')) return false;
+            int i = p + 1;
+            if (i < len && (s.charAt(i) == '+' || s.charAt(i) == '-')) i++;
+            if (i < len && s.charAt(i) >= '1' && s.charAt(i) <= '9') i++;
+            if (i < len && (s.charAt(i) == '+' || s.charAt(i) == '-')) i++;
+            while (i < len && isInlineWs(s.charAt(i))) i++;
+            return i == len || s.charAt(i) == '\n' || (s.charAt(i) == '#' && isInlineWs(s.charAt(i - 1)));
+        }
+
+        private String parseBlockScalar(int parentIndent) {
+            boolean folded = s.charAt(pos++) == '>';
+            char chomp = 0; int expInd = 0;
+            for (int k = 0; k < 2 && pos < len; k++) {
+                char c = s.charAt(pos);
+                if ((c == '+' || c == '-') && chomp == 0) { chomp = c; pos++; }
+                else if (c >= '1' && c <= '9' && expInd == 0) { expInd = c - '0'; pos++; }
+            }
+            skipToEol();
+            List<String> lines = new ArrayList<>();
+            int contentInd = expInd > 0 ? Math.max(0, parentIndent) + expInd : -1;
+            while (pos < len && !isDocStart(pos) && !isDocEnd(pos)) {
+                int ls = pos, ind = indentOfLine(ls), i = ls;
+                while (i < len && isInlineWs(s.charAt(i))) i++;
+                boolean blank = i >= len || s.charAt(i) == '\n';
+                if (!blank) {
+                    if (contentInd < 0) { if (ind <= parentIndent) break; contentInd = ind; }
+                    else if (ind < contentInd) break;
+                }
+                int eol = i; while (eol < len && s.charAt(eol) != '\n') eol++;
+                int cut = ls, col = 0;
+                while (cut < eol && col < (contentInd < 0 ? ind : contentInd)) { col += s.charAt(cut) == '\t' ? 2 : 1; cut++; }
+                lines.add(blank ? "" : s.substring(cut, eol));
+                pos = eol < len ? eol + 1 : len;
+            }
+            return joinBlockLines(lines, folded, chomp);
+        }
+
+        private static String joinBlockLines(List<String> lines, boolean folded, char chomp) {
+            int end = lines.size();
+            while (end > 0 && lines.get(end - 1).isEmpty()) end--;
+            if (end == 0) return chomp == '+' ? "\n".repeat(lines.size()) : "";
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < end; i++) {
+                String ln = lines.get(i);
+                if (i > 0) {
+                    boolean prevEmpty = lines.get(i - 1).isEmpty();
+                    if (!folded || prevEmpty || ln.isEmpty() || ln.startsWith(" ") || lines.get(i - 1).startsWith(" ")) sb.append('\n');
+                    else sb.append(' ');
+                }
+                sb.append(ln);
+            }
+            if (chomp == '+') { for (int i = end; i < lines.size(); i++) sb.append('\n'); sb.append('\n'); }
+            else if (chomp != '-') sb.append('\n');
+            return sb.toString();
+        }
+
+        private boolean lineHasBlockMappingColon(int p) {
+            if (p >= len) return false;
+            char c = s.charAt(p);
+            if (c == '{' || c == '[' || isSeqDash(p)) return false;
+            if (c == '"' || c == '\'') {
+                int i = p + 1;
+                while (i < len && s.charAt(i) != '\n') {
+                    if (c == '"' && s.charAt(i) == '\\') { i += 2; continue; }
+                    if (c == '\'' && s.charAt(i) == '\'' && i + 1 < len && s.charAt(i + 1) == '\'') { i += 2; continue; }
+                    if (s.charAt(i) == c) { i++; while (i < len && isInlineWs(s.charAt(i))) i++; return i < len && s.charAt(i) == ':'; }
+                    i++;
+                }
+                return false;
+            }
+            for (int i = p; i < len && s.charAt(i) != '\n'; i++) {
+                char ch = s.charAt(i);
+                if (ch == '#' && i > p && isInlineWs(s.charAt(i - 1))) return false;
+                if (ch == ':' && (i + 1 == len || isWsOrNl(s.charAt(i + 1)))) return true;
+            }
+            return false;
+        }
+
+        private String parseBlockPlainScalar(int minContIndent) {
+            StringBuilder sb = new StringBuilder();
+            appendPlainLine(sb);
+            while (pos < len) {
+                int save = pos, nl = 0;
+                while (pos < len && !isDocStart(pos) && !isDocEnd(pos)) {
+                    int ls = pos;
+                    skipInlineWs();
+                    if (pos < len && s.charAt(pos) == '\n') { nl++; pos++; continue; }
+                    if (pos >= len || s.charAt(pos) == '#' || indentOfLine(ls) < minContIndent
+                            || lineHasBlockMappingColon(pos) || isSeqDash(pos)) { pos = save; return unnullPlain(sb.toString()); }
+                    if (nl == 0) sb.append(' '); else for (int k = 0; k < nl; k++) sb.append('\n');
+                    appendPlainLine(sb);
+                    nl = -1;
+                    break;
+                }
+                if (nl >= 0) { pos = save; break; }
+            }
+            return unnullPlain(sb.toString());
+        }
+
+        private void appendPlainLine(StringBuilder sb) {
+            int st = pos;
+            while (pos < len && s.charAt(pos) != '\n') {
+                if (s.charAt(pos) == '#' && pos > st && isInlineWs(s.charAt(pos - 1))) break;
+                pos++;
+            }
+            sb.append(s.substring(st, pos).trim());
+            skipCommentToEol();
+            if (pos < len && s.charAt(pos) == '\n') pos++;
+        }
+
+        private String parseFlowPlainScalar(boolean isKey) {
+            StringBuilder sb = new StringBuilder();
+            while (pos < len) {
+                char c = s.charAt(pos);
+                if (c == ',' || c == ']' || c == '}' || c == '[' || c == '{') break;
+                if (c == '#' && (pos == 0 || isWsOrNl(s.charAt(pos - 1)))) break;
+                if (c == ':' && (pos + 1 == len || isWsOrNl(s.charAt(pos + 1)) || ",[]{}".indexOf(s.charAt(pos + 1)) >= 0)) break;
+                if (c == '\n') {
+                    if (isKey) break;
+                    pos++; appendFoldedNl(sb); continue;
+                }
+                sb.append(c); pos++;
+            }
+            return unnullPlain(sb.toString().trim());
+        }
+
+        private static String unnullPlain(String v) {
+            return ("null".equals(v) || "Null".equals(v) || "NULL".equals(v) || "~".equals(v)) ? "" : v;
+        }
+    }
+
+    static void checkObservabilityConfig(
+            Path root, Path repo, Properties archProps, List<Path> mainRoots, List<Path> mainResRoots, List<String> findings) {
+        if ("off".equals(prop(archProps, "observability.checks", ""))) return;
+        Path base = repo != null ? repo : root;
+        boolean shutdownOn = !"off".equals(prop(archProps, "observability.shutdown", ""));
+        boolean probesOn = !"off".equals(prop(archProps, "observability.probes", ""));
+        boolean tracingOn = !"off".equals(prop(archProps, "observability.tracing", ""));
+        if (!shutdownOn && !probesOn && !tracingOn) return;
+        List<CfgDoc> cfgs = loadNonTestAppConfigs(root, base, mainResRoots, "observability", findings);
+        if (!isSpringWebOrBootService(root, mainRoots, cfgs, findings)) return;
+        if (shutdownOn) checkGracefulShutdown(cfgs, findings);
+        if (probesOn) checkK8sProbes(cfgs, findings);
+        if (tracingOn) checkTraceCorrelation(base, mainResRoots, cfgs, findings);
+    }
+
+    private static boolean isSpringWebOrBootService(
+            Path root, List<Path> mainRoots, List<CfgDoc> cfgs, List<String> findings) {
+        if (!cfgs.isEmpty()) return true;
+        for (String bf : List.of("build.gradle", "build.gradle.kts")) {
+            Path p = root.resolve(bf);
+            if (Files.isRegularFile(p) && SPRING_BOOT_BUILD.matcher(readUtf8(p)).find()) return true;
+        }
+        for (Path dir : mainRoots) {
+            if (!Files.isDirectory(dir)) continue;
+            try (Stream<Path> walk = Files.walk(dir)) {
+                boolean hit = walk.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".java"))
+                        .anyMatch(p -> SPRING_BOOT_CODE.matcher(stripJavaCode(readUtf8(p))).find());
+                if (hit) return true;
+            } catch (IOException e) {
+                findings.add("observability: cannot walk '" + dir + "': " + e.getMessage());
+            }
+        }
+        return false;
+    }
+
+    private static boolean isPositiveDuration(String raw) {
+        String s = unquoteYamlScalar(resolvePlaceholder(raw)).trim();
+        if (s.isEmpty() || s.startsWith("${")) return false;
+        if (SIMPLE_POS_DURATION.matcher(s).matches()) return true;
+        if (s.charAt(0) == 'P' || s.charAt(0) == 'p'
+                || (s.length() > 1 && s.charAt(0) == '+' && (s.charAt(1) == 'P' || s.charAt(1) == 'p'))) {
+            try { Duration d = Duration.parse(s.toUpperCase(Locale.ROOT)); return !d.isNegative() && !d.isZero(); }
+            catch (DateTimeParseException ignored) { return false; }
+        }
+        return false;
+    }
+
+    private static void checkGracefulShutdown(List<CfgDoc> cfgs, List<String> findings) {
+        boolean baseGraceful = false, baseTimeout = false;
+        for (CfgDoc d : cfgs) {
+            String sh = d.entries().get("server.shutdown");
+            if (sh != null) {
+                if ("graceful".equalsIgnoreCase(resolvePlaceholder(sh))) { if (d.baseDefault()) baseGraceful = true; }
+                else findings.add("observability [OBS_GRACEFUL_SHUTDOWN] " + d.path() + " - server.shutdown='" + sh + "' must resolve to 'graceful'");
+            }
+            String to = d.entries().get("spring.lifecycle.timeoutpershutdownphase");
+            if (to != null) {
+                if (isPositiveDuration(to)) { if (d.baseDefault()) baseTimeout = true; }
+                else findings.add("observability [OBS_GRACEFUL_SHUTDOWN] " + d.path()
+                        + " - spring.lifecycle.timeout-per-shutdown-phase='" + to + "' must resolve to a positive duration (e.g. 20s)");
+            }
+        }
+        if (!baseGraceful || !baseTimeout) {
+            findings.add("observability [OBS_GRACEFUL_SHUTDOWN] src/main/resources/application.yml"
+                    + " - configure server.shutdown=graceful and positive spring.lifecycle.timeout-per-shutdown-phase in base config");
+        }
+    }
+
+    private static void checkK8sProbes(List<CfgDoc> cfgs, List<String> findings) {
+        boolean baseProbes = false, baseLive = false, baseReady = false;
+        for (CfgDoc d : cfgs) {
+            String pr = d.entries().get("management.endpoint.health.probes.enabled");
+            if (pr != null) {
+                if ("true".equalsIgnoreCase(resolvePlaceholder(pr))) { if (d.baseDefault()) baseProbes = true; }
+                else findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.endpoint.health.probes.enabled='" + pr + "' must resolve to true");
+            }
+            String lv = d.entries().get("management.health.livenessstate.enabled");
+            if (lv != null) {
+                if ("true".equalsIgnoreCase(resolvePlaceholder(lv))) { if (d.baseDefault()) baseLive = true; }
+                else findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.health.livenessstate.enabled='" + lv + "' must not disable liveness probe");
+            }
+            String rd = d.entries().get("management.health.readinessstate.enabled");
+            if (rd != null) {
+                if ("true".equalsIgnoreCase(resolvePlaceholder(rd))) { if (d.baseDefault()) baseReady = true; }
+                else findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.health.readinessstate.enabled='" + rd + "' must not disable readiness probe");
+            }
+            String inc = d.entries().get("management.endpoints.web.exposure.include");
+            if (inc != null && !containsHealthOrStar(inc)) {
+                findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.endpoints.web.exposure.include='" + inc + "' hides 'health' endpoint");
+            }
+            List<String> incIdx = indexedConfigValues(d.entries(), "management.endpoints.web.exposure.include");
+            if (!incIdx.isEmpty() && !containsHealthOrStar(String.join(",", incIdx))) {
+                findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.endpoints.web.exposure.include[0..]=" + incIdx + " hides 'health' endpoint");
+            }
+            String exc = resolveConfigList(d.entries(), "management.endpoints.web.exposure.exclude");
+            if (exc != null && containsHealthOrStar(exc)) {
+                findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.endpoints.web.exposure.exclude='" + exc + "' blocks 'health' endpoint");
+            }
+            String hEn = d.entries().get("management.endpoint.health.enabled");
+            if (hEn != null && !"true".equalsIgnoreCase(resolvePlaceholder(hEn))) {
+                findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.endpoint.health.enabled='" + hEn + "' disables 'health' endpoint");
+            }
+            String hAcc = d.entries().get("management.endpoint.health.access");
+            if (hAcc != null && !isHealthAccessOpen(hAcc)) {
+                findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.endpoint.health.access='" + hAcc + "' disables 'health' endpoint");
+            }
+            String maxP = d.entries().get("management.endpoints.access.maxpermitted");
+            if (maxP != null && !isHealthAccessOpen(maxP)) {
+                findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.endpoints.access.max-permitted='" + maxP + "' blocks 'health' endpoint");
+            }
+        }
+        checkK8sEndpointDefaults(cfgs, findings);
+        if (!baseProbes && !(baseLive && baseReady)) {
+            findings.add("observability [OBS_K8S_PROBES] src/main/resources/application.yml"
+                    + " - enable management.endpoint.health.probes.enabled=true (or both livenessState and readinessState)");
+        }
+    }
+
+    private static boolean isHealthAccessOpen(String v) {
+        String r = resolvePlaceholder(v).trim().toLowerCase(Locale.ROOT).replace("-", "").replace("_", "");
+        return "readonly".equals(r) || "unrestricted".equals(r);
+    }
+
+    private static void checkK8sEndpointDefaults(List<CfgDoc> cfgs, List<String> findings) {
+        boolean hasBaseAccDef = false, hasBaseEnDef = false;
+        String baseAccDef = "", baseHAcc = "", baseEnDef = "", baseHEn = "";
+        for (CfgDoc d : cfgs) {
+            if (!d.baseDefault()) continue;
+            if (d.entries().containsKey("management.endpoints.access.default")) { hasBaseAccDef = true; baseAccDef = d.entries().get("management.endpoints.access.default"); }
+            if (d.entries().containsKey("management.endpoint.health.access")) baseHAcc = d.entries().get("management.endpoint.health.access");
+            if (d.entries().containsKey("management.endpoints.enabledbydefault")) { hasBaseEnDef = true; baseEnDef = d.entries().get("management.endpoints.enabledbydefault"); }
+            if (d.entries().containsKey("management.endpoint.health.enabled")) baseHEn = d.entries().get("management.endpoint.health.enabled");
+        }
+        if (hasBaseAccDef && !isHealthAccessOpen(baseAccDef) && !isHealthAccessOpen(baseHAcc)) {
+            findings.add("observability [OBS_K8S_PROBES] src/main/resources/application.yml - management.endpoints.access.default='" + baseAccDef + "' disables 'health' without management.endpoint.health.access=read-only|unrestricted");
+        }
+        if (hasBaseEnDef && !"true".equalsIgnoreCase(resolvePlaceholder(baseEnDef)) && !"true".equalsIgnoreCase(resolvePlaceholder(baseHEn))) {
+            findings.add("observability [OBS_K8S_PROBES] src/main/resources/application.yml - management.endpoints.enabled-by-default='" + baseEnDef + "' disables 'health' without management.endpoint.health.enabled=true");
+        }
+        for (CfgDoc d : cfgs) {
+            if (d.baseDefault()) continue;
+            String accDef = d.entries().getOrDefault("management.endpoints.access.default", baseAccDef);
+            String hAcc = d.entries().getOrDefault("management.endpoint.health.access", baseHAcc);
+            if (d.entries().containsKey("management.endpoints.access.default")
+                    && !isHealthAccessOpen(accDef) && !isHealthAccessOpen(hAcc)) {
+                findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.endpoints.access.default='" + accDef + "' disables 'health' endpoint");
+            }
+            String enDef = d.entries().getOrDefault("management.endpoints.enabledbydefault", baseEnDef);
+            String hEn = d.entries().getOrDefault("management.endpoint.health.enabled", baseHEn);
+            if (d.entries().containsKey("management.endpoints.enabledbydefault")
+                    && !"true".equalsIgnoreCase(resolvePlaceholder(enDef)) && !"true".equalsIgnoreCase(resolvePlaceholder(hEn))) {
+                findings.add("observability [OBS_K8S_PROBES] " + d.path() + " - management.endpoints.enabled-by-default='" + enDef + "' disables 'health' endpoint");
+            }
+        }
+    }
+
+    private static boolean isValidStructuredFormat(String raw) {
+        String fmt = unquoteYamlScalar(resolvePlaceholder(raw)).trim();
+        if (fmt.isEmpty() || fmt.startsWith("${")) return false;
+        String lo = fmt.toLowerCase(Locale.ROOT);
+        return "ecs".equals(lo) || "gelf".equals(lo) || "logstash".equals(lo)
+                || (fmt.contains(".") && !fmt.contains(" ") && !fmt.startsWith(".") && !fmt.endsWith("."));
+    }
+
+    private static boolean xmlHasActiveCorrelation(String rawXml) {
+        try {
+            DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+            dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            dbf.setFeature("http://xml.org/sax/features/external-general-entities", false);
+            dbf.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            dbf.setExpandEntityReferences(false);
+            dbf.setXIncludeAware(false);
+            Document doc = dbf.newDocumentBuilder().parse(new InputSource(new StringReader(rawXml)));
+            Map<String, String> xmlProps = new LinkedHashMap<>();
+            collectXmlProps(doc.getDocumentElement(), xmlProps);
+            boolean[] hasCorr = {false};
+            walkLogXml(doc.getDocumentElement(), xmlProps, hasCorr);
+            return hasCorr[0];
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static void collectXmlProps(Element el, Map<String, String> props) {
+        if (el == null) return;
+        String rawTag = el.getTagName();
+        int col = rawTag.indexOf(':');
+        String tag = (col >= 0 ? rawTag.substring(col + 1) : rawTag).toLowerCase(Locale.ROOT);
+        if ("springprofile".equals(tag) && !isProfileActiveInProd(el.getAttribute("name"))) return;
+        if ("property".equals(tag) || "variable".equals(tag)) {
+            String nm = el.getAttribute("name").trim();
+            if (!nm.isEmpty()) {
+                String val = el.hasAttribute("value") ? el.getAttribute("value") : el.getTextContent();
+                if (val != null) props.put(nm, val);
+            }
+        }
+        NodeList ch = el.getChildNodes();
+        for (int i = 0; i < ch.getLength(); i++) {
+            Node n = ch.item(i);
+            if (n.getNodeType() == Node.ELEMENT_NODE) collectXmlProps((Element) n, props);
+        }
+    }
+
+    private static String expandXmlProps(String raw, Map<String, String> props) {
+        if (raw == null || raw.isEmpty() || props.isEmpty() || !raw.contains("${")) return raw;
+        String cur = raw;
+        for (int round = 0; round < 4; round++) {
+            Matcher m = XML_PROP_REF.matcher(cur);
+            if (!m.find()) break;
+            StringBuilder sb = new StringBuilder();
+            int last = 0;
+            boolean changed = false;
+            do {
+                String k = m.group(1).trim();
+                String rep = props.containsKey(k) ? props.get(k) : m.group(2);
+                if (rep != null) { sb.append(cur, last, m.start()).append(rep); last = m.end(); changed = true; }
+            } while (m.find());
+            if (!changed) break;
+            sb.append(cur, last, cur.length());
+            cur = sb.toString();
+        }
+        return cur;
+    }
+
+    private static void walkLogXml(Element el, Map<String, String> xmlProps, boolean[] hasCorr) {
+        if (el == null || hasCorr[0]) return;
+        String rawTag = el.getTagName();
+        int col = rawTag.indexOf(':');
+        String tag = (col >= 0 ? rawTag.substring(col + 1) : rawTag).toLowerCase(Locale.ROOT);
+        if ("springprofile".equals(tag) && !isProfileActiveInProd(el.getAttribute("name"))) return;
+        if ("jsontemplatelayout".equals(tag) || "jsonlayout".equals(tag) || "ecslayout".equals(tag) || "gelflayout".equals(tag)) {
+            hasCorr[0] = true; return;
+        }
+        if ("encoder".equals(tag) || "layout".equals(tag)) {
+            String cls = el.getAttribute("class");
+            for (String enc : JSON_LOG_ENCODERS) if (cls.contains(enc)) { hasCorr[0] = true; return; }
+            if (hasTraceAndSpan(expandXmlProps(el.getAttribute("pattern"), xmlProps))) { hasCorr[0] = true; return; }
+        } else if ("patternlayout".equals(tag)) {
+            if (hasTraceAndSpan(expandXmlProps(el.getAttribute("pattern"), xmlProps))) { hasCorr[0] = true; return; }
+        } else if ("pattern".equals(tag)) {
+            if (hasTraceAndSpan(expandXmlProps(el.getTextContent(), xmlProps))) { hasCorr[0] = true; return; }
+        }
+        NodeList ch = el.getChildNodes();
+        for (int i = 0; i < ch.getLength(); i++) {
+            Node n = ch.item(i);
+            if (n.getNodeType() == Node.ELEMENT_NODE) walkLogXml((Element) n, xmlProps, hasCorr);
+        }
+    }
+
+    private static boolean isProfileActiveInProd(String expr) {
+        if (expr == null || expr.trim().isEmpty()) return false;
+        boolean eProd = new ProfileExpr(expr, Set.of("prod")).eval();
+        boolean ePrdn = new ProfileExpr(expr, Set.of("production")).eval();
+        boolean eOther = new ProfileExpr(expr, Set.of("__gauntlet_other__")).eval();
+        return (eProd && ePrdn) || (eProd && !eOther) || (ePrdn && !eOther);
+    }
+
+    private static final class ProfileExpr {
+        final String s; final Set<String> active; int pos; boolean err;
+        ProfileExpr(String s, Set<String> active) { this.s = s; this.active = active; }
+        boolean eval() { boolean r = parseOr(); skipWs(); return !err && pos == s.length() && r; }
+        private void skipWs() { while (pos < s.length() && Character.isWhitespace(s.charAt(pos))) pos++; }
+        private boolean parseOr() {
+            boolean v = parseAnd();
+            while (true) {
+                skipWs();
+                if (pos < s.length() && (s.charAt(pos) == '|' || s.charAt(pos) == ',')) { pos++; v = parseAnd() | v; }
+                else break;
+            }
+            return v;
+        }
+        private boolean parseAnd() {
+            boolean v = parseUnary();
+            while (true) {
+                skipWs();
+                if (pos < s.length() && s.charAt(pos) == '&') { pos++; v = parseUnary() & v; }
+                else break;
+            }
+            return v;
+        }
+        private boolean parseUnary() {
+            skipWs();
+            if (pos >= s.length()) { err = true; return false; }
+            if (s.charAt(pos) == '!') { pos++; return !parseUnary(); }
+            if (s.charAt(pos) == '(') { pos++; boolean v = parseOr(); skipWs(); if (pos < s.length() && s.charAt(pos) == ')') pos++; else err = true; return v; }
+            int st = pos;
+            while (pos < s.length() && !Character.isWhitespace(s.charAt(pos)) && "|,&!()".indexOf(s.charAt(pos)) < 0) pos++;
+            if (pos == st) { err = true; return false; }
+            return active.contains(s.substring(st, pos).toLowerCase(Locale.ROOT));
+        }
+    }
+
+    private static boolean isEffectivePatternCorrelated(Map<String, String> pats) {
+        String con = pats.get("logging.pattern.console");
+        String fil = pats.get("logging.pattern.file");
+        String lvl = pats.get("logging.pattern.level");
+        String cor = pats.get("logging.pattern.correlation");
+        boolean lvlOk = hasTraceAndSpan(lvl);
+        boolean corOk = hasTraceAndSpan(cor);
+        if (con != null) {
+            return hasTraceAndSpan(con)
+                    || (lvlOk && con.contains("LOG_LEVEL_PATTERN"))
+                    || (corOk && con.contains("LOG_CORRELATION_PATTERN"));
+        }
+        if (lvlOk || corOk) return true;
+        return fil != null && hasTraceAndSpan(fil);
+    }
+
+    private static boolean hasXmlTraceCorrelation(Path base, List<Path> mainResRoots, List<String> findings) {
+        for (Path dir : mainResRoots) {
+            if (!Files.isDirectory(dir)) continue;
+            for (String fn : STD_LOG_XML) {
+                Path p = dir.resolve(fn);
+                if (!Files.isRegularFile(p)) continue;
+                try {
+                    if (xmlHasActiveCorrelation(Files.readString(p, StandardCharsets.UTF_8))) return true;
+                } catch (IOException e) {
+                    findings.add("observability: cannot read '" + relPath(base, p) + "': " + e.getMessage());
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void checkTraceCorrelation(Path base, List<Path> mainResRoots, List<CfgDoc> cfgs, List<String> findings) {
+        Map<String, String> baseStruct = new LinkedHashMap<>(), basePats = new LinkedHashMap<>();
+        for (CfgDoc d : cfgs) {
+            if (!d.baseDefault()) continue;
+            for (String k : List.of("logging.structured.format.console", "logging.structured.format.file")) {
+                String v = d.entries().get(k);
+                if (v != null) baseStruct.put(k, v);
+            }
+            for (String k : TRACE_PATTERN_KEYS) {
+                String v = d.entries().get(k);
+                if (v != null) basePats.put(k, v);
+            }
+        }
+        boolean xmlOk = hasXmlTraceCorrelation(base, mainResRoots, findings);
+        boolean baseStructOk = baseStruct.values().stream().anyMatch(StandardsConfigChecks::isValidStructuredFormat);
+        boolean basePatOk = isEffectivePatternCorrelated(basePats);
+        for (CfgDoc d : cfgs) {
+            if (d.baseDefault()) continue;
+            Map<String, String> effStruct = new LinkedHashMap<>(baseStruct);
+            Map<String, String> effPats = new LinkedHashMap<>(basePats);
+            boolean touched = false;
+            for (Map.Entry<String, String> e : d.entries().entrySet()) {
+                if ("logging.structured.format.console".equals(e.getKey()) || "logging.structured.format.file".equals(e.getKey())) {
+                    effStruct.put(e.getKey(), e.getValue()); touched = true;
+                } else if (TRACE_PATTERN_KEYS.contains(e.getKey())) {
+                    effPats.put(e.getKey(), e.getValue()); touched = true;
+                }
+            }
+            if (touched) {
+                boolean dStructOk = effStruct.values().stream().anyMatch(StandardsConfigChecks::isValidStructuredFormat);
+                boolean dPatOk = isEffectivePatternCorrelated(effPats);
+                if ((baseStructOk || basePatOk) && !dStructOk && !dPatOk && !xmlOk) {
+                    findings.add("observability [OBS_TRACE_CORRELATION] " + d.path()
+                            + " - profile logging override removes traceId/spanId correlation");
+                }
+            }
+        }
+        if (!(baseStructOk || basePatOk || xmlOk)) {
+            findings.add("observability [OBS_TRACE_CORRELATION] src/main/resources/application.yml"
+                    + " - missing W3C/OTel trace correlation (set logging.structured.format.console=ecs|logstash|gelf or include traceId & spanId in logging.pattern.* / logback-spring.xml)");
+        }
+    }
+
+    private static boolean hasTraceAndSpan(String text) {
+        return text != null && TRACE_TOKEN.matcher(text).find() && SPAN_TOKEN.matcher(text).find();
+    }
+
+    private static boolean isDigits(String s) {
+        if (s.isEmpty()) return false;
+        for (int i = 0; i < s.length(); i++) if (s.charAt(i) < '0' || s.charAt(i) > '9') return false;
+        return true;
+    }
+
+    private static List<String> indexedConfigValues(Map<String, String> entries, String baseKey) {
+        List<String> out = new ArrayList<>();
+        String bPref = baseKey + "[", dPref = baseKey + ".";
+        for (Map.Entry<String, String> e : entries.entrySet()) {
+            String k = e.getKey();
+            if ((k.startsWith(bPref) && k.endsWith("]") && isDigits(k.substring(bPref.length(), k.length() - 1)))
+                    || (k.startsWith(dPref) && isDigits(k.substring(dPref.length())))) {
+                out.add(e.getValue());
+            }
+        }
+        return out;
+    }
+
+    private static String resolveConfigList(Map<String, String> entries, String baseKey) {
+        List<String> parts = new ArrayList<>();
+        boolean found = false;
+        if (entries.containsKey(baseKey)) { found = true; parts.add(entries.get(baseKey)); }
+        List<String> idx = indexedConfigValues(entries, baseKey);
+        if (!idx.isEmpty()) { found = true; parts.addAll(idx); }
+        return found ? String.join(",", parts) : null;
+    }
+
+    private static boolean containsHealthOrStar(String raw) {
+        Set<String> items = csvLower(resolvePlaceholder(raw));
+        return items.contains("health") || items.contains("*");
+    }
+
+    private static Set<String> csvLower(String s) {
+        Set<String> out = new HashSet<>();
+        for (String p : s.split(",")) {
+            String t = unquoteYamlScalar(p).trim().toLowerCase(Locale.ROOT);
+            if (!t.isEmpty()) out.add(t);
+        }
+        return out;
+    }
+
+    static void checkResilienceConfig(
+            Path root, Path repo, Properties archProps, List<Path> mainResRoots, List<String> findings) {
+        if ("off".equals(prop(archProps, "resilience.checks", "")) || "off".equals(prop(archProps, "resilience.broker", ""))) return;
+        Path base = repo != null ? repo : root;
+        List<CfgDoc> cfgs = loadNonTestAppConfigs(root, base, mainResRoots, "resilience", findings);
+        for (CfgDoc d : cfgs) {
+            for (String k : List.of("spring.rabbitmq.listener.simple.defaultrequeuerejected", "spring.rabbitmq.listener.direct.defaultrequeuerejected")) {
+                String v = d.entries().get(k);
+                if (v != null && !"false".equalsIgnoreCase(resolvePlaceholder(v))) {
+                    findings.add("resilience [RES_BROKER_INFINITE_RETRY] " + d.path() + " - " + k + "='" + v + "' must resolve to false");
+                }
+            }
+            for (String rk : List.of("spring.rabbitmq.listener.simple.retry.maxattempts", "spring.rabbitmq.listener.direct.retry.maxattempts")) {
+                String ma = d.entries().get(rk);
+                if (ma != null) {
+                    String rv = resolvePlaceholder(ma);
+                    if (!rv.matches("^[1-9][0-9]{0,8}$") || Integer.parseInt(rv) > 50) {
+                        findings.add("resilience [RES_BROKER_INFINITE_RETRY] " + d.path() + " - " + rk + "='" + ma + "' must be a bounded positive integer (1..50)");
+                    }
+                }
+            }
+        }
+    }
+
+    static void checkHttpContractConfig(
+            Path root, Path repo, Properties archProps, List<Path> mainResRoots, List<String> findings) {
+        if ("off".equals(prop(archProps, "httpContract.checks", ""))) return;
+        Path base = repo != null ? repo : root;
+        boolean pdOn = !"off".equals(prop(archProps, "httpContract.problemDetail", ""));
+        boolean pageOn = !"off".equals(prop(archProps, "httpContract.pagination", ""));
+        if (!pdOn && !pageOn) return;
+        List<CfgDoc> cfgs = loadNonTestAppConfigs(root, base, mainResRoots, "httpContract", findings);
+        for (CfgDoc d : cfgs) {
+            if (pdOn) {
+                for (String k : List.of("spring.mvc.problemdetails.enabled", "spring.webflux.problemdetails.enabled")) {
+                    String v = d.entries().get(k);
+                    if (v != null && !"true".equalsIgnoreCase(resolvePlaceholder(v))) {
+                        findings.add("httpContract [HTTP_PROBLEM_DETAIL] " + d.path() + " - " + k + "='" + v + "' must not disable RFC 9457 ProblemDetail");
+                    }
+                }
+            }
+            if (pageOn) {
+                String mp = d.entries().get("spring.data.web.pageable.maxpagesize");
+                if (mp != null) {
+                    String rv = resolvePlaceholder(mp);
+                    if (!rv.matches("^[1-9][0-9]{0,8}$") || Integer.parseInt(rv) > 1000) {
+                        findings.add("httpContract [HTTP_UNBOUNDED_LIST] " + d.path()
+                                + " - spring.data.web.pageable.max-page-size='" + mp + "' must be in 1..1000");
+                    }
+                }
+            }
+        }
+    }
+
+    static String stripJavaCode(String raw) {
+        return JAVA_CODE_STRIP.matcher(raw).replaceAll(" ");
+    }
+
+    private static boolean hasJSpecifyNullMarked(Path f, boolean localShadow) {
+        String cleaned = stripJavaCode(readUtf8(f));
+        if (FQN_NULL_MARKED.matcher(cleaned).find()) return true;
+        if (!SIMPLE_NULL_MARKED.matcher(cleaned).find()) return false;
+        if (SHADOW_IMPORT_NM.matcher(cleaned).find()) return false;
+        if (DIRECT_JSPECIFY_NM.matcher(cleaned).find()) return true;
+        return !localShadow && WILD_JSPECIFY_NM.matcher(cleaned).find();
+    }
+
+    static void checkNullMarkedPackages(
+            List<Path> mainRoots, Path buildDir, String basePkg,
+            Set<String> annotatedPkgs, boolean onlyMarked, List<String> findings) {
+        String pkgPrefix = basePkg == null ? "" : basePkg.trim().replace('.', '/');
+        Path normBuild = buildDir != null ? buildDir.toAbsolutePath().normalize() : null;
+        boolean moduleMarked = false, anyNullMarked = false;
+        Set<String> nonEmptyPkgs = new TreeSet<>(), markedPkgs = new HashSet<>(), shadowPkgs = new HashSet<>();
+        record FileItem(Path path, String fileName, String pkg) {}
+        List<FileItem> items = new ArrayList<>();
+        for (Path root : mainRoots) {
+            Path normRoot = root.toAbsolutePath().normalize();
+            if (!Files.isDirectory(normRoot) || (normBuild != null && normRoot.startsWith(normBuild))) continue;
+            Path modInfo = normRoot.resolve("module-info.java");
+            if (Files.isRegularFile(modInfo) && hasJSpecifyNullMarked(modInfo, false)) { moduleMarked = true; anyNullMarked = true; }
+            Path scanRoot = pkgPrefix.isEmpty() ? normRoot : normRoot.resolve(pkgPrefix);
+            if (!Files.isDirectory(scanRoot)) continue;
+            try (Stream<Path> walk = Files.walk(scanRoot)) {
+                walk.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".java")).sorted().forEach(p -> {
+                    String relDir = normRoot.relativize(p.getParent()).toString().replace('\\', '/');
+                    String pkg = relDir.isEmpty() ? "(default)" : relDir.replace('/', '.');
+                    items.add(new FileItem(p, p.getFileName().toString(), pkg));
+                    if (LOCAL_NM_DECL.matcher(stripJavaCode(readUtf8(p))).find()) shadowPkgs.add(pkg);
+                });
+            } catch (IOException e) {
+                findings.add("standards.nullSafety=on: cannot walk '" + scanRoot + "': " + e.getMessage());
+            }
+        }
+        for (FileItem it : items) {
+            if ("package-info.java".equals(it.fileName())) {
+                if (hasJSpecifyNullMarked(it.path(), shadowPkgs.contains(it.pkg()))) { markedPkgs.add(it.pkg()); anyNullMarked = true; }
+            } else if (!"module-info.java".equals(it.fileName())) {
+                nonEmptyPkgs.add(it.pkg());
+                if (!anyNullMarked && hasJSpecifyNullMarked(it.path(), shadowPkgs.contains(it.pkg()))) anyNullMarked = true;
+            }
+        }
+        List<String> missing = new ArrayList<>();
+        for (String p : nonEmptyPkgs) if (!markedPkgs.contains(p)) missing.add(p);
+        boolean annCovers = !annotatedPkgs.isEmpty() && !onlyMarked && !anyNullMarked
+                && missing.stream().allMatch(np -> annotatedPkgs.stream().anyMatch(ap -> np.equals(ap) || np.startsWith(ap + ".")));
+        if (!moduleMarked && !annCovers && !missing.isEmpty()) {
+            findings.add("standards.nullSafety=on: missing @NullMarked package-info.java in package(s): " + String.join(", ", missing));
+        }
+    }
+}
+
+===== END FILE gauntlet/tools/standards/StandardsConfigChecks.java =====
 
 ===== BEGIN FILE gauntlet/tools/standards/StandardsDbMigrations.java =====
 package gauntlet.tools.standards;

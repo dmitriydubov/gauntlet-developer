@@ -497,7 +497,7 @@ class WholeGauntlet(GradleCase):
         self.assert_build(r, True)
         for line in ("Integrity check: OK", "Security gate: OK (containers, K8s/Helm, runtime ASM, Java SAST)",
                      "Checkstyle: OK", "PMD: OK", "Acceptance: 3 scenario(s), none skipped - OK",
-                     "Test census: OK - test methods run (ran/compiled): test 1/1 in 1 class, archTest 22/22 in 1 class",
+                     "Test census: OK - test methods run (ran/compiled): test 1/1 in 1 class, archTest 23/23 in 1 class",
                      "CRAP gate: OK", "DRY gate: OK", "PIT summary: 2 mutant(s) {KILLED=2}"):
             self.assertIn(line, r.out)
         self.assertEqual(kit.stop_gate().not_run("gauntlet", self.journal()), [])
@@ -1527,7 +1527,7 @@ class Census(GradleCase):
     def assert_census_ok(self, result, ran=CENSUS_COUNTED, classes=CENSUS_CLASSES):
         self.assert_build(result, True)
         self.assertIn(f"Test census: OK - test methods run (ran/compiled): test {ran}/{ran} in {classes} classes, archTest "
-                      "22/22 in 1 class", result.out)
+                      "23/23 in 1 class", result.out)
 
     def test_every_test_method_ran_and_each_filter_names_the_method_it_kept_out(self):
         self.census_project()
@@ -1550,7 +1550,7 @@ class Census(GradleCase):
                 self.assert_build(r, False)
                 self.assertEqual(self.not_run(r), slow)
                 self.assertIn(f"Test census: FAILED - 1 T6; test methods run (ran/compiled): test {CENSUS_COUNTED - 1}/"
-                              f"{CENSUS_COUNTED} in {CENSUS_CLASSES} classes, archTest 22/22 in 1 class.", r.out)
+                              f"{CENSUS_COUNTED} in {CENSUS_CLASSES} classes, archTest 23/23 in 1 class.", r.out)
         with self.subTest("a PostDiscoveryFilter of the test platform, outside the build script"):
             self.build("dependencies { testImplementation 'org.junit.platform:junit-platform-launcher' }")
             self.file(DOMAIN_TEST + "NoSlowTests.java", NO_SLOW_TESTS)
@@ -1575,7 +1575,7 @@ class Census(GradleCase):
                                            ("HollowOrdersTest.java", "zero"): zero,
                                            ("HollowOrdersTest.java", "empty"): zero})
         self.assertIn(f"Test census: FAILED - 5 T6; test methods run (ran/compiled): test {CENSUS_COUNTED - 1}/"
-                      f"{CENSUS_COUNTED + 4} in {CENSUS_CLASSES + 1} classes, archTest 22/22 in 1 class.", r.out)
+                      f"{CENSUS_COUNTED + 4} in {CENSUS_CLASSES + 1} classes, archTest 23/23 in 1 class.", r.out)
 
     def test_5_3_0_the_six_backlog_forms_with_a_filter_by_method_are_t6(self):
         # contract 5.3.0, section 1, item 3 and section 14, item 4: the census red on each, B2 as in 5.2.2
@@ -1918,7 +1918,7 @@ class OrdersKtTest {
                   "src/test/kotlin/**/OrdersKtTest.kt:subtracts the discount T6   # a name with spaces\n")
         r = self.gradle("testCensus")
         self.assert_build(r, True)
-        self.assertIn("Test census: OK - test methods run (ran/compiled): test 3/5 in 4 classes, archTest 22/22 in 1 class "
+        self.assertIn("Test census: OK - test methods run (ran/compiled): test 3/5 in 4 classes, archTest 23/23 in 1 class "
                       "(2 allowlisted)", r.out)
 
 
@@ -2050,7 +2050,7 @@ class Outcomes(GradleCase):
         self.assertEqual(set(Census.not_run(r, rule="T8")), {("FailingOrdersTest.java", "fails"),
                                                              ("AfterAllOrdersTest.java", None)})
         self.assertIn("Test census: FAILED - 6 T7, 2 T8; test methods run (ran/compiled): test 4/11 in 9 classes, "
-                      "archTest 22/22 in 1 class.", r.out)
+                      "archTest 23/23 in 1 class.", r.out)
         with self.subTest("junit.jupiter.conditions.deactivate runs the disabled and the conditional class"):
             for name in ("FailingOrdersTest", "AfterAllOrdersTest", "AssumingOrdersTest", "AssumeInTestOrdersTest",
                          "ConditionOrdersTest", "NeverOnCi", "DisabledMethodOrdersTest"):
@@ -4563,6 +4563,394 @@ class DataMigrationsPersistenceNPlusOneAndIdiomsOnGradle(GradleCase):
             "Optional.get()", "Executors.newCachedThreadPool",
         ):
             self.assertIn(expected_msg, r_bad.out)
+
+
+class ObservabilityResilienceHttpAndNullSafety580(GradleCase):
+    """5.8.0 bytecode-first E2E: standards.observability, standards.resilience, standards.httpContract,
+    standards.nullSafety (last-wins AnnotatedPackages + JLS @NullMarked bytecode/source), archTest 23/23."""
+
+    def _write_580_stubs(self):
+        stubs = {
+            "org/jspecify/annotations/NullMarked.java":
+                "package org.jspecify.annotations;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.CLASS)\npublic @interface NullMarked {}\n",
+            "org/slf4j/Logger.java":
+                "package org.slf4j;\npublic interface Logger { void info(String m, Object... a); void warn(String m, Object... a); void error(String m, Object... a); "
+                "org.slf4j.spi.LoggingEventBuilder atError(); org.slf4j.spi.LoggingEventBuilder atLevel(org.slf4j.event.Level l); }\n",
+            "org/springframework/boot/autoconfigure/SpringBootApplication.java":
+                "package org.springframework.boot.autoconfigure;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface SpringBootApplication {}\n",
+            "org/springframework/web/bind/annotation/RestController.java":
+                "package org.springframework.web.bind.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface RestController {}\n",
+            "org/springframework/web/bind/annotation/RestControllerAdvice.java":
+                "package org.springframework.web.bind.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface RestControllerAdvice {}\n",
+            "org/springframework/web/bind/annotation/PostMapping.java":
+                "package org.springframework.web.bind.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface PostMapping { String[] value() default {}; }\n",
+            "org/springframework/web/bind/annotation/GetMapping.java":
+                "package org.springframework.web.bind.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface GetMapping { String[] value() default {}; }\n",
+            "org/springframework/web/bind/annotation/RequestBody.java":
+                "package org.springframework.web.bind.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface RequestBody {}\n",
+            "org/springframework/web/bind/annotation/ExceptionHandler.java":
+                "package org.springframework.web.bind.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface ExceptionHandler { Class<?>[] value() default {}; }\n",
+            "org/springframework/http/ProblemDetail.java": "package org.springframework.http;\npublic class ProblemDetail {}\n",
+            "org/springframework/http/ResponseEntity.java": "package org.springframework.http;\npublic class ResponseEntity<T> {}\n",
+            "org/springframework/http/HttpEntity.java": "package org.springframework.http;\npublic class HttpEntity<T> {}\n",
+        }
+        for rel, src in stubs.items():
+            self.file("src/main/java/" + rel, src)
+        more = {
+            "org/springframework/data/domain/Pageable.java": "package org.springframework.data.domain;\npublic interface Pageable {}\n",
+            "jakarta/validation/Valid.java":
+                "package jakarta.validation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME)\n"
+                "@Target({ElementType.PARAMETER, ElementType.TYPE_USE, ElementType.FIELD})\npublic @interface Valid {}\n",
+            "jakarta/validation/constraints/Max.java":
+                "package jakarta.validation.constraints;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface Max { long value(); }\n",
+            "org/springframework/validation/annotation/Validated.java":
+                "package org.springframework.validation.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface Validated {}\n",
+            "org/springframework/scheduling/annotation/Scheduled.java":
+                "package org.springframework.scheduling.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface Scheduled { long fixedDelay() default 0; }\n",
+            "net/javacrumbs/shedlock/spring/annotation/SchedulerLock.java":
+                "package net.javacrumbs.shedlock.spring.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface SchedulerLock { String name() default \"\"; }\n",
+            "org/springframework/amqp/rabbit/annotation/RabbitListener.java":
+                "package org.springframework.amqp.rabbit.annotation;\nimport java.lang.annotation.*;\n@Repeatable(RabbitListeners.class)\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface RabbitListener { String[] queues() default {}; }\n",
+            "org/springframework/amqp/rabbit/annotation/RabbitListeners.java":
+                "package org.springframework.amqp.rabbit.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface RabbitListeners { RabbitListener[] value(); }\n",
+            "org/springframework/amqp/ImmediateRequeueAmqpException.java":
+                "package org.springframework.amqp;\npublic class ImmediateRequeueAmqpException extends RuntimeException {}\n",
+            "org/springframework/kafka/annotation/KafkaListener.java":
+                "package org.springframework.kafka.annotation;\nimport java.lang.annotation.*;\n@Repeatable(KafkaListeners.class)\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface KafkaListener { String[] topics() default {}; }\n",
+            "org/springframework/kafka/annotation/KafkaListeners.java":
+                "package org.springframework.kafka.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface KafkaListeners { KafkaListener[] value(); }\n",
+            "org/springframework/kafka/listener/DefaultErrorHandler.java":
+                "package org.springframework.kafka.listener;\npublic class DefaultErrorHandler {}\n",
+            "org/springframework/kafka/annotation/RetryableTopic.java":
+                "package org.springframework.kafka.annotation;\nimport java.lang.annotation.*;\n@Retention(RetentionPolicy.RUNTIME)\npublic @interface RetryableTopic { String attempts() default \"3\"; }\n",
+            "org/springframework/util/backoff/FixedBackOff.java":
+                "package org.springframework.util.backoff;\npublic class FixedBackOff {\n    public static final long UNLIMITED_ATTEMPTS = Long.MAX_VALUE;\n"
+                "    public FixedBackOff() {}\n    public FixedBackOff(long interval) {}\n    public FixedBackOff(long interval, long maxAttempts) {}\n    public void setMaxAttempts(long m) {}\n}\n",
+            "org/springframework/util/backoff/ExponentialBackOff.java":
+                "package org.springframework.util.backoff;\npublic class ExponentialBackOff {\n    public ExponentialBackOff() {}\n    public ExponentialBackOff(long i, double m) {}\n"
+                "    public void setMaxAttempts(long m) {}\n    public void setMaxElapsedTime(long m) {}\n}\n",
+            "org/slf4j/event/Level.java": "package org.slf4j.event;\npublic enum Level { ERROR, WARN, INFO }\n",
+            "org/slf4j/spi/LoggingEventBuilder.java": "package org.slf4j.spi;\npublic interface LoggingEventBuilder { LoggingEventBuilder setCause(Throwable t); LoggingEventBuilder addArgument(Object a); void log(String m, Object... a); }\n",
+            "org/springframework/jdbc/core/JdbcTemplate.java": "package org.springframework.jdbc.core;\npublic class JdbcTemplate { public void execute(String sql) {} }\n",
+            "org/apache/logging/log4j/Logger.java": "package org.apache.logging.log4j;\npublic interface Logger { void info(String s); }\n",
+        }
+        for rel, src in more.items():
+            self.file("src/main/java/" + rel, src)
+
+    def test_5_8_0_observability_resilience_http_and_null_safety(self):
+        self.project(example=False)
+        os.remove(os.path.join(self.lab, DOMAIN + "Orders.java"))
+        os.remove(os.path.join(self.lab, DOMAIN_TEST + "OrdersTest.java"))
+        for k in ("architecture", "observability", "resilience", "httpContract", "nullSafety"):
+            kit.set_property(self.lab, f"standards.{k}", "on")
+        kit.write(os.path.join(self.lab, "gauntlet/config/architecture.properties"),
+                  "base.package=com.example.service\narchitecture.preset=modular-ddd\n"
+                  "slices=order\nshared=domain\ntechnical=config\nallowed.domain=\nallowed.order=domain\nallowed.config=order\n")
+        self._write_580_stubs()
+        self.file("libs/nullaway-0.12.0.jar", "")
+        self.file("src/main/resources/application.yml",
+                  "server:\n  shutdown: graceful\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: 20s\n"
+                  "  rabbitmq: {listener: {simple: {default-requeue-rejected: false, retry: {enabled: true, max-attempts: 5}}}}\n"
+                  "  mvc:\n    problemdetails:\n      enabled: true\n  data:\n    web:\n      pageable:\n        max-page-size: 100\n"
+                  "management:\n  endpoint:\n    health:\n      probes:\n        enabled: true\n"
+                  "logging:\n  structured:\n    format:\n      console: ecs\n")
+        self.file("src/main/java/com/example/service/order/package-info.java",
+                  "@org.jspecify.annotations.NullMarked\npackage com.example.service.order;\n")
+        self.file("src/main/java/com/example/service/order/OrderReq.java",
+                  "package com.example.service.order;\npublic record OrderReq(String sku) {}\n")
+        self.file("src/main/java/com/example/service/order/GoodOrderController.java",
+                  "package com.example.service.order;\nimport java.util.*;\nimport jakarta.validation.Valid;\nimport org.slf4j.Logger;\n"
+                  "import org.springframework.amqp.rabbit.annotation.RabbitListener;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n"
+                  "import org.springframework.data.domain.Pageable;\nimport org.springframework.http.*;\n"
+                  "import org.springframework.scheduling.annotation.Scheduled;\nimport net.javacrumbs.shedlock.spring.annotation.SchedulerLock;\n"
+                  "import org.springframework.web.bind.annotation.*;\n"
+                  "@SpringBootApplication @RestController @RestControllerAdvice class GoodOrderController {\n"
+                  "    private static final String LOCK = \"order-sync\";\n"
+                  "    @PostMapping(\"/o\") void ok(@RequestBody List<@Valid List<@Valid OrderReq>> x, Logger log) { log.info(\"a\" + \"b {}\", x.size()); }\n"
+                  "    @GetMapping(\"/o\") List<String> list(Pageable p) { return List.of(); }\n"
+                  "    @ExceptionHandler(RuntimeException.class) ResponseEntity<ProblemDetail> err(RuntimeException e) { return new ResponseEntity<>(); }\n"
+                  "    @RabbitListener(queues = \"q\") void onMsg(String m) {}\n"
+                  "    @Scheduled(fixedDelay = 1000) @SchedulerLock(name = LOCK) void sync() {}\n}\n")
+        self.file("src/test/java/com/example/service/order/GoodOrderTest.java",
+                  "package com.example.service.order;\nimport org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n"
+                  "class GoodOrderTest { @Test void ok() { assertEquals(\"a\", new OrderReq(\"a\").sku()); } }\n")
+        ok_build = BUILD.format(junit=JUNIT, extra=(
+            "compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar') }\n"
+            "class EpOk { Map checkOptions = ['NullAway:AnnotatedPackages': 'com.example.service'] }\n"
+            "compileJava.options.extensions.create('errorprone', EpOk)"))
+        self.file("build.gradle", ok_build)
+        r_ok = self.gradle("standardsGate", "archTest", "testCensus")
+        self.assert_build(r_ok, True)
+        self.assertIn("archTest 23/23 in 1 class", r_ok.out)
+
+        # Disabled archTest is refused fail-closed when 5.8.0 standards are on
+        self.file("build.gradle", ok_build + "\ntasks.named('archTest') { enabled = false }\n")
+        self.assert_build(self.gradle("standardsGate"), False)
+
+        # nullSafety last-wins AnnotatedPackages, empty AnnotatedPackages=, Excluded*/CustomGenerated, ep.enabled=false, Boolean.FALSE
+        for extra_dsl, expect_ok, exp_msg in (
+            ("compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar'); options.compilerArgs += ['-XepOpt:NullAway:AnnotatedPackages=com.example.service', '-XepOpt:NullAway:AnnotatedPackages=com.other.pkg'] }", False, "does not cover basePackage"),
+            ("compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar'); options.compilerArgs += ['-XepOpt:NullAway:AnnotatedPackages=com.example.service', '-XepOpt:NullAway:AnnotatedPackages='] }", False, "AnnotatedPackages= must not be empty"),
+            ("compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar'); options.compilerArgs += ['-XepOpt:NullAway:AnnotatedPackages=com.example.service', '-XepOpt:NullAway:CustomGeneratedCodeAnnotations=a.B'] }", False, "NullAway must not be disabled"),
+            ("compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar') }\ninterface EpJ { org.gradle.api.provider.Property<Boolean> getEnabled() }\ndef ep = compileJava.options.extensions.create('errorprone', EpJ); ep.enabled.set(false)", False, "NullAway must not be disabled"),
+            ("compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar') }\nclass EpM { Map checkOptions = ['NullAway:AnnotatedPackages': 'com.example.service', 'NullAway:OnlyNullMarked': false] }\ncompileJava.options.extensions.create('errorprone', EpM)", True, ""),
+        ):
+            self.file("build.gradle", BUILD.format(junit=JUNIT, extra=extra_dsl))
+            r_ns = self.gradle("standardsGate")
+            self.assert_build(r_ns, expect_ok)
+            if exp_msg:
+                self.assertIn(exp_msg, r_ns.out)
+        # JLS 7.5.3 fake @NullMarked fails BOTH standardsGate (source) and archTest (compiled package-info.class)
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=(
+            "compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar') }\n"
+            "class EpOnly { Map checkOptions = ['NullAway:OnlyNullMarked': true] }\n"
+            "compileJava.options.extensions.create('errorprone', EpOnly)")))
+        self.file("src/main/java/com/fake/Holder.java", "package com.fake;\npublic class Holder { @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.CLASS) public @interface NullMarked {} }\n")
+        self.file("src/main/java/com/example/service/order/package-info.java",
+                  "@NullMarked\npackage com.example.service.order;\nimport static com.fake.Holder.NullMarked;\nimport org.jspecify.annotations.*;\n")
+        r_jls = self.gradle("standardsGate", "archTest", "--continue")
+        self.assert_build(r_jls, False)
+        self.assertIn("Task :standardsGate FAILED", r_jls.out)
+        self.assertIn("Task :archTest FAILED", r_jls.out)
+        os.remove(os.path.join(self.lab, "src/main/java/com/fake/Holder.java"))
+        self.file("src/main/java/com/example/service/order/package-info.java", "@org.jspecify.annotations.NullMarked\npackage com.example.service.order;\n")
+        self.file("build.gradle", ok_build)
+
+        # Bytecode observability (SLF4J concat/lambda, lost stacktrace/custom Throwable, PII record & char[]) + resilience
+        self.file("src/main/java/com/example/service/order/BadObsRes.java",
+                  "package com.example.service.order;\nimport org.slf4j.Logger;\nimport org.springframework.kafka.annotation.*;\n"
+                  "import org.springframework.scheduling.annotation.Scheduled;\nimport org.springframework.util.backoff.FixedBackOff;\n"
+                  "import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;\n"
+                  "class CustomErr extends RuntimeException {}\n"
+                  "record UserSecret(String password) {}\n"
+                  "abstract class BaseJob { @Scheduled(fixedDelay = 1000) void inheritedJob() {} }\n"
+                  "class BadObsRes extends BaseJob {\n"
+                  "    char[] password;\n    @Override public String toString() { return new String(password); }\n"
+                  "    void badLogs(Logger log, String id) {\n"
+                  "        Runnable r = () -> { log.info(\"id=\" + id); try { hashCode(); } catch (CustomErr e) { e.printStackTrace(); } }; r.run();\n"
+                  "        try { hashCode(); } catch (RuntimeException e) { log.error(\"boom \" + e.getMessage()); }\n    }\n"
+                  "    @KafkaListener(topics = \"t\") @RetryableTopic(attempts = \"0\") void kBad(String m) { new FixedBackOff(); }\n"
+                  "    @Scheduled(fixedDelay = 500) @SchedulerLock(name = \"  \") void blankLock() {}\n}\n")
+        r_or = self.gradle("archTest")
+        self.assert_build(r_or, False)
+        for msg in ("OBS_SLF4J_CONCAT", "OBS_LOST_STACKTRACE", "OBS_PII_TOSTRING",
+                    "RES_BROKER_INFINITE_RETRY", "RES_SCHEDULED_NO_LOCK",
+                    "UserSecret", "BadObsRes#toString", "BadObsRes#blankLock", "BadObsRes#inheritedJob"):
+            self.assertIn(msg, r_or.out)
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/order/BadObsRes.java"))
+
+        # Bytecode httpContract: positive edge cases (List<? super String>, Set<@Valid ? extends OrderReq>, @Validated DTO)
+        self.file("src/main/java/com/example/service/order/GoodHttpEdgeController.java",
+                  "package com.example.service.order;\nimport java.util.*;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.Max;\n"
+                  "import org.springframework.validation.annotation.Validated;\nimport org.springframework.web.bind.annotation.*;\n"
+                  "@RestController class GoodHttpEdgeController {\n"
+                  "    @PostMapping(\"/1\") void g1(@RequestBody List<? super String> x) {}\n"
+                  "    @PostMapping(\"/2\") void g2(@RequestBody Set<@Valid ? extends OrderReq> x) {}\n"
+                  "    @PostMapping(\"/3\") void g3(@Validated @RequestBody OrderReq x) {}\n"
+                  "    @GetMapping(\"/4\") List<String> g4(@Max(100) int limit) { return List.of(); }\n}\n")
+        self.assert_build(self.gradle("archTest"), True)
+        # Negative httpContract: ACC_BRIDGE generic varargs, List<@Valid List<OrderReq>>, HttpEntity, @Validated List, ? super OrderReq, wildcard bound, inherited GET, ProblemDetail
+        self.file("src/main/java/com/example/service/order/BadHttpEdgeController.java",
+                  "package com.example.service.order;\nimport java.util.*;\nimport jakarta.validation.Valid;\nimport org.springframework.http.HttpEntity;\n"
+                  "import org.springframework.validation.annotation.Validated;\nimport org.springframework.web.bind.annotation.*;\n"
+                  "interface BatchApi<REQ> { @PostMapping(\"/b\") void save(@RequestBody REQ... items); }\n"
+                  "abstract class BaseListCtrl { @GetMapping(\"/all\") List<String> inheritedAll() { return List.of(); } }\n"
+                  "@RestController @RestControllerAdvice class BadHttpEdgeController extends BaseListCtrl implements BatchApi<OrderReq> {\n"
+                  "    @Override public void save(OrderReq... items) {}\n"
+                  "    @PostMapping(\"/1\") void b1(@RequestBody List<@Valid List<OrderReq>> x) {}\n"
+                  "    @PostMapping(\"/2\") void b2(HttpEntity<OrderReq> x) {}\n"
+                  "    @PostMapping(\"/3\") void b3(@Validated @RequestBody List<OrderReq> x) {}\n"
+                  "    @PostMapping(\"/4\") void b4(@RequestBody List<? super OrderReq> x) {}\n"
+                  "    @PostMapping(\"/5\") void b5(@RequestBody Set<? extends @Valid OrderReq> x) {}\n"
+                  "    @ExceptionHandler(RuntimeException.class) Map<String, String> badErr(RuntimeException e) { return Map.of(); }\n}\n")
+        r_hc = self.gradle("archTest")
+        self.assert_build(r_hc, False)
+        for msg in ("HTTP_PROBLEM_DETAIL", "HTTP_MISSING_VALID", "HTTP_UNBOUNDED_LIST",
+                    "BadHttpEdgeController#save", "BadHttpEdgeController#b1", "BadHttpEdgeController#b2",
+                    "BadHttpEdgeController#b3", "BadHttpEdgeController#b4", "BadHttpEdgeController#b5",
+                    "BadHttpEdgeController#inheritedAll", "BadHttpEdgeController#badErr"):
+            self.assertIn(msg, r_hc.out)
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/order/BadHttpEdgeController.java"))
+
+        # R1 M1 & P2 positive: mask(new String(password)) and bounded ExponentialBackOff pass
+        self.file("src/main/java/com/example/service/order/SafeR1Cases.java",
+                  "package com.example.service.order;\nimport org.springframework.util.backoff.ExponentialBackOff;\n"
+                  "class SafeR1Cases {\n    char[] password;\n    private String mask(String s) { return \"***\"; }\n"
+                  "    @Override public String toString() { return \"U[\" + mask(new String(password)) + \"]\"; }\n"
+                  "    ExponentialBackOff bo() { ExponentialBackOff e = new ExponentialBackOff(); e.setMaxAttempts(5); return e; }\n}\n")
+        self.assert_build(self.gradle("archTest"), True)
+        # R1 B6: config/sub/application.yml invalidates archTest cache without --rerun-tasks + OnlyNullMarked last-wins + epExt with provider
+        self.file("config/sub/application.yml", "spring:\n  data:\n    web:\n      pageable:\n        max-page-size: 9999\n")
+        r_cache = self.gradle("archTest")
+        self.assert_build(r_cache, False)
+        self.assertIn("HTTP_UNBOUNDED_LIST", r_cache.out)
+        os.remove(os.path.join(self.lab, "config/sub/application.yml"))
+        for extra_b6, ok_b6 in (
+            ("compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar'); options.compilerArgs += ['-XepOpt:NullAway:OnlyNullMarked=true', '-XepOpt:NullAway:OnlyNullMarked=false', '-XepOpt:NullAway:AnnotatedPackages=com.other.pkg'] }", False),
+            ("compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar') }\nclass Ep4 { Map checkOptions = ['NullAway:AnnotatedPackages': 'com.other.pkg'] }\ncompileJava.options.extensions.create('errorprone', Ep4)\ncompileJava.options.compilerArgumentProviders.add({ ['-Xplugin:ErrorProne'] } as org.gradle.process.CommandLineArgumentProvider)", False),
+        ):
+            self.file("build.gradle", BUILD.format(junit=JUNIT, extra=extra_b6))
+            self.assert_build(self.gradle("standardsGate"), ok_b6)
+        self.file("build.gradle", ok_build)
+
+        # R1 B1-B4 negative matrix: repeatable listeners, DefaultErrorHandler+attempts=999, ExponentialBackOff, C30 ifaceListValid, fake Valid/ErrorResponse/Max/SchedulerLock, anonymous, private @Scheduled, WarnSwallow
+        self.file("src/main/java/com/example/service/order/BadR1Bytecode.java",
+                  "package com.example.service.order;\nimport java.util.*;\nimport jakarta.validation.constraints.Max;\nimport org.slf4j.Logger;\nimport org.slf4j.event.Level;\n"
+                  "import org.springframework.amqp.ImmediateRequeueAmqpException;\nimport org.springframework.http.*;\n"
+                  "import org.springframework.kafka.annotation.*;\nimport org.springframework.kafka.listener.DefaultErrorHandler;\n"
+                  "import org.springframework.scheduling.annotation.Scheduled;\nimport org.springframework.util.backoff.*;\nimport org.springframework.web.bind.annotation.*;\n"
+                  "record ErrorResponse(String m) {}\n@interface Valid {}\n@interface SchedulerLock { String name(); }\nclass FakeLockRegistry {}\n"
+                  "interface IfaceListApi { @PostMapping(\"/il\") void il(@RequestBody List<@jakarta.validation.Valid OrderReq> x); }\n"
+                  "abstract class BasePrivSched { @Scheduled(fixedDelay = 1000) private void privTick() {} }\n"
+                  "@RestController @RestControllerAdvice class BadR1Bytecode extends BasePrivSched implements IfaceListApi {\n"
+                  "    FakeLockRegistry unused; int pin; int getPin() { return pin; }\n"
+                  "    @Override public String toString() { return \"\" + getPin(); }\n"
+                  "    @Override public void il(List<OrderReq> x) {}\n"
+                  "    @PostMapping(\"/fv\") void fv(@Valid @RequestBody OrderReq x) {}\n"
+                  "    @GetMapping(\"/um\") List<String> um(@Max(Integer.MAX_VALUE) int n) { return List.of(); }\n"
+                  "    @ExceptionHandler(RuntimeException.class) ErrorResponse e1(RuntimeException e) { return new ErrorResponse(\"x\"); }\n"
+                  "    @ExceptionHandler(IllegalArgumentException.class) ResponseEntity<? super ProblemDetail> e2(IllegalArgumentException e) { return new ResponseEntity<>(); }\n"
+                  "    @KafkaListener(topics=\"a\") @KafkaListener(topics=\"b\") @RetryableTopic(attempts=\"999\") void rep(String m) { new DefaultErrorHandler(); new ExponentialBackOff(); new ImmediateRequeueAmqpException(); }\n"
+                  "    @Scheduled(fixedDelay = 500) @SchedulerLock(name = \"ok\") void fakeLock(Logger log) { log.info(\"TODO FOR UPDATE SKIP LOCKED\"); }\n"
+                  "    void obs(Logger log, String s) { new Runnable() { @Override public void run() { log.info(\"x\" + s); } }.run();\n"
+                  "        try { hashCode(); } catch (RuntimeException e) { log.warn(\"w {}\", e.getMessage()); log.atLevel(Level.ERROR).log(String.valueOf(e)); }\n"
+                  "        if (s == null) throw new IllegalStateException(); }\n}\n")
+        r_r1 = self.gradle("archTest")
+        self.assert_build(r_r1, False)
+        for msg in ("OBS_SLF4J_CONCAT", "OBS_LOST_STACKTRACE", "OBS_PII_TOSTRING", "RES_BROKER_INFINITE_RETRY",
+                    "RES_SCHEDULED_NO_LOCK", "HTTP_PROBLEM_DETAIL", "HTTP_MISSING_VALID", "HTTP_UNBOUNDED_LIST",
+                    "BadR1Bytecode$1#run", "BadR1Bytecode#obs", "BadR1Bytecode#il", "BadR1Bytecode#fv",
+                    "BadR1Bytecode#um", "BadR1Bytecode#e1", "BadR1Bytecode#e2", "BadR1Bytecode#rep",
+                    "BadR1Bytecode#fakeLock", "BadR1Bytecode#privTick"):
+            self.assertIn(msg, r_r1.out)
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/order/BadR1Bytecode.java"))
+
+        # R2-m1: OnlyNullMarked=no (not true) + wrong AnnotatedPackages fails; nullaway.onlyNullMarked=false overrides checkOptions=true
+        for extra_m1 in (
+            "compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar'); options.compilerArgs += ['-XepOpt:NullAway:OnlyNullMarked=no', '-XepOpt:NullAway:AnnotatedPackages=com.other.pkg'] }",
+            "compileJava { options.annotationProcessorPath = files('libs/nullaway-0.12.0.jar') }\nclass NaF { Boolean onlyNullMarked = false }\nclass ExtC { def findByName(String n) { n == 'nullaway' ? new NaF() : null } }\nclass EpNa { Map checkOptions = ['NullAway:OnlyNullMarked': true, 'NullAway:AnnotatedPackages': 'com.other.pkg']; ExtC getExtensions() { new ExtC() } }\ncompileJava.options.extensions.create('errorprone', EpNa)",
+        ):
+            self.file("build.gradle", BUILD.format(junit=JUNIT, extra=extra_m1))
+            self.assert_build(self.gradle("standardsGate"), False)
+        self.file("build.gradle", ok_build)
+
+        # R2 positive: ternary ExponentialBackOff+setMaxAttempts, warn+try-finally, JdbcTemplate SKIP LOCKED, genVarargs @Valid on impl, @RetryableTopic default
+        self.file("src/main/java/com/example/service/order/SafeR2Controller.java",
+                  "package com.example.service.order;\nimport jakarta.validation.Valid;\nimport org.slf4j.Logger;\nimport org.springframework.jdbc.core.JdbcTemplate;\n"
+                  "import org.springframework.kafka.annotation.*;\nimport org.springframework.scheduling.annotation.Scheduled;\nimport org.springframework.util.backoff.ExponentialBackOff;\nimport org.springframework.web.bind.annotation.*;\n"
+                  "interface SafeGenVarApi<X> { @PostMapping(\"/sg\") void save(@RequestBody X... x); }\n"
+                  "@RestController class SafeR2Controller implements SafeGenVarApi<OrderReq> {\n    JdbcTemplate jt;\n"
+                  "    @Override public void save(@Valid OrderReq... x) {}\n"
+                  "    ExponentialBackOff bo(boolean c) { ExponentialBackOff e = c ? new ExponentialBackOff() : new ExponentialBackOff(500L, 2.0); e.setMaxAttempts(5); return e; }\n"
+                  "    @KafkaListener(topics=\"t\") @RetryableTopic void kOk(String m) {}\n"
+                  "    @Scheduled(fixedDelay=1000) void sOk() { jt.execute(\"SELECT 1 FOR UPDATE SKIP LOCKED\"); }\n"
+                  "    void wOk(Logger log) { try { hashCode(); } catch (RuntimeException e) { log.warn(\"w {}\", e.getMessage()); try { throw e; } finally { hashCode(); } } }\n}\n")
+        self.assert_build(self.gradle("archTest"), True)
+        # R2-B1 YAML 1.2 in archTest (col-0 comment with {, next-line {, JSON no-space)
+        self.file("config/sub/application.yml", "# spring: {\nspring:\n  data:\n    web:\n      pageable:\n        {\"max-page-size\":\"9999\"}\n")
+        r_y2 = self.gradle("archTest")
+        self.assert_build(r_y2, False)
+        self.assertIn("HTTP_UNBOUNDED_LIST", r_y2.out)
+        os.remove(os.path.join(self.lab, "config/sub/application.yml"))
+        # R2-B3/B4/B5/M1 negative matrix (also remove rabbit default-requeue & max-page-size to verify privR + generic Pageable)
+        self.file("src/main/resources/application.yml", "server:\n  shutdown: graceful\n")
+        self.file("src/main/java/com/example/service/order/BadR2Controller.java",
+                  "package com.example.service.order;\nimport java.util.*;\nimport jakarta.validation.Valid;\nimport org.slf4j.Logger;\n"
+                  "import org.springframework.amqp.rabbit.annotation.RabbitListener;\nimport org.springframework.data.domain.Pageable;\n"
+                  "import org.springframework.http.ProblemDetail;\nimport org.springframework.kafka.annotation.*;\n"
+                  "import org.springframework.scheduling.annotation.Scheduled;\nimport org.springframework.util.backoff.ExponentialBackOff;\nimport org.springframework.web.bind.annotation.*;\n"
+                  "record Collection(String n) {}\nrecord Resource(String n) {}\nclass ResponseEntity<T> {}\n"
+                  "interface BadGenVarApi<X> { @PostMapping(\"/gv\") void gv(@Valid @RequestBody X... x); }\n"
+                  "abstract class BasePrivAll<P> {\n    @PostMapping(\"/pp\") private void privPost(@RequestBody OrderReq r) {}\n"
+                  "    @ExceptionHandler(RuntimeException.class) private Map<String,String> privEh(RuntimeException e) { return Map.of(); }\n"
+                  "    @KafkaListener(topics=\"k\") private void privK(String m) {}\n    @RabbitListener(queues=\"q\") private void privR(String m) {}\n"
+                  "    @GetMapping(\"/gp\") List<String> genPage(P p) { return List.of(); }\n}\n"
+                  "@RestController @RestControllerAdvice class BadR2Controller extends BasePrivAll<Pageable> implements BadGenVarApi<OrderReq> {\n"
+                  "    char[] password; org.apache.logging.log4j.Logger l4j;\n    @Override public String toString() { return new String(password).trim(); }\n"
+                  "    @Override public void gv(OrderReq... x) {}\n    @PostMapping(\"/c\") void fCol(@RequestBody Collection c) {}\n"
+                  "    @PostMapping(\"/r\") void fRes(@RequestBody Resource r) {}\n    @ExceptionHandler(IllegalStateException.class) ResponseEntity<ProblemDetail> fakeRe(IllegalStateException e) { return new ResponseEntity<>(); }\n"
+                  "    @KafkaListener(topics=\"t2\") @RetryableTopic(attempts=\"\") void emptyAtt(String m) {}\n"
+                  "    ExponentialBackOff badBo(boolean c) { ExponentialBackOff e = new ExponentialBackOff(); if (c) e.setMaxAttempts(5); return e; }\n"
+                  "    @Scheduled(fixedDelay=1000) void fakeSkip() { List.of(\"FOR UPDATE SKIP LOCKED\"); l4j.info(\"FOR UPDATE SKIP LOCKED\"); }\n"
+                  "    void badObs(Logger log) { try { hashCode(); } catch (RuntimeException e) { log.atError().addArgument(new String(e.getMessage())).log(\"x {}\"); log.warn(\"w {}\", e.getMessage()); try { throw e; } catch (RuntimeException ig) {} } }\n}\n")
+        r_r2 = self.gradle("archTest")
+        self.assert_build(r_r2, False)
+        for msg in ("OBS_PII_TOSTRING", "OBS_LOST_STACKTRACE", "RES_BROKER_INFINITE_RETRY", "RES_SCHEDULED_NO_LOCK",
+                    "HTTP_PROBLEM_DETAIL", "HTTP_MISSING_VALID", "HTTP_UNBOUNDED_LIST", "max-page-size",
+                    "BadR2Controller#toString", "BadR2Controller#badObs",
+                    "BadR2Controller#gv", "BadR2Controller#fCol", "BadR2Controller#fRes", "BadR2Controller#fakeRe",
+                    "BadR2Controller#privPost", "BadR2Controller#privEh", "BadR2Controller#privK", "BadR2Controller#privR",
+                    "BadR2Controller#emptyAtt", "BadR2Controller#fakeSkip"):
+            self.assertIn(msg, r_r2.out)
+        # R3-B1 (AASTORE varargs new String), R3-B2 (cross-package package-private), R3-M1 (conditional BackOff alias)
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/order/BadR2Controller.java"))
+        self.file("src/main/java/com/example/service/order/BadR3AliasController.java",
+                  "package com.example.service.order;\nimport org.slf4j.Logger;\nimport org.springframework.kafka.annotation.KafkaListener;\n"
+                  "import org.springframework.kafka.listener.DefaultErrorHandler;\nimport org.springframework.util.backoff.ExponentialBackOff;\n"
+                  "class BadR3AliasController {\n    char[] password; DefaultErrorHandler eh;\n"
+                  "    @KafkaListener(topics=\"t\") void on(String s) {}\n"
+                  "    @Override public String toString() { return String.format(\"p=%s\", new String(password)); }\n"
+                  "    void logVarargs(Logger log, Exception e) { log.error(\"a={} b={} c={}\", \"1\", \"2\", new String(e.getMessage())); }\n"
+                  "    ExponentialBackOff condAlias(boolean c) { ExponentialBackOff bad = new ExponentialBackOff(); ExponentialBackOff x = c ? bad : new ExponentialBackOff(); x.setMaxAttempts(5); return bad; }\n}\n")
+        self.file("src/main/java/com/example/service/domain/CrossPkgBase.java",
+                  "package com.example.service.domain;\nimport java.util.*;\nimport org.springframework.web.bind.annotation.*;\n"
+                  "import org.springframework.scheduling.annotation.Scheduled;\nimport org.springframework.kafka.annotation.KafkaListener;\n"
+                  "public class CrossPkgBase {\n    public static class Dto { String v; }\n"
+                  "    @PostMapping(\"/cp\") void cpSave(@RequestBody Dto d) {}\n"
+                  "    @ExceptionHandler(RuntimeException.class) Map<String,String> cpEh(RuntimeException e) { return Map.of(); }\n"
+                  "    @GetMapping(\"/cpl\") List<String> cpList() { return List.of(); }\n"
+                  "    @Scheduled(fixedDelay=1000) void cpTick() {}\n"
+                  "    @KafkaListener(topics=\"cp\") void cpK(String s) {}\n}\n")
+        self.file("src/main/java/com/example/service/order/CrossPkgController.java",
+                  "package com.example.service.order;\nimport com.example.service.domain.CrossPkgBase;\nimport jakarta.validation.Valid;\n"
+                  "import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;\nimport org.springframework.http.ProblemDetail;\n"
+                  "import org.springframework.web.bind.annotation.RestController;\n"
+                  "@RestController class CrossPkgController extends CrossPkgBase {\n"
+                  "    void cpSave(@Valid Dto d) {}\n    ProblemDetail cpEh(RuntimeException e) { return new ProblemDetail(); }\n"
+                  "    String cpList() { return \"\"; }\n    @SchedulerLock(name=\"x\") void cpTick() {}\n    void cpK(String s) {}\n}\n")
+        r_r3 = self.gradle("archTest")
+        self.assert_build(r_r3, False)
+        for msg in ("OBS_PII_TOSTRING", "OBS_LOST_STACKTRACE", "RES_BROKER_INFINITE_RETRY", "RES_SCHEDULED_NO_LOCK",
+                    "HTTP_MISSING_VALID", "HTTP_PROBLEM_DETAIL", "HTTP_UNBOUNDED_LIST",
+                    "BadR3AliasController#toString", "BadR3AliasController#logVarargs", "BadR3AliasController#on",
+                    "CrossPkgController#cpSave", "CrossPkgController#cpEh", "CrossPkgController#cpList",
+                    "CrossPkgController#cpTick", "CrossPkgController#cpK"):
+            self.assertIn(msg, r_r3.out)
+        # R4-B1 (parameterized sub-interface default bridge + valid override), R4-B3 (SB insert/substring/valueOf/subSequence/StringJoiner), R4-m2 (Long.valueOf, arraycopy, ternary SB ref), R4-m1 (spring.profiles[0])
+        for old_f in ("order/BadR3AliasController.java", "order/CrossPkgController.java", "domain/CrossPkgBase.java"):
+            os.remove(os.path.join(self.lab, "src/main/java/com/example/service/" + old_f))
+        self.file("src/main/resources/application.yml",
+                  "server:\n  shutdown: graceful\nspring:\n  rabbitmq:\n    listener:\n      simple:\n        default-requeue-rejected: false\n"
+                  "  data:\n    web:\n      pageable:\n        max-page-size: 100\n")
+        self.file("src/main/java/com/example/service/order/GoodSubGenController.java",
+                  "package com.example.service.order;\nimport jakarta.validation.Valid;\nimport org.springframework.web.bind.annotation.*;\n"
+                  "interface ZSuperGenDef<T> { @PostMapping(\"/sg2\") default void save(@RequestBody T d) {} }\n"
+                  "interface ASubGenDef extends ZSuperGenDef<OrderReq> { @Override default void save(@Valid @RequestBody OrderReq d) {} }\n"
+                  "@RestController class GoodSubGenController implements ASubGenDef {}\n")
+        self.assert_build(self.gradle("archTest"), True)
+        self.file("src/main/resources/application.yml", "server:\n  shutdown: graceful\n")
+        self.file("src/main/resources/application.properties", "spring.profiles[0]=prod\nspring.data.web.pageable.max-page-size=100\n")
+        self.file("src/main/java/com/example/service/order/BadR4Controller.java",
+                  "package com.example.service.order;\nimport java.util.*;\nimport org.slf4j.Logger;\nimport org.springframework.data.domain.Pageable;\n"
+                  "import org.springframework.kafka.annotation.KafkaListener;\nimport org.springframework.kafka.listener.DefaultErrorHandler;\n"
+                  "import org.springframework.scheduling.annotation.Scheduled;\nimport org.springframework.util.backoff.FixedBackOff;\nimport org.springframework.web.bind.annotation.*;\n"
+                  "interface AllGenApi<T, E extends Throwable, R> { @PostMapping(\"/m\") void mSave(@RequestBody T d); @ExceptionHandler(RuntimeException.class) R mEh(E e); @GetMapping(\"/ml\") R mList(T f); @Scheduled(fixedDelay=1000) void mTick(T a); @KafkaListener(topics=\"mt\") void mK(T m); }\n"
+                  "interface MidGenApi extends AllGenApi<OrderReq, RuntimeException, List<String>> { @Override default void mSave(OrderReq d) {} @Override default List<String> mEh(RuntimeException e) { return List.of(); } @Override default List<String> mList(OrderReq f) { return List.of(); } @Override default void mTick(OrderReq a) {} @Override default void mK(OrderReq m) {} }\n"
+                  "class BadR4RefSb { char[] password; boolean cond; @Override public String toString() { StringBuilder sb = cond ? new StringBuilder(\"a\") : new StringBuilder(\"b\"); StringBuilder r = sb; r.insert(1, password); return sb.toString(); } }\n"
+                  "class BadR4ArrCopy { char[] password; @Override public String toString() { char[] c = new char[password.length]; System.arraycopy(password, 0, c, 0, password.length); return new String(c); } }\n"
+                  "@RestController class BadR4Controller implements MidGenApi {\n    char[] password; DefaultErrorHandler eh;\n"
+                  "    @GetMapping(\"/p0\") List<String> p0(Pageable p) { return List.of(); }\n"
+                  "    @Override public String toString() { StringJoiner sj = new StringJoiner(\",\"); sj.add(new String(password)); return sj.toString(); }\n"
+                  "    void logR4(Logger log, Exception e, String id) { log.error(new StringBuilder(\"e=\").append(e.getMessage()).substring(0)); log.info(String.valueOf(new StringBuilder(\"i=\").append(id))); log.error(\"x={}\", e.getMessage().subSequence(0, 1)); }\n"
+                  "    FixedBackOff boxedBo() { long n = Long.valueOf(Long.MAX_VALUE); return new FixedBackOff(1000L, n); }\n}\n")
+        r_r4 = self.gradle("archTest")
+        self.assert_build(r_r4, False)
+        for msg in ("OBS_PII_TOSTRING", "OBS_SLF4J_CONCAT", "OBS_LOST_STACKTRACE", "RES_BROKER_INFINITE_RETRY",
+                    "RES_SCHEDULED_NO_LOCK", "HTTP_MISSING_VALID", "HTTP_PROBLEM_DETAIL", "HTTP_UNBOUNDED_LIST",
+                    "max-page-size", "BadR4Controller#toString", "BadR4RefSb#toString", "BadR4ArrCopy#toString",
+                    "BadR4Controller#logR4", "BadR4Controller#mSave", "BadR4Controller#mEh",
+                    "BadR4Controller#mList", "BadR4Controller#mTick", "BadR4Controller#mK"):
+            self.assertIn(msg, r_r4.out)
 
 
 if __name__ == "__main__":

@@ -37,6 +37,7 @@
 1. **Явная матрица границ статического анализа:** перед кодированием зафиксировать матрицу `формат × конструкция × режим` и точные границы статического анализатора в `docs/decisions.md` (без завышенных абсолютных формулировок, не подкреплённых кодом).
 2. **Независимое внутреннее read-only пре-ревью сабагентом (`invoke_subagent` `TypeName: "self"` в роли `reviewer`):** сабагент получает только дифф ветки, `docs/decisions.md`, `gauntlet/roles/reviewer.md` и `reviewer-checklist.md` (без авторских оправданий), обязан прогнать собственные атакующие живые пробы в `/tmp` на обход каждого изменённого правила и проверить чистоту дерева. Выдача промпта человеку на внешнее ревью `Grok` разрешена **только после того, как внутреннее состязательное пре-ревью вернуло `0` открытых дефектов**.
 3. **Обязательная самодиагностика на каждый `blocker`/`major` любого этапа ревью (пре-ревью и внешнее ревью):** строго до написания кода правки зафиксировать три пункта — (а) первопричину появления дефекта и почему его пропустили тесты до ревью; (б) оценку подхода (`локальная правка` vs `пересмотр решения`: если дефект вскрывает дыру механизма на классе входов или в тот же узел приходит повторный `blocker`/`major`, локальная заплатка под один пример ревьюера запрещена — узел перепроектируется по источнику истины, байткоду/парсеру зависимости или единому контуру состояния); (в) весь соседний класс входов и тесты против повтора (с отражением в `docs/decisions.md` и ответе ревьюеру).
+4. **Стоп-кран после 5 раундов ревью:** если серия ревью по одной доработке доходит до 5 раундов без `VERDICT: APPROVED`, работа останавливается — координатор обязан вынести разбор корневой архитектурной проблемы на обсуждение с человеком (декомпозиция, смена механизма проверки, отказ от самописных парсеров/интерпретаторов) до начала 6-го раунда.
 
 ## 3. План живых проверок и экспериментов
 
@@ -263,25 +264,27 @@
 2. **`standards.dbMigrations` (`default on` + `gauntlet/config/db-migrations-allowlist.txt` + надзор `stop_gate.py` за `**/db/{changelog,migration}/**`):** `DB_IMMUTABLE_MIGRATION`, `DB_DDL_AUTO`, `DB_DESTRUCTIVE_DDL`, `DB_LOCKING_DDL`, `DB_FK_WITHOUT_INDEX`, `DB_UNSAFE_COLUMN_TYPE` по SQL Flyway и XML/YAML/JSON Liquibase (`sqlFile`, `include`, `includeAll`, `propertyFile`, многозначные `${prop}` в SQL и структурных атрибутах DDL с fail-closed потолком `512` комбинаций / `64` шага).
 3. **`standards.persistence` (`default on`), детектор `N+1` и идиомы Java 21–25:** `JPA_OPEN_IN_VIEW`, `JPA_CROSS_SLICE_TABLE`, `VT_PINNED_IO`, границы `@Transactional` и коллекций JPA в `ArchitectureTest.java`, динамический `gauntlet/sql/GauntletSqlInspector.java` (`persistence.maxSameSelect=10`), обязательный `Clock` для `java.time.*.now(...)`, точность `BigDecimal`/денежных типов, гигиена `Optional` и запрет `Executors.newCachedThreadPool`.
 
-### 4.8. Ревизия `5.8.0` (Пакет стандартизации 2) — AppSec 2026, эксплуатационная готовность (`observability`, `resilience`), HTTP-контракты RFC 9457, совместимость схем и эргономика `nullSafety`
+### 4.8. Ревизия `5.8.0` (Пакет стандартизации 2.1) — эксплуатационная готовность (`observability`, `resilience`), HTTP-контракты RFC 9457 и `nullSafety` на байткоде `.class`
 
-1. **Актуализация AppSec 2026 в `SecurityGate` (`tools/security/*`):**
-   - обязательные connect/read таймауты для современных HTTP-клиентов Spring/JDK (`RestClient`, `WebClient`, `java.net.http.HttpClient`), а не только `RestTemplate`;
-   - deny-by-default авторизация HTTP-ручек `@RestController` (требование явной защиты `@PreAuthorize` / `@RolesAllowed` / `SecurityFilterChain` или осознанного маркера публичной ручки в allowlist);
-   - защита от Mass Assignment через сырые `@RequestBody Map<...>` / `JsonNode` / `ObjectNode` на мутирующих ручках и защита от CRLF Log Injection при логировании несанитизированных пользовательских строк.
-2. **Наблюдаемость и эксплуатационная готовность (`standards.observability`, `default on`):**
-   - обязательный graceful shutdown (`server.shutdown=graceful` + `spring.lifecycle.timeout-per-shutdown-phase`) и K8s liveness/readiness пробы (`management.endpoint.health.probes.enabled=true`);
-   - сквозная корреляция OpenTelemetry / W3C Trace Context (`traceId`/`spanId` в паттерне/JSON логов);
-   - гигиена структурного логирования SLF4J (запрет строковой конкатенации `+` в `log.*(...)` вместо плейсхолдеров `{}`/`KeyValue`, запрет потери стектрейса `log.error(e.getMessage())` без передачи `Throwable`);
-   - маскирование секретов и ПДн (`password`, `token`, `secret`, `pan`, `inn`, `snils`, `phone`, `email`) в `record` / DTO `toString()`.
-3. **Отказоустойчивость интеграций и фоновых задач (`standards.resilience`, `default on`):**
-   - требование конечной политики ретраев и явного DLQ/DTL для брокеров (`@RabbitListener`, `@KafkaListener`, запрет бесконечного requeue при отравленном сообщении);
-   - требование распределённой блокировки для `@Scheduled` (`@SchedulerLock` ShedLock / Quartz clustered / `FOR UPDATE SKIP LOCKED`), исключающей дублирующий запуск на `2+` репликах в K8s.
-4. **Единый стандарт HTTP API контрактов (`standards.httpContract`, `default on`):**
-   - единый формат ошибок **RFC 9457 `ProblemDetail`** (`application/problem+json`) в `@RestControllerAdvice` вместо разнородных самописных Map/DTO ошибок;
-   - обязательная входная валидация `@Valid` / `@Validated` на всех `@RequestBody` и параметрах контроллеров;
-   - ограниченная пагинация (`max-page-size`, запрет безлимитных списковых `GET`-ручек, возвращающих неограниченные коллекции из БД).
-5. **Обратная совместимость контрактов (`standards.compatibility`, `default on` при наличии контрактов):**
-   - автоматический diff OpenAPI-спецификаций и DTO/JSON-схем событий относительно `baseRef` (`origin/main`) на предмет breaking changes (удаление/переименование полей и ручек, сужение типов, ужесточение `required` — механизация строки 19 чек-листа ревьюера).
-6. **Эргономика и сквозная проверка `standards.nullSafety` (`JSpecify 1.0.0` `@NullMarked` + `NullAway`):**
-   - бесшовная стыковка стартового шаблона `@NullMarked` (`package-info.java`) и `NullAway` с новыми пакетами `5.6.0–5.8.0` в `install.sh` и e2e-сценариях сборки.
+Архитектурный принцип: **единый источник истины без дублирования парсеров** — все Java-семантические проверки работают по скомпилированному байткоду `.class` (`archTest`, ArchUnit 1.5.1 + встроенный ASM 9 после `compileJava`, без самописных JLS-резолверов констант и дублей поверх `JavacTask#parse()`), а `StandardsGate` (`StandardsConfigChecks.java`) и `standards.gradle` проверяют только конфигурации (`application*.{yml,yaml,properties}`, `logback*.xml`, `compileJava` опции ErrorProne/NullAway и `@NullMarked` `package-info`).
+
+1. **Наблюдаемость и эксплуатационная готовность (`standards.observability`, `default on`):**
+   - конфиги (`StandardsGate`): `OBS_GRACEFUL_SHUTDOWN` (`server.shutdown=graceful` + положительный `spring.lifecycle.timeout-per-shutdown-phase`), `OBS_K8S_PROBES` (`management.endpoint.health.probes.enabled=true` без сокрытия `health`), `OBS_TRACE_CORRELATION` (`traceId`+`spanId` в `logging.pattern.*` / `logback*.xml` или `logging.structured.format.*`);
+   - байткод (`archTest`, ASM `BytecodeFlow`): `OBS_SLF4J_CONCAT` (runtime-конкатенация/форматирование в `Logger`/`LoggingEventBuilder`; compile-time константы уже свёрнуты `javac` в `LDC`), `OBS_LOST_STACKTRACE` (`Throwable#printStackTrace` и передача `e.getMessage()`/`toString()` в `error`/`warn` без `Throwable`/`setCause`), `OBS_PII_TOSTRING` (немаскированные секреты/ПДн в `record` `ObjectMethods.bootstrap` или скомпилированном `toString()` — включая сгенерированный Lombok).
+2. **Отказоустойчивость интеграций и фоновых задач (`standards.resilience`, `default on`):**
+   - `RES_BROKER_INFINITE_RETRY`: конечные ретраи/DLQ на `@RabbitListener` (`default-requeue-rejected=false`, `max-attempts` в `1..50`, recoverer/errorHandler) и `@KafkaListener` (`@RetryableTopic`, `DefaultErrorHandler`/`DeadLetterPublishingRecoverer`, запрет `FixedBackOff.UNLIMITED_ATTEMPTS`/`Long.MAX_VALUE` и `new FixedBackOff()` в байткоде);
+   - `RES_SCHEDULED_NO_LOCK`: координация всех прямых и унаследованных `@Scheduled`/`@Schedules` через непустой `@SchedulerLock` (значение `name` уже свёрнуто `javac` в `.class` без JLS-резолвера), `LockProvider`/`*LockRegistry`/`RedissonClient`/`InterProcessLock` или SQL `FOR UPDATE SKIP LOCKED` / `pg_try_advisory*_lock`.
+3. **Единый стандарт HTTP API контрактов (`standards.httpContract`, `default on`):**
+   - `HTTP_PROBLEM_DETAIL`: запрет отключения `problemdetails.enabled` в конфигах + возврат `ProblemDetail`/`ErrorResponse` во всех прямых и унаследованных `@ExceptionHandler`;
+   - `HTTP_MISSING_VALID`: обязательная валидация `@Valid`/`@Validated` по точной двухуровневой семантике Spring Web 7.0.10 + Hibernate Validator 9.0.2.Final + ASM `ACC_BRIDGE` + `TypePath` (включая `HttpEntity`/`RequestEntity` и контравариантные `? super T`);
+   - `HTTP_UNBOUNDED_LIST`: `spring.data.web.pageable.max-page-size` в `1..1000` + требование `Pageable`/`Limit`/`ScrollPosition` или `@Max`/`@Range` на всех прямых и унаследованных списковых `GET`-ручках.
+4. **Эргономика и сквозная проверка `standards.nullSafety` (`JSpecify 1.0.0` `@NullMarked` + `NullAway`):**
+   - строгий last-wins разбор опций ErrorProne/NullAway на `compileJava` в `standards.gradle`, вынос сканирования `@NullMarked` `package-info.java` в `StandardsConfigChecks.java` (`--check-null-marked`, JLS §7.5.2/§7.5.3) и байткод-проверка дескриптора `Lorg/jspecify/annotations/NullMarked;` на скомпилированных `package-info.class`/`module-info.class` в `archTest`.
+
+### 4.9. Ревизия `5.9.0` (Пакет стандартизации 2.2) — AppSec 2026 на байткоде `.class`
+
+Перенос новых AppSec-правил (`SEC_JAVA_HTTP_NO_TIMEOUT`, `SEC_JAVA_ENDPOINT_UNAUTHENTICATED`, `SEC_JAVA_MASS_ASSIGNMENT`, `SEC_JAVA_LOG_INJECTION`) на скомпилированный байткод `.class` с узкими fail-closed whitelist-контрактами (без самописных парсеров произвольного SpEL, статических Regex-пруверов и многоветвевых CFG-интерпретаторов).
+
+### 4.10. Ревизия `5.10.0` (Пакет стандартизации 2.3) — обратная совместимость контрактов (`standards.compatibility`)
+
+Автоматический diff OpenAPI/AsyncAPI/JSON-схем относительно `baseRef` (`origin/main`) на базе штатной Maven-зависимости в Gradle-гейте (`openapitools` `openapi-diff` / Jackson YAML по аналогии с ArchUnit/NullAway/PMD/Checkstyle/PIT) вместо самописного парсера YAML и JSON Schema 2020-12.

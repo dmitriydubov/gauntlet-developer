@@ -3,6 +3,47 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.8.0 — 2027-01-01
+
+Пакет эксплуатационных стандартов на байткод-первой архитектуре (`docs/drafts/kit-5.4.0/contract.md`, редакция 12;
+`docs/drafts/antigravity/plan.md`, `### 4.8.`; `compileJava` → ArchUnit 1.5.1 + ASM 9 в `archTest`
+как единый источник истины для всех семантических правил Java, `StandardsGate` / `standards.gradle` — только конфиги,
+флаги `NullAway` и `package-info.java`; в манифесте `141` файл: `+3` новых файла):
+
+- **Единый байткод-контур в `archTest` (`RuntimeStandardsRules.java`, `RuntimeBytecodeFlow.java`, `ArchitectureTest.java`)**:
+  добавлен 23-й тест `observabilityResilienceHttpAndNullSafetyHold()`; `standardsGate` fail-closed требует активную задачу
+  `archTest` при включении `standards.observability`, `standards.resilience`, `standards.httpContract` или `standards.nullSafety` и прокидывает
+  корни ресурсов и входы `application*.{yml,yaml,properties}` в `archTest`.
+- **Наблюдаемость (`standards.observability`) и устойчивость (`standards.resilience`)**: конфиги `OBS_GRACEFUL_SHUTDOWN`,
+  `OBS_K8S_PROBES`, `OBS_TRACE_CORRELATION` и брокерные YAML/properties (`StandardsConfigChecks.java`, без тестовых профилей
+  и `!test`), а в байткоде — `OBS_SLF4J_CONCAT`, `OBS_LOST_STACKTRACE` (включая `lambda$*` и подклассы `Throwable`),
+  `OBS_PII_TOSTRING` (`record` `ObjectMethods.bootstrap`, Lombok, рукописный `toString()`, `new String(char[])`),
+  `RES_BROKER_INFINITE_RETRY` (унаследованные/мета-аннотированные `@RabbitListener`/`@KafkaListener`, `FixedBackOff`,
+  `@RetryableTopic`, block/flow YAML) и `RES_SCHEDULED_NO_LOCK` (свёрнутые `javac` константы `@SchedulerLock`,
+  `LockProvider`/`*LockRegistry`/`RedissonClient`/`InterProcessLock`, SQL `FOR UPDATE SKIP LOCKED` / `pg_*advisory*_lock`).
+- **HTTP-контракт RFC 9457 (`standards.httpContract`) и `null`-безопасность (`standards.nullSafety`)**: `HTTP_PROBLEM_DETAIL`,
+  `HTTP_MISSING_VALID` (2-уровневый разбор с `ACC_BRIDGE` для generic-varargs, `TypePath` до листового DTO, `HttpEntity`/
+  `RequestEntity`, `? super DTO`), `HTTP_UNBOUNDED_LIST` (`Pageable` + `max-page-size` или `@Max`, включая унаследованные и
+  `default`-методы), а также last-wins семантика `-XepOpt:NullAway:AnnotatedPackages=` в `standards.gradle`, запрет обходов
+  `NullAway:OFF/WARN`/`CustomGeneratedCodeAnnotations`/`Excluded*`/`ep.enabled=false` и проверка подлинного
+  `@org.jspecify.annotations.NullMarked` (с защитой от JLS §7.5.2/§7.5.3 подмены в исходнике и в байткоде `package-info.class`).
+
+| Файл | Было, Б | Стало, Б |
+|---|---:|---:|
+| `gauntlet/README.md` | 25655 | 25483 |
+| `gauntlet/REFERENCE.md` | 88144 | 91054 |
+| `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` | 72106 | 72962 |
+| `gauntlet/archtest/gauntlet/architecture/RuntimeBytecodeFlow.java` | — | 79955 |
+| `gauntlet/archtest/gauntlet/architecture/RuntimeStandardsRules.java` | — | 74790 |
+| `gauntlet/config/architecture.properties` | 3337 | 3967 |
+| `gauntlet/config/gauntlet.properties` | 15041 | 15626 |
+| `gauntlet/gauntlet.gradle` | 28534 | 28574 |
+| `gauntlet/gradle/standards.gradle` | 28128 | 29755 |
+| `gauntlet/install.sh` | 46136 | 46374 |
+| `gauntlet/tools/StandardsGate.java` | 10657 | 10776 |
+| `gauntlet/tools/standards/StandardsCli.java` | 84003 | 79713 |
+| `gauntlet/tools/standards/StandardsConfigChecks.java` | — | 70807 |
+
 ## Ревизия 5.7.0 — 2026-12-31
 
 Пакет стандартов данных, zero-downtime миграций БД, гигиены JPA/транзакций, динамического детектора SQL `N+1` и строгих
